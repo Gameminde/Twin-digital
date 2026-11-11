@@ -95,3 +95,8 @@ research/
 .impeccable/
 logs/
 
+
+target/
+Cargo.lock
+.temp/
+

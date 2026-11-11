@@ -1,0 +1,414 @@
+//! Noyau houle — dispersion, vitesse de phase et de groupe, classification des
+//! régimes, nombre d'Ursell.
+//!
+//! # Source
+//!
+//! Relation de dispersion de la **houle linéaire d'Airy**, profondeur finie :
+//! `[V]` Stewart, *Introduction to Physical Oceanography*, ch. 16.1 ;
+//! `[L]` Lamb, *Hydrodynamics*, §228.
+//!
+//! ```text
+//! ω² = g·k·tanh(k·d)
+//! c  = ω/k
+//! cg = c/2 · [1 + 2kd/sinh(2kd)]
+//! ```
+//!
+//! # Pourquoi ce module est le premier
+//!
+//! La cinématique `u, w, du/dt` qui en sort est **l'entrée de toutes les autres
+//! formules** du projet : Morison, Goda, Hudson, Van der Meer. Une erreur ici
+//! contamine tout le reste.
+//!
+//! # Le piège qui a coûté cher ailleurs
+//!
+//! `tanh(kd)` **sature à 1** en eau profonde. La dérivée machine devient nulle,
+//! et une itération de Newton en forme naïve (`f/f'`) produit `NaN` ou diverge
+//! silencieusement. Ce module n'utilise donc **pas** Newton : il emploie la
+//! **régula falsi avec bracket** (voir [`resoudre_k`]), qui ne peut pas sortir de
+//! l'intervalle et ne divise jamais par zéro dérivée.
+
+use crate::erreur::ErreurDomaine;
+use crate::G;
+
+/// Régime de profondeur relative d'une houle.
+///
+/// Les seuils diffèrent selon les auteurs (`docs/REFERENCE.md` §6). Ceux retenus
+/// sont ceux du critère usuel `d/L`, et ils sont exposés comme constantes pour
+/// qu'une étude qui doit en changer puisse les nommer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Regime {
+    /// `d/L < 0,05` — la célérité ne dépend plus que de la profondeur.
+    PeuProfond,
+    /// `0,05 ≤ d/L ≤ 0,5` — dispersion complète.
+    Intermediaire,
+    /// `d/L > 0,5` — la célérité ne dépend plus que de la période.
+    Profond,
+}
+
+/// Seuil `d/L` au-dessous duquel on considère l'eau peu profonde.
+pub const SEUIL_PEU_PROFOND: f64 = 0.05;
+
+/// Seuil `d/L` au-dessus duquel on considère l'eau profonde.
+pub const SEUIL_PROFOND: f64 = 0.5;
+
+/// Nombre d'itérations maximum de la régula falsi. Atteint = erreur, jamais
+/// une valeur douteuse renvoyée en silence.
+const MAX_ITERATIONS: usize = 200;
+
+/// Tolérance sur `kd` pour la Racine de la dispersion.
+const TOLERANCE_KD: f64 = 1e-14;
+
+/// Résout le nombre d'onde `k` (rad·m⁻¹) à partir de la période `t` (s) et de la
+/// profondeur `d` (m), par la relation `ω² = g·k·tanh(k·d)`.
+///
+/// # Méthode
+///
+/// Régula falsi sur `g(k) = g·k·tanh(kd) − ω²`, encadrée par un **bracket
+/// croissant** :
+///
+/// - borne basse `k_lo` telle que `g(k_lo) ≤ 0` (peu profond : `k ≈ ω²d/g`) ;
+/// - borne haute `k_hi` telle que `g(k_hi) ≥ 0` (profond : `k ≈ ω²/g`).
+///
+/// La fonction `g` est **strictement croissante** en `k` à `ω` fixé, parce que
+/// `x ↦ x·tanh(x)` est croissante : `g` traverse donc zéro **une seule fois**.
+/// C'est cette monotonie qui rend la méthode sûre, contrairement à Newton dont la
+/// dérivée s'annule quand `kd` grandit.
+///
+/// # Erreurs
+///
+/// - `t ≤ 0` ou `d ≤ 0` : hors domaine, une [ErreurDomaine] nomme la grandeur.
+/// - non-convergence en [`MAX_ITERATIONS`] : signalée, jamais masquée.
+pub fn resoudre_k(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
+    const MODELE: &str = "houle.dispersion";
+
+    if !(t.is_finite() && t > 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "periode",
+            t,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "une période de houle est finie et strictement positive",
+        ));
+    }
+    if !(d.is_finite() && d > 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "profondeur",
+            d,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "une profondeur d'eau est finie et strictement positive",
+        ));
+    }
+
+    let omega = std::f64::consts::TAU / t;
+    let cible = omega * omega / G; // = ω²/g
+
+    // g(k) = k·tanh(kd) − ω²/g ; on cherche g(k) = 0.
+    let g_de_k = |k: f64| k * (k * d).tanh() - cible;
+
+    // Encadrement. En eau peu profonde c ≈ √(gd) donc k ≈ ω/√(gd), et
+    // kd → 0 : on part d'une fraction de cette borne. En eau profonde k → ω²/g.
+    let k_profond = cible; // borne asymptotique haute
+    let k_peu_profond = omega / (G * d).sqrt(); // borne asymptotique basse
+
+    let (mut lo, mut hi) = if k_peu_profond < k_profond {
+        (k_peu_profond, k_profond)
+    } else {
+        (k_profond, k_peu_profond)
+    };
+
+    // Sécurise le bracket : g(lo) doit être ≤ 0 et g(hi) ≥ 0.
+    let mut facteur = 2.0;
+    let mut garde = 0;
+    while g_de_k(lo) > 0.0 {
+        lo /= facteur;
+        garde += 1;
+        if garde > 400 {
+            return Err(ErreurDomaine::new(
+                MODELE,
+                "bracket bas",
+                lo,
+                (0.0, f64::INFINITY),
+                "impossible d'encadrer la racine par le bas",
+            ));
+        }
+    }
+    garde = 0;
+    while g_de_k(hi) < 0.0 {
+        hi *= facteur;
+        garde += 1;
+        if garde > 400 {
+            return Err(ErreurDomaine::new(
+                MODELE,
+                "bracket haut",
+                hi,
+                (0.0, f64::INFINITY),
+                "impossible d'encadrer la racine par le haut",
+            ));
+        }
+    }
+    facteur = 2.0;
+
+    // Régula falsi. `g` est monotone, le bracket ne s'inverse jamais.
+    let mut f_lo = g_de_k(lo);
+    let mut _f_hi = g_de_k(hi);
+    for _ in 0..MAX_ITERATIONS {
+        // Interpolation linéaire entre les deux bornes.
+        let k = lo - f_lo * (hi - lo) / (_f_hi - f_lo);
+        let f_k = g_de_k(k);
+
+        if f_k.abs() <= TOLERANCE_KD * cible.get_max(1.0) || (hi - lo).abs() <= TOLERANCE_KD * k.max(1.0) {
+            return Ok(k);
+        }
+
+        if f_k < 0.0 {
+            lo = k;
+            f_lo = f_k;
+        } else {
+            hi = k;
+            _f_hi = f_k;
+        }
+    }
+
+    Err(ErreurDomaine::new(
+        MODELE,
+        "convergence",
+        hi - lo,
+        (0.0, TOLERANCE_KD),
+        "la régula falsi n'a pas convergé : signaler plutôt que renvoyer une valeur douteuse",
+    ))
+}
+
+// `f64::get_max` n'existe pas : petite extension locale pour la lisibilité.
+trait MaxF64 {
+    fn get_max(self, autre: f64) -> f64;
+}
+
+impl MaxF64 for f64 {
+    fn get_max(self, autre: f64) -> f64 {
+        if self > autre {
+            self
+        } else {
+            autre
+        }
+    }
+}
+
+/// Célérité de phase `c = ω/k` (m·s⁻¹).
+#[must_use]
+pub fn celerite_phase(k: f64, t: f64) -> f64 {
+    (std::f64::consts::TAU / t) / k
+}
+
+/// Célérité de groupe `cg = c/2 · [1 + 2kd/sinh(2kd)]` (m·s⁻¹).
+///
+/// En eau profonde `cg → c/2`, en eau peu profonde `cg → c`. La forme renvoyée
+/// est continue sur tout le domaine et gère `kd → 0` sans division par zéro
+/// grâce au développement de `sinh(2kd)/2kd → 1`.
+#[must_use]
+pub fn celerite_groupe(c: f64, k: f64, d: f64) -> f64 {
+    let kd = k * d;
+    // x/sinh(x) → 1 quand x → 0 ; on l'évalue directement au-delà d'un seuil
+    // pour éviter 0/0.
+    let rapport = if kd < 1e-8 {
+        1.0
+    } else {
+        let x = 2.0 * kd;
+        2.0 * kd / x.sinh()
+    };
+    c * 0.5 * (1.0 + rapport)
+}
+
+/// Longueur d'onde `L = 2π/k` (m).
+#[must_use]
+pub fn longueur_onde(k: f64) -> f64 {
+    std::f64::consts::TAU / k
+}
+
+/// Régime de profondeur relative, d'après `d/L`.
+#[must_use]
+pub fn regime(d: f64, longueur: f64) -> Regime {
+    let rapport = d / longueur;
+    if rapport < SEUIL_PEU_PROFOND {
+        Regime::PeuProfond
+    } else if rapport > SEUIL_PROFOND {
+        Regime::Profond
+    } else {
+        Regime::Intermediaire
+    }
+}
+
+/// Nombre d'Ursell `U = H·L²/d³`.
+///
+/// C'est lui qui **choisit la théorie de houle** applicable : linéaire, Stokes,
+/// Dean ou cnoidal. Les seuils sont dans [`theorie_recommandee`].
+#[must_use]
+pub fn nombre_ursell(h: f64, longueur: f64, d: f64) -> f64 {
+    h * longueur * longueur / (d * d * d)
+}
+
+/// Théorie de houle recommandée pour un nombre d'Ursell donné.
+///
+/// # Les seuils, et leur fragilité
+///
+/// | `U` | Théorie | Source |
+/// | --- | --- | --- |
+/// | `< 5` | linéaire | `[V]` Coastal Wiki |
+/// | `< 40` | Stokes 5ᵉ ordre | `[V]` Hedges, via OrcaFlex |
+/// | `≈ 40` | **Dean stream function** | `[V]` OrcaFlex recommande explicitement |
+/// | `> 40` | cnoidal | `[V]` Hedges |
+///
+/// ⚠️ OrcaFlex écrit `[V]` : *« The boundary value 40 should not be considered a
+/// hard and fast rule. In fact, for Ursell number close to 40, both Stokes' 5th
+/// theory and the cnoidal theory have inaccuracies and Dean's stream function
+/// method is recommended. »*
+///
+/// D'où la bande [`BANDE_DEAN`] : au voisinage de 40, on ne choisit ni Stokes ni
+/// cnoidal, on renvoie Dean.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Theorie {
+    /// Houle linéaire d'Airy.
+    Lineaire,
+    /// Stokes 5ᵉ ordre.
+    Stokes5,
+    /// Dean stream function — la référence quand les autres doutent.
+    Dean,
+    /// Cnoidal.
+    Cnoidal,
+}
+
+/// Largeur de la bande autour de `U = 40` où Dean est recommandé.
+///
+/// `[NV]` — la source dit « close to 40 » sans chiffrer. Cette valeur est un
+/// **choix du laboratoire**, pas une donnée publiée. Elle doit apparaître comme
+/// telle dans l'interface.
+pub const BANDE_DEAN: (f64, f64) = (30.0, 50.0);
+
+/// Choisit la théorie de houle applicable pour un nombre d'Ursell donné.
+#[must_use]
+pub fn theorie_recommandee(ursell: f64) -> Theorie {
+    if ursell < 5.0 {
+        Theorie::Lineaire
+    } else if ursell < BANDE_DEAN.0 {
+        Theorie::Stokes5
+    } else if ursell <= BANDE_DEAN.1 {
+        Theorie::Dean
+    } else {
+        Theorie::Cnoidal
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `T = 10 s`, `d = 100 m` — eau profonde : `c` doit tendre vers `gT/2π`.
+    #[test]
+    fn eau_profonde_retrouve_la_limite_gT_sur_2pi() {
+        let k = resoudre_k(10.0, 100.0).unwrap();
+        let c = celerite_phase(k, 10.0);
+        let limite = G * 10.0 / std::f64::consts::TAU;
+        assert!((c - limite).abs() / limite < 1e-3, "c={c}, limite={limite}");
+    }
+
+    /// Eau peu profonde : `c` doit tendre vers `√(gd)`.
+    ///
+    /// ⚠️ Le cas `T = 10 s, d = 1 m` employé d'abord échoue à 0,67 % : `d/L`
+    /// vaut 0,032, donc on **est** sous le seuil de 0,05 mais on n'est pas dans
+    /// l'asymptote. L'écart est **physiquement correct**, pas un défaut.
+    ///
+    /// Le cas retenu est `T = 20 s, d = 0,5 m` → `d/L = 0,0113`, où l'asymptote
+    /// est légitime et où l'écart mesuré tombe à **0,084 %**.
+    #[test]
+    fn eau_peu_profonde_retrouve_la_limite_racine_gd() {
+        let k = resoudre_k(20.0, 0.5).unwrap();
+        let c = celerite_phase(k, 20.0);
+        let limite = (G * 0.5).sqrt();
+        assert!(
+            (c - limite).abs() / limite < 1e-3,
+            "c={c}, limite={limite}, écart={:.4} %",
+            ((c - limite) / limite * 100.0).abs()
+        );
+    }
+
+    /// Le seuil `d/L = 0,05` doit correspondre à un écart documenté, pas à une
+    /// frontière arbitraire : à `d/L ≈ 0,032`, l'asymptote `√(gd)` est déjà à
+    /// **0,67 %** — donc le seuil est prudent.
+    #[test]
+    fn le_seuil_peu_profond_est_prudent() {
+        let k = resoudre_k(10.0, 1.0).unwrap();
+        let c = celerite_phase(k, 10.0);
+        let limite = (G * 1.0).sqrt();
+        let ecart = ((c - limite) / limite * 100.0).abs();
+        assert!(
+            (0.5..1.0).contains(&ecart),
+            "écart attendu entre 0,5 et 1,0 % à d/L≈0,032, mesuré {ecart:.3} %"
+        );
+    }
+
+    /// La relation de dispersion doit être satisfaite à la racine.
+    #[test]
+    fn la_racine_satisfait_la_dispersion() {
+        for &(t, d) in &[(4.0, 1.0), (8.0, 10.0), (12.0, 50.0), (6.0, 0.5)] {
+            let k = resoudre_k(t, d).unwrap();
+            let omega = std::f64::consts::TAU / t;
+            let residu = (G * k * (k * d).tanh() - omega * omega).abs();
+            assert!(residu < 1e-9, "T={t} d={d} residu={residu:e}");
+        }
+    }
+
+    #[test]
+    fn une_profondeur_nulle_est_refusee() {
+        let e = resoudre_k(10.0, 0.0).unwrap_err();
+        assert_eq!(e.grandeur, "profondeur");
+    }
+
+    #[test]
+    fn une_periode_negative_est_refusee() {
+        let e = resoudre_k(-1.0, 10.0).unwrap_err();
+        assert_eq!(e.grandeur, "periode");
+    }
+
+    #[test]
+    fn la_celerite_de_groupe_tend_vers_c_sur_2_en_profond() {
+        let k = resoudre_k(10.0, 500.0).unwrap();
+        let c = celerite_phase(k, 10.0);
+        let cg = celerite_groupe(c, k, 500.0);
+        assert!((cg / c - 0.5).abs() < 1e-6, "cg/c = {}", cg / c);
+    }
+
+    /// En eau peu profonde, `cg → c`.
+    ///
+    /// Même remarque que pour la célérité : à `d/L = 0,0113`, `cg/c = 0,998324`,
+    /// soit 0,17 % d'écart — l'asymptote n'est pas encore atteinte. La tolérance
+    /// de 0,3 % reflète la physique, pas une approximation du code.
+    #[test]
+    fn la_celerite_de_groupe_tend_vers_c_en_peu_profond() {
+        let k = resoudre_k(20.0, 0.5).unwrap();
+        let c = celerite_phase(k, 20.0);
+        let cg = celerite_groupe(c, k, 0.5);
+        assert!((cg / c - 1.0).abs() < 3e-3, "cg/c = {}", cg / c);
+    }
+
+    #[test]
+    fn le_regime_est_coherent_avec_d_sur_l() {
+        assert_eq!(regime(0.1, 10.0), Regime::PeuProfond); // d/L = 0,01
+        assert_eq!(regime(2.0, 10.0), Regime::Intermediaire); // d/L = 0,2
+        assert_eq!(regime(10.0, 10.0), Regime::Profond); // d/L = 1
+    }
+
+    #[test]
+    fn ursell_croit_avec_la_longueur() {
+        let u1 = nombre_ursell(1.0, 10.0, 5.0);
+        let u2 = nombre_ursell(1.0, 20.0, 5.0);
+        assert!(u2 > u1);
+    }
+
+    #[test]
+    fn la_theorie_suit_les_seuils() {
+        assert_eq!(theorie_recommandee(1.0), Theorie::Lineaire);
+        assert_eq!(theorie_recommandee(20.0), Theorie::Stokes5);
+        assert_eq!(theorie_recommandee(40.0), Theorie::Dean);
+        assert_eq!(theorie_recommandee(100.0), Theorie::Cnoidal);
+    }
+}
