@@ -19,6 +19,7 @@ pub mod cinematique;
 pub mod erreur;
 pub mod eurotop;
 pub mod houle;
+pub mod morison;
 pub mod spectre;
 
 pub use erreur::{ErreurDomaine, Provenance};

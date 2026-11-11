@@ -234,7 +234,36 @@ dolos 0,43 · Accropode 0,46
 
 ⚠️ Le passage exponentiel → loi de puissance à `Rc/Hm0 = 1,35` est décisif.
 
-### Module 3 — Morison *(2-3 jours)*
+### Module 3 — Morison — ✅ IMPLÉMENTÉ
+
+> **Source des coefficients : `[V]` DNV-RP-C205 *Environmental Conditions and
+> Environmental Loads***, éd. août 2017, §6.6 à §6.9 — **pas Sarpkaya pour les
+> valeurs**. Sarpkaya 2010 ch.3 §3.9 donne la **structure** du problème.
+>
+> ```text
+> CDS(Δ) = 0,65                        Δ < 10⁻⁴
+>        = (29 + 4·log₁₀Δ)/20          10⁻⁴ ≤ Δ ≤ 10⁻²
+>        = 1,05                        Δ > 10⁻²
+> Cπ     = 1,50 − 0,024·(12/CDS − 10)
+> ψ(KC)  = Cπ + 0,10(KC − 12)          2 ≤ KC < 12
+>        = Cπ − 1,00                   0,75 ≤ KC < 2
+>        = Cπ − 1,00 − 2,00(KC − 0,75) KC < 0,75
+> CD     = CDS(Δ)·ψ(KC)
+> CM     = 2,0                          KC < 3
+>        = max[2,0 − 0,044(KC−3) ; 1,6 − (CDS−0,65)]   KC > 3
+> ```
+>
+> **Ce que Sarpkaya apporte** `[L]` éq. 3.9.14 et 3.9.15 : les coefficients
+> s'écrivent `Ci = fi(K, β, k/D)` avec **`β = Re/KC = D²/(νT)`**, et c'est `β`,
+> non `Re`, qui universalise — *« Its universality was not known until 1976 »*.
+> DNV emploie `(Re, KC, Δ)` ; le module code DNV et expose `β` en diagnostic.
+>
+> ⚠️ **`CD` ne tend PAS vers `CDS`.** Le facteur `ψ` ne tend pas vers 1 mais vers
+> `Cπ`. Pour un cylindre lisse : `CD → 0,65 × 1,296923 = **0,843**`. Vérifié par
+> test ; une première version du test attendait 0,65 et avait tort.
+>
+> ⚠️ **Le maximum de `|F|` n'est pas toujours entre les extrema** : en régime
+> dominé par l'inertie, il **est** au maximum de `du/dt`. Deux régimes testés.
 
 **Ce qu'il prédit : charge sur duc-d'albe, pieu, pile.**
 
