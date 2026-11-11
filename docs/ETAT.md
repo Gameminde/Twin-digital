@@ -5,9 +5,9 @@
 >
 > | | |
 > | --- | --- |
-> | Dernière mise à jour | **11 novembre 2026, 23:52** |
-> | Vague en cours | **Vague 0 — fondations documentaires** |
-> | Avancement | **Vague 0 CLOSE** — 6 documents, zéro code |
+> | Dernière mise à jour | **12 novembre 2026, 00:20** |
+> | Vague en cours | **Vague 1 — noyau houle (en cours)** |
+> | Avancement | **Vague 0 CLOSE** · Vague 1 : houle = 22 tests verts, niveau 2 ASME |
 > | Feu vert du LEM | ✅ **11/11/2026** |
 
 ---
@@ -181,3 +181,87 @@ manufacturée, ordre de convergence) qu'impose ASME V&V 10 niveau 2.
 4. **Vérification ≠ validation.** Les tests prouvent le code, pas la physique.
 5. **Ce qui n'est pas écrit n'existe pas.**
 6. **Étape par étape.** Pas de vague qui tente de tout faire.
+
+---
+
+## 9. VAGUE 1 — NOYAU HOULE (en cours)
+
+### Acquis le 12/11/2026
+
+| Élément | État |
+| --- | --- |
+| Crate `crates/physics` (Rust) | ✅ **22 tests verts** |
+| Dont tests de **vérification de code** | ✅ **8** |
+| Niveau 2 ASME V&V 10 | ✅ **atteint sur la houle** |
+| Mutation-test | ✅ inverser le signe de `cg` fait échouer un test |
+
+### Ce que les tests prouvent
+
+```
+V2-01  résidu de dispersion < 1e-10 sur 10 000 couples (T, d)
+V2-02a asymptote profonde < 0,1 %
+V2-02b asymptote peu profonde < 2 %
+V2-02c L croît strictement avec T, sur 4 profondeurs
+V2-03  cg/c borné dans [0,5 ; 1,0] sur tout le domaine
+V2-04  les 3 régimes réellement couverts
+V2-05  cas réel Bou-Ismail (Hs 3,18 m, Tp 8,39 s)
+```
+
+### Deux décisions techniques consignées
+
+**1. Régula falsi, jamais Newton.** `tanh(kd)` sature en eau profonde : la dérivée
+machine s'annule et un Newton naïf produit `NaN` ou diverge en silence. Le bracket
+ne peut pas s'inverser.
+
+**2. `BANDE_DEAN` est marquée `[NV]`.** OrcaFlex dit « close to 40 » sans chiffrer.
+La bande 30-50 est un **choix du laboratoire**, pas une donnée publiée — elle doit
+apparaître comme tel dans l'interface.
+
+### Reste à faire en vague 1
+
+- Cinématique Airy complète : `u`, `w`, `du/dt`, `p`
+- **Dean stream function** — supprime la zone morte `U ≈ 40`
+- Stokes 2ᵉ ordre
+
+---
+
+## 10. LA PILE TECHNIQUE — CORRIGÉE PAR LA RECHERCHE
+
+⚠️ **Le goal disait `wgpu v29`. C'était faux** : `eframe 0.37` épingle `wgpu ^30`.
+
+| Crate | Version réelle | Publiée |
+| --- | --- | --- |
+| egui / eframe | **0.37.0** | 2026-10-15 |
+| wgpu | **30.0.1** | 2026-08-22 |
+| serialport | 4.10.1 | 2026-09-08 |
+| tract | 0.23.10 ⚠️ 210 k DL | 2026-11-05 |
+| egui_plot | 0.38.0 | 2026-10-19 |
+| kiss3d | 0.47 | sur `wgpu ^30` |
+
+**Abandonnés :** `plotters` (09/2024) · `three-d` (glow 0.17, incompatible) · `cargo-wix`.
+
+**Piège idle CPU :** `eframe` force `ControlFlow::Poll` (issue #8326, ouverte
+2026-07-19, toujours présente après 0.37). Une app eframe sature un cœur au moindre
+mouvement de souris. Solution : `request_repaint_after(1s)` en repos +
+`request_repaint()` depuis les threads de fond.
+
+**À tester avant de s'engager :** repli CPU de wgpu sur la GT 740M (Kepler 2013).
+
+Détail complet : `docs/recherche/E_stack_rust_2026.md` (402 lignes).
+
+---
+
+## 11. LA RECHERCHE ARXIV — CE QU'ELLE DIT
+
+`docs/recherche/D_arxiv_modeles_reduits_2026.md` — 37 identifiants vérifiés.
+
+| Thème | Verdict |
+| --- | --- |
+| Similitude / effets d'échelle | ❌ **VACANT sur arXiv** — la littérature est dans *Coastal Engineering* / *Coastlab* |
+| Jumeaux numériques maritimes | ⚠️ ports, lagunes, navires — **aucun jumeau de digue** |
+| Surrogate / PINN | ⚠️ **échecs chiffrés** : guidage physique +5,01 % seulement, FNO rate les réflexions |
+| Hybridation essai/numérique | ✅ le plus exploitable |
+| Hudson / Van der Meer / `N_od` | ❌ NON TROUVÉ |
+
+**Ce que ça change :** le danger n'est pas de manquer de modèles, c'est de
+**présenter une sortie de surrogate comme une mesure**.
