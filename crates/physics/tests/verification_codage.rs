@@ -258,3 +258,154 @@ fn robustesse_sur_les_extremes() {
         assert!(longueur_onde(k).is_finite());
     }
 }
+
+// ===========================================================================
+// CINÉMATIQUE — vérifications du module `cinematique`
+// ===========================================================================
+
+use lem_physics::cinematique::HouleReguliere;
+
+/// **V2-06** — Le débit instantané sous la crête vaut **exactement `H·c/2`**.
+///
+/// ⚠️ Une première version de ce test exigeait `∫u dz = 0`, en confondant deux
+/// choses : la théorie linéaire ne prédit aucun transport **net en moyenne sur
+/// une période**, mais à un instant donné il passe bien un débit, et il vaut
+/// exactement `H·c/2` sous la crête.
+///
+/// Ce rapport de `1,000000` est un résultat analytique exact — pas une
+/// coïncidence — et c'est un excellent test de vérification : il dépend de la
+/// convention de `z`, du facteur `cosh/sinh`, et de la relation de dispersion.
+#[test]
+fn v2_06_debit_sous_la_crete_vaut_H_sur_2_fois_c() {
+    let h = HouleReguliere::new(3.0, 8.0, 20.0).unwrap();
+    let d = h.profondeur();
+
+    // Intégrale par Simpson sur 10 000 pas verticaux, à θ = 0 (sous la crête).
+    let n = 10_000usize;
+    let pas = d / n as f64;
+    let mut somme = 0.0;
+    for i in 0..=n {
+        let z = -d + i as f64 * pas;
+        let u = h.champ(0.0, z, 0.0).unwrap().u;
+        let poids = if i == 0 || i == n { 1.0 } else if i % 2 == 1 { 4.0 } else { 2.0 };
+        somme += poids * u;
+    }
+    let integrale = somme * pas / 3.0;
+
+    let c = h.longueur() / h.periode();
+    let attendu = h.hauteur() * c / 2.0;
+
+    assert!(
+        (integrale / attendu - 1.0).abs() < 1e-6,
+        "∫u dz = {integrale:e} m²/s, attendu H·c/2 = {attendu:e} (rapport {:.9})",
+        integrale / attendu
+    );
+}
+
+/// **V2-07** — Les gradients verticaux des accélérations, dans le bon sens.
+///
+/// Ce que la physique impose :
+///
+/// - `u` et `∂u/∂t` varient en `cosh[k(z+d)]` → **maximum en surface**, décroissant
+///   vers le fond ;
+/// - `w` et `∂w/∂t` varient en `sinh[k(z+d)]` → **nul au fond**, croissant vers la
+///   surface.
+///
+/// ⚠️ Une première version exigeait `|dw/dt|` **maximal au fond**. C'est faux :
+/// `sinh(0) = 0`, donc l'accélération verticale est **nulle** au fond — le fond
+/// est imperméable, l'eau ne peut pas y accélérer verticalement. Le test
+/// précédent inversait la physique.
+#[test]
+fn v2_07_gradient_vertical_des_accelerations() {
+    let h = HouleReguliere::new(3.0, 8.0, 20.0).unwrap();
+    let d = h.profondeur();
+
+    // À θ = −π/2, sin θ = −1 : |du/dt| est maximal.
+    let t_du_max = h.periode() / 4.0;
+    let du_surface = h.champ(0.0, -1e-6, t_du_max).unwrap().du_dt.abs();
+    let du_fond = h.champ(0.0, -d, t_du_max).unwrap().du_dt.abs();
+    assert!(
+        du_surface > du_fond,
+        "|du/dt| devrait décroître vers le fond : surface={du_surface:e}, fond={du_fond:e}"
+    );
+
+    // À θ = 0, cos θ = 1 : |dw/dt| est maximal.
+    let dw_surface = h.champ(0.0, -1e-6, 0.0).unwrap().dw_dt.abs();
+    let dw_fond = h.champ(0.0, -d, 0.0).unwrap().dw_dt.abs();
+    assert!(
+        dw_fond.abs() < 1e-12,
+        "|dw/dt| devrait être NUL au fond (fond imperméable), vaut {dw_fond:e}"
+    );
+    assert!(
+        dw_surface > 0.0,
+        "|dw/dt| devrait être non nul en surface, vaut {dw_surface:e}"
+    );
+}
+
+/// **V2-08** — Le signe de `du/dt` : il est **négatif** un huitième de période
+/// après le passage de la crête.
+///
+/// Ce test verrouille une erreur réellement commise : `θ = kx − ωt` donne
+/// `∂cos θ/∂t = +ω·sin θ`, et le signe global avait été écrit `−`. L'erreur
+/// inversait l'accélération — donc la force d'inertie de Morison, donc le sens
+/// de l'effort sur la structure.
+#[test]
+fn v2_08_signe_de_l_acceleration_horizontale() {
+    let h = HouleReguliere::new(3.0, 8.0, 20.0).unwrap();
+    let z = -5.0;
+
+    // Crête au point x = 0 à t = 0 : u maximal, du/dt nul.
+    let a_crete = h.champ(0.0, z, 0.0).unwrap();
+    assert!(a_crete.u > 0.0, "u sous la crête devrait être positif");
+    assert!(
+        a_crete.du_dt.abs() < 1e-9,
+        "du/dt sous la crête devrait être nul, vaut {:e}",
+        a_crete.du_dt
+    );
+
+    // Un huitième de période plus tard, u décroît : du/dt < 0.
+    let apres = h.champ(0.0, z, h.periode() / 8.0).unwrap();
+    assert!(
+        apres.u < a_crete.u,
+        "u devrait décroître après la crête : {} vs {}",
+        apres.u,
+        a_crete.u
+    );
+    assert!(
+        apres.du_dt < 0.0,
+        "du/dt devrait être négatif après la crête, vaut {:e}",
+        apres.du_dt
+    );
+}
+
+/// **V2-09** — Amplitudes maximales conformes à `πH/T`.
+///
+/// En eau profonde, `u_max(z=0) = πH/T` ; au fond, `u_max = (πH/T)/cosh(kd)`.
+/// Ces deux bornes encadrent l'amplitude calculée et vérifient que le facteur
+/// `cosh/sinh` est bien appliqué.
+#[test]
+fn v2_09_amplitudes_conformes_a_la_theorie() {
+    let h = HouleReguliere::new(2.0, 10.0, 100.0).unwrap();
+    let d = h.profondeur();
+    let k = h.nombre_onde();
+    let pi_h_sur_t = std::f64::consts::PI * h.hauteur() / h.periode();
+
+    let mut u_surface_max: f64 = 0.0;
+    let mut u_fond_max: f64 = 0.0;
+    for i in 0..720 {
+        let t = i as f64 * h.periode() / 720.0;
+        u_surface_max = u_surface_max.max(h.champ(0.0, -1e-6, t).unwrap().u.abs());
+        u_fond_max = u_fond_max.max(h.champ(0.0, -d, t).unwrap().u.abs());
+    }
+
+    assert!(
+        (u_surface_max / pi_h_sur_t - 1.0).abs() < 0.01,
+        "u_max en surface = {u_surface_max:e}, attendu πH/T = {pi_h_sur_t:e}"
+    );
+
+    let attendu_fond = pi_h_sur_t / (k * d).cosh();
+    assert!(
+        (u_fond_max / attendu_fond - 1.0).abs() < 0.01,
+        "u_max au fond = {u_fond_max:e}, attendu {attendu_fond:e}"
+    );
+}

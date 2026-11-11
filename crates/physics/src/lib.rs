@@ -15,6 +15,7 @@
 //!
 //! Voir `docs/PLAN_VV.md` pour les critères chiffrés.
 
+pub mod cinematique;
 pub mod erreur;
 pub mod houle;
 

@@ -190,8 +190,8 @@ manufacturée, ordre de convergence) qu'impose ASME V&V 10 niveau 2.
 
 | Élément | État |
 | --- | --- |
-| Crate `crates/physics` (Rust) | ✅ **22 tests verts** |
-| Dont tests de **vérification de code** | ✅ **8** |
+| Crate `crates/physics` (Rust) | ✅ **33 tests verts** |
+| Dont tests de **vérification de code** | ✅ **12** |
 | Niveau 2 ASME V&V 10 | ✅ **atteint sur la houle** |
 | Mutation-test | ✅ inverser le signe de `cg` fait échouer un test |
 
@@ -265,3 +265,49 @@ Détail complet : `docs/recherche/E_stack_rust_2026.md` (402 lignes).
 
 **Ce que ça change :** le danger n'est pas de manquer de modèles, c'est de
 **présenter une sortie de surrogate comme une mesure**.
+---
+
+## 12. CINÉMATIQUE AIRY — ajoutée le 12/11/2026
+
+**Source : `[L]` USACE Coastal Engineering Manual, Part II Ch.1, EM 1110-2-1100
+Change 2, p. II-1-12, équations II-1-22 à II-1-25.** Lue en rendant la page en PNG
+(les équations sont des images, pas du texte extractible).
+
+```
+u = (H/2)·(gT/L)·cosh[2π(z+d)/L]/cosh(2πd/L)·cos θ     (II-1-22)
+w = (H/2)·(gT/L)·sinh[2π(z+d)/L]/cosh(2πd/L)·sin θ     (II-1-23)
+θ = 2πx/L − 2πt/T
+```
+
+**Convention : `z` est mesuré VERS LE HAUT DEPUIS LE FOND.** La surface libre est
+à `z = 0`, le fond à `z = −d`. C'est l'inverse de `REFERENCE.md`, et c'est celle
+de toutes les formules côtières (Morison, Goda, Hudson raisonnent en hauteur
+au-dessus du fond). Le module le documente ; mélanger les deux conventions est
+l'erreur numéro un en hydrodynamique côtière.
+
+### Deux erreurs réellement commises, et corrigées
+
+**1. Signe de `∂u/∂t`.** `θ = kx − ωt` donc `dθ/dt = −ω`, et
+`∂cos θ/∂t = −sin θ · (−ω) = **+ω·sin θ**`. Le signe global avait été écrit
+négatif. L'erreur inversait l'accélération, donc la force d'inertie de Morison,
+donc le sens de l'effort sur la structure. **Attrapée par le test de différence
+finie centrée**, qui donnait exactement l'opposé de l'analytique.
+
+**2. Deux tests qui inversaient la physique.**
+- `∫u dz = 0` : faux. La linéaire ne prédit aucun transport **net en moyenne sur
+  une période**, mais à un instant donné le débit sous la crête vaut
+  **exactement `H·c/2`** (vérifié au rapport `1,000000`).
+- `|∂w/∂t|` maximal au fond : faux. `sinh(0) = 0` → l'accélération verticale est
+  **nulle au fond**, le fond étant imperméable.
+
+### Les tests de vérification ajoutés
+
+```
+V2-06  ∫u dz sous la crête = H·c/2, à 1e-6 près (Simpson 10 000 pas)
+V2-07  |∂u/∂t| décroît vers le fond ; |∂w/∂t| NUL au fond
+V2-08  signe de ∂u/∂t : négatif après le passage de la crête
+V2-09  u_max en surface = πH/T ; au fond = (πH/T)/cosh(kd), à 1 %
+```
+
+**Mutation-test :** inverser à nouveau le signe de `du_dt` fait échouer
+`les_accelerations_sont_les_derivees_des_vitesses`. La suite mord.
