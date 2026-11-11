@@ -1,0 +1,427 @@
+/* ==========================================================================
+   GUIDED VALIDATION BENCH — dedicated bench for physical SBG validation.
+
+   Separate from the Live dashboard on purpose. This page is a procedure the
+   operator follows with their hands on the unit, so the layout is a three-column
+   workbench (protocol · instrument · evidence) and every readout is a fixed
+   width: a number that changes width as its digits change makes a target hard to
+   hold in your head, which is the whole job here.
+
+   It reuses the design tokens from styles.css so the two pages cannot drift
+   apart visually, and the axis hues are the SAME series hues used by the traces,
+   so "this is the Z axis" means one thing across the whole product.
+   ========================================================================== */
+
+.validation-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans, "Inter", system-ui, sans-serif);
+}
+
+/* ---------------------------------------------------------------- topbar -- */
+.validation-topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-card);
+}
+
+.validation-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.validation-back:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+.validation-title { flex: 1 1 auto; min-width: 0; }
+.validation-title h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.validation-kicker {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.validation-link-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.validation-link-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--text-muted);
+}
+.validation-link-state[data-state="open"] .validation-link-dot { background: var(--axis-z); }
+.validation-link-state[data-state="connecting"] .validation-link-dot { background: #d9a326; }
+.validation-link-state[data-state="closed"] .validation-link-dot,
+.validation-link-state[data-state="failed"] .validation-link-dot { background: var(--axis-y); }
+
+/* ------------------------------------------------------------------ grid -- */
+.validation-grid {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(340px, 1.3fr) minmax(280px, 1.1fr);
+  gap: 14px;
+  padding: 14px 20px 20px;
+  align-items: start;
+  min-height: 0;
+}
+
+@media (max-width: 1100px) {
+  .validation-grid { grid-template-columns: 1fr; }
+}
+
+.validation-protocol,
+.validation-live,
+.validation-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.validation-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px 8px 0 0;
+  background: var(--bg-card-header);
+}
+.validation-section-heading h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.validation-section-heading.compact { border-radius: 8px; margin-bottom: -12px; }
+
+/* ------------------------------------------------------------- test list -- */
+.validation-test-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-default);
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+}
+
+.validation-test-row {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.validation-test-row:last-child { border-bottom: 0; }
+.validation-test-row:hover:not(:disabled) { background: var(--bg-card-hover); }
+.validation-test-row[data-selected="true"] {
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+.validation-test-row[data-unavailable="true"] { opacity: 0.45; }
+.validation-test-row:disabled { cursor: not-allowed; }
+
+.validation-axis-mark {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+/* Axis identity is hue AND letter, never hue alone. */
+.validation-test-row[data-axis="x"] .validation-axis-mark { color: var(--axis-x); }
+.validation-test-row[data-axis="y"] .validation-axis-mark { color: var(--axis-y); }
+.validation-test-row[data-axis="z"] .validation-axis-mark { color: var(--axis-z); }
+
+.validation-test-copy { display: flex; flex-direction: column; min-width: 0; }
+.validation-test-copy strong { font-size: 13px; font-weight: 600; }
+.validation-test-copy small { font-size: 11px; color: var(--text-muted); }
+
+.validation-test-state { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.validation-test-state svg { vertical-align: middle; }
+
+.validation-frame-note {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-inset);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* -------------------------------------------------------------- live box -- */
+.validation-live-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.validation-live-heading h2 { margin: 0; font-size: 13px; font-weight: 650; }
+
+.validation-source-readout {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+/* ------------------------------------------------------------ instrument -- */
+.validation-instrument {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+.validation-instrument[data-axis="x"] { box-shadow: inset 0 2px 0 var(--axis-x); }
+.validation-instrument[data-axis="y"] { box-shadow: inset 0 2px 0 var(--axis-y); }
+.validation-instrument[data-axis="z"] { box-shadow: inset 0 2px 0 var(--axis-z); }
+
+.validation-instrument-copy { display: flex; flex-direction: column; gap: 2px; }
+.validation-instrument-label { font-size: 15px; font-weight: 650; }
+.validation-instrument-target { font-size: 12px; color: var(--text-secondary); }
+
+/* The ruler is the instrument: a fixed-height track with a target notch and a
+   live needle. Fixed width so the needle's travel is readable at a glance. */
+.validation-ruler {
+  position: relative;
+  height: 220px;
+  display: grid;
+  grid-template-columns: 44px 1fr 74px;
+  gap: 10px;
+  align-items: stretch;
+}
+.validation-ruler-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: right;
+}
+.validation-ruler-track {
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+.validation-ruler-fill {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  background: linear-gradient(to top, rgba(57, 135, 229, 0.30), rgba(57, 135, 229, 0.06));
+}
+.validation-ruler-target {
+  position: absolute;
+  left: 0; right: 0;
+  height: 0;
+  border-top: 1px dashed var(--text-secondary);
+}
+.validation-ruler-needle {
+  position: absolute;
+  left: -2px; right: -2px;
+  height: 2px;
+  background: var(--text-primary);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.5);
+}
+.validation-ruler-target-label {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.validation-instrument-status {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.validation-instrument-status[data-state="target"] { border-color: var(--axis-z); color: var(--text-primary); }
+.validation-instrument-status[data-state="moving"] { border-color: var(--accent-primary); }
+
+.validation-instruction {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.validation-phase-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* -------------------------------------------------------------- buttons -- */
+.validation-command {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.validation-command:hover:not(:disabled) { border-color: var(--border-focus); }
+.validation-command:disabled { opacity: 0.4; cursor: not-allowed; }
+.validation-command.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--text-on-accent); }
+.validation-command.target { background: var(--axis-z); border-color: var(--axis-z); color: #08130e; }
+.validation-command.danger { background: #7a2020; border-color: #7a2020; color: #ffe4e4; }
+.validation-command.muted { background: var(--bg-card); }
+.validation-command.full { width: 100%; }
+
+.validation-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #a67c2e;
+  border-radius: 6px;
+  background: rgba(78, 58, 16, 0.5);
+  color: #fff2d6;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* -------------------------------------------------------------- evidence -- */
+.validation-run-panel,
+.validation-feedback,
+.validation-results-section,
+.validation-log-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+.validation-session-id {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+.validation-run-lock { margin: 0; font-size: 11px; color: #d9a326; }
+
+.validation-feedback { font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+.validation-feedback[data-level="warning"] { border-color: #a67c2e; color: #fff2d6; }
+
+.validation-empty { margin: 0; font-size: 11.5px; color: var(--text-muted); }
+
+.validation-result-table { display: flex; flex-direction: column; gap: 4px; }
+.validation-result-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--bg-inset);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  /* 12 px, pas 11 : c'est le plancher typographique de DESIGN.md §3. Cette
+     ligne porte le verdict d'une validation — un texte qu'on lit, pas une
+     décoration. */
+  font-size: var(--text-xs, 12px);
+}
+.validation-result-row strong { font-family: var(--font-sans, "Inter", system-ui, sans-serif); font-weight: 600; }
+
+/* Le verdict est porté par la COULEUR DU VERDICT, pas par une bande latérale.
+   Ces trois règles posaient un `box-shadow: inset 2px 0 0` coloré sur le bord
+   gauche — la « side tab ». Elle était redondante : les deux règles suivantes
+   colorent déjà le mot du verdict lui-même. Deux signaux pour la même
+   information, dont un qui coûte une asymétrie et signe l'interface générée.
+   La couleur reste sur le texte ; la rangée reste une rangée. */
+.validation-result-row b { font-weight: 700; }
+.validation-result-row[data-verdict="conforme"] b { color: var(--axis-z); }
+.validation-result-row[data-verdict="a-revoir"] b { color: var(--axis-y); }
+.validation-result-row[data-verdict="incomplet"] b { color: var(--text-muted); }
+
+.validation-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.validation-download:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.validation-log-list { display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow-y: auto; }
+.validation-log-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: var(--bg-inset);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.validation-log-row time { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-muted); }
+.validation-log-row strong { font-family: var(--font-mono, ui-monospace, monospace); font-weight: 600; }
+
+.validation-artifacts { display: flex; flex-direction: column; gap: 4px; }
+.validation-artifacts a {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--accent-primary);
+  text-decoration: none;
+}
+.validation-artifacts a:hover { text-decoration: underline; }
+
+.validation-chevron { color: var(--text-muted); }

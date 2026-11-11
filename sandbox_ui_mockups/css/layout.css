@@ -1,0 +1,364 @@
+/**
+ * ============================================================================
+ * 2026 SCIENTIFIC DESIGN SYSTEM — LAYOUT & GRID ARCHITECTURE
+ * SBG Ops Dashboard — Marine Digital Twins & Towing Tank Test Benches
+ * ============================================================================
+ */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+/* ----------------------------------------------------------------------------
+ * APP SHELL CONTAINER
+ * ------------------------------------------------------------------------- */
+#app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* ----------------------------------------------------------------------------
+ * TOP HEADER BAR
+ * ------------------------------------------------------------------------- */
+.top-nav-bar {
+  height: 56px;
+  min-height: 56px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-main);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-lg);
+  box-shadow: var(--shadow-sm);
+  z-index: 30;
+  user-select: none;
+}
+
+.brand-section {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.brand-logo-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.brand-titles {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-main-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.brand-sub-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.header-status-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+/* ----------------------------------------------------------------------------
+ * MAIN WORKSPACE STAGE (SPLIT VIEW + SIDEBAR DRAWER)
+ * ------------------------------------------------------------------------- */
+.main-stage {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  overflow: hidden;
+  height: calc(100vh - 56px);
+}
+
+.viewport-and-telemetry-col {
+  display: grid;
+  grid-template-rows: 1.15fr 1fr;
+  height: 100%;
+  overflow: hidden;
+  border-right: 1px solid var(--border-main);
+  background: var(--bg-app);
+}
+
+/* ----------------------------------------------------------------------------
+ * 3D DIGITAL TWIN VIEWPORT CONTAINER
+ * ------------------------------------------------------------------------- */
+.digital-twin-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-main);
+}
+
+#twin-canvas-container {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.twin-hud-overlay {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  pointer-events: none;
+}
+
+.twin-camera-toolbar {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  z-index: 10;
+  display: flex;
+  gap: var(--space-2xs);
+  background: var(--bg-panel);
+  padding: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-main);
+  box-shadow: var(--shadow-md);
+}
+
+.twin-bottom-hud {
+  position: absolute;
+  bottom: var(--space-sm);
+  left: var(--space-sm);
+  right: var(--space-sm);
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------------------------
+ * 4-CHANNEL TELEMETRY WAVEFORMS GRID
+ * ------------------------------------------------------------------------- */
+.telemetry-section {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+  padding: var(--space-xs) var(--space-sm) var(--space-sm) var(--space-sm);
+  gap: var(--space-xs);
+}
+
+.telemetry-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-2xs);
+  height: 28px;
+  min-height: 28px;
+}
+
+.telemetry-title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.telemetry-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+}
+
+.telemetry-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.telemetry-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: var(--space-xs);
+  min-height: 0;
+}
+
+.waveform-card {
+  position: relative;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-main);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+}
+
+.waveform-card-header {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-sm);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+
+.waveform-channel-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.channel-indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.waveform-channel-name {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.waveform-live-value {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.waveform-canvas-wrapper {
+  flex: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.waveform-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ----------------------------------------------------------------------------
+ * RIGHT PARAMETER CONTROL DRAWER / SIDEBAR
+ * ------------------------------------------------------------------------- */
+.control-sidebar {
+  background: var(--bg-panel);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md);
+  gap: var(--space-md);
+}
+
+.sidebar-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-main);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.sidebar-card-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar-key-value-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 6px;
+  font-size: 11px;
+}
+
+.sidebar-key {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.sidebar-value {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ----------------------------------------------------------------------------
+ * RESPONSIVE BREAKPOINTS
+ * ------------------------------------------------------------------------- */
+@media (max-width: 1200px) {
+  .main-stage {
+    grid-template-columns: 1fr 280px;
+  }
+}
+
+@media (max-width: 900px) {
+  .main-stage {
+    grid-template-columns: 1fr;
+  }
+  .control-sidebar {
+    display: none;
+  }
+}

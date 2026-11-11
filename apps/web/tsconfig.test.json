@@ -1,0 +1,17 @@
+{
+  // The app tsconfig excludes *.test.ts(x) so a test-only type error cannot fail a
+  // production build. That exclusion also meant tests were never typechecked at all, and
+  // fixtures drifted from the types they claimed to exercise: a ConnectionState fixture
+  // invented `portPath`/`protocol` for the real `port`/`detectedProtocol` and crashed on
+  // render, and a `detectedProtocol: "pashr"` was not a member of ProtocolType. Vitest
+  // strips types rather than checking them, so neither showed up in a green test run.
+  //
+  // This config checks the same sources with the exclusion lifted. `npm run typecheck`
+  // runs both, so tests are held to the type system without coupling the build to them.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src"],
+  "exclude": []
+}

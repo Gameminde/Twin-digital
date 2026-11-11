@@ -1,0 +1,97 @@
+# ============================================================================
+#  SBG Ops / LEM — règles d'exclusion git
+# ============================================================================
+#  Principe : le dépôt contient le CODE et les DOCUMENTS. Il ne contient ni les
+#  dépendances, ni les artefacts de build, ni les données lourdes, ni les
+#  environnements Python. Ce qui est reproductible se régénère ; ce qui est
+#  irremplaçable (recherche, livres) est versionné ailleurs.
+# ============================================================================
+
+# --- Dépendances -------------------------------------------------------------
+node_modules/
+.pnpm-store/
+
+# --- Artefacts de build ------------------------------------------------------
+dist/
+build/
+*.tsbuildinfo
+out/
+
+# --- Environnements Python ---------------------------------------------------
+.venv/
+venv/
+.pylibs/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# --- Configuration locale et secrets ----------------------------------------
+.env
+.env.local
+.env.*.local
+.copernicusmarine/
+experimental-setup.json
+
+# --- IDE et système ----------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.suo
+*.user
+
+# --- Données et sorties non versionnées -------------------------------------
+#  Les données de houle se retéléchargent depuis Copernicus (voir ETAT.md).
+#  Les sorties CAD se régénèrent depuis cad/*.py.
+data/houle/*.nc
+cad/out/
+*.glb
+*.step
+
+# --- Captures et sessions ----------------------------------------------------
+sessions/
+captures/
+*.zip
+*.log
+*.pid
+
+# --- Dossiers de travail des agents (débris volumineux) ---------------------
+.codex-run/
+.snapshots/
+.refs/
+temp_extract/
+.temp/
+.agents/
+
+# --- Livres : NON versionnés (droits d'auteur, ~392 Mo) ---------------------
+#  Ils sont dans .books/ localement. Voir docs/ETAT.md §3.3 pour la liste et
+#  leur provenance. Ce qui est extrait (formules sourcées) va dans docs/.
+.books/
+
+# --- Sources externes téléchargées ------------------------------------------
+#  sbgECom existe en trois copies (ex/, arch/, _sbg_primary_src/, sbgcrc/).
+#  À consolider dans packages/protocols/. En attendant : hors dépôt.
+ex/
+arch/
+_sbg_primary_src/
+sbgcrc/
+
+# --- Travail jetable ---------------------------------------------------------
+tmp_*
+*.tmp
+*.cjs
+shot_*.png
+iso_*.png
+page_*.png
+*.orig
+*.bak
+
+# --- Dossiers residuels identifies le 11/11/2026 ---
+test-replay-*/
+research/
+.claude/
+.impeccable/
+.gitnexus/
+.impeccable/
+logs/
+

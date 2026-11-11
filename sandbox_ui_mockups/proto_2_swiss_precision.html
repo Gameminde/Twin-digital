@@ -1,0 +1,468 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROTOTYPE 2 — SWISS LAB PRECISION (Braun / Leica / CERN)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg-swiss: #f5f5f2;
+      --bg-card: #ffffff;
+      --border-dark: #12161a;
+      --border-light: #e0e2db;
+      --ink: #12161a;
+      --ink-muted: #6b7280;
+      --orange: #ff4400;
+      --blue-cern: #0033cc;
+      --green-ok: #00875a;
+      --font-swiss: 'Inter', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-swiss);
+      color: var(--ink);
+      font-family: var(--font-swiss);
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 52px minmax(0, 1fr) 26px;
+      overflow: hidden;
+      background-image: 
+        linear-gradient(to right, rgba(0, 0, 0, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: #ffffff;
+      border-bottom: 2px solid var(--ink);
+      z-index: 10;
+    }
+    .logo-swiss {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .orange-badge {
+      background: var(--orange);
+      color: white;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 2px;
+      font-family: var(--font-mono);
+    }
+    .top-metrics {
+      display: flex;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .metric-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border: 1px solid var(--border-light);
+      background: #fafaf8;
+    }
+    
+    main {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr) 320px;
+      gap: 12px;
+      padding: 12px;
+      min-height: 0;
+    }
+    
+    .swiss-panel {
+      background: var(--bg-card);
+      border: 2px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 4px 0px rgba(18, 22, 26, 0.1);
+      overflow: hidden;
+      min-height: 0;
+    }
+    .swiss-panel-header {
+      background: var(--ink);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      letter-spacing: 0.05em;
+    }
+    
+    .left-col { display: flex; flex-direction: column; gap: 12px; }
+    .center-col { display: grid; grid-template-rows: minmax(0, 1fr) 180px; gap: 12px; }
+    .right-col { display: flex; flex-direction: column; gap: 12px; }
+    
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .data-table tr { border-bottom: 1px solid var(--border-light); }
+    .data-table td { padding: 8px 10px; }
+    .data-table td:last-child { text-align: right; font-weight: 700; }
+    
+    .number-display {
+      padding: 12px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .number-display .label { font-size: 10px; color: var(--ink-muted); font-family: var(--font-mono); text-transform: uppercase; }
+    .number-display .val { font-size: 24px; font-weight: 900; font-family: var(--font-mono); letter-spacing: -0.03em; color: var(--ink); margin-top: 2px; }
+    .number-display .val.primary { color: var(--orange); }
+    .number-display .val.blue { color: var(--blue-cern); }
+    
+    #three-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; background: #e8ecf0; }
+    
+    .view-toolbar {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      gap: 4px;
+      z-index: 5;
+    }
+    .view-toolbar button {
+      background: #ffffff;
+      border: 1px solid var(--ink);
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 2px 2px 0px rgba(18, 22, 26, 0.1);
+    }
+    .view-toolbar button:hover, .view-toolbar button.active {
+      background: var(--ink);
+      color: #ffffff;
+    }
+    
+    .graphs-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 6px;
+      background: #ffffff;
+    }
+    .graph-cell {
+      border: 1px solid var(--border-light);
+      position: relative;
+      background: #fafaf8;
+    }
+    .graph-cell-header {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .graph-cell canvas { width: 100%; height: 100%; display: block; }
+    
+    .btn-swiss-record {
+      height: 48px;
+      background: var(--orange);
+      color: white;
+      border: 2px solid var(--ink);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 3px 3px 0px var(--ink);
+      transition: all 0.1s;
+    }
+    .btn-swiss-record:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--ink);
+    }
+    
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: #ffffff;
+      border-top: 1px solid var(--border-light);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-swiss">
+      <span>SBG // EKINOX-A</span>
+      <span class="orange-badge">SWISS LAB 2026</span>
+    </div>
+    <div class="top-metrics">
+      <div class="metric-pill"><span>PORT:</span><strong>COM4 [38400]</strong></div>
+      <div class="metric-pill"><span>ACQ:</span><strong>40.00 Hz NOMINAL</strong></div>
+      <div class="metric-pill"><span>STATUS:</span><strong style="color: var(--green-ok);">SYSTEM READY</strong></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column -->
+    <div class="left-col">
+      <div class="swiss-panel" style="flex: 1;">
+        <div class="swiss-panel-header"><span>ATTITUDE SENSORS</span><span>01</span></div>
+        <div class="number-display">
+          <div class="label">ROLL ANGLE (DEG)</div>
+          <div class="val primary" id="sw-roll">+1.84°</div>
+        </div>
+        <div class="number-display">
+          <div class="label">PITCH ANGLE (DEG)</div>
+          <div class="val blue" id="sw-pitch">-0.92°</div>
+        </div>
+        <div class="number-display">
+          <div class="label">HEAVE ELEVATION (M)</div>
+          <div class="val" id="sw-heave">+0.042 m</div>
+        </div>
+        <div class="number-display">
+          <div class="label">HEADING (DEG)</div>
+          <div class="val" id="sw-yaw">045.2°</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Column -->
+    <div class="center-col">
+      <div class="swiss-panel" style="position: relative;">
+        <div class="swiss-panel-header"><span>3D DIGITAL TWIN BASIN VIEW</span><span>1:100 SCALE</span></div>
+        <div id="three-viewport">
+          <div class="view-toolbar">
+            <button class="active" onclick="setCam('persp')">ISO 3D</button>
+            <button onclick="setCam('profile')">PROFILE</button>
+            <button onclick="setCam('bow')">BOW</button>
+            <button onclick="setCam('top')">PLAN</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="swiss-panel">
+        <div class="swiss-panel-header"><span>MULTI-CHANNEL STRIP CHART</span><span>REALTIME 40 HZ</span></div>
+        <div class="graphs-grid">
+          <div class="graph-cell"><div class="graph-cell-header"><span style="color: var(--orange);">ROLL</span><strong id="g-val-roll">+1.84°</strong></div><canvas id="cg-roll"></canvas></div>
+          <div class="graph-cell"><div class="graph-cell-header"><span style="color: var(--blue-cern);">PITCH</span><strong id="g-val-pitch">-0.92°</strong></div><canvas id="cg-pitch"></canvas></div>
+          <div class="graph-cell"><div class="graph-cell-header"><span style="color: var(--green-ok);">HEAVE</span><strong id="g-val-heave">+0.04m</strong></div><canvas id="cg-heave"></canvas></div>
+          <div class="graph-cell"><div class="graph-cell-header"><span style="color: #6b21a8;">HEADING</span><strong id="g-val-yaw">045.2°</strong></div><canvas id="cg-yaw"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column -->
+    <div class="right-col">
+      <div class="swiss-panel" style="flex: 1;">
+        <div class="swiss-panel-header"><span>EXPERIMENT CONTROL</span><span>RECORDER</span></div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px;">
+          <button class="btn-swiss-record" id="btn-sw-rec" onclick="toggleSwRec()">START RUN CAPTURE</button>
+          
+          <div>
+            <div style="font-size: 10px; font-family: var(--font-mono); color: var(--ink-muted); margin-bottom: 4px;">RUN SESSION LABEL</div>
+            <input type="text" value="TEST_BASIN_HYDRO_RUN_01" style="width: 100%; height: 34px; border: 1px solid var(--ink); padding: 0 8px; font-family: var(--font-mono); font-size: 11px;">
+          </div>
+
+          <table class="data-table">
+            <tr><td>Model Mass</td><td>42.500 kg</td></tr>
+            <tr><td>Target Draft</td><td>0.145 m</td></tr>
+            <tr><td>Water Density</td><td>998.2 kg/m³</td></tr>
+            <tr><td>Water Depth</td><td>0.900 m</td></tr>
+            <tr><td>Storage</td><td>NDJSON / CSV</td></tr>
+          </table>
+
+          <div style="padding: 8px; background: #fafaf8; border: 1px solid var(--border-light); font-size: 10px; font-family: var(--font-mono); color: var(--ink-muted);">
+            SESSION FOLDER:<br>
+            <strong style="color: var(--ink);">C:\SBG_DATA\RUN_01\</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>SWISS LAB PRECISION DESIGN SYSTEM // CERN & LEICA INSPIRED</span>
+    <span>HIGH-CONTRAST MONOCHROMATIC CLARITY WITH ACCENT CODES</span>
+  </footer>
+
+  <script>
+    let scene, camera, renderer, ship, controls;
+    let time = 0;
+
+    function init3D() {
+      const container = document.getElementById('three-viewport');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xe6ebf0);
+
+      camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+      camera.position.set(5.5, 3.2, 5.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+
+      // Metric Grid
+      const grid = new THREE.GridHelper(14, 28, 0x12161a, 0xccd4dc);
+      grid.position.y = -0.6;
+      scene.add(grid);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+      sun.position.set(8, 12, 8);
+      scene.add(sun);
+
+      // Water plane
+      const waterGeo = new THREE.PlaneGeometry(10, 6);
+      const waterMat = new THREE.MeshStandardMaterial({ color: 0x90b8d0, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.65 });
+      const water = new THREE.Mesh(waterGeo, waterMat);
+      water.rotation.x = -Math.PI / 2;
+      scene.add(water);
+
+      // Ship Model
+      const shipGroup = new THREE.Group();
+      const hullGeo = new THREE.BoxGeometry(4.0, 0.5, 0.65);
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0x12161a, roughness: 0.4 });
+      shipGroup.add(new THREE.Mesh(hullGeo, hullMat));
+
+      const bridgeGeo = new THREE.BoxGeometry(0.5, 0.4, 0.5);
+      const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xff4400, roughness: 0.3 });
+      const bridge = new THREE.Mesh(bridgeGeo, bridgeMat);
+      bridge.position.set(-1.4, 0.4, 0);
+      shipGroup.add(bridge);
+
+      ship = shipGroup;
+      scene.add(ship);
+
+      window.addEventListener('resize', () => {
+        const nw = container.clientWidth;
+        const nh = container.clientHeight;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      });
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      time += 0.03;
+      const roll = Math.sin(time * 0.8) * 0.08;
+      const pitch = Math.cos(time * 0.6) * 0.04;
+      const heave = Math.sin(time * 1.2) * 0.04;
+
+      if (ship) {
+        ship.rotation.z = roll;
+        ship.rotation.x = pitch;
+        ship.position.y = heave;
+      }
+
+      document.getElementById('sw-roll').innerText = (roll * (180/Math.PI)).toFixed(2) + '°';
+      document.getElementById('sw-pitch').innerText = (pitch * (180/Math.PI)).toFixed(2) + '°';
+      document.getElementById('sw-heave').innerText = (heave).toFixed(3) + ' m';
+      document.getElementById('g-val-roll').innerText = (roll * (180/Math.PI)).toFixed(2) + '°';
+      document.getElementById('g-val-pitch').innerText = (pitch * (180/Math.PI)).toFixed(2) + '°';
+      document.getElementById('g-val-heave').innerText = (heave).toFixed(3) + ' m';
+
+      controls.update();
+      renderer.render(scene, camera);
+      drawGraphs();
+    }
+
+    function setCam(type) {
+      if (type === 'persp') { camera.position.set(5.5, 3.2, 5.5); camera.lookAt(0,0,0); }
+      if (type === 'profile') { camera.position.set(0, 0.5, 6); camera.lookAt(0,0,0); }
+      if (type === 'bow') { camera.position.set(5.5, 0.8, 0); camera.lookAt(0,0,0); }
+      if (type === 'top') { camera.position.set(0, 7, 0); camera.lookAt(0,0,0); }
+    }
+
+    const hRoll = [], hPitch = [], hHeave = [], hYaw = [];
+    function drawGraphs() {
+      const rollVal = Math.sin(time * 0.8) * 5;
+      const pitchVal = Math.cos(time * 0.6) * 3;
+      const heaveVal = Math.sin(time * 1.2) * 0.08;
+      const yawVal = 45 + Math.sin(time * 0.2) * 2;
+
+      hRoll.push(rollVal); if (hRoll.length > 70) hRoll.shift();
+      hPitch.push(pitchVal); if (hPitch.length > 70) hPitch.shift();
+      hHeave.push(heaveVal); if (hHeave.length > 70) hHeave.shift();
+      hYaw.push(yawVal); if (hYaw.length > 70) hYaw.shift();
+
+      renderSwissPlot('cg-roll', hRoll, '#ff4400', -8, 8);
+      renderSwissPlot('cg-pitch', hPitch, '#0033cc', -6, 6);
+      renderSwissPlot('cg-heave', hHeave, '#00875a', -0.15, 0.15);
+      renderSwissPlot('cg-yaw', hYaw, '#6b21a8', 40, 50);
+    }
+
+    function renderSwissPlot(id, data, color, min, max) {
+      const cv = document.getElementById(id);
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const w = cv.clientWidth;
+      const h = cv.clientHeight;
+      if (cv.width !== w) cv.width = w;
+      if (cv.height !== h) cv.height = h;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#fafaf8';
+      ctx.fillRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = '#e0e2db';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h/2); ctx.lineTo(w, h/2);
+      ctx.stroke();
+
+      if (data.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i < data.length; i++) {
+        const x = (i / (data.length - 1)) * w;
+        const norm = (data[i] - min) / (max - min);
+        const y = h - norm * h;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    let isRec = false;
+    function toggleSwRec() {
+      isRec = !isRec;
+      const btn = document.getElementById('btn-sw-rec');
+      if (isRec) { btn.innerText = 'STOP RUN CAPTURE'; btn.style.background = '#12161a'; }
+      else { btn.innerText = 'START RUN CAPTURE'; btn.style.background = '#ff4400'; }
+    }
+    window.onload = init3D;
+  </script>
+</body>
+</html>

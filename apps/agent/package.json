@@ -1,0 +1,25 @@
+{
+  "name": "@sbg-ops/agent",
+  "version": "3.4.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "dev": "concurrently \"tsc -b -w --preserveWatchOutput\" \"node --watch dist/index.js\"",
+    "build": "tsc -b",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sbg-ops/protocols": "*",
+    "@sbg-ops/types": "*",
+    "serialport": "^13.0.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "@types/ws": "^8.5.14",
+    "concurrently": "^9.1.2"
+  }
+}

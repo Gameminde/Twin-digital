@@ -1,0 +1,31 @@
+{
+  "name": "sbg-ops-dashboard",
+  "version": "3.4.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build -w packages/types && npm run build -w packages/protocols && npm run build -w apps/agent && concurrently \"npm run dev -w apps/agent\" \"npm run dev -w apps/web\"",
+    "build": "npm run build --workspaces --if-present",
+    "test": "vitest run --exclude research/** --exclude **/node_modules/**",
+    "check:timing": "node scripts/analysis/check-session-timing.mjs",
+    "verify:cad-hull": "node scripts/verifyCadHull.mjs",
+    "verify:mooring-scale": "node scripts/measureMooringGlb.mjs",
+    "verify:provenance": "cd cad && .venv\\Scripts\\python.exe check_provenance.py",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "start:agent": "npm run start -w apps/agent",
+    "start:web": "npm run start -w apps/web",
+    "start:web:built": "npm run preview -w apps/web",
+    "start:field": "concurrently \"npm run start -w apps/agent\" \"npm run start -w apps/web\"",
+    "start:field:built": "concurrently \"npm run start -w apps/agent\" \"npm run preview -w apps/web\"",
+    "test:all": "vitest run",
+    "test:clones": "vitest run research"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}

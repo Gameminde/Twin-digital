@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LEM-INT-MOUVEMENT</title>
+    <!-- IBM Plex Sans, auto-hébergé, en axe variable.
+         Ce détail n'est pas cosmétique : la feuille de style déclare
+         `font-weight: 650` à 28 endroits (plus 750 et 550). Les versions
+         statiques n'ont que 400/500/600/700, donc 650 retombait silencieusement
+         sur 700 et la hiérarchie des étiquettes s'aplatissait sans qu'aucune
+         erreur n'apparaisse. L'axe `wght 100 700` rend ces valeurs réelles.
+
+         Auto-hébergé parce que l'instrument tourne dans un laboratoire : une
+         requête vers un CDN tierce à chaque démarrage est une dépendance dont
+         le poste n'a pas besoin, et qui échoue en silence hors ligne en
+         retombant sur la pile système — c'est-à-dire sur une autre typographie
+         que celle qui a été validée. -->
+    <link rel="stylesheet" href="/node_modules/@fontsource-variable/ibm-plex-sans/index.css" />
+    <!-- JetBrains Mono reste sur le CDN : c'est la police des lectures
+         numériques, déjà chargée, et la sortir du CDN est un chantier séparé. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

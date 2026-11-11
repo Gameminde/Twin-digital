@@ -1,0 +1,1229 @@
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 1 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Updated by
+Approved
+Quality Systems Group of the 30
+th
+ ITTC
+30
+th
+ ITTC 2024
+Date 0
+8
+/202
+4
+Date 0
+9
+/202
+4
+ITTC Quality System Manual
+Recommended Procedures and Guidelines
+Register
+0.0
+Register
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 2 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+0
+ REGISTER
+2024
+10
+12
+1.0
+SCOPE
+1.0-01
+ Description and Rules of the ITTC
+2021
+04
+16
+1.0-02
+ Committee Structure of ITTC
+2024
+04
+4
+1.0-03
+G
+General Guideline for the Activities of Technical
+Committees, Liaison with Executive Committee
+and Advisory Council
+2024
+02
+9
+1.0-04
+P Decision Making Between Conferences
+2014
+00
+4
+1.0-05
+G
+Guidelines for delegates representing ITTC vis-\340-
+vis external bodies
+2017
+00
+3
+1.0-06
+G
+Guidelines for ITTC Conference Organisers
+2021
+01
+6
+4.0
+QUALITY MANAGEMENT SYSTEM
+4.0-01
+G
+Guidelines for Benchmarking
+2002
+01
+12
+4.2
+DOCUMENT AND DATA CONTROL
+4.2-01
+P
+Adoption or Modification of ITTC Recommended
+Procedures
+2017
+03
+6
+4.2-02
+P Updating the ITTC Symbols & Terminology List 2017
+03
+5
+4.2-03
+P
+Review of ITTC Recommended Procedures and
+Guidelines by the Advisory Council
+2024
+02
+5
+4.2-04
+P Updating the ITTC Dictionary of Hydromechanics
+2011
+00
+5
+4.2.3
+Document Control
+4.2.3-01
+Recommended Procedures and Work Instruc-
+tions
+4.2.3-01-01
+P
+Guide for the Preparation of ITTC Recommended
+Procedures
+2024
+04
+7
+4.2.3-01-02
+G
+Guidelines for Preparation of Technical Commit-
+tee and Group Reports
+2017
+04
+7
+4.2.3-01-03
+W
+Work Instruction for Formatting ITTC Recom-
+mended Procedures
+2024
+05
+11
+4.2.4
+Control of Records
+4.2.4-01
+Documentation of interim changes to ITTC
+Recommended Procedures and Guidelines
+4.2.4-01-01
+Record of Interim decision regarding ITTC Rec-
+ommended Procedures and Guidelines
+2017
+00
+3
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 3 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+7.5
+PROCESS CONTROL
+7.5-01
+TEST PREPARATION
+7.5-01-01
+Ship Models
+7.5-01-01-01
+P
+Ship Models
+2024 05
+10
+7.5-01-02
+Propeller Models
+7.5-01-02-01
+P
+(Terminology and Nomenclature for Propeller
+Geometry) Deleted
+2017
+7.5-01-02-02
+P
+Propeller Model Accuracy
+2017 01
+8
+7.5-01-03
+Instrumentation, Calibration
+7.5-01-03-01
+P
+Uncertainty Analysis, Instrument Calibration
+2017 02
+16
+7.5-01-03-02
+P
+Uncertainty Analysis, Laser Doppler Velocimetry
+Calibration
+2008 00
+13
+7.5-01-03-03
+G
+Guideline on the Uncertainty Analysis for Parti-
+cle Image Velocimetry
+2014 01
+18
+7.5-01-03-04
+G
+Benchmark for PIV(2C) and SPIV(3C) setups
+2017 01
+18
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 4 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+Contents
+Effec-
+tive
+Date
+Re-
+vi-
+sion
+Pages
+7.5-02
+TESTING AND EXTRAPOLATION
+METHODS
+7.5-02-01
+General
+7.5-02-01-01
+P
+Guide to the Expression of Uncertainty in Ex-
+perimental Hydrodynamics
+2014 02
+18
+7.5-02-01-02
+(Uncertainty Analysis in EFD, Guidelines for
+Resistance Towing Tank Tests) Replaced by
+7.5
+-
+02
+-
+02
+-
+02
+2011
+De-
+leted
+7.5-02-01-03
+G
+Fresh Water and Seawater Properties
+2024 03
+46
+7.5-02-01-04
+GC
+Guideline on Best Practices for the Applications
+of PIV/SPIV in Towing Tanks and Cavitation
+Tunnels
+2024 01
+27
+7.5-02-01-05
+G
+(Model-Scale Propeller Cavitation Noise Meas-
+urements) Moved to 7.5-02-03-03.9
+2021
+De-
+leted
+7.5-02-01-06
+P
+Determination of a type A uncertainty estimate
+of a mean value from a single time series meas-
+urement
+2021 01
+9
+7.5-02-01-07
+G
+Guideline to Practical Implementation of Uncer-
+tainty Analysis
+2021 01
+12
+7.5-02-01-08
+P
+Single Significant Amplitude and Confidence
+Intervals for Stochastic Processes
+2024 01
+20
+7.5-02-01-09
+P
+Avoiding self-repeating effect in time-domain
+numerical simulation of ship motion
+2024 00
+11
+7.5-02-01-10
+P
+Procedure of Estimation of Frequency of Ran-
+dom Events by Direct Counting
+2024 00
+12
+7.5-02-01-11
+P
+Statistical Validation of Extrapolation Methods
+for Time Domain Numerical Simulation of Ship
+Motions
+2024 00
+10
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 5 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+7.5-02-02
+Resistance
+7.5-02-02-01
+P
+Resistance Tests
+2021 05
+14
+7.5-02-02-02 G
+General Guidelines for Uncertainty Analysis in
+Resistance Tests
+2021 03
+13
+7.5-02-02-02.1 G
+Example for Uncertainty Analysis of Resistance
+Tests in Towing Tanks
+2021 01
+16
+7.5-02-02-02.2 G
+Practical Guide for Uncertainty Analysis of Re-
+sistance Measurements in Routine Tests
+2021 01
+7
+7.5-02-02-03 G
+Resistance and Propulsion Test and Performance
+Prediction with Skin Frictional Drag Reduction
+Techniques
+2017 00
+12
+7.5-02-02-04
+P
+Wave Profile Measurement and Wave Pattern
+Resistance Analysis
+2021 00
+11
+7.5-02-03
+Propulsion
+7.5-02-03-01
+Performance
+7.5-02-03-01.1 P
+Propulsion/ Bollard pull Test
+2021 06
+17
+7.5-02-03-01.2 P
+(Uncertainty Analysis Example for Propulsion
+Test) Deleted
+2021
+De-
+leted
+7.5-02-03-01.3 P
+Podded Propulsor Tests and Extrapolation
+2021 02
+19
+7.5-02-03-01.4 P
+1978 ITTC Performance Prediction Method
+2021 05
+19
+7.5-02-03-01.5 G
+Predicting Powering Margins
+2017 02
+10
+7.5-02-03-01.6 G
+Hybrid Contra-Rotating Shaft Pod Propulsors
+Model Test
+2017 01
+11
+7.5-02-03-01.7 P
+Performance Prediction Method for Unequally
+Loaded, Multiple Propeller Vessels
+2021 01
+11
+7.5-02-03-01.8 G
+Scaling Method for ship wake fraction with pre-
+swirl devices
+2024 01
+7
+7.5-02-03-01.9 G
+Guidelines for Predicting the power saving of a
+wind propulsion ship on a route at design stage
+2024 00
+27
+7.5-02-03-02
+Propulsor
+7.5-02-03-02.1 P
+Open Water Test
+2021 04
+10
+7.5-02-03-02.2 P
+(Uncertainty Analysis, Example for Open Water
+Test) Deleted
+2021
+De-
+leted
+7.5-02-03-02.3 P
+Nominal Wake Measurements by LDV, Model
+Scale Experiments
+2014 01
+11
+7.5-02-03-02.4 P
+Nominal Wake Measurement by a 5-Hole Pitot
+Tube
+2011 01
+11
+7.5-02-03-02.5 G
+(Experimental Wake Scaling Methods) - Moved
+to 7.5
+-
+02
+-
+03
+-
+03.10
+2024
+De-
+leted
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 6 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+7.5-02-03-03
+Cavitation
+7.5-02-03-03.1 P
+Model-Scale Cavitation Test
+2024 50
+12
+7.5-02-03-03.2 P
+Visual Description and Measurement of Cavitation
+Events
+2024 03
+21
+7.5-02-03-03.3 P
+Cavitation Induced Pressure Fluctuations Model
+Scale Experiments
+2024 06
+18
+7.5-02-03-03.4 P
+Cavitation Induced Pressure Fluctuations Numeri-
+cal Prediction Methods
+2024 03
+11
+7.5-02-03-03.5 P
+Cavitation Induced Erosion on Propellers and Rud-
+ders,  Model Scale Experiments and Numerical
+Guidance
+2024 03
+16
+7.5-02-03-03.6 G
+Podded Propulsor Model Scale Cavitation Test
+2024 03
+7
+7.5-02-03-03.7 P
+(Prediction of Cavitation Erosion Damage for Un-
+conventional Rudders or Rudders Behind Highly-
+Loaded Propellers) Merged in 7.5-02-03-03.5
+2024
+De-
+leted
+7.5-02-03-03.8 P
+Modelling the Behaviour of Cavitation in Water-
+jets
+2024 01
+13
+7.5-02-03-03.9 G
+Model-Scale Propeller Cavitation Noise Mea-
+surements
+2024 03
+27
+7.5-02-03-
+03.10
+G
+Experimental Wake Scaling Methods for a Cavita-
+tion Test
+2017 01
+8
+7.5-02-04
+Ice Testing
+7.5-02-04-01 G
+General Guidance and Introduction to Ice Model
+Testing
+2021 03
+9
+7.5-02-04-02
+P
+Test Methods for Model Ice Properties
+2024 04
+18
+7.5-02-04-02.1 P
+Resistance Tests in Ice
+2024 03
+8
+7.5-02-04-02.2 P
+Propulsion Tests in Ice
+2017 01
+8
+7.5-02-04-02.3 PC
+Manoeuvring Tests in Ice
+2024 02
+6
+7.5-02-04-02.4 P
+(Tests in Deformed Ice) Deleted
+2017
+De-
+leted
+7.5-02-04-02.5 P
+Experimental Uncertainty Analysis for Ship Re-
+sistance in Ice Tank Testing
+2005 00
+15
+7.5-02-04-03 G
+Guidelines for Modelling of Complex Ice Environ-
+ments
+2024 02
+15
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 7 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+7.5-02-05
+High Speed Marine Vehicles
+7.5-02-05-01 P
+High Speed Marine Vehicles Resistance Test
+2024
+04
+20
+7.5-02-05-02 P
+High Speed Marine Vehicle Propulsion Test
+2017
+03
+7
+7.5-02-05-03.1 P
+Waterjet Propulsive Performance Prediction -
+Propulsion Test and Extrapolation
+2011
+02
+10
+7.5-02-05-03.2 P
+Waterjet System Performance
+2017
+02
+10
+7.5-02-05-03.3 P
+Uncertainty Analysis - Example for Waterjet
+Propulsion Test
+2017
+02
+10
+7.5-02-05-04 P
+HSMV Seakeeping Tests
+2024
+03
+13
+7.5-02-05-04.1 G
+Excerpt of ISO 2631-1&3:1985, Seasickness
+and Fatigue
+2024
+01
+7
+7.5-02-05-05 G
+Evaluation and Documentation of HSMV Ma-
+noeuvrability
+2024
+03
+6
+7.5-02-05-06 P
+HSMV Model Tests for Prediction of  Structural
+Loads
+2024
+02
+7
+7.5-02-05-07 P
+(Dynamic Instability Tests) Withdrawn
+2021
+De-
+leted
+7.5-02-06
+Manoeuvrability
+7.5-02-06-01 P
+Free Running Model Tests
+2024
+05
+14
+7.5-02-06-02 P
+Captive Model Test Procedure
+2024
+07
+25
+7.5-02-06-03 P
+Validation of Manoeuvring Simulation Models
+2024
+05
+16
+7.5-02-06-04 P
+Uncertainty Analysis for manoeuvring predic-
+tions based on captive manoeuvring tests
+2024
+04
+47
+7.5-02-06-05 G
+Uncertainty Analysis for free running model
+tests
+2024
+03
+16
+7.5-02-06-06 G
+Benchmark Data for Validation of Manoeuvring
+Predictions
+2024
+01
+15
+7.5-02-06-07 G
+Captive Model Test for Underwater Vehicles
+2024
+01
+9
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 8 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+7.5-02-07
+Loads and Responses
+7.5-02-07-01
+Environmental Modelling
+7.5-02-07-01.1
+G Laboratory Modelling of Multidirectional
+Irregular Wave Spectra
+2017
+01
+13
+7.5-02-07-01.2
+G Laboratory Modelling of Waves
+2021
+01
+27
+7.5-02-07-01.3
+G (Guidelines for Modelling of Complex Ice
+Environments) Moved to 7.5-02-04-03
+2021
+De-
+leted
+7.5-02-07-01.4
+P Confidence Intervals for Significant Wave
+Height and Modal Period
+2024
+01
+6
+7.5-02-07-01.5
+G Laboratory Modelling of Wind
+2024
+01
+10
+7.5-02-07-01.6
+G Laboratory Modelling of Currents
+2024
+01
+8
+7.5-02-07-02
+Seakeeping
+7.5-02-07-02.1
+P Seakeeping Experiments
+2024
+08
+35
+7.5-02-07-02.2
+P Predicting of Power Increase in Irregular
+Waves from Model Tests
+2024
+07
+13
+7.5-02-07-02.3
+P Experiments on Rarely Occurring Events
+2024
+07
+13
+7.5-02-07-02.4
+P (Validation of Seakeeping Computer
+Codes in the Frequency Domain) Deleted
+2014
+De-
+leted
+7.5-02-07-02.5
+P Verification and Validation of Linear and
+Weakly Nonlinear Seakeeping Computer
+Codes
+2024
+04
+24
+7.5-02-07-02.6
+P Global Loads Seakeeping Procedure
+2024
+03
+17
+7.5-02-07-02.7
+P Sloshing Model Tests
+2024
+02
+14
+7.5-02-07-02.8
+P Calculation of the weather factor fw for
+decrease of ship speed in waves
+2024
+02
+19
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 9 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effective
+Date
+Revi-
+sion
+Pages
+7.5-02-07-03
+Ocean Engineering
+7.5-02-07-03.1 P
+Floating Offshore Platform Experiments
+2021
+03
+12
+7.5-02-07-03.2 P
+Analysis Procedure for Model Tests in Regular
+Waves
+2021
+03
+5
+7.5-02-07-03.3
+P
+(Model Tests on Tanker-Turret Systems) De-
+leted
+2014
+Deleted
+7.5-02-07-03.4 P
+(Active Hybrid Model Tests of Floating Off-
+shore Structures with Mooring Lines) Deleted
+2021 Deleted
+7.5-02-07-03.5 P
+Passive Hybrid Model Tests of Floating Off-
+shore Structures with Mooring Lines
+2024
+04
+7
+7.5-02-07-03.6 P
+Dynamic Positioning System Model Test Ex-
+periments
+2024
+03
+10
+7.5-02-07-03.7 G
+Wave Energy Converter Model Test Experi-
+ments
+2024
+03
+20
+7.5-02-07-03.8 P
+Model Tests for Offshore Wind Turbines
+2024
+03
+20
+7.5-02-07-03.9 P
+Model Tests for Current Turbines
+2024
+03
+19
+7.5-02-07-03.10 G
+Guideline for VIV Testing
+2021
+01
+16
+7.5-02-07-03.11 G
+Guideline for Model Tests of Stationary Multi-
+Bodies Operating in Close Proximity
+2024
+02
+7
+7.5-02-07-03.12 G
+Uncertainty Analysis for a Wave Energy Con-
+verter
+2024
+02
+18
+7.5-02-07-03.13 G
+Guideline for VIM Testing
+2021
+01
+10
+7.5-02-07-03.14 P
+Analysis Procedure of Model Tests in Irregular
+Waves
+2021
+01
+6
+7.5-02-07-03.15 G
+Uncertainty analysis - Example for horizontal
+axis turbines
+2024
+02
+15
+7.5-02-07-03.16 G
+Model Construction of Offshore Systems
+2024
+01
+11
+7.5-02-07-03.17 G
+Uncertainty Analysis for Model Testing of Off-
+shore Wind Turbines
+2024
+01
+27
+7.5-02-07-03.18 G
+Practical guidelines for numerical modelling of
+wave energy converters
+2024
+01
+20
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 10 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+7.5-02-07-04
+Stability
+7.5-02-07-04.1 P
+Model Tests on Intact Stability
+2024
+03
+10
+7.5-02-07-04.2 P
+Model Tests on Damage Stability in Waves
+2024
+04
+13
+7.5-02-07-04.3 G
+Predicting the Occurrence and Magnitude of Para-
+metric Rolling
+2024
+04
+23
+7.5-02-07-04.4 P
+Simulation of Capsize Behaviour of Damaged
+Ships in Irregular Beam Seas
+2024
+04
+19
+7.5-02-07-04.5 P
+Estimation of Roll Damping
+2024
+02
+43
+7.5-02-07-04.6 P
+Extrapolation for Direct Stability Assessment in
+Waves
+2024
+01
+19
+7.5-02-07-04.7 P
+Inclining Tests
+2024
+01
+13
+7.5-02-07-04.8 P
+Computational procedure for instantaneous GZ
+curve during time-domain numerical simulation in
+irregular waves
+2024
+00
+10
+7.5-03
+CFD
+7.5-03-01
+General
+7.5-03-01-01 P
+Uncertainty Analysis in CFD, Verification and
+Validation Methodology and Procedures
+2024
+05
+15
+7.5-03-01-02 G
+Quality Assurance in Ship CFD Application
+2021
+02
+5
+7.5-03-01-03 P
+(CFD User\222s Guide) Deleted
+2021 deleted
+7.5-03-01-04 P
+(CFD Verification) Deleted
+2021 deleted
+7.5-03-02
+Resistance and Flow
+7.5-03-02-01 P
+Uncertainty Analysis in CFD, Examples for Re-
+sistance and Flow
+2024
+02
+13
+7.5-03-02-02 G
+Benchmark Database for CFD Validation for Re-
+sistance and Propulsion
+2024
+03
+10
+7.5-03-02-03 G
+Practical Guidelines for Ship CFD Applications
+2024
+02
+16
+7.5-03-02-04 G
+Practical Guidelines for Ship Resistance CFD
+2024
+02
+9
+7.5-03-02-05 G
+Guideline on the CFD-based Determination of
+Wind Resistance Coefficients
+2024
+01
+7
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 11 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+7.5-03-03
+Propulsion
+7.5-03-03-01 G
+Practical Guidelines for Ship Self-propulsion CFD
+2024
+01
+8
+7.5-03-03-02 G
+Practical Guidelines for RANS Calculation of
+Nominal Wakes
+2024
+01
+9
+7.5-03-04
+Manoeuvrability
+7.5-03-04-01 G
+Guideline on Use of RANS Tools for Manoeu-
+vring Prediction
+2024
+03
+23
+7.5-03-04-02 G
+Validation and Verification of RANS Solutions in
+the Prediction of Manoeuvring Capabilities
+2024
+03
+15
+7.5-04
+Full Scale Measurements
+7.5-04-01
+Speed and Power Trials
+7.5-04-01-01.1 P
+Preparation, Conduct and Analysis of
+Speed/Power Trials
+2024
+08
+77
+7.5-04-01-01.2 P
+(Analysis of Speed/Power Trial Data) Merged into
+7.5
+-
+04
+-
+01
+-
+01.1
+2017 Deleted
+7.5-04-01-02 P
+Conduct and Analysis of Sea Trial for Wind As-
+sisted Ships
+2024
+00
+16
+7.5-04-02
+Manoeuvrability
+7.5-04-02-01 P
+Full Scale Manoeuvring Trials
+2024
+04
+18
+7.5-04-02-02 G
+UV Full Scale Manoeuvring Trials
+2024
+01
+12
+7.5-04-03
+Ice Testing
+7.5-04-03-01 G
+Guidelines for Ship Trials in Ice
+2024
+01
+14
+7.5-04-04
+Hydrodynamic Noise
+7.5-04-04-01 G
+Underwater Noise from Ships, Full Scale Meas-
+urements
+2024
+03
+32
+7.5-04-05
+Model-ship correlation
+7.5-04-05-01 G
+Guideline on the determination of model-ship cor-
+relation factors
+2021
+01
+12
+ITTC \226 Recommended
+Procedures and Guidelines
+0.0
+Page 12 of 12
+REGISTER
+Effective Date
+2024
+Revision
+10
+Section
+ Contents
+Effec-
+tive
+Date
+Revi-
+sion
+Pages
+7.6
+CONTROL OF INSPECTION, MEASURING AND
+TEST EQUIPMENT
+7.6-01
+Measuring Equipment
+7.6-01-01
+P
+Control of Inspection, Measuring and Test Equip-
+ment
+1999
+00
+20
+7.6-02
+Sample Work Instructions
+7.6-02-01
+W
+Verification of Steel Rulers
+2024
+0
+8
+7.6-02-02
+W
+Calibration of Vernier Callipers
+2002
+0
+13
+7.6-02-03
+W
+Calibration of Height Callipers
+2002
+0
+12
+7.6-02-04
+W
+Calibration of Micrometers
+2002
+0
+14
+7.6-02-05
+W
+Calibration of Dial Gauges
+2002
+0
+15
+7.6-02-06
+W
+Calibration of Chronometers with Pointer Indication
+2002
+0
+9
+7.6-02-07
+W
+Calibration of Chronometers with Digital Indication
+2002
+0
+14
+7.6-02-08
+W
+Calibration of Weights
+2021
+2
+5
+7.6-02-09
+W
+Calibration of a Load Cells
+2021
+1
+8
+7.6-02-10
+W
+Calibration of Non Self Indicating Weighing Instru-
+ments
+2002
+0
+13
+7.6-02-11
+W
+Calibration of Liquid-in-Glass Thermometers
+2002
+0
+13
+7.6-02-12
+W
+Calibration of Bourdon Tube Pressure Gauges, Pres-
+sure-Vacuum and Vacuum Gauges for General Use
+2002
+0
+12
+P
+signifies Procedure
+G  signifies Guideline
+C
+signifies Concern, needs updating!
+W signifies Work Instruction

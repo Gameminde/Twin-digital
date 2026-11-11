@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/types" },
+    { "path": "./packages/protocols" },
+    { "path": "./apps/agent" }
+  ]
+}

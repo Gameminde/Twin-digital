@@ -1,0 +1,487 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROTOTYPE 3 — CYBER-NAVAL GLASSMORPHISM (VisionOS / Deep Ocean)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg-ocean: #060e17;
+      --glass-bg: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-hover: rgba(255, 255, 255, 0.09);
+      --aqua: #00e5ff;
+      --mint: #00f5d4;
+      --magenta: #f72585;
+      --amber: #ffbe0b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --font-ui: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-ocean);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 56px minmax(0, 1fr) 28px;
+      overflow: hidden;
+      background-image: 
+        radial-gradient(circle at 20% 15%, rgba(0, 229, 255, 0.1) 0%, transparent 40%),
+        radial-gradient(circle at 80% 85%, rgba(247, 37, 133, 0.08) 0%, transparent 45%),
+        linear-gradient(180deg, #060e17 0%, #0a1726 100%);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: rgba(6, 14, 23, 0.7);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border);
+      z-index: 10;
+    }
+    .brand-glass {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .pill-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--aqua), var(--magenta));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #ffffff;
+      font-size: 13px;
+      box-shadow: 0 4px 15px rgba(0, 229, 255, 0.3);
+    }
+    .brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
+    .status-island {
+      display: flex;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--glass-border);
+      padding: 4px 8px;
+      border-radius: 20px;
+      backdrop-filter: blur(12px);
+    }
+    .island-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .glow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+    
+    main {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr) 300px;
+      grid-template-rows: minmax(0, 1fr) 190px;
+      gap: 12px;
+      padding: 12px;
+      min-height: 0;
+    }
+    
+    .glass-card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 14px;
+      backdrop-filter: blur(25px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      transition: all 0.2s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(255, 255, 255, 0.2);
+      background: var(--glass-hover);
+    }
+    
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .card-head h4 { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    
+    .metric-bubble {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .metric-bubble .name { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .metric-bubble .val { font-size: 18px; font-family: var(--font-mono); font-weight: 700; color: #ffffff; }
+    
+    .center-stage {
+      grid-column: 2;
+      grid-row: 1;
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--glass-border);
+    }
+    #three-glass { width: 100%; height: 100%; display: block; }
+    
+    .floating-cam-pill {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      background: rgba(6, 14, 23, 0.65);
+      border: 1px solid var(--glass-border);
+      padding: 6px 12px;
+      border-radius: 30px;
+      backdrop-filter: blur(20px);
+    }
+    .floating-cam-pill button {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .floating-cam-pill button:hover, .floating-cam-pill button.active {
+      background: rgba(0, 229, 255, 0.2);
+      color: var(--aqua);
+    }
+    
+    .bottom-spark-row {
+      grid-column: 2;
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .spark-card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 10px;
+      backdrop-filter: blur(20px);
+      position: relative;
+      overflow: hidden;
+    }
+    .spark-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .spark-canvas { width: 100%; height: 100px; display: block; }
+    
+    .btn-glass-rec {
+      height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--aqua), var(--magenta));
+      border: none;
+      color: white;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(0, 229, 255, 0.3);
+      transition: all 0.2s;
+    }
+    .btn-glass-rec:hover {
+      box-shadow: 0 6px 30px rgba(247, 37, 133, 0.5);
+      transform: translateY(-1px);
+    }
+    
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: rgba(6, 14, 23, 0.7);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--glass-border);
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-glass">
+      <div class="pill-logo">❖</div>
+      <div>
+        <div class="brand-name">SBG OPS · CYBER-NAVAL</div>
+      </div>
+    </div>
+    <div class="status-island">
+      <div class="island-badge"><span class="glow-dot"></span>COM4 38400</div>
+      <div class="island-badge"><span class="glow-dot"></span>40.0 HZ SYNCHRONIZED</div>
+      <div class="island-badge" style="color: var(--aqua);">NOMINAL ACTIVE</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="glass-card" style="grid-column: 1; grid-row: 1 / span 2;">
+      <div class="card-head"><h4>ATTITUDE TELEMETRY</h4><span>6-DOF</span></div>
+      <div class="metric-bubble">
+        <span class="name">Roll Vector</span>
+        <span class="val" style="color: var(--aqua);" id="g-roll">+1.84°</span>
+      </div>
+      <div class="metric-bubble">
+        <span class="name">Pitch Vector</span>
+        <span class="val" style="color: var(--amber);" id="g-pitch">-0.92°</span>
+      </div>
+      <div class="metric-bubble">
+        <span class="name">Heave Offset</span>
+        <span class="val" style="color: var(--mint);" id="g-heave">+0.042 m</span>
+      </div>
+      <div class="metric-bubble">
+        <span class="name">True Heading</span>
+        <span class="val" style="color: var(--magenta);" id="g-yaw">045.2°</span>
+      </div>
+
+      <div class="card-head" style="margin-top: 14px;"><h4>MODEL & BASIN SETUP</h4><span>SPECS</span></div>
+      <div class="metric-bubble"><span class="name">Draft (T)</span><span class="val">0.145 m</span></div>
+      <div class="metric-bubble"><span class="name">Depth (h)</span><span class="val">0.900 m</span></div>
+      <div class="metric-bubble"><span class="name">Mass</span><span class="val">42.5 kg</span></div>
+    </section>
+
+    <section class="center-stage">
+      <div id="three-glass"></div>
+      <div class="floating-cam-pill">
+        <button class="active" onclick="setCam('persp')">Perspective</button>
+        <button onclick="setCam('profile')">Profile View</button>
+        <button onclick="setCam('bow')">Bow Front</button>
+        <button onclick="setCam('top')">Plan Top</button>
+      </div>
+    </section>
+
+    <section class="bottom-spark-row">
+      <div class="spark-card">
+        <div class="spark-header"><span style="color: var(--aqua);">ROLL ANGLE</span><strong id="sp-roll">+1.84°</strong></div>
+        <canvas class="spark-canvas" id="c-sp-roll"></canvas>
+      </div>
+      <div class="spark-card">
+        <div class="spark-header"><span style="color: var(--amber);">PITCH ANGLE</span><strong id="sp-pitch">-0.92°</strong></div>
+        <canvas class="spark-canvas" id="c-sp-pitch"></canvas>
+      </div>
+      <div class="spark-card">
+        <div class="spark-header"><span style="color: var(--mint);">HEAVE OFFSET</span><strong id="sp-heave">+0.04m</strong></div>
+        <canvas class="spark-canvas" id="c-sp-heave"></canvas>
+      </div>
+      <div class="spark-card">
+        <div class="spark-header"><span style="color: var(--magenta);">YAW HEADING</span><strong id="sp-yaw">045.2°</strong></div>
+        <canvas class="spark-canvas" id="c-sp-yaw"></canvas>
+      </div>
+    </section>
+
+    <section class="glass-card" style="grid-column: 3; grid-row: 1 / span 2;">
+      <div class="card-head"><h4>OPERATIONS & RECORDING</h4><span>SESSION</span></div>
+      <button class="btn-glass-rec" id="btn-gl-rec" onclick="toggleGlRec()">START RUN RECORDING</button>
+
+      <div style="margin-top: 16px;">
+        <label style="font-size: 11px; color: var(--text-muted); font-weight: 600;">RUN TITLE</label>
+        <input type="text" value="BASIN_SERIES_2026_A" style="width: 100%; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border); color: #ffffff; padding: 0 10px; font-family: var(--font-mono); font-size: 11px; margin-top: 4px;">
+      </div>
+
+      <div style="margin-top: 16px;">
+        <div class="card-head"><h4>LIVE EVENT FEED</h4></div>
+        <div style="font-size: 10px; font-family: var(--font-mono); color: var(--text-muted); line-height: 1.6;">
+          <span style="color: var(--mint);">● 16:38:00</span> SBG link online (COM4)<br>
+          <span style="color: var(--aqua);">● 16:38:01</span> Packet rate 40.00 Hz<br>
+          <span style="color: var(--magenta);">● 16:38:02</span> Pre-flight checks passed
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>2026 CYBER-NAVAL GLASSMORPHISM // VISIONOS INSPIRED</span>
+    <span>AESTHETIC TRANSLUCENCY WITH LUMINESCENT TELEMETRY STREAMS</span>
+  </footer>
+
+  <script>
+    let scene, camera, renderer, ship, controls;
+    let time = 0;
+
+    function init3D() {
+      const container = document.getElementById('three-glass');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060e17);
+
+      camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+      camera.position.set(5.5, 3.2, 5.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+
+      // Soft light
+      scene.add(new THREE.AmbientLight(0x00e5ff, 0.8));
+      const p1 = new THREE.PointLight(0x00e5ff, 2.5, 20);
+      p1.position.set(4, 6, 4);
+      scene.add(p1);
+      const p2 = new THREE.PointLight(0xf72585, 2.0, 20);
+      p2.position.set(-4, 3, -4);
+      scene.add(p2);
+
+      // Water Basin
+      const waterGeo = new THREE.PlaneGeometry(10, 6, 30, 30);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x003355,
+        roughness: 0.05,
+        metalness: 0.9,
+        transparent: true,
+        opacity: 0.8
+      });
+      const water = new THREE.Mesh(waterGeo, waterMat);
+      water.rotation.x = -Math.PI / 2;
+      scene.add(water);
+
+      // Ship
+      const shipGroup = new THREE.Group();
+      const hullGeo = new THREE.BoxGeometry(4.0, 0.5, 0.65);
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0x0f2038, roughness: 0.2 });
+      shipGroup.add(new THREE.Mesh(hullGeo, hullMat));
+
+      const bridgeGeo = new THREE.BoxGeometry(0.5, 0.4, 0.5);
+      const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x00e5ff, roughness: 0.1 });
+      const bridge = new THREE.Mesh(bridgeGeo, bridgeMat);
+      bridge.position.set(-1.4, 0.4, 0);
+      shipGroup.add(bridge);
+
+      ship = shipGroup;
+      scene.add(ship);
+
+      window.addEventListener('resize', () => {
+        const nw = container.clientWidth;
+        const nh = container.clientHeight;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      });
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      time += 0.03;
+      const roll = Math.sin(time * 0.8) * 0.08;
+      const pitch = Math.cos(time * 0.6) * 0.04;
+      const heave = Math.sin(time * 1.2) * 0.04;
+
+      if (ship) {
+        ship.rotation.z = roll;
+        ship.rotation.x = pitch;
+        ship.position.y = heave;
+      }
+
+      document.getElementById('g-roll').innerText = (roll * (180/Math.PI)).toFixed(2) + '°';
+      document.getElementById('g-pitch').innerText = (pitch * (180/Math.PI)).toFixed(2) + '°';
+      document.getElementById('g-heave').innerText = (heave).toFixed(3) + ' m';
+      document.getElementById('sp-roll').innerText = (roll * (180/Math.PI)).toFixed(2) + '°';
+      document.getElementById('sp-pitch').innerText = (pitch * (180/Math.PI)).toFixed(2) + '°';
+      document.getElementById('sp-heave').innerText = (heave).toFixed(3) + ' m';
+
+      controls.update();
+      renderer.render(scene, camera);
+      drawSparks();
+    }
+
+    function setCam(type) {
+      if (type === 'persp') { camera.position.set(5.5, 3.2, 5.5); camera.lookAt(0,0,0); }
+      if (type === 'profile') { camera.position.set(0, 0.5, 6); camera.lookAt(0,0,0); }
+      if (type === 'bow') { camera.position.set(5.5, 0.8, 0); camera.lookAt(0,0,0); }
+      if (type === 'top') { camera.position.set(0, 7, 0); camera.lookAt(0,0,0); }
+    }
+
+    const sRoll = [], sPitch = [], sHeave = [], sYaw = [];
+    function drawSparks() {
+      const rollVal = Math.sin(time * 0.8) * 5;
+      const pitchVal = Math.cos(time * 0.6) * 3;
+      const heaveVal = Math.sin(time * 1.2) * 0.08;
+      const yawVal = 45 + Math.sin(time * 0.2) * 2;
+
+      sRoll.push(rollVal); if (sRoll.length > 60) sRoll.shift();
+      sPitch.push(pitchVal); if (sPitch.length > 60) sPitch.shift();
+      sHeave.push(heaveVal); if (sHeave.length > 60) sHeave.shift();
+      sYaw.push(yawVal); if (sYaw.length > 60) sYaw.shift();
+
+      renderSpark('c-sp-roll', sRoll, '#00e5ff', -8, 8);
+      renderSpark('c-sp-pitch', sPitch, '#ffbe0b', -6, 6);
+      renderSpark('c-sp-heave', sHeave, '#00f5d4', -0.15, 0.15);
+      renderSpark('c-sp-yaw', sYaw, '#f72585', 40, 50);
+    }
+
+    function renderSpark(id, data, color, min, max) {
+      const cv = document.getElementById(id);
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const w = cv.clientWidth;
+      const h = cv.clientHeight;
+      if (cv.width !== w) cv.width = w;
+      if (cv.height !== h) cv.height = h;
+
+      ctx.clearRect(0, 0, w, h);
+      if (data.length < 2) return;
+
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i < data.length; i++) {
+        const x = (i / (data.length - 1)) * w;
+        const norm = (data[i] - min) / (max - min);
+        const y = h - norm * h;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    let isGlRec = false;
+    function toggleGlRec() {
+      isGlRec = !isGlRec;
+      const btn = document.getElementById('btn-gl-rec');
+      if (isGlRec) { btn.innerText = 'STOPPING RECORDING'; btn.style.background = '#f72585'; }
+      else { btn.innerText = 'START RUN RECORDING'; btn.style.background = 'linear-gradient(135deg, var(--aqua), var(--magenta))'; }
+    }
+    window.onload = init3D;
+  </script>
+</body>
+</html>
