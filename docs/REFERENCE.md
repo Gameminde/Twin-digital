@@ -184,7 +184,21 @@ utilise `L₀ = gT²/2π`, le critère devient **0,1684**. **Ne pas mélanger.**
 ⚠️ **Il n'existe pas de « critère de Williams » séparé** [V] — la littérature attribue
 à Williams la solution numérique exacte, pas une formule distincte. **Ne pas en créer un.**
 
-### Module 2 — EurOtop *(3-5 jours)* — **le meilleur rapport utilité/effort**
+### Module 2 — EurOtop *(3-5 jours)* — ✅ IMPLÉMENTÉ
+
+> ⚠️ **CORRECTION MAJEURE du 12/11/2026 — la source n'est pas le Rock Manual.**
+>
+> Le **CIRIA C683 date de 2007** : sa formule de dépassement est celle d'**Owen
+> (1980) / TAW (2002)** — coefficient **`0,067`**, exposant **`1,0`**.
+> **EurOtop 2018** l'a remplacée : coefficient **`0,023`**, exposant **`1,3`**.
+>
+> Vérification croisée le 12/11/2026 : `0,067` en tête du Rock Manual ch.5
+> p.26-27 (formule TAW), `0,023` dans EurOtop 2018 p.115-116. Le Rock Manual
+> **cite** `0,023` p.156, ce qui entretient la confusion.
+>
+> **Source à utiliser : `[E]` EurOtop 2018**, 2e éd., `.books/08_.../EurOtop_2018.pdf`
+> (25 Mo, équations en MathML — extraction texte fiable). Le Rock Manual reste
+> la source des **`γf` d'enrochement** (table 5.2) et des **seuils de dommage**.
 
 **Ce qu'il prédit : `q` en l/s/m, `Ru2%`, `Vmax`. C'est le langage commun de tous les
 bureaux d'études côtiers.**

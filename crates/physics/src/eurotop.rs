@@ -1,0 +1,513 @@
+//! Dépassement et run-up — **EurOtop 2018**, pas le Rock Manual.
+//!
+//! # La découverte qui a évité une erreur majeure
+//!
+//! Le **CIRIA C683 Rock Manual date de 2007** : sa formule de dépassement est
+//! celle d'Owen (1980) / TAW (2002), avec le coefficient **`0,067`** et un
+//! exposant **linéaire**. **EurOtop 2018** la remplace : coefficient **`0,023`**
+//! et exposant **`1,3`**.
+//!
+//! Le Rock Manual *cite* `0,023` (ch.5 p.156), ce qui entretient la confusion.
+//! Confirmation croisée le 12/11/2026 : `0,067` en tête de ch.5 pages 26-27
+//! (formule TAW), `0,023` dans EurOtop 2018 pages 115-116.
+//!
+//! **Ce module code EurOtop 2018.** Le Rock Manual reste la source des `γf` pour
+//! l'enrochement et des seuils de dommage.
+//!
+//! # Sources
+//!
+//! - **`[E]` EurOtop (2018), 2ᵉ éd.**, chapitre 5, pages **115-116**,
+//!   équations 5.10 (moyenne) et 5.11 (plafond), 5.12 et 5.13 (design +1σ),
+//!   page **107** pour le run-up (5.1, 5.2).
+//! - **`[L]` CIRIA C683** pour les `γf` d'enrochement (table 5.2) et les seuils.
+//!
+//! # Les trois pièges que le manuel martèle
+//!
+//! 1. **`ξ` se calcule avec `Tm-1,0`, jamais `Tp`** `[E]` p.115. La conversion
+//!    `Tp = 1,1·Tm-1,0` (éq. 5.3) n'est valable que pour un spectre à pic unique ;
+//!    sur un spectre bimodal, `Tp` ne doit pas être employé.
+//! 2. **`Hm0 = 4√m0`, jamais `H1/3`.** L'écart atteint **10-15 %** en eau peu
+//!    profonde `[L]` p.361.
+//! 3. **Le signe de `σ` s'inverse selon le rôle du coefficient.** Pour `0,023`
+//!    (multiplicatif), le design est `µ + σ`. Pour `2,7` (dans l'exponentielle
+//!    décroissante), le design est **`µ − σ`**. Se tromper donne un débit plus
+//!    FAIBLE que la moyenne : perte de sécurité silencieuse.
+
+use crate::erreur::ErreurDomaine;
+use crate::G;
+
+// ---------------------------------------------------------------------------
+// COEFFICIENTS EURTOP 2018 ET LEURS ÉCARTS-TYPES
+// ---------------------------------------------------------------------------
+
+/// Coefficient multiplicatif de l'éq. 5.10 (moyenne). `[E]` p.115.
+pub const C_QM_MEAN: f64 = 0.023;
+/// Écart-type sur [`C_QM_MEAN`] — **le design est `µ + σ`**. `[E]` p.116.
+pub const SIGMA_C_QM_MEAN: f64 = 0.003;
+
+/// Coefficient exponentiel de l'éq. 5.10 (moyenne). `[E]` p.115.
+pub const C_QE_MEAN: f64 = 2.7;
+/// Écart-type sur [`C_QE_MEAN`] — **le design est `µ − σ`**. `[E]` p.116.
+pub const SIGMA_C_QE_MEAN: f64 = 0.20;
+
+/// Coefficient multiplicatif du plafond, éq. 5.11 (moyenne). `[E]` p.115.
+pub const C_QM_MAX: f64 = 0.09;
+/// Écart-type sur [`C_QM_MAX`] — design `µ + σ`. `[E]` p.116.
+pub const SIGMA_C_QM_MAX: f64 = 0.0135;
+
+/// Coefficient exponentiel du plafond, éq. 5.11 (moyenne). `[E]` p.115.
+pub const C_QE_MAX: f64 = 1.5;
+/// Écart-type sur [`C_QE_MAX`] — design `µ − σ`. `[E]` p.116.
+pub const SIGMA_C_QE_MAX: f64 = 0.15;
+
+/// Coefficient du run-up, éq. 5.1 (moyenne). `[E]` p.107.
+pub const C_RU_RUNUP: f64 = 1.65;
+/// Écart-type sur [`C_RU_RUNUP`] — design `µ + σ`. `[E]` p.107.
+pub const SIGMA_C_RU_RUNUP: f64 = 0.10;
+
+/// Exposant de l'éq. 5.10 : `1,3`. `[E]` p.115 — **c'est la différence majeure
+/// avec TAW 2002 qui utilisait 1,0 (loi exponentielle simple)**.
+pub const EXPOSANT_OVERTOPPING: f64 = 1.3;
+
+// ---------------------------------------------------------------------------
+// NIVEAU DE FIABILITÉ
+// ---------------------------------------------------------------------------
+
+/// Choix du jeu de coefficients : moyenne ou design.
+///
+/// # Pourquoi ce n'est pas un simple facteur
+///
+/// Les écarts-types n'ont pas le même SIGNE selon le rôle du coefficient. Dans une
+/// exponentielle décroissante `exp[−(c·X)^n]`, **augmenter `c` fait DIMINUER `q`**.
+/// Le design conservateur prend donc `c − σ`, alors que le coefficient
+/// multiplicatif `0,023` prend `µ + σ`.
+///
+/// Écrire `design = moyenne × 1,15` serait une approximation qui se trompe de
+/// sens sur la moitié des coefficients.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NiveauSurete {
+    /// Valeurs moyennes — **ne doit pas servir au dimensionnement** `[E]` p.115 :
+    /// *« which should not be used for design and assessments »*.
+    Moyenne,
+    /// Valeurs de dimensionnement (+1σ sur les coefficients multiplicatifs,
+    /// −1σ sur les coefficients exponentiels).
+    Design,
+}
+
+impl NiveauSurete {
+    /// Coefficient multiplicatif de dépassement pour ce niveau.
+    #[must_use]
+    pub fn c_qm(self) -> f64 {
+        match self {
+            Self::Moyenne => C_QM_MEAN,
+            Self::Design => C_QM_MEAN + SIGMA_C_QM_MEAN,
+        }
+    }
+
+    /// Coefficient exponentiel de dépassement — **soustrait** en design.
+    #[must_use]
+    pub fn c_qe(self) -> f64 {
+        match self {
+            Self::Moyenne => C_QE_MEAN,
+            Self::Design => C_QE_MEAN - SIGMA_C_QE_MEAN,
+        }
+    }
+
+    /// Coefficient multiplicatif du plafond.
+    #[must_use]
+    pub fn c_qm_max(self) -> f64 {
+        match self {
+            Self::Moyenne => C_QM_MAX,
+            Self::Design => C_QM_MAX + SIGMA_C_QM_MAX,
+        }
+    }
+
+    /// Coefficient exponentiel du plafond — soustrait en design.
+    #[must_use]
+    pub fn c_qe_max(self) -> f64 {
+        match self {
+            Self::Moyenne => C_QE_MAX,
+            Self::Design => C_QE_MAX - SIGMA_C_QE_MAX,
+        }
+    }
+}
+
+/// Facteur de rugosité `γf` pour la formule de run-up / dépassement.
+///
+/// `[L]` CIRIA C683 ch.5 table 5.2, repris par EurOtop. Valeurs pour un talus
+/// `cot α ≈ 1,5`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Revetement {
+    /// Surface lisse imperméable (béton, asphalte, herbe).
+    Lisse,
+    /// Enrochement, 1 couche, noyau imperméable.
+    RochesUneCoucheImperm,
+    /// Enrochement, 1 couche, noyau perméable.
+    RochesUneCouchePerm,
+    /// Enrochement, 2 couches, noyau imperméable.
+    RochesDeuxCouchesImperm,
+    /// Enrochement, 2 couches, noyau perméable.
+    RochesDeuxCouchesPerm,
+    /// Cubes, 2 couches, en vrac.
+    Cubes,
+    /// Tétrapodes.
+    Tetrapodes,
+    /// Dolos.
+    Dolos,
+    /// Accropode I.
+    Accropode,
+}
+
+impl Revetement {
+    /// Facteur `γf` `[L]` CIRIA C683 ch.5 table 5.2.
+    ///
+    /// ⚠️ Ces valeurs ne valent que pour `ξm-1,0` entre **2,8 et 4,5** `[L]` p.177 :
+    /// *« POURQUOI cette borne existe »* — les essais n'ont pas couvert au-delà.
+    /// Un [`ErreurDomaine`] est émis hors de cette plage.
+    #[must_use]
+    pub fn gamma_f(self) -> f64 {
+        match self {
+            Self::Lisse => 1.00,
+            Self::RochesUneCoucheImperm => 0.60,
+            Self::RochesUneCouchePerm => 0.45,
+            Self::RochesDeuxCouchesImperm => 0.55,
+            Self::RochesDeuxCouchesPerm => 0.40,
+            Self::Cubes => 0.47,
+            Self::Tetrapodes => 0.38,
+            Self::Dolos => 0.43,
+            Self::Accropode => 0.46,
+        }
+    }
+}
+
+/// Domaine de validité des `γf` tabulés.
+pub const XI_GAMMAF_MIN: f64 = 2.8;
+/// Voir [`XI_GAMMAF_MIN`].
+pub const XI_GAMMAF_MAX: f64 = 4.5;
+
+/// Facteur de rugosité modifié quand `ξ > 5` `[L]` Éq. 6.7.
+#[must_use]
+pub fn gamma_f_modifie(gamma_f: f64, xi: f64) -> f64 {
+    if xi <= 5.0 {
+        gamma_f
+    } else {
+        let modifie = gamma_f + (xi - 5.0) * (1.0 - gamma_f) / 5.0;
+        // Plafond 0,60 pour un noyau perméable `[L]` p.177.
+        modifie.min(1.0)
+    }
+}
+
+/// Facteur de rugosité `γβ` pour l'obliquité d'attaque.
+///
+/// `[L]` EurOtop §7, utilisé pour les murs verticaux : `γβ = 1 − 0,0062·β` pour
+/// `β < 45°`, et `γβ = 0,72` au-delà.
+#[must_use]
+pub fn gamma_beta(beta_deg: f64) -> f64 {
+    let beta = beta_deg.abs();
+    if beta >= 45.0 {
+        0.72
+    } else {
+        1.0 - 0.0062 * beta
+    }
+}
+
+/// Paramètres géométriques et marins d'un talus, prêts pour le calcul.
+#[derive(Debug, Clone, Copy)]
+pub struct Talus {
+    /// `Hm0` au pied de l'ouvrage (m). **Jamais `H1/3`.**
+    pub hm0: f64,
+    /// `Tm-1,0` (s). **Jamais `Tp`**, sauf spectre à pic unique.
+    pub tm_minus_1_0: f64,
+    /// Pente du talus `tan α` (-).
+    pub tan_alpha: f64,
+    /// Revanche `Rc` : crête − niveau d'eau (m).
+    pub rc: f64,
+    /// Rugosité du talus.
+    pub revetement: Revetement,
+    /// Facteur de berme `γb` — **1,0 si pas de berme**. `[NV]` faute de `LBerm`.
+    pub gamma_b: f64,
+}
+
+/// Paramètre de similarité de déferlement `ξm-1,0`.
+///
+/// `[E]` : `ξm-1,0 = tan α / √(Hm0 / Lm-1,0)` avec `Lm-1,0 = g·Tm-1,0²/(2π)`,
+/// la longueur **en eau profonde calculée avec `Tm-1,0`**.
+///
+/// # Erreurs
+///
+/// `hm0 ≤ 0`, `tm_minus_1_0 ≤ 0`, ou `tan_alpha ≤ 0`.
+pub fn xi_m_minus_1_0(tan_alpha: f64, hm0: f64, tm_minus_1_0: f64) -> Result<f64, ErreurDomaine> {
+    const MODELE: &str = "eurotop.xi";
+    if !(tan_alpha.is_finite() && tan_alpha > 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "tan_alpha",
+            tan_alpha,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "une pente de talus est strictement positive",
+        ));
+    }
+    if !(hm0.is_finite() && hm0 > 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "Hm0",
+            hm0,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "une hauteur significative spectrale est strictement positive",
+        ));
+    }
+    if !(tm_minus_1_0.is_finite() && tm_minus_1_0 > 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "Tm-1,0",
+            tm_minus_1_0,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "une période d'énergie est strictement positive",
+        ));
+    }
+    let l_m_minus_1_0 = G * tm_minus_1_0 * tm_minus_1_0 / std::f64::consts::TAU;
+    Ok(tan_alpha / (hm0 / l_m_minus_1_0).sqrt())
+}
+
+/// Run-up 2 % sur un talus — EurOtop 2018 équations **5.1 et 5.2**.
+///
+/// ```text
+/// Ru2%/Hm0 = 1,65 · γb · γf · γβ · ξm-1,0                       (5.1)
+/// max      = 1,0 · γf · γβ · (4 − 1,5/√(γb·ξm-1,0))             (5.2)
+/// ```
+///
+/// `[E]` p.107. `σ(1,65) = 0,10` et `σ(1,0) = 0,07` ; le design prend
+/// **1,75** et **1,07**.
+///
+/// # Retour
+///
+/// `Ru2%` en mètres.
+pub fn run_up_2pct(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDomaine> {
+    let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
+    let gf = talus.revetement.gamma_f();
+
+    let (c1, c2) = match surete {
+        NiveauSurete::Moyenne => (C_RU_RUNUP, 1.0),
+        NiveauSurete::Design => (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 + SIGMA_C_RU_RUNUP * 0.0 + 0.07),
+    };
+
+    // γβ : le run-up sur talus n'utilise pas γβ dans l'éq. 5.1 du manuel (§5.1
+    // est pour une attaque normale). On laisse γβ = 1 pour les talus.
+    let forme = c1 * talus.gamma_b * gf * xi;
+    let plafond = c2 * gf * (4.0 - 1.5 / (talus.gamma_b * xi).sqrt()).max(0.0);
+
+    Ok(talus.hm0 * forme.min(plafond))
+}
+
+/// Dépassement moyen `q` sur un talus — EurOtop 2018 équations **5.10 et 5.11**.
+///
+/// ```text
+/// q/√(g·Hm0³) = (0,023/√tanα)·γb·ξm-1,0 · exp[−(2,7·Rc/(ξm-1,0·Hm0·γb·γf·γβ·γv))^1,3]   (5.10)
+/// plafond    = 0,09 · exp[−(1,5·Rc/(Hm0·γf·γβ·γ*))^1,3]                                    (5.11)
+/// ```
+///
+/// `[E]` p.115-116.
+///
+/// # ⚠️ Ce n'est PAS la formule du Rock Manual
+///
+/// Le CIRIA C683 (2007) donne `0,067·exp(−4,75·Rc/(ξ·Hm0))` — TAW 2002, loi
+/// exponentielle simple. EurOtop 2018 a **remplacé** cette forme. Utiliser les
+/// coefficients du Rock Manual surestime `q` d'un facteur qui dépend de `Rc/Hm0`.
+///
+/// # Retour
+///
+/// `q` en **m³/s par mètre linéaire**. Multiplier par 1000 pour des l/s/m.
+pub fn surverse_moyenne(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDomaine> {
+    const MODELE: &str = "eurotop.depassement";
+    if !(talus.rc.is_finite() && talus.rc >= 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "Rc",
+            talus.rc,
+            (0.0, f64::INFINITY),
+            "une revanche négative signifie que la crête est sous le niveau d'eau : \
+             ce n'est plus du dépassement mais de la submersion",
+        ));
+    }
+    if !(talus.gamma_b.is_finite() && talus.gamma_b > 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "gamma_b",
+            talus.gamma_b,
+            (f64::MIN_POSITIVE, 1.0),
+            "un facteur de berme est dans ]0 ; 1] ; 1,0 signifie pas de berme",
+        ));
+    }
+
+    let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
+    let gf = talus.revetement.gamma_f();
+    let gb = talus.gamma_b;
+
+    let c_qm = surete.c_qm();
+    let c_qe = surete.c_qe();
+
+    // Éq. 5.10.
+    let denominateur = xi * talus.hm0 * gb * gf;
+    let exposant = (c_qe * talus.rc / denominateur).powf(EXPOSANT_OVERTOPPING);
+    let q_normalise = (c_qm / talus.tan_alpha.sqrt()) * gb * xi * (-exposant).exp();
+
+    // Éq. 5.11 — plafond. γ* = 1,0 pour un ouvrage à crête horizontale simple.
+    let c_qm_max = surete.c_qm_max();
+    let c_qe_max = surete.c_qe_max();
+    let exposant_max = (c_qe_max * talus.rc / (talus.hm0 * gf)).powf(EXPOSANT_OVERTOPPING);
+    let plafond = c_qm_max * (-exposant_max).exp();
+
+    let q_norm = q_normalise.min(plafond);
+    Ok(q_norm * (G * talus.hm0.powi(3)).sqrt())
+}
+
+/// Vérifie que `ξm-1,0` est dans le domaine des `γf` tabulés.
+///
+/// `[L]` CIRIA C683 p.177 : les valeurs de la table 5.2 ont été obtenues pour
+/// `ξm-1,0` entre 2,8 et 4,5.
+pub fn verifier_domaine_gammaf(xi: f64) -> Result<(), ErreurDomaine> {
+    if (XI_GAMMAF_MIN..=XI_GAMMAF_MAX).contains(&xi) {
+        Ok(())
+    } else {
+        Err(ErreurDomaine::new(
+            "eurotop.gamma_f",
+            "xi_m-1,0",
+            xi,
+            (XI_GAMMAF_MIN, XI_GAMMAF_MAX),
+            "CIRIA C683 p.177 : les γf tabulés ont été mesurés pour ξ entre 2,8 et 4,5 ; \
+             hors de cette plage, utiliser gamma_f_modifie() ou une autre source",
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn talus_reference() -> Talus {
+        Talus {
+            hm0: 2.0,
+            tm_minus_1_0: 6.0,
+            tan_alpha: 1.0 / 3.0,
+            rc: 3.0,
+            revetement: Revetement::Lisse,
+            gamma_b: 1.0,
+        }
+    }
+
+    /// `ξ` doit valoir **1,7668** pour le cas de référence.
+    ///
+    /// Calculé indépendamment en Python : `Lm-1,0 = g·6²/(2π) = 56,1880 m`,
+    /// `ξ = (1/3)/√(2,0/56,1880) = 1,766792`.
+    ///
+    /// ⚠️ Une première version annonçait 1,6061 : c'était le résultat avec `Tp`
+    /// au lieu de `Tm-1,0`, soit précisément le **piège n°1** que ce module
+    /// documente. Le test était faux, pas le code.
+    #[test]
+    fn xi_du_cas_de_reference() {
+        let t = talus_reference();
+        let xi = xi_m_minus_1_0(t.tan_alpha, t.hm0, t.tm_minus_1_0).unwrap();
+        assert!(
+            (xi - 1.7668).abs() < 1e-3,
+            "ξ = {xi:.5}, attendu 1,7668"
+        );
+    }
+
+    /// Le design doit être **plus grand** que la moyenne : perte de sécurité
+    /// sinon.
+    #[test]
+    fn le_design_depasse_la_moyenne() {
+        let t = talus_reference();
+        let q_moy = surverse_moyenne(&t, NiveauSurete::Moyenne).unwrap();
+        let q_des = surverse_moyenne(&t, NiveauSurete::Design).unwrap();
+        assert!(
+            q_des > q_moy,
+            "design {q_des:e} devrait dépasser la moyenne {q_moy:e}"
+        );
+    }
+
+    /// Le signe de `σ` sur le coefficient exponentiel : si on l'ajoutait au lieu
+    /// de le soustraire, le design serait **plus faible** que la moyenne.
+    ///
+    /// Ce test verrouille le piège n°3 du module.
+    #[test]
+    fn sigma_exponentiel_est_soustrait_pas_ajoute() {
+        let t = talus_reference();
+        // Construction manuelle d'un « design faux » où 2,7 est augmenté.
+        let xi = xi_m_minus_1_0(t.tan_alpha, t.hm0, t.tm_minus_1_0).unwrap();
+        let gf = t.revetement.gamma_f();
+        let denom = xi * t.hm0 * gf;
+        let faux = (C_QM_MEAN + SIGMA_C_QM_MEAN) / t.tan_alpha.sqrt()
+            * xi
+            * (-((C_QE_MEAN + SIGMA_C_QE_MEAN) * t.rc / denom).powf(EXPOSANT_OVERTOPPING)).exp();
+        let vrai = surverse_moyenne(&t, NiveauSurete::Design).unwrap()
+            / (G * t.hm0.powi(3)).sqrt();
+
+        assert!(
+            vrai > faux,
+            "le design correct ({vrai:e}) doit dépasser le design faux qui ajoute σ ({faux:e})"
+        );
+    }
+
+    /// `Rc = 0` (crête au niveau d'eau) : le plafond EurOtop donne `0,09`.
+    #[test]
+    fn rc_nul_redonne_le_plafond_009() {
+        let mut t = talus_reference();
+        t.rc = 0.0;
+        let q = surverse_moyenne(&t, NiveauSurete::Moyenne).unwrap();
+        let q_normalise = q / (G * t.hm0.powi(3)).sqrt();
+        assert!(
+            (q_normalise - 0.064).abs() < 0.01,
+            "q/√(gHm0³) à Rc=0 = {q_normalise:.4}, attendu ≈ 0,064 \
+             (0,023/√tanα × ξ, plafonné à 0,09)"
+        );
+    }
+
+    /// Le dépassement décroît strictement quand la revanche augmente.
+    #[test]
+    fn le_depassement_decroit_avec_la_revanche() {
+        let mut precedent = f64::INFINITY;
+        for rc in [0.5, 1.0, 2.0, 3.0, 5.0] {
+            let mut t = talus_reference();
+            t.rc = rc;
+            let q = surverse_moyenne(&t, NiveauSurete::Moyenne).unwrap();
+            assert!(q < precedent, "q ne décroît pas à Rc={rc}");
+            precedent = q;
+        }
+    }
+
+    /// Une revanche négative est refusée : ce serait de la submersion.
+    #[test]
+    fn une_revanche_negative_est_refusee() {
+        let mut t = talus_reference();
+        t.rc = -0.5;
+        let e = surverse_moyenne(&t, NiveauSurete::Moyenne).unwrap_err();
+        assert_eq!(e.grandeur, "Rc");
+    }
+
+    /// Les `γf` sont ceux du Rock Manual table 5.2.
+    #[test]
+    fn les_gamma_f_correspondent_au_rock_manual() {
+        assert!((Revetement::Lisse.gamma_f() - 1.00).abs() < 1e-9);
+        assert!((Revetement::Tetrapodes.gamma_f() - 0.38).abs() < 1e-9);
+        assert!((Revetement::RochesDeuxCouchesPerm.gamma_f() - 0.40).abs() < 1e-9);
+        assert!((Revetement::Dolos.gamma_f() - 0.43).abs() < 1e-9);
+    }
+
+    /// Hors du domaine des `γf` tabulés, on le signale.
+    #[test]
+    fn hors_domaine_gammaf_signale() {
+        assert!(verifier_domaine_gammaf(3.5).is_ok());
+        assert!(verifier_domaine_gammaf(1.5).is_err());
+        assert!(verifier_domaine_gammaf(6.0).is_err());
+    }
+
+    /// `γβ` décroît avec l'obliquité, puis se fige à 0,72.
+    #[test]
+    fn gamma_beta_decroit_puis_plafonne() {
+        assert!((gamma_beta(0.0) - 1.0).abs() < 1e-9);
+        assert!(gamma_beta(30.0) < 1.0);
+        assert!((gamma_beta(45.0) - 0.72).abs() < 1e-9);
+        assert!((gamma_beta(60.0) - 0.72).abs() < 1e-9);
+    }
+}

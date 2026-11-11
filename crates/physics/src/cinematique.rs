@@ -202,6 +202,22 @@ impl HouleReguliere {
         Ok(ChampCinematique { u, w, du_dt, dw_dt })
     }
 
+    /// Élévation de la surface libre `η(x,t)` (m).
+    ///
+    /// `η = (H/2)·cos θ`, première harmonique de la théorie d'Airy.
+    ///
+    /// # Le lien avec la cinématique
+    ///
+    /// La condition cinématique de surface libre impose `w(z = 0) = ∂η/∂t`.
+    /// Ce n'est pas une coïncidence à vérifier numériquement : c'est une
+    /// **identité** de la théorie, et c'est le test le plus dur qu'on puisse
+    /// imposer à ce module — elle relie l'élévation au champ de vitesse, deux
+    /// grandeurs calculées par des chemins indépendants.
+    #[must_use]
+    pub fn elevation(&self, x: f64, t: f64) -> f64 {
+        0.5 * self.hauteur * self.phase(x, t).cos()
+    }
+
     /// Vérifie l'utilisation **directe** des équations II-1-22/II-1-23 du CEM,
     /// sans passer par la forme en `ω`.
     ///
@@ -331,6 +347,36 @@ mod tests {
                 "w au fond devrait être nul, vaut {}",
                 champ.w
             );
+        }
+    }
+
+    /// **Condition cinématique de surface libre** : `w(z = 0) = ∂η/∂t`.
+    ///
+    /// C'est le test le plus exigeant du module : il relie la vitesse verticale
+    /// calculée par les équations II-1-23 à l'élévation calculée par `η = (H/2)cos θ`,
+    /// deux chemins de calcul indépendants. Une erreur de phase, de signe ou de
+    /// facteur sur `w` le fait échouer.
+    ///
+    /// La dérivée temporelle est prise par différence finie centrée sur `η`, pas
+    /// réutilisée depuis le champ : sans quoi le test comparerait le code à
+    /// lui-même.
+    #[test]
+    fn condition_cinematique_de_surface_libre() {
+        let h = houle();
+        let dt = 1e-7;
+
+        for &x in &[0.0, 3.0, 17.0] {
+            for &t in &[0.0, 1.1, 4.3, 7.9] {
+                let w_surface = h.champ(x, 0.0, t).unwrap().w;
+                let eta_avant = h.elevation(x, t - dt);
+                let eta_apres = h.elevation(x, t + dt);
+                let deta_dt = (eta_apres - eta_avant) / (2.0 * dt);
+
+                assert!(
+                    (w_surface - deta_dt).abs() < 1e-5,
+                    "w(z=0) = {w_surface:e} vs ∂η/∂t = {deta_dt:e} (x={x}, t={t})"
+                );
+            }
         }
     }
 

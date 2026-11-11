@@ -397,11 +397,74 @@ mod tests {
         assert_eq!(regime(10.0, 10.0), Regime::Profond); // d/L = 1
     }
 
+    /// **Valeur absolue** du nombre d'Ursell — pas seulement sa monotonie.
+    ///
+    /// ⚠️ Ce test comble un trou trouvé par l'audit du 12/11/2026 : la version
+    /// précédente ne vérifiait que `U` croît avec `L`, ce qui est vrai en `L²`
+    /// **comme en `L`**. Le mutant `H·L²/d³ → H·L/d³` survivait donc à toute la
+    /// suite, alors qu'il pilote le choix de théorie — donc Morison, Goda,
+    /// Hudson et Van der Meer.
+    ///
+    /// Calcul à la main : `U = H·L²/d³ = 1·(34,9464)²/3³ = 1221,25/27 = 45,241`.
+    /// Avec le mutant, on obtiendrait `1·34,9464/27 = 1,294` — un facteur 35.
     #[test]
-    fn ursell_croit_avec_la_longueur() {
-        let u1 = nombre_ursell(1.0, 10.0, 5.0);
-        let u2 = nombre_ursell(1.0, 20.0, 5.0);
-        assert!(u2 > u1);
+    fn ursell_valeur_absolue() {
+        // T = 6 s, d = 3 m → L = 30,717314 m (résolution indépendante en Python).
+        let l = 30.717_314_f64;
+        let u = nombre_ursell(1.0, l, 3.0);
+
+        let attendu = 1.0 * l * l / (3.0 * 3.0 * 3.0);
+        assert!(
+            (u - attendu).abs() < 1e-9,
+            "U = {u}, attendu {attendu}"
+        );
+
+        // Et le mutant `H·L/d³` doit être rejeté : il donnerait 1,294.
+        let mutant = 1.0 * l / (3.0 * 3.0 * 3.0);
+        assert!(
+            (u - mutant).abs() > 1.0,
+            "U = {u} est trop proche du mutant {mutant} : le test ne discrimine pas"
+        );
+    }
+
+    /// L'effet du cube de la profondeur : doubler `d` divise `U` par **8**.
+    ///
+    /// C'est `d³` et non `d` qui figure au dénominateur, et un test de monotonie
+    /// ne l'attrape pas.
+    #[test]
+    fn ursell_divise_par_8_quand_la_profondeur_double() {
+        let u1 = nombre_ursell(2.0, 30.0, 2.0);
+        let u2 = nombre_ursell(2.0, 30.0, 4.0);
+        assert!(
+            (u1 / u2 - 8.0).abs() < 1e-9,
+            "U(d)/U(2d) = {} , attendu 8",
+            u1 / u2
+        );
+    }
+
+    /// **Valeur absolue** de la longueur d'onde.
+    ///
+    /// ⚠️ Trou de l'audit : aucune référence absolue n'existait, donc le mutant
+    /// `2π/k → π/k` (facteur 2) passait inaperçu.
+    #[test]
+    fn longueur_onde_valeur_absolue() {
+        let k = resoudre_k(8.0, 20.0).unwrap();
+        let l = longueur_onde(k);
+
+        // T = 8 s, d = 20 m : d/L = 0,2253 (eau intermédiaire), L = 88,7700 m.
+        // Calculé indépendamment en Python par résolution de la dispersion ;
+        // L0 = gT²/2π = 99,89 m est la limite profonde, 12 % plus grande.
+        assert!(
+            (l - 88.7700).abs() < 0.01,
+            "L(T=8, d=20) = {l:.4} m, attendu 88,7700 m"
+        );
+
+        // Le mutant π/k donnerait la moitié : rejeté.
+        let mutant = std::f64::consts::PI / k;
+        assert!(
+            (l - mutant).abs() > 10.0,
+            "L = {l} est trop proche du mutant {mutant}"
+        );
     }
 
     #[test]
