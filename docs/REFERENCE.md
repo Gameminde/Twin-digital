@@ -336,7 +336,60 @@ period Tm-1,0 is a better parameter »*.
 
 **Tests unitaires obligatoires :** `∫S(f)df = Hm0²/16` à 1e-9 ; `fp` recalculé = `1/Tp`.
 
-### Module 5 — Stabilité Hudson / Van der Meer *(5-8 jours)* — **BLOQUÉ**
+### Module 5 — Stabilité Hudson / Van der Meer — ✅ IMPLÉMENTÉ
+
+> **Ce module n'est plus bloqué.** Sources lues en image dans le Rock Manual.
+
+**Hudson** `[L]` CIRIA C683 p.564, équation 5.133 :
+```
+W50 = ρr·g·H³ / (KD·Δ³·cot α)
+```
+
+⚠️ **Le piège du facteur 3,5, documenté à la source.** Le SPM a changé DEUX
+choses entre 1977 et 1984 :
+
+| | SPM 1977 | SPM 1984 |
+| --- | --- | --- |
+| hauteur | `Hs` | **`H1/10 = 1,27·Hs`** |
+| `KD` déferlant roche | `3,5` | **`2,0`** |
+
+Effet combiné : `1,27³ × (3,5/2,0) = 2,048 × 1,75 = **3,584**`. La source dit
+*« about a factor of 3,5 »* ; la valeur exacte est **3,584**, mesurée par test
+`[C]`. Le module **rend le mélange impossible** : `CasHudson` porte une
+`ConventionHudson` explicite, et les deux moitiés de la formule en dépendent.
+
+**Van der Meer (1988b)** `[L]` CIRIA C683 p.567, équations 5.136 à 5.138 :
+```
+DÉFERLANT (ξm < ξcr) :  Hs/(Δ·Dn50) = cpl·P^0,18·(Sd/√N)^0,2·ξm^−0,5        (5.136)
+GLISSANT  (ξm ≥ ξcr) :  Hs/(Δ·Dn50) = cs·P^−0,13·(Sd/√N)^0,2·√cotα·ξm^P      (5.137)
+ξcr = [ (cpl/cs)·P^0,31·√tanα ]^(1/(P+0,5))                                   (5.138)
+
+cpl = 6,2 (σ = 0,4)    cs = 1,0 (σ = 0,08)    P ∈ [0,1 ; 0,6]
+```
+
+⚠️ **Deux pièges explicites dans le manuel** :
+- `ξm` se calcule avec **`Tm`**, la période moyenne — *« using the mean wave
+  period, Tm (s), from time-domain analysis »*. Ni `Tp`, ni `Tm-1,0`.
+- **`cot α ≥ 4`** : seule l'équation 5.136 s'applique, **quelle que soit** la
+  valeur de `ξm` `[L]` p.567.
+
+**Nombre de dommages** `[L]` éq. 5.100 p.544 : `Sd = Ae/Dn50²`.
+Seuils `[L]` Box 5.12 p.571 : `Sd = 2` (début) · `5` et `8` (intermédiaire) ·
+`12` (filtre visible).
+
+⚠️ Réserve du manuel : le nombre réel de pierres érodées est **plus petit** que
+`Sd`, *« up to 0,7 Sd »*, à cause de la porosité. `Sd` est une mesure
+géométrique, pas un comptage.
+
+**Valeurs de référence vérifiées** `[C]` :
+- Hudson `Hs=2, KD=3,5, Δ=1,65, cotα=1,5, ρr=2650` → `W50 = 8815,47 N`,
+  `M50 = 898,93 kg`, `Dn50 = 0,697418 m`
+- Van der Meer `Hs=3, Tm=8, N=3000, Sd=2, P=0,4, cotα=2` → `ξm = 0,294204`,
+  `ξcr = 3,768149` → déferlante, `Ns = 4,999560`, `Hs adm. = 8,249275 m`
+
+✅ **`Δ` n'a AUCUNE valeur par défaut** : le manuel et Wikipédia divergent
+(1,65 vs 1,58 pour le granit). Le module refuse `Δ ≤ 0` avec un message qui
+exige une **mesure** sur les agrégats locaux.
 
 **C'est le module le plus vendeur** : c'est littéralement « est-ce que la digue tient ? »
 
