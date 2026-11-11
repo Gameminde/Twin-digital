@@ -5,9 +5,9 @@
 >
 > | | |
 > | --- | --- |
-> | Dernière mise à jour | **11 novembre 2026, 23:30** |
+> | Dernière mise à jour | **11 novembre 2026, 23:52** |
 > | Vague en cours | **Vague 0 — fondations documentaires** |
-> | Avancement | documents posés, **aucun code nouveau** |
+> | Avancement | **Vague 0 CLOSE** — 6 documents, zéro code |
 > | Feu vert du LEM | ✅ **11/11/2026** |
 
 ---
@@ -141,8 +141,9 @@ sont là. Ce qui manque est **informationnel**, et il vient du LEM.
 | `docs/PROJET.md` — le plan | ✅ 520 lignes |
 | `docs/AUDIT_ARCHITECTURE.md` — l'état du code | ✅ 335 lignes |
 | `docs/ETAT.md` — ce fichier | ✅ |
-| **`docs/SPEC_DOMAINE.md`** — les 7 packages et leurs interfaces | ⏳ **à écrire** |
-| **`docs/PLAN_VV.md`** — une preuve par exigence | ⏳ **à écrire** |
+| **`docs/SPEC_DOMAINE.md`** — les 7 packages et leurs interfaces | ✅ **354 lignes** |
+| **`docs/PLAN_VV.md`** — une preuve par exigence | ✅ **271 lignes** |
+| **`docs/AUDIT_ARCHITECTURE.md` §7** — décision desktop Electron | ✅ **tranchée** |
 
 ---
 

@@ -331,3 +331,149 @@ Explicitement hors périmètre de cet audit :
 | Combien de débris ? | **262 Mo** de profils Chrome et doublons `sbgECom` |
 | Que faire d'abord ? | Valider l'architecture cible (§4), puis écrire les specs |
 | Que couvre le périmètre ? | 5 domaines + 1 à venir, **7 physiques différentes** |
+
+---
+
+# PARTIE 7 — DÉCISION D'ARCHITECTURE : APPLICATION DESKTOP
+
+> **Décision prise le 11/11/2026** (goal §AUTORISATION). Révisée le même jour après
+> vérification des chiffres de maintenance des deux écosystèmes de port série.
+
+## 7.1 Le constat
+
+Le logiciel actuel est une **application web** : `apps/agent` (serveur Node) +
+`apps/web` (navigateur). Le serveur existe **uniquement** parce qu'un navigateur ne
+peut pas ouvrir un port série.
+
+**C'est un contournement, pas un choix.**
+
+## 7.2 Pourquoi le web est disqualifié
+
+| Contrainte | Navigateur | Desktop |
+| --- | --- | --- |
+| **Port série (SBG, Daqboard)** | ❌ impossible sans agent tiers | ✅ accès direct |
+| **Accès fichiers** (sessions, exports) | ❌ sandbox | ✅ |
+| **Hors ligne garantie** | ⚠️ dépend d'un serveur | ✅ binaire autonome |
+| **Démarrage** | navigateur + serveur + 2 ports | double-clic |
+
+`PRODUCT.md` exige déjà : *« Fonctionne hors ligne sur le réseau du laboratoire »*.
+L'architecture web à deux processus est **en tension** avec cette exigence.
+
+## 7.3 Les chiffres vérifiés
+
+### Tailles et ressources `[V]`
+
+| | Tauri 2 | Electron |
+| --- | --- | --- |
+| Installateur | **6-12 Mo** | 95-187 Mo |
+| RAM au repos | **25-38 Mo** | 215-350 Mo |
+| Démarrage à froid | **0,3-0,8 s** | 1,8-3,2 s |
+
+### Maintenance des deux bibliothèques série `[V]` — vérifié via l'API GitHub le 11/11/2026
+
+| Bibliothèque | Étoiles | Dernière MAJ | Forks | Issues |
+| --- | --- | --- | --- | --- |
+| **`serialport-rs`** (Rust) | **759** | **2026-09-08** | 182 | 107 |
+| `@serialport/bindings-cpp` (Node) | 31 | 2026-01-02 | — | 31 |
+
+**Le Rust est 24 fois plus adopté et plus récemment maintenu que le Node.**
+
+⚠️ Ce chiffre corrige une première analyse. Le README de `serialport-rs` affiche
+*« looking for maintainers »*, ce qui avait fait écarter Tauri — mais l'activité réelle
+(759 ★, MAJ septembre 2026) contredit cette impression. **Lire un README ne suffit pas ;
+il faut mesurer l'activité.**
+
+## 7.4 Le cas d'usage réel — pourquoi il tranche
+
+Notre application n'est pas « une app avec un peu de matériel ». C'est :
+
+| Fonction | Charge | Langage |
+| --- | --- | --- |
+| Acquisition série SBG | flux continu, haute cadence | **Rust** — pas de pause GC |
+| 24 voies d'effort | flux continu | **Rust** |
+| Physique (houle, EurOtop, stabilité) | calculs à < 2 s | **Rust** |
+| Perceptron de substitution | inférence | `tract` (ONNX pur Rust) |
+| Visualisation 3D | rendu | Three.js dans la WebView |
+
+**Le GC de Node s'arrête pendant les transferts de tampon.** Pour une acquisition
+continue, c'est une source de perte de trames. Rust la supprime par construction `[V]`.
+
+## 7.5 La décision
+
+> **Tauri 2 + Rust, interface React 19 + TypeScript.**
+
+| Couche | Technologie | Justification |
+| --- | --- | --- |
+| Interface | React 19 + TS | **réutilisable tel quel** depuis `apps/web` |
+| Backend | **Rust (Tauri 2)** | série sans GC, mémoire maîtrisée |
+| Physique | **Rust** (`packages/physics`) | testable, portable, rapide |
+| Perceptron | `tract` (ONNX Rust pur) | pas de dépendance C++ |
+| Port série | `serialport-rs` 4.10 | 759 ★, maintenu |
+| 3D | Three.js | inchangé |
+| Fichiers | Rust natif | plus de sandbox |
+
+### Ce qu'on perd
+
+- Le code TypeScript du backend agent (`apps/agent`, 30 fichiers) — **à réécrire en Rust**
+- Le modèle de sécurité permissif d'Electron (mais on n'en veut pas)
+
+### Ce qu'on gagne
+
+| Gain | Valeur |
+| --- | --- |
+| Installateur | **6 Mo** au lieu de 95 |
+| RAM | **38 Mo** au lieu de 215 |
+| Démarrage | **0,3 s** au lieu de 1,8 |
+| Pauses GC | **aucune** |
+| Processus | **un seul** — plus de serveur, plus de port, plus de WebSocket |
+| Permissions | explicites et auditables |
+
+## 7.6 Pourquoi le backend Node doit être réécrit de toute façon
+
+Le plan (`PROJET.md` §5.2) dit qu'il faut **supprimer le processus séparé** et le
+WebSocket. Cela signifie que `apps/agent` **ne survivra pas** à la refonte, quel que
+soit le framework retenu.
+
+**Autant réécrire une fois, dans le bon langage.**
+
+## 7.7 Conséquence sur la structure
+
+```
+APRÈS
+apps/desktop/            Tauri : processus principal = backend Rust
+  src-tauri/src/           acquisition, fichiers, commandes
+  src/                     interface React (ex apps/web)
+packages/
+  domain/                  types partagés — Rust + génération TS
+  physics/                 formules — Rust
+  models/                  perceptron — Rust (tract)
+  knowledge/               traçabilité — Rust
+  geometry/                CAD → GLB
+  protocols/               décodeurs SBG — Rust
+```
+
+⚠️ **`protocols` doit être réécrit en Rust** : les décodeurs sbgECom existent en C
+(dans `ex/`), et Rust peut les porter directement. En Node ils passent par un binding.
+
+## 7.8 Les conditions de retour à Electron
+
+On reviendrait à Electron si **l'une** de ces conditions est vraie :
+
+| Condition | Pourquoi |
+| --- | --- |
+| Rust s'avère impossible sur le poste du LEM | ⏳ **attend B3** (matériel cible) |
+| Le portage des décodeurs SBG s'avère infaisable | à évaluer en vague 1 |
+| L'équipe du LEM ne peut pas maintenir du Rust | ⏳ **à confirmer avec LO** |
+
+**Point d'attention :** le LEM devra maintenir du Rust. C'est une compétence différente
+de TypeScript. **À valider avec LO** — c'est une décision qui engage les personnes, pas
+la technique.
+
+## 7.9 Quand faire la migration
+
+**Pas maintenant.** Elle appartient à la **vague 4** (frontend) et à la **vague 2**
+(physique, qui décidera si la physique est en Rust ou en WASM).
+
+Ce qui est décidé maintenant : **la cible est Tauri + Rust**. Le code écrit à partir
+d'aujourd'hui doit pouvoir y aller sans réécriture — donc `packages/` ne doit dépendre
+ni de Node, ni du navigateur, ni d'Electron.
