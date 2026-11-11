@@ -1,0 +1,28 @@
+[package]
+name = "sbg-ecom"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Pure-Rust decoder for the SBG Systems sbgECom binary protocol (framing, CRC-16, and the three logs used by LEM)."
+license = "MIT"
+repository = "https://github.com/sbg-ops/sbg-ops-dashboard"
+keywords = ["sbg", "ecom", "ins", "imu", "marine"]
+categories = ["parsing", "hardware-support"]
+
+# AUCUNE dépendance à l'exécution. Voir docs/recherche/N_portage_sbg_rust.md §2
+# pour la justification du choix « réécriture pure Rust ».
+[dependencies]
+
+[dev-dependencies]
+# Aucune non plus : les vecteurs de référence sont des constantes du fichier de test,
+# générées depuis la table vendor sbgCrc.c et recoupées par deux algorithmes indépendants.
+
+[features]
+default = []
+# Active la conversion des timestamps en UTC absolu (sans dépendance : calcul manuel
+# du calendrier grégorien). Désactivé par défaut pour garder le crate minimal.
+utc = []
+
+[profile.release]
+lto = true
+codegen-units = 1

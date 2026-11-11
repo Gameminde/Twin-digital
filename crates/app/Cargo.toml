@@ -1,0 +1,10 @@
+﻿[package]
+name = "lem-app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+lem-domain = { path = "../domain" }
+lem-physics = { path = "../physics" }
+eframe = "0.37"
+egui = "0.37"

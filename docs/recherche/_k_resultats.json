@@ -1,0 +1,124 @@
+{
+  "hudson_cas_test_W50_N": 8818.479958975828,
+  "hudson_cas_test_kg": 898.9276206907061,
+  "xi_rust_sur_xi_ref": [
+    0.10193679918450559,
+    0.1019367991845056,
+    0.10193679918450559,
+    0.10193679918450561
+  ],
+  "xi_rust_sur_xi_ref_moyen": 0.1019367991845056,
+  "cas_ref": {
+    "xi_ref": 2.885651854012879,
+    "xi_cr": 3.768149273731115,
+    "branche_ref": "plunging",
+    "Ns_ref": 1.5963730773933154,
+    "xi_rust": 0.2941541135589071,
+    "branche_rust": "Deferlante",
+    "Ns_rust": 4.9999872691677
+  },
+  "balayage": {
+    "n_combinaisons": 465000,
+    "ns_min": 0.9046776672147115,
+    "ns_max": 6.279068063902624,
+    "n_plunging": 315120,
+    "n_surging": 149880
+  },
+  "zone_transition_pct": 29.883870967741935,
+  "discontinuite": {
+    "saut_relatif_pct_min": 0.0,
+    "saut_relatif_pct_max": 5.160113645667541e-14,
+    "saut_relatif_pct_moyen": 1.6712405181943303e-14,
+    "facteur_min": 0.9999999999999994,
+    "facteur_max": 1.0000000000000002
+  },
+  "balayage_fin_saut_max_pct": 0.025766555439260222,
+  "cot_alpha": [
+    {
+      "cot": 3.5,
+      "br_ref": "plunging",
+      "xi_ref": 2.499047812052817,
+      "ns_ref": 1.7154145089394728,
+      "br_rust": "Deferlante",
+      "xi_rust": 0.21835280140260524,
+      "ns_rust": 5.803326132439845
+    },
+    {
+      "cot": 3.9,
+      "br_ref": "plunging",
+      "xi_ref": 2.499047812052817,
+      "ns_ref": 1.7154145089394728,
+      "br_rust": "Deferlante",
+      "xi_rust": 0.1959576422843894,
+      "ns_rust": 6.125975546285106
+    },
+    {
+      "cot": 3.99,
+      "br_ref": "plunging",
+      "xi_ref": 2.499047812052817,
+      "ns_ref": 1.7154145089394728,
+      "br_rust": "Deferlante",
+      "xi_rust": 0.19153754509000462,
+      "ns_rust": 6.196256723811844
+    },
+    {
+      "cot": 4.0,
+      "br_ref": "plunging",
+      "xi_ref": 2.499047812052817,
+      "ns_ref": 1.7154145089394728,
+      "br_rust": "DeferlanteParTalusDoux",
+      "xi_rust": 0.1910587012272796,
+      "ns_rust": 6.204016597514798
+    },
+    {
+      "cot": 4.0001,
+      "br_ref": "plunging",
+      "xi_ref": 2.499047812052817,
+      "ns_ref": 1.7154145089394728,
+      "br_rust": "DeferlanteParTalusDoux",
+      "xi_rust": 0.19105392487915762,
+      "ns_rust": 6.2040941472375835
+    },
+    {
+      "cot": 4.5,
+      "br_ref": "plunging",
+      "xi_ref": 2.499047812052817,
+      "ns_ref": 1.7154145089394728,
+      "br_rust": "DeferlanteParTalusDoux",
+      "xi_rust": 0.16982995664647074,
+      "ns_rust": 6.5803533100449085
+    },
+    {
+      "cot": 6.0,
+      "br_ref": "plunging",
+      "xi_ref": 2.499047812052817,
+      "ns_ref": 1.7154145089394728,
+      "br_rust": "DeferlanteParTalusDoux",
+      "xi_rust": 0.12737246748485306,
+      "ns_rust": 7.598337509834545
+    }
+  ],
+  "incertitude": {
+    "sigma_cpl": 0.4,
+    "sigma_cs": 0.08,
+    "amplitude_moyenne_pct": 6.838709677419358,
+    "mc_cv_pct": 6.43283382568936,
+    "mc_q05": 1.4273281122819572,
+    "mc_q50": 1.5966311581623724,
+    "mc_q95": 1.765574104580751
+  },
+  "compare": {
+    "ratio_vdm_h84_min": 0.20545435601886738,
+    "ratio_vdm_h84_max": 1.3532004166977138,
+    "ratio_vdm_h84_med": 0.5040656604860525,
+    "n_ecart_gt_facteur2": 10,
+    "facteur_spm": 3.5846702500000003
+  },
+  "hors_validite": {
+    "s_om hors [0.01, 0.06]": 187800,
+    "xi_m hors [0.7, 7]": 30960,
+    "Ns hors [1, 4]": 11592,
+    "Sd/sqrt(N) > 0.9": 0,
+    "Delta hors [1, 2.1]": 0
+  }
+}

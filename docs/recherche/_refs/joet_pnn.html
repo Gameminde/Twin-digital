@@ -1,0 +1,825 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<!--[if IE 7]><html xmlns="http://www.w3.org/1999/xhtml" lang="eng" xml:lang="eng" class="ie7"><![endif]-->
+<!--[if IE 8]><html xmlns="http://www.w3.org/1999/xhtml" lang="eng" xml:lang="eng" class="ie8"><![endif]-->
+<!--[if IE 9]><html xmlns="http://www.w3.org/1999/xhtml" lang="eng" xml:lang="eng" class="ie9"><![endif]-->
+<!--[if (gt IE 9)|!(IE)]><!--><html xmlns="http://www.w3.org/1999/xhtml" lang="eng" xml:lang="eng" xmlns:mml="http://www.w3.org/1998/Math/MathML"><!--<![endif]-->
+<head>
+<title>Estimation of the Stability Number of Breakwater Armor Blocks Using Probabilistic Neural Networks</title>
+<meta property='og:image' content='https://www.joet.org/image/sns_logo.jpg'/>
+<meta property='og:title' content='Estimation of the Stability Number of Breakwater Armor Blocks Using Probabilistic Neural Networks'/>
+<meta property='og:description' content='Estimation of the Stability Number of Breakwater Armor Blocks Using Probabilistic Neural Networks'/>
+<meta property='og:url' content='//www.joet.org/journal/view.php?number=2707'/>
+<meta property='og:type' content='article'/>
+
+<meta name="google-site-verification" content="P5ajOsu6wpM659XhXV4TD0Ax1K-Le3goVSy6TQ6oJeQ" />
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name= "format-detection" content = "telephone=no">
+<meta name="citation_journal_title" content="Journal of Ocean Engineering and Technology"/>
+<meta name="citation_title" content="Estimation of the Stability Number of Breakwater Armor Blocks Using Probabilistic Neural Networks"/>
+<link rel="stylesheet" href="/flowplayer/skin/minimalist.css">
+<script src="https://code.jquery.com/jquery-1.11.0.js"></script>
+<script src="/flowplayer/flowplayer.min.js"></script>
+
+<script src="//developers.kakao.com/sdk/js/kakao.min.js"></script>
+
+<link rel="shortcut icon" href="/image/icon/favicon.ico">
+<link type="text/css" rel="stylesheet" href="/css/common_v1.1.css" />
+<link type="text/css" rel="stylesheet" href="/css/style.css?1794441099" />
+<script type="text/javascript" src="/script/jquery.js"></script>
+<script type="text/javascript" src="/script/jquery.placeholder.js"></script>
+<script type="text/javascript" src="/script/user.js"></script>
+<script type="text/javascript">
+	function showBox(obj) {
+		if(reviewLayer.style.display == "block") return;
+		reviewLayer.innerText=document.getElementById(obj.href.split("#")[1]).textContent;
+		reviewLayer.style.top = (event.pageY ? event.pageY : (document.documentElement.scrollTop + event.clientY )) + "px";
+		reviewLayer.style.left = (document.body.clientWidth <= (event.clientX + 310) ? -310 : 10)+ event.clientX + "px";
+		reviewLayer.style.display = "block";
+	}
+	//altmetric-embed 새창연결
+	function blank_action(){
+		$(".altmetric-embed").find('a').attr('target','_blank');
+	}
+</script>
+<meta name="citation_pdf_url" content="http://www.joet.org/upload/pdf/HOGHC7_2006_v20n5s72_70.pdf">
+<meta name="citation_publisher" content="The Korean Society of Ocean Engineers"/>
+<meta name="citation_journal_title" content="Journal of Ocean Engineering and Technology">
+<meta name="citation_title" content="Estimation of the Stability Number of Breakwater Armor Blocks Using Probabilistic Neural Networks">
+<meta name="citation_volume" content="20"/>
+<meta name="citation_issue" content="5"/>
+<meta name="citation_firstpage" content="70"/>
+<meta name="citation_lastpage" content="76"/>
+<meta name="citation_language" content="English"/>
+<meta name="citation_keywords" content="Breakwater;Armor block;Stability number;Probabilistic neural network;Training pattern;"/>
+
+
+<script type="text/javascript">
+//<![CDATA[
+$(document).ready(function(){
+	$("#gnb>li").mouseover(function(){
+		$(".globalSearch").css("display", "none");
+	});
+});
+
+function journal_download(type, sid, filename) {
+	var increase_column;
+
+	if(type == "pdf") {
+		var openWindow = window.open("about:blank");
+		openWindow.location.href = '/upload/pdf/' + filename;
+
+		increase_column = "pdf_down";
+
+	} else if(type == "epub") {		
+		location.href = '/func/download.php?' + filename;		
+		increase_column = "epub_down";
+	}
+
+	$.ajax({
+		type: 'POST',
+		data: {table: 'journal_tbl', column: increase_column, count: 1, condition_column: 'sid', condition_value: sid},
+		url: '/func/count_increase.php'
+	});
+}
+
+var acIdx = -1;
+	function autoCompleteHead(v) {
+		if(event.keyCode >= 37 && event.keyCode <= 40) {
+			if(event.keyCode % 2) return;
+			var max = $(".autoKeywords").size();
+			if(event.keyCode == 38) acIdx--;
+			else if(event.keyCode == 40) acIdx++;
+			if(acIdx < 0) acIdx = max-1;
+			if(acIdx > max-1) acIdx = 0;
+			$(".autoKeywords").css("background","#ffffff");
+			$(".autoKeywords").eq(acIdx).css("background","#e9e9e9");
+			$("input[name='term_all']").val($(".autoKeywords").eq(acIdx).text());
+			return;
+		}
+		acIdx = -1;
+		$.post("/func/autoComplete.php", "value="+v, function (d, s) {
+			if(s == "success") {
+				if(d != "" && v.length > 1) {
+					$("#autoCompleteLayerHead").attr("class", "");
+					$("#autoCompleteLayerHead").html(d);
+				} else {
+					$("#autoCompleteLayerHead").attr("class", "none");
+					$("#autoCompleteLayerHead").html("");
+				}
+			}
+		});
+	}
+	var autoComplete_ck = 0;
+	function term_all_onblur(){
+		if(autoComplete_ck == 0){
+			$("#autoCompleteLayerHead").html("");
+			$("#autoCompleteLayerHead").attr("class", "none");
+		}
+	}
+	function transText(f) {
+		if(!f.term_all.value) return false;
+	}
+
+//]]>
+</script>
+
+<script type="text/x-mathjax-config">  
+  MathJax.Hub.Config({ 
+	SVG: { 
+	  scale: 90, 
+	  linebreaks: {
+		automatic: true, 
+		width: "container" 
+	  } 
+	}, 
+	showProcessingMessages: false, 
+	messageStyle: "none"
+  }); 
+
+
+</script><script type="text/javascript" src="https://cdn.mathjax.org/mathjax/latest/MathJax.js?config=TeX-AMS-MML_SVG"></script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-W3XJP0XLJX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-W3XJP0XLJX');
+</script>
+</head>
+<body>
+
+
+
+<div class="wrapper" style="padding-top:137px">
+	
+	<div class="headerWrap">
+		
+		<div class="header">
+			<div class="header_navi">
+				<div class="util_navi">
+					<ul class="utilMenu">
+						<li><a href="/" title="Home">Home</a></li>
+						<li><a href="/e-submission/" target="_blank" title="E-submission">E-submission</a></li>
+						<li><a href="/about/sitemap.php" title="Sitemap">Sitemap</a></li>
+						<li><a href="/about/contact.php" title="Contact Us">Contact us</a></li>
+						<li>
+							<div id="google_translate_element" style='padding-top:0;height:20px;'></div><script type="text/javascript">
+							function googleTranslateElementInit() {
+							  new google.translate.TranslateElement({pageLanguage: '', layout: google.translate.TranslateElement.InlineLayout.SIMPLE}, 'google_translate_element');
+							}
+							</script><script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+						</li>
+					</ul>
+				</div>
+			</div>			
+			<div class="header_logo">
+									<h1><a href="/" title="Home"><img src="/image/top_logo.gif" alt="Journal of Ocean Engineering and Technology" /></a></h1>
+								<p class="qrCode">			
+					<img src="/image/top_img.gif" alt="QR Code" class="qr" />
+				</p>
+				<div style="clear: both;"></div>
+			</div>
+			<div class="gnbWrap">
+				<div class="gnb_menu">
+					<ul id="gnb">
+						<li><a href="/about/" title="About">ABOUT</a>
+							<ul class="subMenu">
+							<li><a href="/about/index.php" title="Aims and scope">Aims and scope</a></li>
+<li><a href="/about/about.php" title="About the journal">About the journal</a></li>
+<li><a href="/about/editorial.php" title="Editorial board">Editorial board</a></li>
+<li><a href="/about/open_access.php" title="Copyright and open access">Copyright and open access</a></li>
+<li><a href="/about/best_practice.php" title="Best practice">Best practice</a></li>
+<li><a href="/authors/advertising.php" title="Advertising policy">Advertising policy</a></li>
+<li><a href="/about/disclaimer.php" title="Disclaimer">Disclaimer</a></li>
+<li><a href="/about/contact.php" title="Contact us">Contact us</a></li>
+							</ul>
+						</li>
+
+						<li><a href="/articles/archive.php" title="BROWSE ARTICLES">BROWSE ARTICLES&#160;</a>
+							<dl class="subMenu m1">
+								<dd>
+									<ul>
+									<li><a href="/current/" title="Current issue">Current issue</a></li>
+<li><a href="/articles/archive.php" title="All issues">All issues</a></li>
+<li><a href="/articles/print.php" title="Articles in press">Articles in press</a></li>
+<li><a href="/articles/mostread.php" title="Most view">Most view</a></li>
+<li><a href="/articles/mostdownload.php" title="Most download">Most download</a></li>
+<li><a href="/articles/mostcited.php" title="Most cited">Most cited</a></li>
+<li><a href="/articles/funded.php" title="Funded articles">Funded articles</a></li>
+<li><a href="/articles/search.php" title="JOET Search">JOET Search</a></li>
+<li><a href="/articles/author_index.php" title="Author index">Author index</a></li>
+									</ul>
+								</dd>
+							</dl>
+						</li>
+
+						<li><a href="/articles/category.php" title="ARTICLE CATEGORY">ARTICLE CATEGORY&#160;</a>
+							
+							<dl class="subMenu m2">
+								<dd>
+									<ul>
+									<li><a href="/articles/category.php?article_category=Original Research article" title="Original Research article">Original Research article</a></li>
+<li><a href="/articles/category.php?article_category=Technical Article" title="Technical Article">Technical Article</a></li>
+<li><a href="/articles/category.php?article_category=Editorial" title="Editorial">Editorial</a></li>
+<li><a href="/articles/category.php?article_category=Erratum / Corrigendum" title="Erratum / Corrigendum">Erratum / Corrigendum</a></li>
+<li><a href="/articles/category.php?article_category=Review article" title="Review article">Review article</a></li>
+<li><a href="/articles/category.php?article_category=Others" title="Others">Others</a></li>
+									</ul>	
+									<p><a href="/articles/category.php" title="Browse all articles">Browse all articles &gt;</a></p>						
+								</dd>
+							</dl>	
+						</li>
+
+						<li><a href="/authors/ethics.php" title="FOR AUTHORS AND REVIEWERS">PUBLICATION ETHICS</a>
+						<ul class="subMenu m3">
+							<li><a href="/authors/ethics.php" title="Research and publication ethics">Research and publication ethics</a></li>
+
+						</ul>
+						
+
+						<li><a href="/authors/authors.php" title="AUTHOR INFORMATION">FOR CONTRIBUTORS</a>
+							<ul class="subMenu m4" style='width:180px;'>
+									<li><font style='font-size:10pt;font-weight:bold;'>For Authors</font></li>
+<li><a href="/authors/authors.php" title="Instructions for authors">Instructions for authors</a></li>
+<li><a href="/authors/checklist.php" title="Author’s Checklist">Author’s Checklist</a></li>
+<li><a href="/e-submission/" title="E-submission">E-submission</a></li>
+<li><a href="/authors/publishing_agreement.php" title="Publishing Agreement">Publishing Agreement</a></li>
+<li><font style='font-size:10pt;font-weight:bold;'>For Others</font></li>
+<li><a href="/authors/reviewers.php" title="Instructions for reviewers">Instructions for reviewers</a></li>
+<li><a href="/authors/readers.php" title="Readers">Readers</a></li>
+							</ul>
+						</li>
+					</ul>
+
+					<ul class="btn">
+						<li><a href="#" class="viewSearch" title="Search"><img src="/image/headerBtn_search.gif" alt="Search" class="viewSearch" title="Search"/></a></li>
+						<li><a href="/articles/search.php" title="Advanced Search"><img src="/image/headerBtn_search2.gif" alt="Advanced Search" /></a></li>
+					</ul>
+				</div>
+			</div>
+			
+		</div>
+		
+		<div class="globalSearch">
+		
+			<dl>
+				<dt class="hidden">Search</dt>
+				<dd>
+					<form name="searformform" method="post" action="/articles/search_result.php" onsubmit="return transText(this);">
+						<fieldset>
+							<legend>J. Ocean Eng. Technol. Search</legend>
+							<input type="text" name="term_all" autocomplete="off" value='' placeholder="Keyword, Title, Author, or Citation" class="_placeholder" onkeyup="autoCompleteHead(this.value);" onfocus="autoCompleteHead(this.value);" onblur="term_all_onblur();" />
+							<span class="search"><input class="opacity0" type="submit" value="Search" /></span>
+						</fieldset>
+					</form>
+					<div id="autoCompleteLayerHead" class="none" ></div>
+					<p class="close"><a href="#">CLOSE</a></p>
+				</dd>
+			</dl>		
+		</div>
+
+	</div>
+
+	<!-- //headerWrap -->
+	<hr />
+<style>
+@media print {
+div.headerWrap,
+div.aside,
+div.siteMap,
+div.footerWrap {display:none;}
+.admin_menu,
+.crossmark {display:none;}
+div.wrapper {padding-top:0 !important;}
+div#container {background:none;}
+div.printArea {display:block;float:none;margin:0 auto;padding-top:10px;}
+}
+</style>
+
+<div id="container">
+	<div class="contents printArea">
+		<!-- 본문영역 -->
+
+<!-- xml 로딩 영역 -->
+<div id="include_journal">
+
+<style>
+.front {
+	font-size: 13px;
+	font-family: 'Lora', georgia, "Nanum Gothic", sans-serif
+	color: #2f312f;
+	line-height: 22px;
+}
+
+.PubTitle {
+	line-height: normal;
+	margin-top: 30px;
+	font-weight: none;
+	font-family: georgia, "Nanum Gothic", sans-serif;
+	font-size: 14pt;
+	color: #004F94;
+	font-weight:bold;
+}
+
+.PubAuthor a {
+	color: #2f312f !important;
+	font-family:'Lora', georgia, Nanum Gothic, sans-serif;
+}
+
+.PubAff {
+	font-size:9pt;
+	line-height:1.3;
+	font-weight:500;
+	font-family:'Lora', georgia, "Nanum Gothic", sans-serif;
+	color:#000000;
+}
+
+.PublishDate {
+	font-size:9pt;
+	line-height:1.3;
+	font-weight:500;
+	font-family:'Lora', georgia, "Nanum Gothic", sans-serif;
+	color:#000000;	
+}
+
+.PubAuthor img {
+	vertical-align: middle;
+}
+	
+</style>
+
+<table width="755" border="0" class="front" cellspacing="0" cellpadding="0" style="margin-top:0px;">
+
+<tr>
+	<td style="padding:5px 0 0 0">
+		<div class="metadata">
+			<div class="metadata-group">
+				<div style="font-weight: bold;font-size:9pt;font-family:'Lora', georgia, Nanum Gothic, sans-serif;color:#000000;">				</div>
+			</div>
+		</div>
+	</td>
+</tr>
+
+<tr>
+	<td style="font-size:9pt;font-family:'Lora', georgia, Nanum Gothic, sans-serif;line-height:1.5;" class="front" valign="top">
+				J. Ocean Eng. Technol. 2006;20(5):70-76.&nbsp;&nbsp;&nbsp;&nbsp;<br/>		
+				
+			
+	</td>
+</tr>
+</table>
+<table width="100%" border="0" cellspacing="0" cellpadding="0" align="center" style="font-family:georgia, Nanum Gothic, sans-serif">
+<tr>
+	<td></td>
+</tr>
+<tr>
+	<td>
+	<table border="0" width="100%" align="center" cellspacing="1" cellpadding="0">
+	
+		<tr>
+			<td class="PubTitle" style="padding-bottom:10px;font-family:'Lora', georgia, Nanum Gothic, sans-serif;"><br/>Estimation of the Stability Number of Breakwater Armor Blocks Using Probabilistic Neural Networks</td>
+		</tr>
+		<tr>
+			<td class="PubAuthor" style="font-size:10pt;margin-bottom:10px;">
+			Kim, Doo-Kie;Kim, Dong-Hyawn;Chang, Seong-Kyu;Chang, Sang-Kil;			</td>
+		</tr>
+		<tr>
+			<td class="PubAff" style="padding-bottom:10px;line-height:15px;">
+			Department of Civil and Environmental Engineering, Kunsan National University;Department of Ocean System Engineering, Kunsan National University;Department of Civil and Environmental Engineering, Kunsan National University;Department of Civil and Environm			</td>
+		</tr>
+
+					<tr>
+				<td class="PubTitle" style="padding-bottom:10px">확률신경망을 이용한 방파제 피복재 설계</td>
+			</tr>
+			<tr>
+				<td class="PubAuthor">
+				김두기;김동현;장성규;장상길;				</td>
+			</tr>
+			<tr>
+				<td class="PubAff">
+				군산대학교 토목환경공학부;군산대학교 해양시스템공학과;군산대학교 토목환경공학부;군산대학교 토목환경공학부;				</td>
+			</tr>
+		
+			<tr>
+		<td class="PublishDate">
+				</td>
+	</tr>
+	<tr>
+		<td class="PublishDate">
+				&copy; 2006 The Korean Society of Ocean Engineers &nbsp;&nbsp;&nbsp;
+		Open access / Under a Creative Commons <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank">License</a>
+		</td>
+	</tr>
+		
+
+			<tr>
+			<td style="padding-top:20px;color:#000000;font-family:georgia;font-size:9pt;"><b>Keywords: </B>
+			<a href="/articles/search_result.php?term=4&key=Breakwater" style="color:#0056af;">Breakwater</a>, <a href="/articles/search_result.php?term=4&key=Armor+block" style="color:#0056af;">Armor block</a>, <a href="/articles/search_result.php?term=4&key=Stability+number" style="color:#0056af;">Stability number</a>, <a href="/articles/search_result.php?term=4&key=Probabilistic+neural+network" style="color:#0056af;">Probabilistic neural network</a>, <a href="/articles/search_result.php?term=4&key=Training+pattern" style="color:#0056af;">Training pattern</a>			</td>
+		</tr>
+	
+			<tr>
+			<td style="padding-bottom:10px;color:#000000;font-family:georgia;"><b>핵심용어: </B>
+			<a href="/articles/search_result.php?term=4&key=%EB%B0%A9%ED%8C%8C%EC%A0%9C">방파제</a>, <a href="/articles/search_result.php?term=4&key=%ED%94%BC%EB%B3%B5%EC%9E%AC">피복재</a>, <a href="/articles/search_result.php?term=4&key=%EC%95%88%EC%A0%95%EC%88%98">안정수</a>, <a href="/articles/search_result.php?term=4&key=%ED%99%95%EB%A5%A0%EC%8B%A0%EA%B2%BD%EB%A7%9D">확률신경망</a>, <a href="/articles/search_result.php?term=4&key=%ED%95%99%EC%8A%B5%EC%9C%A0%ED%98%95">학습유형</a>			</td>
+		</tr>
+	
+		<tr>
+		<td class="PubAbstract" style="border-bottom:1px solid #000000; color: #004F94; padding-bottom: 10px; font-family:georgia;font-size: 1.1em;font-weight: bold;padding-top:20px;">Abstract</td>
+	</tr>
+	<tr>
+		<td style="padding-top:10px; line-height: 200%;" class="db_resetFont">
+		<i>A Probabilistic neural network (PNN) technique for predicting the stability number for the armor blocks of breakwaters is presented. A PNN is prepared using the experimental data of van der Meer and is then compared with the empirical formula and previous artificial neural network (ANN) model. This comparison shows that a PNN can effectively predict the stability numbers in spite of data complexity, incompleteness, and incoherence, and can be an effective tool for the designers of rubble mound breakwaters to support their decision process and to improve design efficiency.</i>		</td>
+	</tr>
+	
+							</table>
+	</td>
+</tr>
+</table>
+</div>
+
+<script>
+function _ajax(url, data, func, sync, type) {
+	var xmlhttp = window.XMLHttpRequest ? new XMLHttpRequest() : new ActiveXObject('Microsoft.XMLHTTP');
+	xmlhttp.onreadystatechange = function() {
+		if (xmlhttp.readyState == 4) func(xmlhttp.responseText, xmlhttp.status == 200);
+	};
+	xmlhttp.open(type ? type : 'POST', url, !sync ? true : false);
+	xmlhttp.setRequestHeader('Content-type','application/x-www-form-urlencoded');
+	xmlhttp.send(data);
+}
+/*
+_ajax("/cited/getCitedBy.php", "doi=", function(s,f) {
+	console.log(s);
+	if(!s.indexOf('OK')) {
+		s = s.split(':');
+		if(s[1] > 0) {
+			$("#cited_wrap").css("display","block");
+			$(".CitedNum a").eq(0).html(s[1]);
+		}
+	}
+});
+*/
+</script>
+</div>
+		<!-- xml 로딩 영역 -->
+	<!-- 본문영역 종료 -->
+	<div class="aside viewArea">
+
+			<dl class="tool">
+				<dt>TOOLS</dt>
+				<dd>
+					<ul>
+						<li>
+<a style='cursor: pointer;' onclick='journal_download("pdf", "2707", "HOGHC7_2006_v20n5s72_70.pdf")'><img src="/image/aside/icon_pdf.gif" alt="PDF Links" border="0"/> PDF Links</a>							
+						</li>
+
+								
+						<li>
+					
+		</li>
+						<!-- summary -->
+							
+						<li>
+							<a onclick="window.open('/journal/CitationForm.php?number=2707','CitationDownload','width=720,height=600,scrollbars=yes')" style="cursor:pointer"><img src="/image/aside/icon_citation.gif" alt="Download Citation" border=0> Download Citation</a>
+						</li>						
+						
+											</ul>
+
+
+					<dl>
+						<dt>Share :</dt>
+						<dd>
+							<a href="http://www.facebook.com/sharer.php?u=%0Dhttp%3A%2F%2Fwww.joet.org%2Fjournal%2Fview.php%3Fnumber%3D2707&t=Estimation of the Stability Number of Breakwater Armor Blocks Using Probabilistic Neural Networks" onclick="window.open(this.href, 'Facebook', 'width=800,height=500,scrollbars=yes');return false;"><img src="/image/aside/icon_facebook.png" alt="Facebook" /></a>
+							<a href="https://x.com/intent/post?url=%0Dhttp%3A%2F%2Fwww.joet.org%2Fjournal%2Fview.php%3Fnumber%3D2707&text=Estimation+of+the+Stability+Number+of+Breakwater+Armor+Blocks+Using+Probabilistic+Neural+Networks" onclick="window.open(this.href, 'Twitter', 'width=750,height=500,scrollbars=yes');return false;"><img src="/image/aside/icon_twitter.png" alt="Twitter" /></a>
+							<a href="https://www.linkedin.com/shareArticle?mini=true&url=%0Dhttp%3A%2F%2Fwww.joet.org%2Fjournal%2Fview.php%3Fnumber%3D2707&title=Estimation+of+the+Stability+Number+of+Breakwater+Armor+Blocks+Using+Probabilistic+Neural+Networks" onclick="window.open(this.href, 'LinkedIn', 'width=750,height=500,scrollbars=yes');return false;"><img src="/image/aside/icon_linkedin.png" alt="Linked In" /></a>
+							<a href="https://plus.google.com/share?url=http://www.joet.org/journal/view.php?number=2707&t=Estimation+of+the+Stability+Number+of+Breakwater+Armor+Blocks+Using+Probabilistic+Neural+Networks" onclick="window.open(this.href, 'Google', 'width=750,height=500,scrollbars=yes');return false;"><img src="/image/aside/icon_google_plus.png" alt="Google+" /></a>
+							<a href="http://line.me/R/msg/text/?Estimation+of+the+Stability+Number+of+Breakwater+Armor+Blocks+Using+Probabilistic+Neural+Networks http://www.joet.org/journal/view.php?number=2707" onclick="window.open(this.href, 'Google', 'width=750,height=500,scrollbars=yes');return false;"><img src="/image/aside/icon_line_share-b.png" alt="Line it" /></a>
+		
+							<!--
+															<a href="#" onclick="alert('KakaoTalk is only accessible from mobile.');" style="padding-top:10px;"> 
+									<img src="//developers.kakao.com/assets/img/about/logos/kakaolink/kakaolink_btn_medium.png"/>
+								</a>
+								<a href="javascript:shareStory2();" style="padding-top:10px;">
+									<img src="https://developers.kakao.com/sdk/js/resources/story/icon_small.png"/>
+								</a>
+							
+														-->
+
+						</dd>
+					</dl>
+				</dd>
+			</dl>
+
+<!--
+<script type='text/javascript'>
+  //<![CDATA[
+    // // 사용할 앱의 JavaScript 키를 설정해 주세요.
+    Kakao.init('ca53edb9b0101a5fb6399990490c4516');
+    // // 카카오링크 버튼을 생성합니다. 처음 한번만 호출하면 됩니다.
+    function sendLink() {
+      Kakao.Link.sendDefault({
+        objectType: 'feed',
+        content: {
+          title: 'Estimation of the Stability Number of Breakwater Armor Blocks Using Probabilistic Neural Networks',
+          //description: '#케익 #딸기 #삼평동 #카페 #분위기 #소개팅',
+          imageUrl: 'https://www.e-aps.org/image/icon/kakao_img.png',
+          link: {
+            mobileWebUrl: 'https://www.e-aps.org/journal/view.php?number=2707',
+            webUrl: 'https://www.e-aps.org/journal/view.php?number=2707'
+          }
+        }
+      });
+    }
+  //]]>
+
+</script>
+
+<script type='text/javascript'>
+  //<![CDATA[
+    // 사용할 앱의 JavaScript 키를 설정해 주세요.
+    Kakao.init('ca53edb9b0101a5fb6399990490c4516');
+    function shareStory() {
+      Kakao.Story.open({
+        url: 'https://www.e-aps.org/journal/view.php?number=2707',
+        text: '\n'
+      });
+    }
+
+    function shareStory2() {
+      Kakao.Story.share({
+        url: 'https://www.e-aps.org/journal/view.php?number=2707',
+        text: ''
+      });
+    }
+
+  //]]>
+</script>
+-->
+
+
+
+			<dl class="metrics">
+				<dt>
+					METRICS
+					<a href="/metrics/metrics_down_ref.php?number=2707" onclick="window.open(this.href, 'Metrics View', 'width=720, height=800,scrollbars=yes');return false;" style="cursor:pointer;"><img src="/image/aside/btn_graphView.png" alt="Graph View" /></a>
+				</dt>
+
+
+
+				<dd>
+					<ul>
+												<li>
+							<span class="count">1,993</span>
+							<span>View</span>
+						</li>
+						<li class="border">
+							<span class="count">
+							0							</span>
+							<span>Download</span>
+						</li>
+										</ul>
+				</dd>
+
+
+					
+											<dt>
+							Related articles in <i>JOET</i>
+						</dt>
+					
+					<dd>
+					<p><a href="/journal/view.php?number=3089">Prediction of Wave Transmission Characteristics of Low Crested Structures Using Artificial Neural Network<span>2022 October;36(5)</span></a></p><p><a href="/journal/view.php?number=117">Fatigue Damage Estimation of Wide Band Spectrum Considering Various Artificial Neural Networks<span>2016 October;30(5)</span></a></p>				</dd>
+			</dl>
+
+			
+
+
+		</div>	
+		</div>
+<hr/>
+<hr />
+
+	
+	<div class="siteMap">
+		<dl class="last" style='width:170px'>
+			<dt><a href="/about/" title="ABOUT">ABOUT</a></dt>
+			<dd>
+				<dl>
+					<dd>
+						<ul>
+							<li><a href="/about/index.php" title="Aims and scope">Aims and scope</a></li>
+<li><a href="/about/about.php" title="About the journal">About the journal</a></li>
+<li><a href="/about/editorial.php" title="Editorial board">Editorial board</a></li>
+<li><a href="/about/open_access.php" title="Copyright and open access">Copyright and open access</a></li>
+<li><a href="/about/best_practice.php" title="Best practice">Best practice</a></li>
+<li><a href="/authors/advertising.php" title="Advertising policy">Advertising policy</a></li>
+<li><a href="/about/disclaimer.php" title="Disclaimer">Disclaimer</a></li>
+<li><a href="/about/contact.php" title="Contact us">Contact us</a></li>
+						</ul>
+					</dd>
+				</dl>
+			</dd>
+		</dl>
+
+		<dl style='width:200px'>
+			<dt><a href="/articles/archive.php" title="ISSUES">BROWSE ARTICLES</a></dt>
+			<dd>
+				<ul>
+				<li><a href="/current/" title="Current issue">Current issue</a></li>
+<li><a href="/articles/archive.php" title="All issues">All issues</a></li>
+<li><a href="/articles/print.php" title="Articles in press">Articles in press</a></li>
+<li><a href="/articles/mostread.php" title="Most view">Most view</a></li>
+<li><a href="/articles/mostdownload.php" title="Most download">Most download</a></li>
+<li><a href="/articles/mostcited.php" title="Most cited">Most cited</a></li>
+<li><a href="/articles/funded.php" title="Funded articles">Funded articles</a></li>
+<li><a href="/articles/search.php" title="JOET Search">JOET Search</a></li>
+<li><a href="/articles/author_index.php" title="Author index">Author index</a></li>
+				</ul>
+			</dd>
+		</dl>
+
+		<dl style='width:200px'>
+			<dt><a href="/articles/category.php" title="ARTICLES">ARTICLE CATEGORY</a></dt>
+			<dd>
+				<ul>
+				<li><a href="/articles/category.php?article_category=Original Research article" title="Original Research article">Original Research article</a></li>
+<li><a href="/articles/category.php?article_category=Technical Article" title="Technical Article">Technical Article</a></li>
+<li><a href="/articles/category.php?article_category=Editorial" title="Editorial">Editorial</a></li>
+<li><a href="/articles/category.php?article_category=Erratum / Corrigendum" title="Erratum">Erratum</a></li>
+<li><a href="/articles/category.php?article_category=Review article" title="Review article">Review article</a></li>
+<li><a href="/articles/category.php?article_category=Others" title="Others">Others</a></li>
+				</ul>
+				<p><a href="/articles/category.php" title="Browse all articles">Browse all articles &gt;</a></p>
+				
+			</dd>
+		</dl>
+
+		<dl style='width:210px'>
+			<dt><a href="/articles/policy.php" title="ISSUES">PUBLICATION ETHICS</a></dt>
+			<dd style="padding-left:10px;">
+				<ul>
+				<li><a href="/authors/ethics.php" title="Research and publication ethics">Research and publication ethics</a></li>
+				</ul>
+			</dd>
+		</dl>
+		
+		
+		<dl style='width:190px'>
+			<dt><a href="/authors/authors.php" title="AUTHOR INFORMATION">FOR CONTRIBUTORS</a></dt>
+			<dd>
+				<ul>
+				<li><font style='font-size:10pt;font-weight:bold;'>For Authors</font></li>
+<li><a href="/authors/authors.php" title="Instructions for authors">Instructions for authors</a></li>
+<li><a href="/authors/checklist.php" title="Author’s Checklist">Author’s Checklist</a></li>
+<li><a href="/e-submission/" title="E-submission">E-submission</a></li>
+<li><a href="/authors/publishing_agreement.php" title="Publishing Agreement">Publishing Agreement</a></li>
+<li><font style='font-size:10pt;font-weight:bold;'>For Others</font></li>
+<li><a href="/authors/reviewers.php" title="Instructions for reviewers">Instructions for reviewers</a></li>
+<li><a href="/authors/readers.php" title="Readers">Readers</a></li>
+				</ul>
+			</dd>
+		</dl>
+	</div>
+	
+	<div class="footerWrap">
+		<div>
+			<dl>
+				<dt>Editorial Office</dt>
+				<dd>
+					President Office BD Rm. 1302, 13 Jungang-daero 180beon-gil, Dong-gu, Busan 48821, Republic of Korea<br/>
+					Tel: +82-51-759-0656&nbsp;&nbsp;&nbsp;&nbsp;Fax: +82-51-759-0656&nbsp;&nbsp;&nbsp;&nbsp;E-mail: <a href="mailto:ksoehj@ksoe.or.kr" class="link">ksoehj@ksoe.or.kr</a> 			&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+										<script>
+						document.addEventListener('DOMContentLoaded', function() {
+							document.getElementById('view_mobile_site').addEventListener('click', function(event) {
+								event.preventDefault();
+								var url = '/journal/view.php?number=2707';
+								document.cookie = "mobileView=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+								window.location.href = url;
+							});
+						});
+					</script>
+				</dd>
+			</dl>
+			
+			<p>Copyright &copy; <a href="http://ksoe.or.kr" target='_blank'>2026 by The Korean Society of Ocean Engineers.</a>  </p>
+			<p class="posTR"><a href="https://www.m2-pi.com" target="_blank"><img src="https://www.m2-pi.com/images/developed_m2pi.png" style="vertical-align:middle;margin-top:2px;" alt="Developed in M2PI" /></a></p>
+		</div>
+	</div>
+	<!-- //footerWrap -->
+
+
+</div>
+<!-- //wrapper -->
+<style>
+	#overlay { display: none; position: absolute; top: 0px; left: 0px; width: 100%; height: 100%; z-index: 999; }
+	#overlay #overlay_close { margin:25px auto 0px auto; height: 20px; text-align: right; }
+	#overlay #main_image_wrap { margin:25px auto 25px auto; height: 448px; text-align: center; }
+</style>
+<div id="overlay">
+	<div style="width:900px; background-color: rgba(208,208,208,0.85); border: 1px solid #a0a0a0; padding-bottom: 25px; margin: auto;">
+	<div id="overlay_close"><img src="/image/b_close.png" alt="Close layer" onclick="closePhotoView(); return false;" style="cursor:pointer;margin-right:25px;" /></div>
+	<div id="main_image_wrap"><table style="margin: auto;"><tr>
+	<td onclick="mImage_sliding('prev')" valign="middle" style="cursor: pointer;"><img src="/image/b_prev.png" alt="prev" border="0" /></td>
+	<td valign="middle" style="width: 800px;height:448px;"><img id="main_image" src="" width="800" height="448" /></td>
+	<td onclick="mImage_sliding('next')" valign="middle" style="cursor: pointer;"><img src="/image/b_next.png" alt="next" border="0" /></td>
+	</tr></table></div>
+	</div>
+</div>
+<script>
+
+/* Image Slide */
+	var thumb_array = new Array();
+	var thumb_index = 0;
+
+// 	$(window).scroll(function () {
+// 		var y = $(this).scrollTop();
+// 		$("#overlay").css("margin-top", y+100);
+// 	});
+	
+	function mImage_sliding(dir) {
+		 if(dir == 'next') {
+			 thumb_index++;
+			 if(thumb_index >= thumb_array.length) {
+				 thumb_index--;
+				 return false;
+			 }
+		 } else {
+			 thumb_index--;
+			 if(thumb_index < 0) {
+				 thumb_index++;
+				 return false;
+			 }
+		 }
+		 changeMainImage(thumb_array[thumb_index]);
+	}
+	
+	function openPhotoView(obj) {
+		var y = $(this).scrollTop();
+		$("#overlay").css("margin-top", y+100);
+		$("#overlay").show();
+		thumb_array = new Array();
+		$(obj).parent().parent().find('img.thumb').each(function (index) {
+			thumb_array.push($(this).attr("src"));
+			if($(obj).attr("src") == $(this).attr("src")) {
+				thumb_index = index;
+				changeMainImage($(this).attr("src"));
+			}
+		});
+	}
+	
+	function openPhotoView2() {
+		var y = $(this).scrollTop();
+		$("#overlay").css("margin-top", y+100);
+		$("#overlay").show();
+		thumb_array = new Array();
+		
+		var src_data = $("#ss_516").html();
+		
+		console.log(src_data);
+	}
+	/*
+	function openPhotoView2() {
+		var y = $(this).scrollTop();
+		$("#overlay").css("margin-top", y+100);
+		$("#overlay").show();
+		thumb_array = new Array();
+		$("#ss_516").find('img.thumb').each(function (index) {
+			if(index != 0) {
+				thumb_array.push($("#ss_516").attr("src"));
+				if($("#ss_516").attr("src") == $(this).attr("src")) {
+					thumb_index = index;
+					changeMainImage($(this).attr("src"));
+				}
+			} 
+		});
+		
+		console.log(thumb_array);
+	}
+	*/
+
+	function closePhotoView() {
+		$('#overlay').hide();
+		thumb_array = new Array();
+	}
+
+	function changeMainImage(src) {
+		$("<img />").attr("src", src).load(function() {
+			var ratio = 800 / this.width;
+			var width = this.width * ratio;
+			var height = this.height * ratio;
+			if(height > 448) {
+				ratio = 448 / this.height;
+				width = this.width * ratio;
+				height = this.height * ratio;
+			}
+			$("#overlay #main_image_wrap #main_image").attr('src', this.src);
+			$("#overlay #main_image_wrap #main_image").attr('width', width);
+			$("#overlay #main_image_wrap #main_image").attr('height', height);
+		});
+	}
+/* Image Slide End */
+
+	
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+﻿import sys, os, glob, numpy as np, xarray as xr
+sys.path.insert(0, "cad")
+import importlib.util
+spec = importlib.util.spec_from_file_location("we", "cad/_wave_extremes.py")
+we = importlib.util.module_from_spec(spec); spec.loader.exec_module(we)
+
+paths = sorted(glob.glob("data/houle/tmp/bouismail_*.nc"))
+print("fichiers:", len(paths))
+ds = xr.open_mfdataset(paths, combine="by_coords", data_vars="minimal", coords="minimal", compat="override", join="override")
+if "depth" in ds.dims: ds = ds.isel(depth=0, drop=True)
+ds = ds.sortby("time")
+_, idx = np.unique(ds.time.values, return_index=True)
+ds = ds.isel(time=np.sort(idx))
+print("temps:", ds.time.size, ds.time.values[0], "->", ds.time.values[-1])
+print("grid:", ds.latitude.size, "x", ds.longitude.size)
+la, lo, diag = we.pick_coastal_point(ds, 2.72, 36.63)
+print(f"point mer: lat={la:.5f} lon={lo:.5f} dist={diag['distance_to_port_km']:.2f} km, mer={diag['n_sea']} terre={diag['n_land']}")
+sub = ds.sel(latitude=la, longitude=lo)
+hs = np.asarray(sub.VHM0.values, dtype=float)
+print("VHM0:", sub.VHM0.shape, "nan:", int(np.isnan(hs).sum()), "min/max:", np.nanmin(hs), np.nanmax(hs))
+tp = np.asarray(sub.VTPK.values, dtype=float)
+print("VTPK:", sub.VTPK.shape, "nan:", int(np.isnan(tp).sum()), "min/max:", np.nanmin(tp), np.nanmax(tp))
+print("dims of sub:", list(sub.VHM0.dims))

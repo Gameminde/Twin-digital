@@ -1,0 +1,53 @@
+{
+  "total_read": 10532,
+  "kept": 8864,
+  "dropped_total": 1668,
+  "reasons": {
+    "q <= 0 (censures a gauche, log impossible)": 1070,
+    "Remark: 'do not use for neural network' (auteurs de la base)": 473,
+    "Hm0 ou Tm-1,0 au pied manquant ou <= 0": 105,
+    "q absent ou non numerique ('.', '-', '?')": 20
+  },
+  "examples": {
+    "q absent ou non numerique ('.', '-', '?')": [
+      "030-108",
+      "030-109",
+      "030-110",
+      "030-111",
+      "030-163",
+      "211-057"
+    ],
+    "q <= 0 (censures a gauche, log impossible)": [
+      "002-001",
+      "002-004",
+      "003-015",
+      "003-016",
+      "003-017",
+      "003-018"
+    ],
+    "Remark: 'do not use for neural network' (auteurs de la base)": [
+      "017-019",
+      "017-020",
+      "017-021",
+      "017-022",
+      "017-023",
+      "017-024"
+    ],
+    "Hm0 ou Tm-1,0 au pied manquant ou <= 0": [
+      "001-002",
+      "001-004",
+      "001-008",
+      "001-010",
+      "001-014",
+      "001-016"
+    ]
+  },
+  "references": 158,
+  "q_stats": {
+    "min": 2.0159999999999997e-09,
+    "p50": 4.0278728449106695e-05,
+    "max": 0.165313016894277,
+    "mean": 0.0007795427620616932
+  },
+  "output_csv": "data\\clash\\clash_clean.csv"
+}
