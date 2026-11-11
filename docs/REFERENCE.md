@@ -257,9 +257,39 @@ S(f) = α·g²/(2π)⁴·f⁻⁵ · exp[-(5/4)(f/fp)⁻⁴] · γ^exp[-(f-fp)²/
 γ = 3,3 ;  σa = 0,07 (f≤fp) ;  σb = 0,09 (f>fp)
 α = 5,061·Hm0²/Tp⁴·(1 - 0,287·ln γ)
 ```
-Statut : γ/σa/σb sont **[NV]** dans nos sources fetchées — vérifier contre
-Hasselmann et al. 1973 dans le Rock Manual. Les σ et γ standard sont cohérents
-entre wavespectra, WAFO et SIMA [V], mais le manuel original n'a pas été lu.
+**Statut : VÉRIFIÉ `[L]`.** CIRIA C683 *The Rock Manual* ch.4 §4.2, p.363,
+équations 4.64 (PM) et 4.67 (JONSWAP), lues en rendant la page en image :
+
+```
+E^original_J(f) = (α·g²/(2π)⁴)·f⁻⁵·exp[−(5/4)(f/fp)⁻⁴]·γ^δ
+δ = exp[ −(f/fp − 1)² / (2σ²) ]
+σ = 0,07 si f ≤ fp ;  0,09 si f > fp
+γ : entre 1 et 7, valeur moyenne 3,3          [L] p.363
+α = 0,076·(gF/U10²)^−0,22                     [L] p.363
+fp = 3,5·(g/U10)·(gF/U10²)^−0,33              [L] p.363
+```
+
+**PM / Bretschneider** `[L]` éq. 4.64 :
+```
+E_PM(f) = (5/16)·Hm0²·fp⁴·f⁻⁵·exp[−(5/4)(f/fp)⁻⁴]
+```
+⚠️ `γ = 1` **redonne exactement le PM** — le manuel l'écrit : *« γ = 1 (in this
+case giving the original PM spectrum) »*. Testé `[C]` à 1e-9.
+
+**Le piège du rapport `Tp/Tm-1,0 = 1,1`** — mesuré `[C]` sur notre implémentation :
+
+| γ | `Tp/Tm-1,0` |
+| --- | --- |
+| 1,0 (PM pur) | **1,1666** |
+| 3,3 (défaut) | **1,1071** |
+| 7,0 | **1,0738** |
+
+La règle de pouce `1,1` n'est valable que pour `γ ≈ 3,3`. L'utiliser avec `γ = 1`
+introduit **6 % d'erreur silencieuse**.
+
+**`Tm-1,0` est la période que réclame EurOtop**, pas `Tp` `[L]` p.361 :
+*« if bimodal waves are present, or in case of very flat spectra… the mean energy
+period Tm-1,0 is a better parameter »*.
 
 **Tests unitaires obligatoires :** `∫S(f)df = Hm0²/16` à 1e-9 ; `fp` recalculé = `1/Tp`.
 

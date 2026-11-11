@@ -18,6 +18,7 @@
 pub mod cinematique;
 pub mod erreur;
 pub mod houle;
+pub mod spectre;
 
 pub use erreur::{ErreurDomaine, Provenance};
 
