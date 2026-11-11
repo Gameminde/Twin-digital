@@ -1,0 +1,484 @@
+//! Le cas d'étude — l'objet central du domaine.
+//!
+//! # La formule
+//!
+//! ```text
+//! Un cas = une STRUCTURE + un SITE + un ÉTAT DE MER + une QUESTION + une RÉPONSE
+//! ```
+//!
+//! # Les six types de structure décidés par le LEM (11/11/2026)
+//!
+//! Trois sont supportés par un module physique ; trois sont **nommés mais non
+//! calculables** en v1. `docs/SPEC_DOMAINE.md` §2.1 :
+//!
+//! > *« Le type les nomme pour que l'interface puisse dire « non disponible » au
+//! > lieu de ne rien proposer — une absence nommée vaut mieux qu'une absence muette. »*
+
+use crate::resultat::Resultat;
+use crate::site::Site;
+
+/// Les six domaines d'étude du LEM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StructureType {
+    /// Port : agitation, tenue des navires à quai. **Exigence P-01.**
+    Port,
+    /// Protection côtière : digue, brise-lames, duc-d'albe. **Exigence P-06.**
+    Protection,
+    /// Tenue de navire : mouvements 6 DOF, amarrage. **Exigence P-05.**
+    Navire,
+    /// Sablette, chenal, dragage. **Exigence P-02 — REPORTÉ vague 7.**
+    Sablette,
+    /// Barrage. **Exigence P-03 — REPORTÉ vague 7.**
+    Barrage,
+    /// Station de dessalement. **Exigence P-04 — REPORTÉ vague 7.**
+    Dessalement,
+}
+
+impl StructureType {
+    /// Ce type est-il calculable avec les modules physiques actuels ?
+    ///
+    /// ⚠️ Ce n'est **pas** une limitation du logiciel à cacher : c'est une
+    /// information à **afficher**. L'interface doit dire « non disponible » plutôt
+    /// que de laisser croire que le calcul existe.
+    #[must_use]
+    pub fn est_calculable(self) -> bool {
+        matches!(self, Self::Port | Self::Protection | Self::Navire)
+    }
+
+    /// Les modules physiques qui servent ce type.
+    #[must_use]
+    pub fn modules(self) -> &'static [&'static str] {
+        match self {
+            Self::Port => &["houle", "eurotop", "morison", "stabilite"],
+            Self::Protection => &["houle", "eurotop", "morison", "stabilite"],
+            Self::Navire => &["houle", "cinematique", "morison"],
+            Self::Sablette => &[],
+            Self::Barrage => &[],
+            Self::Dessalement => &[],
+        }
+    }
+
+    /// Raison de l'indisponibilité, quand elle existe.
+    ///
+    /// Dit **pourquoi** — pas seulement « non disponible ». C'est ce qui permet à
+    /// un ingénieur de savoir si sa question est hors périmètre ou pas encore
+    /// implementée.
+    #[must_use]
+    pub fn raison_indisponibilite(self) -> Option<&'static str> {
+        match self {
+            Self::Sablette => Some(
+                "transport sédimentaire et affouillement : le formulaire manque \
+                 (Sumer & Fredsøe absent de la bibliothèque) — reporté à la vague 7",
+            ),
+            Self::Barrage => Some(
+                "charge hydraulique et stabilité d'ouvrage : aucune source acquise — \
+                 reporté à la vague 7",
+            ),
+            Self::Dessalement => Some(
+                "dispersion de saumure (densité, flottabilité) : aucune source acquise — \
+                 reporté à la vague 7",
+            ),
+            Self::Port | Self::Protection | Self::Navire => None,
+        }
+    }
+}
+
+/// Ce qu'on demande au modèle.
+///
+/// `docs/SPEC_DOMAINE.md` §2.5 : une question est **toujours une comparaison à un
+/// seuil**. « Quelle est la hauteur de houle ? » n'est pas une question
+/// d'ingénierie — « cette structure tient-elle jusqu'à quelle hauteur ? » l'est.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Question {
+    /// La structure résiste-t-elle à un déplacement admissible donné ?
+    Stabilite {
+        /// Nombre de dommages admissible `Sd` (-).
+        sd_admissible: f64,
+    },
+    /// Le dépassement admet-il un débit donné ?
+    Depassement {
+        /// Débit admissible (m³·s⁻¹·m⁻¹).
+        q_admissible: f64,
+    },
+    /// La charge sur un élément admet-elle un effort donné ?
+    Charge {
+        /// Effort admissible (N·m⁻¹).
+        effort_admissible: f64,
+    },
+}
+
+impl Question {
+    /// La grandeur physique comparée au seuil.
+    #[must_use]
+    pub fn grandeur(self) -> &'static str {
+        match self {
+            Self::Stabilite { .. } => "nombre de dommages Sd",
+            Self::Depassement { .. } => "débit de dépassement q",
+            Self::Charge { .. } => "effort linéique",
+        }
+    }
+
+    /// Le seuil fourni.
+    #[must_use]
+    pub fn seuil(self) -> f64 {
+        match self {
+            Self::Stabilite { sd_admissible } => sd_admissible,
+            Self::Depassement { q_admissible } => q_admissible,
+            Self::Charge { effort_admissible } => effort_admissible,
+        }
+    }
+
+    /// Le seuil est-il physiquement admissible ?
+    ///
+    /// Un seuil négatif n'a pas de sens : on ne peut pas admettre −5 m de
+    /// dépassement.
+    #[must_use]
+    pub fn seuil_valide(self) -> bool {
+        let s = self.seuil();
+        s.is_finite() && s >= 0.0
+    }
+}
+
+/// Un cas d'étude.
+#[derive(Debug)]
+pub struct Cas<'a> {
+    /// Identifiant.
+    pub id: &'a str,
+    /// Titre lisible.
+    pub titre: &'a str,
+    /// Le type de structure étudiée.
+    pub type_structure: StructureType,
+    /// Le site.
+    pub site: Site<'a>,
+    /// La question posée.
+    pub question: Question,
+    /// La réponse, si le calcul a été fait.
+    pub resultat: Option<Resultat<'a>>,
+    /// Date de création (ISO 8601).
+    pub cree_le: &'a str,
+}
+
+impl<'a> Cas<'a> {
+    /// Construit un cas.
+    ///
+    /// # Erreurs
+    ///
+    /// `id` ou `titre` vide ; seuil de question invalide ; type non calculable.
+    ///
+    /// ⚠️ Un type non calculable est refusé **à la construction** : on ne crée
+    /// pas un cas qu'on ne saura pas résoudre. L'interface liste les types
+    /// disponibles avec `StructureType::est_calculable` et `raison_indisponibilite`.
+    pub fn new(
+        id: &'a str,
+        titre: &'a str,
+        type_structure: StructureType,
+        site: Site<'a>,
+        question: Question,
+        cree_le: &'a str,
+    ) -> Result<Self, ErreurCas> {
+        if id.trim().is_empty() {
+            return Err(ErreurCas::IdentifiantVide);
+        }
+        if titre.trim().is_empty() {
+            return Err(ErreurCas::TitreVide);
+        }
+        if !question.seuil_valide() {
+            return Err(ErreurCas::SeuilInvalide {
+                grandeur: question.grandeur(),
+                seuil: question.seuil(),
+            });
+        }
+        if !type_structure.est_calculable() {
+            return Err(ErreurCas::TypeNonCalculable {
+                type_structure,
+                raison: type_structure.raison_indisponibilite().unwrap_or("raison inconnue"),
+            });
+        }
+        Ok(Self {
+            id,
+            titre,
+            type_structure,
+            site,
+            question,
+            resultat: None,
+            cree_le,
+        })
+    }
+
+    /// Pose le résultat du calcul.
+    ///
+    /// # Erreurs
+    ///
+    /// Si un résultat est déjà posé : un cas se recalcule, il ne s'écrase pas en
+    /// silence. Écraser un résultat antérieur ferait perdre sa trace.
+    pub fn avec_resultat(mut self, r: Resultat<'a>) -> Result<Self, ErreurCas> {
+        if self.resultat.is_some() {
+            return Err(ErreurCas::ResultatDejaPose);
+        }
+        self.resultat = Some(r);
+        Ok(self)
+    }
+
+    /// Le cas a-t-il une réponse ?
+    #[must_use]
+    pub fn est_resolu(&self) -> bool {
+        self.resultat.is_some()
+    }
+
+    /// Ce qui manque pour que le cas soit complet et défendable.
+    ///
+    /// Combine les manques du site et ceux du résultat.
+    #[must_use]
+    pub fn manques(&self) -> Vec<String> {
+        let mut m = self.site.manques();
+        if let Some(r) = &self.resultat {
+            m.extend(r.manques().iter().cloned());
+            if r.incoherence_interne() {
+                m.push(format!(
+                    "le résultat {} sort de sa propre plage {} : plage calculée sur \
+                     autre chose que la valeur",
+                    r.valeur(),
+                    r.plage()
+                ));
+            }
+        } else {
+            m.push("le cas n'a pas encore de résultat".to_string());
+        }
+        m
+    }
+
+    /// Le cas est-il prêt pour un client : résolu, traçable, sans manque ?
+    #[must_use]
+    pub fn est_defendable(&self) -> bool {
+        self.est_resolu() && self.manques().is_empty()
+    }
+}
+
+/// Erreurs de construction d'un [`Cas`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum ErreurCas {
+    /// Identifiant vide.
+    IdentifiantVide,
+    /// Titre vide.
+    TitreVide,
+    /// Seuil de question négatif ou non fini.
+    SeuilInvalide {
+        /// La grandeur concernée.
+        grandeur: &'static str,
+        /// Le seuil fourni.
+        seuil: f64,
+    },
+    /// Le type de structure n'a pas de module physique.
+    TypeNonCalculable {
+        /// Le type demandé.
+        type_structure: StructureType,
+        /// Pourquoi il n'est pas disponible.
+        raison: &'static str,
+    },
+    /// Un résultat est déjà posé.
+    ResultatDejaPose,
+}
+
+impl core::fmt::Display for ErreurCas {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::IdentifiantVide => f.write_str("un cas a besoin d'un identifiant"),
+            Self::TitreVide => f.write_str("un cas a besoin d'un titre"),
+            Self::SeuilInvalide { grandeur, seuil } => write!(
+                f,
+                "seuil invalide pour {grandeur} : {seuil} — un seuil est fini et positif ou nul"
+            ),
+            Self::TypeNonCalculable {
+                type_structure,
+                raison,
+            } => write!(
+                f,
+                "le type {type_structure:?} n'est pas calculable en v1 : {raison}"
+            ),
+            Self::ResultatDejaPose => f.write_str(
+                "un résultat est déjà posé : recalculer explicitement plutôt qu'écraser",
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ErreurCas {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::provenance::Provenance;
+    use crate::resultat::Plage;
+    use crate::site::SourceHoule;
+
+    fn site() -> Site<'static> {
+        Site::new("bou-ismail", "Bou-Ismail", 36.6458, 2.6250, Some(20.0), SourceHoule::CopernicusMed)
+            .unwrap()
+    }
+
+    fn cas() -> Result<Cas<'static>, ErreurCas> {
+        Cas::new(
+            "bi-2024-01-06",
+            "Digue de Bou-Ismail sous Hs100",
+            StructureType::Protection,
+            site(),
+            Question::Stabilite { sd_admissible: 2.0 },
+            "2026-11-12T00:00:00Z",
+        )
+    }
+
+    /// **Les trois types calculables sont acceptés.**
+    #[test]
+    fn les_types_calculables_sont_acceptes() {
+        for t in [StructureType::Port, StructureType::Protection, StructureType::Navire] {
+            assert!(t.est_calculable(), "{t:?} devrait être calculable");
+            assert!(t.raison_indisponibilite().is_none());
+            assert!(!t.modules().is_empty(), "{t:?} doit nommer ses modules");
+        }
+    }
+
+    /// **Les trois types reportés sont nommés mais refusés, avec leur raison.**
+    #[test]
+    fn les_types_reportes_donnent_leur_raison() {
+        for t in [StructureType::Sablette, StructureType::Barrage, StructureType::Dessalement] {
+            assert!(!t.est_calculable());
+            let r = t.raison_indisponibilite().expect("une raison doit être donnée");
+            assert!(r.contains("vague 7"), "la raison doit nommer la vague : {r}");
+            assert!(t.modules().is_empty());
+        }
+    }
+
+    /// Construire un cas sur un type reporté échoue **en nommant la raison**.
+    #[test]
+    fn un_type_reporte_est_refuse_a_la_construction() {
+        let e = Cas::new(
+            "x",
+            "Barrage X",
+            StructureType::Barrage,
+            site(),
+            Question::Stabilite { sd_admissible: 2.0 },
+            "2026-11-12",
+        )
+        .unwrap_err();
+
+        match e {
+            ErreurCas::TypeNonCalculable { raison, .. } => {
+                assert!(raison.contains("aucune source acquise"));
+            }
+            autre => panic!("erreur inattendue : {autre:?}"),
+        }
+    }
+
+    /// Un seuil négatif est refusé.
+    #[test]
+    fn un_seuil_negatif_est_refuse() {
+        let e = Cas::new(
+            "x",
+            "T",
+            StructureType::Protection,
+            site(),
+            Question::Depassement { q_admissible: -1.0 },
+            "2026-11-12",
+        )
+        .unwrap_err();
+        assert!(matches!(e, ErreurCas::SeuilInvalide { .. }));
+    }
+
+    /// Un cas neuf n'est ni résolu ni défendable.
+    #[test]
+    fn un_cas_neuf_n_est_pas_resolu() {
+        let c = cas().unwrap();
+        assert!(!c.est_resolu());
+        assert!(!c.est_defendable());
+        assert!(c.manques().iter().any(|m| m.contains("pas encore de résultat")));
+    }
+
+    /// Un résultat ne peut pas être écrasé en silence.
+    #[test]
+    fn un_resultat_ne_s_ecrase_pas() {
+        let plage = Plage::new(1.5, 2.5, 0.90).unwrap();
+        // `Provenance` n'est pas `Copy` : on la clone pour le second résultat.
+        let prov = Provenance::livre("CIRIA C683 ch.5 p.567");
+        let r1 = Resultat::new(2.0, "-", plage, prov.clone()).unwrap();
+
+        let c = cas().unwrap().avec_resultat(r1).unwrap();
+        assert!(c.est_resolu());
+
+        let r2 = Resultat::new(2.0, "-", plage, prov).unwrap();
+        assert_eq!(c.avec_resultat(r2).unwrap_err(), ErreurCas::ResultatDejaPose);
+    }
+
+    /// Un cas **complet et défendable** : site documenté + résultat tracé + biais.
+    #[test]
+    fn un_cas_complet_est_defendable() {
+        let site_complet = site()
+            .avec_provenance_bathymetrie(Provenance::verifiee("Copernicus bathymétrie"))
+            .avec_zero("ZH");
+
+        let plage = Plage::new(1.5, 2.5, 0.90).unwrap();
+        let prov = Provenance::livre("CIRIA C683 ch.5 p.567");
+        let r = Resultat::new(2.0, "-", plage, prov)
+            .unwrap()
+            .avec_biais_bassin();
+
+        let c = Cas::new(
+            "bi-1",
+            "Digue de Bou-Ismail",
+            StructureType::Protection,
+            site_complet,
+            Question::Stabilite { sd_admissible: 2.0 },
+            "2026-11-12",
+        )
+        .unwrap()
+        .avec_resultat(r)
+        .unwrap();
+
+        assert!(c.est_resolu());
+        assert!(c.est_defendable(), "manques : {:?}", c.manques());
+        assert_eq!(c.resultat.as_ref().unwrap().biais().len(), 3);
+    }
+
+    /// Un résultat dont la valeur sort de sa plage rend le cas **non défendable**,
+    /// et le manque le DIT.
+    #[test]
+    fn une_incoherence_de_plage_rend_le_cas_non_defendable() {
+        let site_complet = site()
+            .avec_provenance_bathymetrie(Provenance::verifiee("x"))
+            .avec_zero("ZH");
+        let plage = Plage::new(1.5, 2.5, 0.90).unwrap();
+        let prov = Provenance::livre("x");
+        // Valeur 9,0 hors de [1,5 ; 2,5]
+        let r = Resultat::new(9.0, "-", plage, prov).unwrap();
+
+        let c = Cas::new(
+            "x",
+            "T",
+            StructureType::Protection,
+            site_complet,
+            Question::Stabilite { sd_admissible: 2.0 },
+            "2026-11-12",
+        )
+        .unwrap()
+        .avec_resultat(r)
+        .unwrap();
+
+        assert!(!c.est_defendable());
+        let m = c.manques();
+        assert!(
+            m.iter().any(|s| s.contains("sort de sa propre plage")),
+            "manques : {m:?}"
+        );
+    }
+
+    /// Chaque type de question nomme sa grandeur et son seuil.
+    #[test]
+    fn les_questions_nomment_leur_grandeur() {
+        let q = Question::Stabilite { sd_admissible: 2.0 };
+        assert!(q.grandeur().contains("Sd"));
+        assert_eq!(q.seuil(), 2.0);
+        assert!(q.seuil_valide());
+
+        let q2 = Question::Charge { effort_admissible: f64::NAN };
+        assert!(!q2.seuil_valide());
+    }
+}
