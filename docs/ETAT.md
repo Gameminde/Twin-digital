@@ -311,3 +311,63 @@ V2-09  u_max en surface = πH/T ; au fond = (πH/T)/cosh(kd), à 1 %
 
 **Mutation-test :** inverser à nouveau le signe de `du_dt` fait échouer
 `les_accelerations_sont_les_derivees_des_vitesses`. La suite mord.
+---
+
+## 13. SPECTRES + ξ — ajoutés le 12/11/2026
+
+**Source `[L]` CIRIA C683 ch.4 §4.2 p.363**, équations 4.64 (PM) et 4.67 (JONSWAP),
+lues en **rendant la page en image**.
+
+### Le piège mesuré
+
+`Tp/Tm-1,0 = 1,1` est une **règle de pouce pour γ = 3,3** seulement. Mesuré `[C]` :
+
+| γ | `Tp/Tm-1,0` |
+| --- | --- |
+| 1,0 (PM pur) | 1,1666 |
+| 3,3 | 1,1071 |
+| 7,0 | 1,0738 |
+
+**6 % d'erreur silencieuse** si on applique 1,1 avec γ = 1. Le module expose
+`rapport_tp_tm_minus_1_0()` qui **mesure** au lieu de supposer.
+
+### Décision : `Tm-1,0` est la primitive, `Tp` la dérivée
+
+C'est l'inverse de l'intuition, mais `[L]` p.361 : *« if bimodal waves are present,
+or in case of very flat spectra… the mean energy period Tm-1,0 is a better
+parameter, as Tp is not easy to establish in those cases »*. **C'est `Tm-1,0`
+qu'EurOtop réclame.**
+
+### Vérifications
+
+- Normalisation : `4√(∫S df) = Hm0` à **1e-9** sur 4 combinaisons `(Hm0, fp, γ)`
+- `γ = 1` redonne **exactement** PM `[L]`, testé à 1e-9
+- `S(fp)` croît strictement avec γ
+- `Tm02 < Tm-1,0`
+- `ξ` croît avec la pente, décroît avec la cambrure
+
+### Dean stream function — REPORTÉE, décision motivée
+
+Le CEM contient la forme `[L]` II-1-103 (p. II-1-52) mais **renvoie à Rienecker &
+Fenton (1981)** pour l'algorithme. Or c'est une **méthode de collocation** :
+`2M + 6` équations non-linéaires couplées, estimation initiale, et en eau peu
+profonde une **montée par paliers de hauteur** pour éviter les vagues à triple
+crête. Ce n'est pas « 50 lignes ».
+
+**Aucune exigence ne dépend de Dean aujourd'hui** (EurOtop a besoin de `Hm0`,
+`Tm-1,0` et `ξ` — tous acquis). Report à la vague 2 ou 3, quand le besoin sera réel.
+
+---
+
+## 14. LA VAGUE 1 — BILAN
+
+| Brique | État |
+| --- | --- |
+| Dispersion, célérité, régime, Ursell | ✅ |
+| Cinématique Airy (`u, w, ∂u/∂t, ∂w/∂t`) | ✅ |
+| Spectres JONSWAP / PM normalisés | ✅ |
+| `ξ` d'Iribarren, hauteur maximale, Rayleigh | ✅ |
+| Dean stream function | ⏸️ reporté, motivé |
+| Stokes 2ᵉ ordre | ⏸️ non commencé |
+
+**43 tests verts** (31 unitaires + 12 de vérification).
