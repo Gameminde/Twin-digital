@@ -195,3 +195,62 @@ fn v2_14_le_rapport_du_bug_historique_est_g() {
     assert!((xi_juste - 1.277).abs() < 0.01, "ξ juste = {xi_juste:.4}");
     assert!(xi_faux < 0.2, "ξ faux = {xi_faux:.4}");
 }
+
+/// **V2-15** — `spectre::parametre_deferlement` et `eurotop::xi_m_minus_1_0`
+/// doivent calculer le **même** `ξ`.
+///
+/// La revue de code avait signalé leur « redondance à trancher ». Après l'affaire
+/// du facteur `g` dans `stabilite::xi_m`, la décision est prise : **on ne supprime
+/// pas une seconde implémentation, on la teste contre la première**.
+///
+/// Les signatures diffèrent — `spectre` prend un **angle en radians**,
+/// `eurotop` une **tangente** — mais la physique doit être identique.
+#[test]
+fn v2_15_xi_identique_entre_spectre_et_eurotop() {
+    for &(hm0, tm) in &[(2.0, 6.0), (6.269, 7.68), (3.0, 12.0), (1.5, 5.0)] {
+        for &pente_deg in &[10.0_f64, 18.43, 26.57, 33.69, 45.0] {
+            let pente_rad = pente_deg.to_radians();
+            let tan_alpha = pente_rad.tan();
+
+            let via_spectre = spectre::parametre_deferlement(pente_rad, hm0, tm).unwrap();
+            let via_eurotop = eurotop::xi_m_minus_1_0(tan_alpha, hm0, tm).unwrap();
+
+            assert!(
+                (via_spectre / via_eurotop - 1.0).abs() < 1e-12,
+                "Hm0={hm0} T={tm} pente={pente_deg}° : spectre {via_spectre:.12}, \
+                 eurotop {via_eurotop:.12}"
+            );
+        }
+    }
+}
+
+/// **V2-16** — Et les deux doivent employer `Tm-1,0`, pas `Tp`.
+///
+/// `ξ = tanα/√(Hm0/Lm-1,0)` avec `Lm-1,0 = g·Tm-1,0²/(2π)`. Confondre `Tp` et
+/// `Tm-1,0` change `ξ` de **10,7 %** (rapport mesuré sur JONSWAP à `γ = 3,3`).
+#[test]
+fn v2_16_xi_emploie_tm_minus_1_0_pas_tp() {
+    let hm0 = 2.0;
+    let tm = 5.4545_f64;
+    let tp = 6.0_f64;
+    let tan_alpha = 1.0 / 3.0;
+
+    let xi_tm = eurotop::xi_m_minus_1_0(tan_alpha, hm0, tm).unwrap();
+    let xi_tp = eurotop::xi_m_minus_1_0(tan_alpha, hm0, tp).unwrap();
+
+    // `ξ ∝ T`, donc `ξ(Tp)/ξ(Tm-1,0) = Tp/Tm-1,0`.
+    //
+    // ⚠️ `Tm-1,0 = 5,4545` est un ARRONDI de `6,0/1,1` : le rapport exact vaut
+    // `6,0/5,4545 = 1,100009`, pas `1,100000`. Une tolérance de `1e-9` échouait
+    // sur `1,100009`. La tolérance doit refléter la précision de l'ENTRÉE, pas
+    // celle du calcul.
+    let rapport = xi_tp / xi_tm;
+    assert!(
+        (rapport - 1.1).abs() < 1e-4,
+        "ξ ∝ T : le rapport doit valoir ≈ Tp/Tm-1,0 = 1,1, obtenu {rapport:.9}"
+    );
+
+    // Concrètement, sur ce cas : ξ(Tm-1,0 = 5,45) = 1,606 ; ξ(Tp = 6,0) = 1,767
+    assert!((xi_tm - 1.606).abs() < 0.01, "ξ(Tm-1,0) = {xi_tm:.4}");
+    assert!((xi_tp - 1.767).abs() < 0.01, "ξ(Tp) = {xi_tp:.4}");
+}

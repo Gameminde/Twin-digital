@@ -740,3 +740,58 @@ démo     DÉPASSEMENT 906,5 l/s/m NE TIENT PAS · STABILITÉ marge −0,331 m N
 | 0 documents · 1 houle · 2 structures · 3 domaine | ✅ closes |
 | **4 interface egui** | ⏳ + audit de lecture en attente |
 | 5 3D wgpu · 6 validation bassin · 7 domaines reportés | préparées / bloquées |
+## 30. Les cicatrices du plan — toutes soldées
+
+Le goal portait une liste de défauts à corriger. Elle est maintenant **vide**.
+
+| Cicatrice | Correction | Round |
+| --- | --- | --- |
+| `houle.rs` `_f_hi` (underscore mensonger) | → `f_hi`, avec le commentaire qui explique | 24 |
+| `morison.rs` `G_TEST` (constante morte) | supprimée, import `crate::G` retiré | 25 |
+| `cinematique.rs` `MODELE_ACC` jamais utilisé | supprimé | 25 |
+| `houle.rs` `facteur = 2.0` réassigné sans relecture | supprimé, le commentaire le dit | 25 |
+| `morison.rs` `psi_KC` casse snake_case | `#[allow(non_snake_case)]` **explicite** avec la raison : c'est la notation du document | 26 |
+| **`Structure::verifier()` → `ErreurSite::ProfondeurInvalide`** | **`ErreurStructure::CoteInvalide { cote, valeur, .. }`** qui NOMME la cote | **32** |
+| **`provenance.rs` panique sur source vide** | **`Provenance::new` retourne `Result`** ; les constructeurs littéraux gardent la panique, justifiée | **32** |
+| `spectre::parametre_deferlement` ≡ `eurotop::xi_m_minus_1_0` | **NON supprimé — testé croisé (V2-15)** | **32** |
+
+### Pourquoi la « redondance » n'a pas été supprimée
+
+La revue avait dit « redondance à trancher ». Après l'affaire du facteur `g` dans
+`stabilite::xi_m`, la décision est inverse : **`spectre::parametre_deferlement` et
+`eurotop::xi_m_minus_1_0` restent, et sont comparés par un test (V2-15).**
+
+Les signatures diffèrent — `spectre` prend un **angle en radians**, `eurotop` une
+**tangente** — mais la physique doit être identique. V2-15 le vérifie sur 20
+combinaisons à **`1e-12`**.
+
+**Deux implémentations indépendantes d'une même formule ne sont pas une dette :
+c'est un filet.** Celle qui était fausse (`stabilite::xi_m`) a été trouvée parce
+qu'une autre calculait la même chose autrement.
+
+### `ErreurStructure` — le mauvais emploi de type
+
+Un ingénieur qui saisissait une pente à `−0,5` lisait *« profondeur -0.5 invalide »*
+et cherchait un bug de bathymétrie inexistant. Le nouveau type nomme la cote :
+*« cote « cotangente de pente cot α » invalide : -0.5 »*.
+
+### `Provenance` — paniquer sur une entrée utilisateur
+
+Une source vide vient d'un **champ de formulaire**, pas d'un bug. `Provenance::new`
+retourne maintenant `Result`. Les quatre constructeurs littéraux (`livre`,
+`verifiee`, `calculee`, `non_verifiee`) gardent une assertion : leur source est
+écrite **dans le code**, donc vide = bug de programmation, et les tests l'attrapent.
+
+## 31. État au 12/11/2026 — fin de round 32
+
+```text
+tests    162 verts (physics 83 · croisés 7 · vérif code 12 · vérif doc 5 · domain 40 · app 15)
+warnings 0
+cicatrices du plan  0 restante
+```
+
+| Vague | État |
+| --- | --- |
+| 0 documents · 1 houle · 2 structures · 3 domaine | ✅ closes |
+| **4 interface egui** | ⏳ + audit de lecture en attente |
+| 5 3D wgpu · 6 validation bassin · 7 domaines reportés | préparées / bloquées |

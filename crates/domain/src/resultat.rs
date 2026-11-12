@@ -317,7 +317,9 @@ mod tests {
     /// **R-04** : un résultat `[NV]` ne peut pas passer par `new`.
     #[test]
     fn une_provenance_non_verifiee_est_refusee_par_new() {
-        let nv = Provenance::new(Niveau::NonVerifie, "supposé");
+        // `Provenance::new` retourne maintenant un `Result` (plus de panique) :
+        // une source vide vient d'un formulaire, pas d'un bug.
+        let nv = Provenance::new(Niveau::NonVerifie, "supposé").unwrap();
         let e = Resultat::new(5.0, "m", plage(), nv).unwrap_err();
         // Le message doit orienter vers le bon constructeur.
         // On l'obtient AVANT de déplacer `e` dans le `match`.
@@ -334,7 +336,7 @@ mod tests {
     /// Un résultat `[NV]` reste constructible **explicitement**.
     #[test]
     fn un_resultat_non_verifie_reste_constructible_et_se_voit() {
-        let nv = Provenance::new(Niveau::NonVerifie, "supposé");
+        let nv = Provenance::new(Niveau::NonVerifie, "supposé").unwrap();
         let r = Resultat::non_verifie(5.0, "m", plage(), nv).unwrap();
         assert!(!r.est_presentable());
         assert!(r.to_string().contains("[NV]"));

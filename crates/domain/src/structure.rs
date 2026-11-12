@@ -3,8 +3,18 @@
 //! Ce module décrit *ce qu'est* l'ouvrage. Il ne calcule rien : les formules sont
 //! dans `lem_physics`. Cette séparation est la règle d'or de
 //! `docs/SPEC_DOMAINE.md` §3.2.
+//!
+//! # ⚠️ Correction du 12/11/2026 — un mauvais emploi de type
+//!
+//! Une version précédente renvoyait [`crate::site::ErreurSite::ProfondeurInvalide`]
+//! pour **toute** cote invalide, y compris une cotangente de pente ou un diamètre
+//! de pieu. Conséquence : un ingénieur qui saisissait une pente à `−0,5` lisait
+//! *« profondeur -0.5 invalide »* et cherchait un bug de bathymétrie qui n'existait
+//! pas.
+//!
+//! [`ErreurStructure`] nomme maintenant **la cote fautive et sa nature**.
 
-use crate::site::ErreurSite;
+use core::fmt;
 
 /// Une structure côtière, décrite par ses cotes.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,12 +69,35 @@ impl<'a> Structure<'a> {
     ///
     /// # Erreurs
     ///
-    /// Cote nulle, négative ou non finie ; nom vide.
-    pub fn verifier(&self) -> Result<(), ErreurSite> {
+    /// [`ErreurStructure`] — **nomme la cote fautive**, pas la structure entière.
+    pub fn verifier(&self) -> Result<(), ErreurStructure> {
         if self.nom().trim().is_empty() {
-            return Err(ErreurSite::NomVide);
+            return Err(ErreurStructure::NomVide);
         }
-        let positif = |v: f64| v.is_finite() && v > 0.0;
+
+        /// Garde-fou : la cote doit être un nombre fini, strictement positif ou
+        /// positif ou nul selon le cas.
+        fn exiger(
+            cote: &'static str,
+            valeur: f64,
+            strictement_positif: bool,
+        ) -> Result<(), ErreurStructure> {
+            let conforme = valeur.is_finite()
+                && if strictement_positif {
+                    valeur > 0.0
+                } else {
+                    valeur >= 0.0
+                };
+            if conforme {
+                Ok(())
+            } else {
+                Err(ErreurStructure::CoteInvalide {
+                    cote,
+                    valeur,
+                    strictement_positif,
+                })
+            }
+        }
 
         match self {
             Self::Talus {
@@ -74,31 +107,22 @@ impl<'a> Structure<'a> {
                 rc_m,
                 ..
             } => {
-                if !positif(*cot_alpha) {
-                    return Err(ErreurSite::ProfondeurInvalide(*cot_alpha));
+                exiger("cotangente de pente cot α", *cot_alpha, true)?;
+                if let Some(v) = dn50_m {
+                    exiger("diamètre nominal Dn50", *v, true)?;
                 }
-                for opt in [dn50_m, delta] {
-                    if let Some(v) = opt {
-                        if !positif(*v) {
-                            return Err(ErreurSite::ProfondeurInvalide(*v));
-                        }
-                    }
+                if let Some(v) = delta {
+                    exiger("densité relative Δ", *v, true)?;
                 }
                 if let Some(v) = rc_m {
-                    if !(v.is_finite() && *v >= 0.0) {
-                        return Err(ErreurSite::ProfondeurInvalide(*v));
-                    }
+                    exiger("revanche Rc", *v, false)?;
                 }
                 Ok(())
             }
             Self::Mur { rc_m, d_m, .. } => {
-                if !(rc_m.is_finite() && *rc_m >= 0.0) {
-                    return Err(ErreurSite::ProfondeurInvalide(*rc_m));
-                }
+                exiger("revanche Rc", *rc_m, false)?;
                 if let Some(v) = d_m {
-                    if !positif(*v) {
-                        return Err(ErreurSite::ProfondeurInvalide(*v));
-                    }
+                    exiger("tirant d'eau d", *v, true)?;
                 }
                 Ok(())
             }
@@ -107,12 +131,8 @@ impl<'a> Structure<'a> {
                 rugosite_m,
                 ..
             } => {
-                if !positif(*diametre_m) {
-                    return Err(ErreurSite::ProfondeurInvalide(*diametre_m));
-                }
-                if !(rugosite_m.is_finite() && *rugosite_m >= 0.0) {
-                    return Err(ErreurSite::ProfondeurInvalide(*rugosite_m));
-                }
+                exiger("diamètre D", *diametre_m, true)?;
+                exiger("rugosité k", *rugosite_m, false)?;
                 Ok(())
             }
         }
@@ -156,6 +176,51 @@ impl<'a> Structure<'a> {
     }
 }
 
+/// Erreurs de description d'une structure.
+///
+/// ⚠️ **Ce type existe** parce qu'une version précédente réutilisait
+/// [`crate::site::ErreurSite`], ce qui faisait lire *« profondeur invalide »* à qui
+/// saisissait une pente fausse.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ErreurStructure {
+    /// Le nom est vide.
+    NomVide,
+    /// Une cote est invalide — **laquelle** est nommée.
+    CoteInvalide {
+        /// Le nom de la cote, p. ex. `"cotangente de pente cot α"`.
+        cote: &'static str,
+        /// La valeur fournie.
+        valeur: f64,
+        /// La cote doit-elle être strictement positive ?
+        strictement_positif: bool,
+    },
+}
+
+impl fmt::Display for ErreurStructure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NomVide => f.write_str("une structure a besoin d'un nom"),
+            Self::CoteInvalide {
+                cote,
+                valeur,
+                strictement_positif,
+            } => {
+                let exigence = if *strictement_positif {
+                    "strictement positive"
+                } else {
+                    "positive ou nulle"
+                };
+                write!(
+                    f,
+                    "cote « {cote} » invalide : {valeur} — elle doit être finie et {exigence}"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for ErreurStructure {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +255,33 @@ mod tests {
         assert!(s.est_complete(), "manques : {:?}", s.manques());
     }
 
+    /// **Le défaut corrigé** : une pente invalide doit nommer la **pente**, pas
+    /// une profondeur de site.
+    #[test]
+    fn une_pente_invalide_nomme_la_pente() {
+        let s = Structure::Talus {
+            nom: "Digue",
+            cot_alpha: -0.5,
+            dn50_m: None,
+            delta: None,
+            rc_m: None,
+        };
+        let e = s.verifier().unwrap_err();
+        match &e {
+            ErreurStructure::CoteInvalide { cote, valeur, .. } => {
+                assert!(cote.contains("cot α"), "cote nommée : {cote}");
+                assert!((valeur + 0.5).abs() < 1e-12);
+            }
+            autre => panic!("erreur inattendue : {autre:?}"),
+        }
+        let msg = e.to_string();
+        assert!(msg.contains("pente"), "le message doit parler de pente : {msg}");
+        assert!(
+            !msg.contains("profondeur"),
+            "le message ne doit PAS parler de profondeur de site : {msg}"
+        );
+    }
+
     #[test]
     fn une_cote_nulle_est_refusee() {
         let s = Structure::Cylindre {
@@ -197,7 +289,8 @@ mod tests {
             diametre_m: 0.0,
             rugosite_m: 0.0,
         };
-        assert!(s.verifier().is_err());
+        let e = s.verifier().unwrap_err();
+        assert!(matches!(e, ErreurStructure::CoteInvalide { .. }));
     }
 
     #[test]
@@ -218,6 +311,6 @@ mod tests {
             rc_m: 2.0,
             d_m: None,
         };
-        assert!(s.verifier().is_err());
+        assert_eq!(s.verifier().unwrap_err(), ErreurStructure::NomVide);
     }
 }

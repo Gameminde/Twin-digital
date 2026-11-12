@@ -239,7 +239,10 @@ mod tests {
             10.0,
             "m",
             plage(),
-            Provenance::new(lem_physics::Provenance::NonVerifie, "supposé"),
+            // `Provenance::new` retourne un `Result` depuis le 12/11/2026 :
+            // une source vide vient d'un formulaire, pas d'un bug — donc pas de
+            // panique.
+            Provenance::new(lem_physics::Provenance::NonVerifie, "supposé").unwrap(),
         )
         .unwrap();
         assert!(!r.est_presentable());
