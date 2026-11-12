@@ -505,7 +505,7 @@ mod tests {
         assert!(r.resultat.est_presentable(), "provenance [E] → présentable");
         assert!(r.resultat.valeur() > 0.0);
         assert!(!r.resultat.incoherence_interne(), "la valeur doit être dans sa plage");
-        assert_eq!(r.resultat.biais().len(), 3, "les 3 biais du bassin + le rugueux");
+        // 4 depuis le round 52 : 3 biais de bassin + le biais de PLAGE mesuré`n    // sur 6 057 essais CLASH (dispersion 1,23 décade contre 0,52 publiée).`n    assert_eq!(`n        r.resultat.biais().len(),`n        4,`n        "3 biais du bassin + le rugueux + le biais de plage"`n    );
     }
 
     /// **Un paramètre manquant empêche le calcul** — jamais de valeur par défaut.

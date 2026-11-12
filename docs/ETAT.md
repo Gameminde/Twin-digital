@@ -1768,3 +1768,69 @@ tests    229 verts · 0 warning
 VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ⏳ PREMIÈRE MESURE · 6 ❌
 outil    crates/domain/examples/validation_clash.rs
 ```
+## 64. LE BIAIS DE PLAGE — DIRE QUE L''INTERVALLE EST PARTIEL, SANS L''ÉLARGIR
+
+`BiaisConnu::PlageNeCouvrePasLaVariabiliteInterOuvrages` — ajouté le 12/11/2026.
+
+### Le raisonnement
+
+La plage rendue par `calculer_depassement` est `[q_moyenne ; q_design]`, calculée
+depuis **l''écart-type des coefficients** EurOtop (`σ_C_qm = 0,003`,
+`σ_C_qe = 0,20`, `[E]` p.115-116).
+
+C''est une incertitude **paramétrique**. Elle ne contient **pas** la variabilité
+**inter-installations** : sur 6 057 essais CLASH, le biais moyen par référence va
+de **−2,53** à **+1,04** décades.
+
+> **La plage peut sembler serrée alors que le chiffre réel peut être à une décade
+> de là.**
+
+### Ce que le biais NE fait PAS
+
+**Il n''élargit pas la plage.** Remplacer `0,52` par `1,23` décade serait troquer un
+chiffre sourcé contre un autre chiffre — et il ne serait pas plus juste, puisque la
+dispersion dépend du type d''ouvrage.
+
+**Il dit** que la plage est partielle. C''est la seule chose honnête sans
+stratification par type de structure.
+
+### Le texte affiché, tel quel
+
+> La plage affichée ne couvre que l''incertitude des COEFFICIENTS EurOtop. Mesuré
+> sur 6 057 essais CLASH : dispersion 1,23 décade contre 0,52 publiée (2,4×), et
+> 67,8 % seulement dans un facteur 10. Le chiffre est juste EN MOYENNE (biais
+> ×0,95) — c''est son INTERVALLE qui est trop optimiste `[C]` validation_clash,
+> docs/audits/BANC_CLASH.md
+
+⚠️ Marqueur **`[C]`**, pas `[L]` : ce biais est **calculé et testé**, pas lu dans un
+manuel. Le test `le_biais_de_plage_porte_ses_chiffres` vérifie qu''il cite
+`6 057`, `1,23`, `0,52`, `67,8`, `0,95` et `[C]`.
+
+### Les tests mis à jour
+
+Cinq tests assertaient « 3 biais ». Ils sont passés à 4, **avec la raison écrite** —
+et `resultat.rs` vérifie maintenant que chaque biais est **unique** (pas de doublon
+quand `avec_biais_bassin()` est appelé deux fois).
+
+## 65. ⚠️ LEÇON DE MÉTHODE — UN BINAIRE PÉRIMÉ RESSEMBLE À UN BUG
+
+Pendant ce round, le panneau « BIAIS CONNUS » affichait **3 lignes** alors que
+`BiaisConnu::systematiques()` en renvoyait **4** (vérifié par un exemple dédié).
+
+Cause : `biais.rs` modifié à **03:36**, `target\debug\lem-app.exe` construit à
+**03:31**. **Le binaire n''avait jamais été recompilé.**
+
+> C''est le même piège que `cargo clean -p` contre les mutants du round 25 :
+> **un binaire périmé produit exactement les symptômes d''un bug.**
+
+**Règle :** après toute modification de `crates/`, comparer l''horodatage de
+l''exécutable et du source **avant** de conclure quoi que ce soit sur l''écran.
+
+## 66. ÉTAT AU 12/11/2026 — fin de round 52
+
+```text
+tests    230 verts (app 66 · domain 52 · physics 84 · croisés 7 · vérif code 14 · vérif doc 7)
+warnings 0
+biais    4 affichés à l''écran, dont le biais de plage MESURÉ
+VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ⏳ première mesure · 6 ❌
+```

@@ -521,7 +521,8 @@ mod tests {
 
         assert!(c.est_resolu());
         assert!(c.est_defendable(), "manques : {:?}", c.manques());
-        assert_eq!(c.resultat.as_ref().unwrap().biais().len(), 3);
+        // 4 depuis le round 52 (voir calcul::tests).
+    assert_eq!(c.resultat.as_ref().unwrap().biais().len(), 4);
     }
 
     /// Un résultat dont la valeur sort de sa plage rend le cas **non défendable**,

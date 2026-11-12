@@ -379,7 +379,16 @@ mod tests {
             .unwrap()
             .avec_biais_bassin()
             .avec_biais_bassin();
-        assert_eq!(r.biais().len(), 3);
+        // 4 depuis le round 52 : les 3 biais du bassin réduit + celui de la plage
+        // (mesuré sur 6 057 essais CLASH). Appeler `avec_biais_bassin()` deux fois
+        // ne doit PAS dupliquer.
+        assert_eq!(r.biais().len(), 4);
+        // Et chaque biais doit être unique.
+        let mut vus: Vec<crate::biais::BiaisConnu> = Vec::new();
+        for b in r.biais() {
+            assert!(!vus.contains(b), "le biais {b:?} est présent deux fois");
+            vus.push(*b);
+        }
     }
 
     /// Les manques s'accumulent.

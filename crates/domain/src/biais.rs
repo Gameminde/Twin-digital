@@ -45,6 +45,50 @@ pub enum BiaisConnu {
     /// À `cot α = 1,5`, la « ruine » vaut **12** selon Vidal et **8** selon le
     /// Rock Manual. Le résultat doit dire **quel** référentiel il emploie.
     SeuilsDommageVariables,
+
+    /// **La plage affichée ne couvre que l'incertitude des coefficients.**
+    ///
+    /// `[C]` **Mesuré le 12/11/2026** par le banc `validation_clash`
+    /// (`cargo run -p lem-domain --example validation_clash`) sur **6 057 essais**
+    /// de `data/clash/clash_clean.csv`, contre `eurotop::surverse_moyenne` :
+    ///
+    /// | Grandeur | Valeur |
+    /// | --- | --- |
+    /// | biais `log10(q_pred/q_mesure)` | **−0,021** (×0,95) |
+    /// | dispersion (écart-type) | **1,232 décades** |
+    /// | essais dans un facteur 10 | **67,8 %** |
+    ///
+    /// **La littérature annonce `0,52` décade** (Pullen et al. 2018, Table 1).
+    /// On mesure **2,4× plus**, et seulement 67,8 % dans un facteur 10 contre 90 %
+    /// attendus.
+    ///
+    /// # Pourquoi ce biais existe, et ce qu'il signifie exactement
+    ///
+    /// La plage rendue par [`crate::calcul::calculer_depassement`] est
+    /// `[q_moyenne ; q_design]`, calculée depuis **l'écart-type des coefficients**
+    /// EurOtop (`σ_C_qm = 0,003`, `σ_C_qe = 0,20`, `[E]` p.115-116).
+    ///
+    /// C'est une incertitude **paramétrique**. Elle ne contient **pas** la
+    /// variabilité **inter-installations** : sur les 6 057 essais, le biais moyen
+    /// par référence va de **−2,53** à **+1,04** décades (facteur 340 dans un sens,
+    /// 10 dans l'autre).
+    ///
+    /// > **Conséquence : la plage affichée peut sembler serrée alors que le chiffre
+    /// > réel peut être à une décade de là.**
+    ///
+    /// # Ce que ce biais NE fait PAS
+    ///
+    /// Il **n'élargit pas** la plage. Élargir de `0,52` à `1,23` décade serait
+    /// remplacer un chiffre sourcé par un autre chiffre — et il ne serait pas plus
+    /// juste, puisque la dispersion dépend du type d'ouvrage.
+    ///
+    /// Il **dit** que la plage est partielle. C'est la seule chose honnête à faire
+    /// sans stratification par type de structure (travail qui reste à faire).
+    ///
+    /// ⚠️ Le biais global étant **nul** (×0,95), ce biais ne signale **aucun
+    /// décalage** : le chiffre est juste en moyenne, c'est son **intervalle** qui
+    /// est trop optimiste.
+    PlageNeCouvrePasLaVariabiliteInterOuvrages,
 }
 
 impl BiaisConnu {
@@ -68,6 +112,13 @@ impl BiaisConnu {
                 "Le seuil de ruine Sd dépend du référentiel (12 selon Vidal, 8 selon \
                  le Rock Manual à cot a = 1,5) — le résultat doit nommer le sien"
             }
+            Self::PlageNeCouvrePasLaVariabiliteInterOuvrages => {
+                "La plage affichée ne couvre que l'incertitude des COEFFICIENTS EurOtop. \
+                 Mesuré sur 6 057 essais CLASH : dispersion 1,23 décade contre 0,52 \
+                 publiée (2,4x), et 67,8 % seulement dans un facteur 10. Le chiffre \
+                 est juste EN MOYENNE (biais x0,95) — c'est son INTERVALLE qui est \
+                 trop optimiste [C] validation_clash, docs/audits/BANC_CLASH.md"
+            }
         }
     }
 
@@ -78,6 +129,10 @@ impl BiaisConnu {
             Self::ResistanceBetonOptimiste,
             Self::DepassementRugueuxSousEstime,
             Self::PressionImpactSurEstimee,
+            // ⚠️ Celui-ci n'est PAS propre au bassin : il vaut pour TOUT résultat
+            // de dépassement, y compris en nature. Il est listé ici parce que c'est
+            // le seul endroit où le projet déclare ses biais connus.
+            Self::PlageNeCouvrePasLaVariabiliteInterOuvrages,
         ]
     }
 }
@@ -93,12 +148,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn les_trois_biais_systematiques_sont_presents() {
+    fn les_biais_systematiques_sont_presents() {
         let b = BiaisConnu::systematiques();
-        assert_eq!(b.len(), 3);
+        // Trois biais du BASSIN RÉDUIT (sources externe : Coastal Wiki, BS 6349-7,
+        // EurOtop §4.9.1) + un biais de PLAGE, mesuré sur 6 057 essais CLASH
+        // (round 52). Ce dernier n'est pas propre au bassin : il vaut aussi en
+        // nature. Il est listé ici parce que c'est le seul registre des biais.
+        assert_eq!(b.len(), 4, "3 biais de bassin + 1 biais de plage");
         assert!(b.contains(&BiaisConnu::ResistanceBetonOptimiste));
         assert!(b.contains(&BiaisConnu::DepassementRugueuxSousEstime));
         assert!(b.contains(&BiaisConnu::PressionImpactSurEstimee));
+        assert!(b.contains(&BiaisConnu::PlageNeCouvrePasLaVariabiliteInterOuvrages));
+    }
+
+    /// **Le biais de plage porte ses CHIFFRES mesurés**, pas une affirmation vague.
+    ///
+    /// Un biais qui dit « la plage est incertaine » sans ordre de grandeur
+    /// n'informe personne. Celui-ci doit citer la dispersion mesurée ET la valeur
+    /// publiée, pour que l'utilisateur voie l'écart.
+    #[test]
+    fn le_biais_de_plage_porte_ses_chiffres() {
+        let d = BiaisConnu::PlageNeCouvrePasLaVariabiliteInterOuvrages.description();
+        for attendu in ["6 057", "1,23", "0,52", "67,8", "0,95"] {
+            assert!(
+                d.contains(attendu),
+                "le biais de plage doit citer « {attendu} » : {d}"
+            );
+        }
+        assert!(
+            d.contains("[C]"),
+            "ce biais est CALCULÉ, il doit porter [C] et non [V] ou [L] : {d}"
+        );
     }
 
     #[test]
@@ -106,7 +186,7 @@ mod tests {
         for b in BiaisConnu::systematiques() {
             let d = b.description();
             assert!(
-                d.contains("[V]") || d.contains("[L]"),
+                d.contains("[V]") || d.contains("[L]") || d.contains("[C]"),
                 "le biais {b:?} doit porter son marqueur de provenance : {d}"
             );
         }
