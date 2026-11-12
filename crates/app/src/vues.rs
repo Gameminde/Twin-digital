@@ -1,4 +1,4 @@
-//! Les vues de l'interface — **banc de réponse**, pas tableau de bord.
+﻿//! Les vues de l'interface — **banc de réponse**, pas tableau de bord.
 //!
 //! # Ce que l'audit du 12/11/2026 a corrigé ici
 //!
@@ -724,6 +724,26 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
 
     champ(ui, "Hm0 (m)", &mut choix.entrees.hm0);
     champ(ui, "Tm-1,0 (s)", &mut choix.entrees.tm_minus_1_0);
+    // ⚠️⚠️ CONSTAT F-04 DE L'AUDIT FINAL DU 12/11/2026 — LE CHAMP `Tm` EST ICI.
+    //
+    // `CasVanDerMeer.tm` exige `Tm` (période moyenne **temporelle**) et le code
+    // lui passait `Tm-1,0` — 7,3 % de sous-estimation sur `Hs` admissible, en
+    // silence. Ce n'est ni `Tp` ni `Tm-1,0`.
+    //
+    // Le champ n'apparaît que pour la question « stabilité » : EurOtop n'en a
+    // pas besoin, et un champ de plus sur l'écran de dépassement serait du bruit.
+    if choix.question == QuestionUi::Stabilite {
+        champ(ui, "Tm (s) — période temporelle", &mut choix.entrees.tm);
+        if choix.entrees.tm.is_none() {
+            ui.label(
+                RichText::new(
+                    "  à fournir : Van der Meer ne prend ni Tp ni Tm-1,0",
+                )
+                .small()
+                .color(theme::TEXTE_NON_VERIFIE),
+            );
+        }
+    }
 
     // La provenance de la DONNÉE, distincte de celle de la FORMULE.
     if let Some(prov) = choix.provenance_donnee() {
@@ -1386,7 +1406,8 @@ mod tests {
         c.question = QuestionUi::Depassement;
         c.entrees.hm0 = Some(3.0);
         c.entrees.tm_minus_1_0 = Some(9.0);
-        c.entrees.cot_alpha = Some(2.0);
+        // ⚠️ F-04 : `Tm` temporelle, distincte de `Tm-1,0`.
+        c.entrees.tm = Some(7.74);
         c.entrees.cot_alpha = Some(2.0);
         // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
         c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);

@@ -2981,3 +2981,47 @@ tests    260 verts · 0 warning VÉRIFIÉ
 audit final : 2 BLOQUANTS ✅ · 2 MAJEURS ✅ (F-02, F-03)
 MAJEURS restants : F-04, F-08, F-09, F-10, F-14, F-16, F-17
 ```
+## 115. ⚠️⚠️ F-04 — LE VERDICT DE STABILITÉ S'INVERSE AVEC LA BONNE PÉRIODE
+
+`stabilite::CasVanDerMeer.tm` est documenté : *« `Tm` — période moyenne
+**temporelle** (s). **Ni `Tp` ni `Tm-1,0` : c'est `Tm`.** »*
+
+`calculer_stabilite` lui passait `e.tm_minus_1_0`. **Le piège du `Tp`, déplacé
+d'un cran** — et c'est la **troisième** fois dans ce projet (voir `eurotop.rs:26`,
+`mer_depuis_entrees`, et le bouton de site au round 54).
+
+### Mesuré sur le cas réel de Bou-Ismail
+
+```text
+AVANT (Tm-1,0 passé à VdM) : Hs admissible 5,938 m  ·  marge −0,331 m  ·  NE TIENT PAS
+APRÈS (Tm correct = 6,60 s) : Hs admissible 6,406 m  ·  marge +0,137 m  ·  TIENT
+```
+
+**Le verdict s'INVERSE.** `0,47 m` de marge qui n'existaient pas, et un ouvrage
+déclaré non tenant qui tient.
+
+### Corrigé par le TYPE
+
+`EntreesTalus.tm: Option<f64>` — distinct de `tm_minus_1_0`, **obligatoire** pour
+la stabilité. Sans lui, le calcul refuse avec un message qui dit *« Van der Meer
+ne prend ni Tp ni Tm-1,0 : c'est Tm »*.
+
+L'écran a le champ, et **seulement pour la question stabilité** — EurOtop n'en a
+pas besoin.
+
+### ⚠️ Et la valeur de `Tm` du cas de démonstration reste à confirmer
+
+`cas_digue` utilise `Tm = 6,60 s`, déduit de `Tm-1,0 = 7,68 s` par le rapport
+JONSWAP γ=3,3 (`Tm/Tm-1,0 ≈ 0,86`). **C'est une conversion de commodité, pas une
+donnée mesurée** — c'est écrit dans le code.
+
+> ⚠️ Ce n'est pas un chiffre fabriqué : c'est une **conversion documentée**, et
+> elle est signalée comme telle. Mais un `Tm` du spectre de site serait meilleur.
+
+## 116. ÉTAT AU 12/11/2026 — fin de round 74
+
+```text
+tests    260 verts · 0 warning VÉRIFIÉ
+audit final : 2 BLOQUANTS ✅ · 3 MAJEURS ✅ (F-02, F-03, F-04)
+MAJEURS restants : F-08, F-09, F-10, F-14, F-16, F-17
+```

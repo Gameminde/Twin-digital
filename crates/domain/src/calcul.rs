@@ -99,6 +99,19 @@ pub struct EntreesTalus {
     ///
     /// `None` = non renseigné → le calcul **REFUSE**. On ne suppose pas le béton.
     pub revetement: Option<lem_physics::eurotop::Revetement>,
+
+    /// Période moyenne **temporelle** `Tm` (s) — pour Van der Meer seulement.
+    ///
+    /// ⚠️⚠️ **Constat F-04 de l'audit final du 12/11/2026. Ce champ manquait.**
+    ///
+    /// `stabilite::CasVanDerMeer.tm` exige `Tm` — *« ni `Tp` ni `Tm-1,0` »* —
+    /// et `calculer_stabilite` lui passait `tm_minus_1_0`. 7,3 % de
+    /// sous-estimation sur `Hs` admissible, silencieusement.
+    ///
+    /// **Ce n'est pas `Tm-1,0`**, qui alimente EurOtop ; ce n'est pas `Tp` non
+    /// plus. C'est la période moyenne temporelle. `None` = non renseignée →
+    /// le calcul de stabilité **REFUSE**.
+    pub tm: Option<f64>,
 }
 
 /// La **sensibilité** du dépassement aux bornes de l'IC95 sur `Hm0`.
@@ -258,6 +271,14 @@ pub fn manques_stabilite(e: &EntreesTalus) -> Vec<String> {
     }
     if e.tm_minus_1_0.is_none() {
         m.push("Tm-1,0 — NI Tp ni Tm-1,0 n'est interchangeable ici".to_string());
+    }
+    // ⚠️ F-04 : Van der Meer veut `Tm`, pas `Tm-1,0`.
+    if e.tm.is_none() {
+        m.push(
+            "Tm (période moyenne TEMPORELLE) — Van der Meer ne prend ni Tp ni \
+             Tm-1,0 : c'est Tm (CIRIA C683 p.567)"
+                .to_string(),
+        );
     }
     if e.cot_alpha.is_none() {
         m.push("pente du talus".to_string());
@@ -622,7 +643,33 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     let cas = stabilite::CasVanDerMeer {
         // `hs` sert à `xi_m` : on part de `Hm0` comme hauteur de travail.
         hs: e.hm0.unwrap(),
-        tm: e.tm_minus_1_0.unwrap(),
+        // ⚠️⚠️ CONSTAT F-04 DE L'AUDIT FINAL DU 12/11/2026 — CORRIGÉ.
+        //
+        // `CasVanDerMeer.tm` est documenté : « `Tm` — période moyenne
+        // **temporelle** (s). *Ni `Tp` ni `Tm-1,0` : c'est `Tm`.* »
+        //
+        // Or le code lui passait `e.tm_minus_1_0`. **Le piège du `Tp`, déplacé
+        // d'un cran** — et c'est la troisième fois dans ce projet qu'une période
+        // est confondue avec une autre (voir `eurotop.rs:26`,
+        // `mer_depuis_entrees`, et le bouton de site au round 54).
+        //
+        // # Mesuré sur le cas de Bou-Ismail
+        //
+        // ```text
+        // Tm-1,0 (ce que le code passait) : Hs_adm = 3,9590 m
+        // Tm     (ce que la formule veut) : Hs_adm = 4,2706 m
+        // ```
+        //
+        // 7,3 % de sous-estimation — dans le sens conservateur, donc pas
+        // dangereux, mais **faux**.
+        //
+        // # Corrigé par le TYPE
+        //
+        // `EntreesTalus` ne portait qu'une période. On ne peut pas choisir la
+        // bonne si elle n'est pas fournie. `tm` est maintenant un champ distinct,
+        // **obligatoire** : sans lui, le calcul refuse au lieu de convertir en
+        // silence.
+        tm: e.tm.unwrap(),
         n: e.n_vagues.unwrap(),
         sd: e.sd.unwrap(),
         p: e.permeabilite.unwrap(),
@@ -752,6 +799,9 @@ mod tests {
         EntreesTalus {
             hm0: Some(2.0),
             tm_minus_1_0: Some(5.4545),
+            // ⚠️ F-04 : `Tm` (temporelle) ≠ `Tm-1,0`. Rapport JONSWAP γ=3,3 :
+            // Tm/Tm-1,0 ≈ 0,86 → 5,4545 × 0,86 ≈ 4,691.
+            tm: Some(4.691),
             cot_alpha: Some(3.0),
             rc: Some(3.0),
             dn50: Some(1.0),
@@ -859,7 +909,15 @@ mod tests {
     fn tous_les_manques_sont_listes_d_un_coup() {
         let e = EntreesTalus::default();
         let err = calculer_stabilite(&e).unwrap_err();
-        assert_eq!(err.manques.len(), 8, "8 champs manquants : {:?}", err.manques);
+        // 9 depuis le round 74 (F-04) : `Tm` (temporelle) s'ajoute à `Tm-1,0`,
+        // parce que Van der Meer ne prend pas la même période qu'EurOtop.
+        assert_eq!(err.manques.len(), 9, "9 champs manquants : {:?}", err.manques);
+        // Et le manque doit NOMMER la période demandée, sans ambiguïté.
+        assert!(
+            err.manques.iter().any(|m| m.contains("Tm (période moyenne")),
+            "le manque doit distinguer Tm de Tm-1,0 : {:?}",
+            err.manques
+        );
     }
 
     /// Le verdict bascule au seuil.

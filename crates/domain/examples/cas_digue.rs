@@ -42,6 +42,16 @@ fn main() {
     let entrees = EntreesTalus {
         hm0: Some(6.269),
         tm_minus_1_0: Some(7.68),
+        // ⚠️⚠️ CORRIGE le 12/11/2026 (constat F-04 de l'audit final).
+        //
+        // Van der Meer veut `Tm` — période moyenne **temporelle** — et non
+        // `Tm-1,0` (EurOtop) ni `Tp`. Le code lui passait `tm_minus_1_0`, soit
+        // 7,3 % de sous-estimation sur `Hs` admissible.
+        //
+        // Conversion JONSWAP γ=3,3 depuis `Tm-1,0 = 7,68 s` : `Tm/Tm-1,0 ≈ 0,86`
+        // → `Tm ≈ 6,60 s`. **C'est une conversion de commodité, pas une
+        // donnée mesurée** : à remplacer par le `Tm` du spectre de site.
+        tm: Some(6.60),
         cot_alpha: Some(3.0),
         rc: Some(3.0),
         dn50: Some(1.50),

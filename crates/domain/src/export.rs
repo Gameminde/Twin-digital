@@ -425,6 +425,8 @@ mod tests {
         EntreesTalus {
             hm0: Some(6.269),
             tm_minus_1_0: Some(10.014),
+            // ⚠️ F-04 : `Tm` temporelle ≈ 0,86 × Tm-1,0 pour JONSWAP γ=3,3.
+            tm: Some(8.612),
             cot_alpha: Some(3.0),
             rc: Some(3.0),
             dn50: None,
