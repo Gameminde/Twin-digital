@@ -312,8 +312,25 @@ impl Spectre {
 /// run-up, le dépassement et la stabilité des blocs.
 ///
 /// ```text
-/// ξ = tan α / √(Hm0 / L)
+/// ξ = tan α / √(Hm0 / Lm-1,0)
 /// ```
+///
+/// # ⚠️ Le nom dit l'unité — décision du 12/11/2026
+///
+/// Le goal portait la cicatrice *« `spectre::parametre_deferlement` ≡
+/// `eurotop::xi_m_minus_1_0` (redondance à trancher) »*.
+///
+/// **Tranché : on ne supprime pas, on teste l'une contre l'autre.** Le test
+/// [`crate::tests`] V2-15 (`verification_croisee.rs:208`) compare les deux
+/// implémentations à `1e-12` près. C'est ce croisement qui a attrapé le facteur
+/// `g` dans `stabilite::xi_m` au round 25 — **le supprimer serait retirer le
+/// filet**.
+///
+/// ⚠️ Ce qui a changé : le paramètre s'appelle `angle_rad`, pas `pente`.
+/// L'ancien nom ne disait pas que **l'unité est le radian**, alors que
+/// `eurotop::xi_m_minus_1_0` prend l'autre convention — une **tangente**.
+/// Appeler celle-ci avec une tangente (le piège naturel) donne `tan(45°) = 1`
+/// au lieu de `0,707`, soit un `ξ` **41 % trop grand**, sans erreur de type.
 ///
 /// # Le piège de la longueur d'onde
 ///
@@ -324,16 +341,21 @@ impl Spectre {
 ///
 /// # Erreurs
 ///
-/// `pente` hors de `]0 ; π/2[` ou `hm0 ≤ 0`.
-pub fn parametre_deferlement(pente: f64, hm0: f64, tm_minus_1_0: f64) -> Result<f64, ErreurDomaine> {
+/// `angle_rad` hors de `]0 ; π/2[`, `hm0 ≤ 0` ou `tm_minus_1_0 ≤ 0`.
+pub fn parametre_deferlement(
+    angle_rad: f64,
+    hm0: f64,
+    tm_minus_1_0: f64,
+) -> Result<f64, ErreurDomaine> {
     const MODELE: &str = "houle.xi_iribarren";
-    if !(pente.is_finite() && pente > 0.0 && pente < std::f64::consts::FRAC_PI_2) {
+    if !(angle_rad.is_finite() && angle_rad > 0.0 && angle_rad < std::f64::consts::FRAC_PI_2) {
         return Err(ErreurDomaine::new(
             MODELE,
-            "pente",
-            pente,
+            "angle_rad",
+            angle_rad,
             (f64::MIN_POSITIVE, std::f64::consts::FRAC_PI_2),
-            "une pente de talus est strictement entre 0 et 90 degrés",
+            "une pente de talus est strictement entre 0 et 90 degrés \
+             (l'angle est attendu en RADIANS, pas sa tangente)",
         ));
     }
     if !(hm0.is_finite() && hm0 > 0.0) {
@@ -357,7 +379,7 @@ pub fn parametre_deferlement(pente: f64, hm0: f64, tm_minus_1_0: f64) -> Result<
 
     // Longueur en eau profonde, calculée avec Tm-1,0 (convention EurOtop).
     let l_m_minus_1_0 = G * tm_minus_1_0 * tm_minus_1_0 / std::f64::consts::TAU;
-    Ok(pente.tan() / (hm0 / l_m_minus_1_0).sqrt())
+    Ok(angle_rad.tan() / (hm0 / l_m_minus_1_0).sqrt())
 }
 
 /// Hauteur maximale attendue sur `n` vagues, par la distribution de Rayleigh.

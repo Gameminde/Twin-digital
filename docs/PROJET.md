@@ -513,3 +513,25 @@ Chaque module a **sa** spécification, autonome, lisible seule.
 - **Sandia SAND2019-5205C** — VVUQ Hierarchy [V] `osti.gov/servlets/purl/1640015`
 - **ISO 23247-2:2021** — Digital twin framework [V] `iso.org/standard/78743.html`
 - **Williams et al. 2017** — Guidance on Setup, Calibration, and Validation of Hydrodynamic, Wave, and Sediment Models [V] DOI `10.1155/2017/5251902`
+
+## Décision — `meta/astryx` (12/11/2026)
+
+**Verdict : NON pour le code, OUI pour un format.** Détail : `docs/audits/DECISION_ASTRYX.md`.
+
+Vérifié sur GitHub API le 12/11/2026 : **25 078 ★, MIT, TypeScript, 1,3 Go, actif
+aujourd''hui**, créé le 2026-01-09, **en Beta**, **React 19 + StyleX requis**.
+
+- **Tokens non portables.** `packages/themes/neutral/palette.config.json` est un
+  **générateur de palettes de marque** (9 familles × 21 nuances = 189 couleurs,
+  curseur `vibrancy: 50`). Le LEM a besoin de **6 couleurs dont chacune passe
+  WCAG AA contre DEUX fonds** — déjà fait et **testé** (`theme.rs:179-196`).
+  Copier la palette dégraderait le thème.
+- **Composants inutilisables** : React 19, notre app est egui/Rust natif.
+- **`IME_GUARD_DESIGN.md` n''est PAS une doc** : « Scratch design doc for the
+  reviewer. Not shipped. » C''est un brouillon de revue sur une branche perso.
+- **Ce qui vaut d''être pris** : `packages/themes/neutral/neutral.spec.md` porte
+  **ses preuves de contraste**, sa **carte de vérification** et son **journal de
+  décisions `DEC-n`**. Ce projet applique déjà ces principes sans les formaliser ;
+  on adopte le **format**.
+
+**Aucune ligne de TypeScript importée. React n''est pas réintroduit.**
