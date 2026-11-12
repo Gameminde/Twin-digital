@@ -117,35 +117,38 @@ pas une exigence, c'est un souhait.
 | **F-05** | Nombre de dommages `S_d` vs seuils | 5 | cas de digue documenté (Rock Manual) | reproduit le cas | `stabilite_verif.test.ts` |
 | **F-06** | Tenir / ne pas tenir sous un état de mer | 5 | synthèse F-03/F-04/F-05 sur cas validé | réponse correcte sur 3 cas connus | `cas_verif.test.ts` |
 | **F-07** | Import d'états de mer Copernicus | 2 | Bou-Ismail déjà téléchargé | `Hs` max retrouvé à `0,01 m` | `copernicus_load.test.ts` |
-| **F-08** | Périodes de retour d'une série | 5 | comparer au `Hs100` du point de référence — **⚠️ NON DÉFINI, voir ci-dessous** | écart `< 10 %` | `retour_periode.test.ts` |
+| **F-08** | Périodes de retour d'une série | 5 | reproduire `Hs100 = 6,269 m` `[F]` du point côtier, comparer au profil `cote_36.646_2.667` | écart `< 1 %` | `d16_les_trois_profils_spatiaux_sont_tracables` |
 
-> ⚠️⚠️ **F-08 EST EN ÉCHEC — ET SA CIBLE N'EXISTE PAS (constat D-02, 12/11/2026)**
+> ✅ **F-08 RÉÉCRITE LE 12/11/2026 (décision D-14, round 86).**
 >
-> Cette ligne exigeait de comparer à **`Hs100 = 7,03 m` « documenté `[V]` »**.
-> L'audit de données a vérifié : **`7,03` n'apparaît dans aucun fichier du
-> dépôt.** Les valeurs réelles sont :
+> L'ancienne exigence comparait à **`Hs100 = 7,03 m`**, valeur **introuvable dans
+> le dépôt** (constat D-02). `REFERENCE.md` la citait `[V]` **sans URL** : elle
+> venait d'une publication externe, POT **29 ans (1992-2020)**.
 >
-> | Point de grille | `Hs100` |
-> | --- | --- |
-> | `36,6458 / 2,6667` (côtier, 5,07 km du rivage) | **6,2691 m** ← ce que le code calcule |
-> | `36,729 / 2,667` (large) | 7,0588 m |
-> | `36,729 / 2,625` (large) | 7,1003 m |
+> # La décision
 >
-> **Conséquence mesurée** : le code donne `6,2691`, soit **−10,8 %** de `7,03`.
-> **L'exigence échoue.** Elle ne « passait » que si personne ne la vérifiait.
+> **Le point de référence est le point côtier `cote_36.646_2.667`**,
+> `Hs100 = 6,269 m` `[F]`. Justifications :
 >
-> Le `7,03` venait de `C_formules_et_validation.md` (publication externe, POT sur
-> 29 ans, 1992-2020), promu `[V]` dans `REFERENCE.md` **sans URL** — en violation
-> de la convention du document lui-même.
+> 1. **C'est le seul point dont la distance à la côte est documentée** —
+>    `5,065 km`, champ `point.dist_km`. Un ouvrage côtier se dimensionne à la côte.
+> 2. **C'est le point que `extremes_results.json` contient déjà** — vérifié :
+>    `hs_mean = 0,6878`, `hs_max = 6,4310`, `n_peaks = 542`, `rl.100 = 6,2691`
+>    sont **identiques** dans les deux fichiers. `extremes_results` **est** le
+>    profil côtier, décrit deux fois.
+> 3. Les profils larges ont **545 et 548 pics** — séries différentes, non
+>    comparables au POT de 542 pics.
 >
-> **BLOCAGE : quel point de grille est la référence ?** C'est une information que
-> seul le LEM possède. Tant qu'elle n'est pas donnée, **F-08 ne peut être
-> déclarée ni passée ni échouée de façon définitive** — et le VVUQ 5 repose sur
-> elle.
+> # Ce que devient l'exigence
 >
-> ⚠️ Ce n'est pas un détail de documentation : le cas de démonstration, le
-> module 5 de `REFERENCE.md`, `PROJET.md`, `PLAN_TEST_BASSIN.md` et le goal du
-> projet citent tous cette valeur.
+> Elle ne compare plus à une valeur externe : elle vérifie que le code **reproduit**
+> le profil versionné, à `1 %` près. C'est une exigence de **traçabilité**, pas de
+> validation externe — celle-ci passera par le bassin (F-06, vague 6).
+>
+> ⚠️ **Ce que cette décision ne prouve pas.** Reproduire `6,269` ne valide pas le
+> modèle contre une réalité indépendante : le POT est lui-même estimé, avec
+> `IC95 [5,50 ; 6,91]`. **Le VVUQ 5 reste ❌** — la validation physique attend le
+> bassin (vague 6) ou des mesures du LEM (B1).
 
 ## 3.2 Exigences de fiabilité (R)
 

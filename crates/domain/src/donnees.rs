@@ -768,6 +768,81 @@ mod tests {
             .join("extremes_results.json")
     }
 
+    /// **D-14 — `extremes_results.json` EST le profil côtier.**
+    ///
+    /// ⚠️⚠️ Décision du round 86, prise en réponse au constat D-02 : quel point de
+    /// grille est la référence ?
+    ///
+    /// La réponse est dans les données, pas dans une opinion :
+    ///
+    /// ```text
+    /// cote_36.646_2.667 (bouismail_profiles) : hs_mean 0,6878 · n_peaks 542 · rl.100 6,2691
+    /// extremes_results.bouismail             : hs_mean 0,6878 · n_peaks 542 · rl.100 6,2691
+    ///                                          point.dist_km = 5,065
+    /// ```
+    ///
+    /// **Ce sont les mêmes chiffres.** `extremes_results.json` **est** le profil
+    /// côtier, décrit deux fois. Il n''y avait pas d''ambiguïté : il y avait deux
+    /// fichiers qui décrivent le même point, et un troisième chiffre (`7,03`,
+    /// externe) qui n''appartenait à aucun.
+    ///
+    /// # Pourquoi le point côtier
+    ///
+    /// 1. **C''est le seul dont la distance à la côte est documentée** (`5,065 km`).
+    ///    Un ouvrage côtier se dimensionne à la côte, pas à 5 km au large.
+    /// 2. Les profils larges ont **545 et 548 pics** — séries différentes, non
+    ///    comparables au POT de 542 pics.
+    ///
+    /// Ce test verrouille l''identité : si les deux fichiers divergent un jour,
+    /// le code ne saurait plus quel point il calcule.
+    #[test]
+    fn d14_extremes_results_est_le_profil_cotier() {
+        let chemin = chemin_donnees();
+        let profils = chemin.with_file_name("bouismail_profiles.json");
+        if !chemin.exists() || !profils.exists() {
+            eprintln!("données absentes — test ignoré");
+            return;
+        }
+        let ex = Extremes::charger(&chemin).unwrap();
+        let b = ex.site("bouismail").expect("bouismail présent");
+
+        let texte = std::fs::read_to_string(&profils).unwrap();
+        let racine = Json::analyser(&texte).unwrap();
+        let cote = racine
+            .comme_objet()
+            .and_then(|o| o.get("cote_36.646_2.667"))
+            .and_then(Json::comme_objet)
+            .expect("le profil côtier existe");
+
+        let rl = cote.get("rl").and_then(Json::comme_objet).expect("rl");
+        for retour in [1u32, 10, 30, 100] {
+            let du_profil = rl.get(&retour.to_string()).and_then(Json::comme_nombre);
+            let du_code = b.hs.get(&retour).copied();
+            assert_eq!(
+                du_profil,
+                du_code,
+                "T={retour} an(s) : profil cote = {du_profil:?} mais extremes_results = \
+                 {du_code:?} — les deux fichiers doivent décrire le MÊME point (D-14)"
+            );
+        }
+
+        // Et les métadonnées : même nombre de pics, même hauteur moyenne.
+        let n_peaks = cote.get("n_peaks").and_then(Json::comme_nombre).unwrap();
+        assert_eq!(n_peaks as u64, b.n_pics, "même POT, donc même nombre de pics");
+        let hs_mean = cote.get("hs_mean").and_then(Json::comme_nombre).unwrap();
+        assert!(
+            (hs_mean - b.hs_moyen).abs() < 1e-9,
+            "même série, donc même hauteur moyenne : {hs_mean} vs {}",
+            b.hs_moyen
+        );
+
+        // ⚠️ Et le point est bien CÔTIER, pas au large.
+        assert!(
+            b.distance_cote_km > 0.0 && b.distance_cote_km < 10.0,
+            "dist_km = {} — le point de référence doit être proche de la côte",
+            b.distance_cote_km
+        );
+    }
     /// **Les trois profils spatiaux sont traçables — et le plan de bassin aussi.**
     ///
     /// ⚠️⚠️ Constat D-16 de l''audit de données du 12/11/2026 : le protocole

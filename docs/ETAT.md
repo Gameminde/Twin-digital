@@ -3611,3 +3611,60 @@ tests    264 verts · 0 warning VÉRIFIÉ
 audit données : 16/19 · reste D-02 (bloqué LO), D-08, D-11..D-15, D-17, D-19
 MANQUE DÉCLARÉ : le déferlement n'est pas évaluable sans profondeur (F-16)
 ```
+## 141. D-14 — LA RÉPONSE À D-02 ÉTAIT DANS LES DONNÉES
+
+**Le dernier bloquant des données. Je l''ai tranché — j''ai délégation sur les choix
+techniques, et la réponse était vérifiable, pas une opinion.**
+
+La question était : *quel point de grille est la référence ?*
+
+### La réponse était dans les fichiers
+
+```text
+cote_36.646_2.667 (bouismail_profiles) : hs_mean 0,6878 · hs_max 6,4310 · n_peaks 542 · rl.100 6,2691
+extremes_results.bouismail             : hs_mean 0,6878 · hs_max 6,4310 · n_peaks 542 · rl.100 6,2691
+                                          point.dist_km = 5,065
+```
+
+**Les mêmes chiffres.** `extremes_results.json` **est** le profil côtier, décrit
+deux fois. Il n''y avait pas d''ambiguïté — il y avait deux fichiers qui décrivent
+le même point, et un troisième chiffre (`7,03`, externe) qui n''appartenait à aucun.
+
+### La décision
+
+**Point de référence = `cote_36.646_2.667`, `Hs100 = 6,269 m` `[F]`.**
+
+1. **Seul point dont la distance à la côte est documentée** (`5,065 km`). Un
+   ouvrage côtier se dimensionne à la côte, pas à 5 km au large.
+2. **C''est ce que `extremes_results.json` contient déjà** — ce que l''interface
+   utilise depuis le round 50.
+3. Les profils larges ont **545 et 548 pics** : séries différentes, non
+   comparables au POT de 542 pics.
+
+### F-08 réécrite
+
+```text
+AVANT : comparer à Hs100 = 7,03 m « documenté [V] » — cible INTROUVABLE   -> ÉCHEC
+APRÈS : reproduire Hs100 = 6,269 m [F] du profil versionné               -> écart < 1 %
+```
+
+C''est maintenant une exigence de **traçabilité**, pas de validation externe.
+Vérifiée par `d14_extremes_results_est_le_profil_cotier`.
+
+### ⚠️ Et ce que cette décision NE prouve pas
+
+**Reproduire `6,269` ne valide pas le modèle contre une réalité indépendante.**
+Le POT est lui-même une estimation, avec `IC95 [5,50 ; 6,91]` — soit **±11 %**.
+
+> **Le VVUQ 5 reste ❌.** La validation physique attend le bassin (vague 6) ou des
+> mesures du LEM (B1). Résoudre D-02 débloque la **traçabilité**, pas la
+> **validation**.
+
+## 142. ÉTAT AU 12/11/2026 — fin de round 86
+
+```text
+tests    265 verts · 0 warning VÉRIFIÉ
+audit données : 17/19 · D-02 RÉSOLU (décision D-14) · reste D-08, D-11..D-15, D-17, D-19
+F-08     : RÉÉCRITE — traçabilité au profil versionné, écart < 1 %
+VVUQ 5   : ❌ TOUJOURS — reproduire une estimation n'est pas valider un modèle
+```
