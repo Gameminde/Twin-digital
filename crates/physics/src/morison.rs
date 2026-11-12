@@ -25,10 +25,32 @@
 //! Sarpkaya écrit que c'est **`β`**, et non `Re`, qui universalise les
 //! coefficients : *« Its universality was not known until 1976 »*.
 //!
-//! **DNV-RP-C205 emploie toutefois `(Re, KC, Δ)`** directement. On suit le
-//! document de référence pour le calcul, et on expose `β` comme diagnostic — les
-//! deux points de vue sont conservés parce que leur divergence est une
-//! information, pas un détail.
+//! **DNV-RP-C205 emploie toutefois `(Re, KC, Δ)`** directement.
+//!
+//! # ⚠️ CE MODULE N'IMPLÉMENTE QUE `(KC, Δ)` — PAS `Re`
+//!
+//! Une version précédente de cet en-tête affirmait : *« On suit le document de
+//! référence pour le calcul »*. **C'était faux**, et l'audit du 12/11/2026 l'a
+//! relevé.
+//!
+//! DNV-RP-C205 §6.7.1.1 `[V]` : *« Two-dimensional drag coefficients ... as a
+//! function of Reynolds number are given in Figure 6-6. There is a distinct
+//! **drop** in the drag coefficient in a certain Reynolds number range. This is
+//! referred to as the **critical flow regime**, and is very pronounced for a
+//! smooth circular cylinder. »*
+//!
+//! **Figure 6-6 n'a pas été lue.** Elle est graphique, et l'inventer serait
+//! exactement ce que le projet interdit. Conséquence assumée :
+//!
+//! - `CD` ne dépend que de `KC` et de `Δ` ;
+//! - le **régime critique** — où `CD` chute brutalement, typiquement de ~1,2 à
+//!   ~0,3 — n'est **pas** modélisé ;
+//! - pour un cylindre dans ce régime, ce module **surestime** la traînée. Le sens
+//!   de l'erreur est connu, ce qui la rend présentable — mais elle doit être
+//!   **affichée**, pas cachée.
+//!
+//! [`ForceLineique::re`] expose le Reynolds calculé pour que l'interface puisse
+//! signaler à l'utilisateur qu'il est peut-être dans le régime critique.
 //!
 //! # Les coefficients : ce qui est CERTIFIÉ et ce qui ne l'est pas
 //!
@@ -208,6 +230,26 @@ impl Cylindre {
     /// dF/dz = CD·(ρ/2)·D·|u|·u  +  CM·ρ·(πD²/4)·du/dt        [V] DNV §6.6
     /// ```
     ///
+    /// # ⚠️ LIMITE MAJEURE — `Re` n'entre PAS dans le calcul
+    ///
+    /// DNV-RP-C205 §6.6.1.1 `[V]` exige `CD = CD(Re, KC, Δ)` et `CM = CM(Re, KC, Δ)`.
+    /// §6.7.1.1 précise : *« Two-dimensional drag coefficients ... as a function of
+    /// Reynolds number are given in Figure 6-6. There is a distinct **drop** in the
+    /// drag coefficient in a certain Reynolds number range. This is referred to as
+    /// the **critical flow regime**. »*
+    ///
+    /// **Ce module ne tient compte que de `KC` et `Δ`.** Reynolds est calculé
+    /// ([`nombre_reynolds`]) mais **n'entre pas** dans `CD` : Figure 6-6 est une
+    /// figure, elle n'a pas été lue, et l'inventer serait exactement ce que le
+    /// projet interdit.
+    ///
+    /// **Conséquence physique :** le régime critique — où `CD` chute brutalement,
+    /// typiquement de 1,2 à 0,3 — n'est **pas** modélisé. Pour un cylindre dans
+    /// ce régime, ce module **surestime** la traînée.
+    ///
+    /// L'audit du 12/11/2026 a trouvé ce défaut : le commentaire de tête annonçait
+    /// `(Re, KC, Δ)` et le code n'en employait que deux sur trois.
+    ///
     /// # Erreurs
     ///
     /// `D ≤ 0`, `T ≤ 0`, `H < 0`, `nu ≤ 0`.
@@ -220,6 +262,10 @@ impl Cylindre {
         let cd = coefficient_trainee(kc, delta);
         let cm = coefficient_masse(kc, delta);
 
+        // Re est calculé pour l'exposer au diagnostic — mais n'entre PAS dans CD.
+        // Voir l'avertissement de la doc ci-dessus.
+        let re = nombre_reynolds(u.abs(), self.diametre, self.nu);
+
         // Traînée : quadratique en u, de même signe que u.
         let trainee = cd * 0.5 * rho * self.diametre * u.abs() * u;
         // Inertie : linéaire en du/dt.
@@ -231,6 +277,7 @@ impl Cylindre {
             cd,
             cm,
             kc,
+            re,
         })
     }
 
@@ -288,6 +335,13 @@ pub struct ForceLineique {
     pub cm: f64,
     /// Nombre de Keulegan-Carpenter du cas.
     pub kc: f64,
+    /// Nombre de Reynolds au moment du calcul — **diagnostic seulement**.
+    ///
+    /// ⚠️ Ce nombre n'entre **pas** dans `CD` : voir l'avertissement de
+    /// [`Cylindre::force_lineique`]. Il est exposé pour que l'interface puisse
+    /// signaler à l'utilisateur qu'il est peut-être dans le régime critique, où
+    /// `CD` devrait chuter (DNV Figure 6-6) et où ce module surestime la traînée.
+    pub re: f64,
 }
 
 impl ForceLineique {

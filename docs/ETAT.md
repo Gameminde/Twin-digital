@@ -664,3 +664,79 @@ commit       test(physics): verification croisee V2-10 a V2-14
 **n'a jamais été livré**. Un audit de vérification des formules (`AUDIT_FORMULES_12_NOV.md`)
 est relancé avec une méthode explicite : formule du document **vs** formule du code,
 symbole par symbole, sur au moins 20 fonctions.
+## 27. L'audit des formules — 6 défauts, dont 4 mensonges
+
+`docs/audits/AUDIT_FORMULES_12_NOV.md` (subagent), **24 fonctions auditées**, chacune
+avec sa formule source et sa formule code côte à côte. Pages relues en image quand
+l'extraction texte perdait les radicaux.
+
+### Les deux erreurs de calcul
+
+| Fichier | Défaut | Effet |
+| --- | --- | --- |
+| `eurotop.rs` `run_up_2pct` | **`γβ` omis** des équations 5.1 **et** 5.2 | run-up **surestimé de 38,7 %** à 45° d'incidence |
+| `eurotop.rs:291` | `1.0 + SIGMA_C_RU_RUNUP * 0.0 + 0.07` | le `* 0.0` annulait le sigma ; le design valait 1,07 quel que soit `σ` |
+
+**Vérifié sur l'image de la page 107 du PDF EurOtop :**
+`Ru2%/Hm0 = 1,65 · γb · γf · **γβ** · ξm-1,0`. Le commentaire du code affirmait
+que « l'éq. 5.1 n'utilise pas γβ ». **Faux.**
+
+### Les quatre mensonges (pires que les erreurs de calcul)
+
+Un commentaire faux donne confiance à celui qui le lit.
+
+| Fichier | Ce qui était écrit | La vérité |
+| --- | --- | --- |
+| `morison.rs` | « on suit DNV `(Re, KC, Δ)` » | **`Re` n'entre jamais dans `CD`** |
+| `spectre.rs:198` | renvoie vers `Self::spectre_normalise` | cette méthode **n'existe pas** |
+| `REFERENCE.md:147` | « Résolution : Newton » | le code **refuse** Newton (régula falsi) |
+| `REFERENCE.md:217` | `0,023·√tanα/γb` | `0,023/√tanα · γb` — **facteur `cot α`** |
+
+**Le dernier est le plus grave :** `REFERENCE.md` est le document que tout le
+monde lit en premier. À `cot α = 6`, la formule documentée sous-estime `q` d'un
+**facteur 6**. Une erreur qui rassure à tort.
+
+### `Re` et Morison — la limite assumée
+
+DNV-RP-C205 §6.7.1.1 `[V]` : *« Two-dimensional drag coefficients ... as a function
+of Reynolds number are given in Figure 6-6. There is a distinct **drop** in the drag
+coefficient in a certain Reynolds number range. This is referred to as the
+**critical flow regime**. »*
+
+**Figure 6-6 n'a pas été lue** (graphique). Le module n'implémente donc que
+`(KC, Δ)`, et le dit maintenant en tête avec le **sens** de l'erreur : le régime
+critique n'est pas modélisé, donc **la traînée est surestimée**. `ForceLineique::re`
+expose le Reynolds pour que l'interface puisse alerter.
+
+## 28. Le filet documentaire — D-01 à D-05
+
+`crates/physics/tests/verification_documentaire.rs` : **5 tests qui relisent la
+documentation et la comparent au code.**
+
+| Test | Ce qu'il interdit |
+| --- | --- |
+| D-01 | que `REFERENCE.md` recommande Newton |
+| D-02 | la forme fausse `0,023·√tanα/γb` dans `REFERENCE.md` |
+| D-03 | que les équations 5.1/5.2 du code omettent `γβ` |
+| D-04 | que `morison.rs` prétende utiliser `Re` |
+| D-05 | tout lien de doc vers une méthode inexistante |
+
+**Et une leçon de méthode :** trois de ces tests ont d'abord échoué parce qu'ils
+cherchaient une **chaîne littérale** (« n'utilise pas γβ ») que mes propres
+commentaires explicatifs contenaient. Ils vérifiaient la lettre, pas le sens.
+Réécrits pour lire la **ligne de code** (`let forme =`) ou le **lien de doc**
+(`[`Self::...`]`).
+
+## 29. État au 12/11/2026 — fin de round 31
+
+```text
+tests    158 verts (physics 83 · croisés 5 · vérif code 12 · vérif doc 5 · domain 38 · app 15)
+warnings 0
+démo     DÉPASSEMENT 906,5 l/s/m NE TIENT PAS · STABILITÉ marge −0,331 m NE TIENT PAS
+```
+
+| Vague | État |
+| --- | --- |
+| 0 documents · 1 houle · 2 structures · 3 domaine | ✅ closes |
+| **4 interface egui** | ⏳ + audit de lecture en attente |
+| 5 3D wgpu · 6 validation bassin · 7 domaines reportés | préparées / bloquées |

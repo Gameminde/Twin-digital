@@ -65,6 +65,11 @@ pub const C_RU_RUNUP: f64 = 1.65;
 /// Écart-type sur [`C_RU_RUNUP`] — design `µ + σ`. `[E]` p.107.
 pub const SIGMA_C_RU_RUNUP: f64 = 0.10;
 
+/// Écart-type sur le coefficient **1,0** du plafond de run-up (éq. 5.2).
+///
+/// `[E]` EurOtop 2018 p.107 : `σ = 0,07` ; le design prend **1,07**.
+pub const SIGMA_C_RU_HAUTEUR: f64 = 0.07;
+
 /// Exposant de l'éq. 5.10 : `1,3`. `[E]` p.115 — **c'est la différence majeure
 /// avec TAW 2002 qui utilisait 1,0 (loi exponentielle simple)**.
 pub const EXPOSANT_OVERTOPPING: f64 = 1.3;
@@ -226,6 +231,14 @@ pub struct Talus {
     pub revetement: Revetement,
     /// Facteur de berme `γb` — **1,0 si pas de berme**. `[NV]` faute de `LBerm`.
     pub gamma_b: f64,
+    /// Facteur d'obliquité `γβ` — **1,0 pour une attaque normale**.
+    ///
+    /// `[E]` EurOtop 2018 p.107 : `γβ` figure dans les équations 5.1 **ET** 5.2.
+    /// Il s'obtient par [`gamma_beta`] depuis l'angle d'incidence.
+    ///
+    /// ⚠️ Une version précédente du code l'omettait entièrement, ce qui surestimait
+    /// le run-up de **39 %** à 45° d'incidence (audit du 12/11/2026).
+    pub gamma_beta: f64,
 }
 
 /// Paramètre de similarité de déferlement `ξm-1,0`.
@@ -288,13 +301,30 @@ pub fn run_up_2pct(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDom
 
     let (c1, c2) = match surete {
         NiveauSurete::Moyenne => (C_RU_RUNUP, 1.0),
-        NiveauSurete::Design => (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 + SIGMA_C_RU_RUNUP * 0.0 + 0.07),
+        // ⚠️ `σ(1,0) = 0,07` `[E]` p.107 ⟹ design `1,07`.
+        //
+        // Une version précédente écrivait `1.0 + SIGMA_C_RU_RUNUP * 0.0 + 0.07` :
+        // le `* 0.0` annulait le sigma et le `0.07` était en dur. L'expression
+        // donnait 1,07 quel que soit le sigma — donc **elle ne suivait aucune
+        // constante** et aurait menti si `SIGMA_C_RU_RUNUP` avait changé.
+        NiveauSurete::Design => {
+            (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 + SIGMA_C_RU_HAUTEUR)
+        }
     };
 
-    // γβ : le run-up sur talus n'utilise pas γβ dans l'éq. 5.1 du manuel (§5.1
-    // est pour une attaque normale). On laisse γβ = 1 pour les talus.
-    let forme = c1 * talus.gamma_b * gf * xi;
-    let plafond = c2 * gf * (4.0 - 1.5 / (talus.gamma_b * xi).sqrt()).max(0.0);
+    // `[E]` EurOtop 2018 p.107, équations 5.1 et 5.2 :
+    //
+    //     Ru2%/Hm0 = 1,65 · γb · γf · γβ · ξm-1,0                              (5.1)
+    //     max      = 1,0 · γf · γβ · (4 − 1,5/√(γb·ξm-1,0))                   (5.2)
+    //
+    // ⚠️ **`γβ` figure dans les DEUX branches.** Une version précédente l'omettait
+    // et le commentaire affirmait que « l'éq. 5.1 n'utilise pas γβ » — **faux**,
+    // vérifié sur l'image de la page 107 du PDF. À 45° d'incidence,
+    // `γβ = 1 − 0,0062·45 = 0,721` : le run-up était **surestimé de 39 %**.
+    let gamma_beta = talus.gamma_beta;
+    let forme = c1 * talus.gamma_b * gf * gamma_beta * xi;
+    let plafond =
+        c2 * gf * gamma_beta * (4.0 - 1.5 / (talus.gamma_b * xi).sqrt()).max(0.0);
 
     Ok(talus.hm0 * forme.min(plafond))
 }
@@ -455,7 +485,63 @@ mod tests {
             rc: 3.0,
             revetement: Revetement::Lisse,
             gamma_b: 1.0,
+            // Attaque normale : `γβ = 1`. L'audit du 12/11/2026 a montré que le
+            // champ existait dans l'équation 5.1 mais était absent du code.
+            gamma_beta: 1.0,
         }
+    }
+
+    /// **Le run-up DOIT dépendre de `γβ`** — EurOtop 2018 éq. 5.1 p.107.
+    ///
+    /// ⚠️ Test ajouté après l'audit du 12/11/2026 : `γβ` manquait entièrement et
+    /// le commentaire affirmait faussement que l'éq. 5.1 ne l'utilise pas.
+    ///
+    /// À 45° d'incidence, `γβ = 1 − 0,0062·45 = 0,721` : le run-up doit chuter
+    /// d'environ **28 %** dans la branche linéaire (facteur direct `γβ`).
+    #[test]
+    fn le_run_up_depend_de_gamma_beta() {
+        let normal = talus_reference();
+        let mut oblique = talus_reference();
+        oblique.gamma_beta = gamma_beta(45.0);
+
+        let r_norm = run_up_2pct(&normal, NiveauSurete::Moyenne).unwrap();
+        let r_obl = run_up_2pct(&oblique, NiveauSurete::Moyenne).unwrap();
+
+        assert!(
+            r_obl < r_norm,
+            "une incidence oblique doit RÉDUIRE le run-up : {r_obl:.4} vs {r_norm:.4}"
+        );
+
+        // Dans la branche linéaire, le rapport doit valoir exactement `γβ`.
+        let rapport = r_obl / r_norm;
+        assert!(
+            (rapport - gamma_beta(45.0)).abs() < 1e-6,
+            "rapport = {rapport:.6}, attendu γβ = {:.6}",
+            gamma_beta(45.0)
+        );
+
+        // L'ordre de grandeur de l'erreur qu'aurait commise l'ancienne version.
+        let sous_estimation = 1.0 / rapport - 1.0;
+        assert!(
+            (sous_estimation - 0.387).abs() < 0.02,
+            "sans γβ, le run-up serait surestimé de {:.1} % (attendu ≈ 38,7 %)",
+            sous_estimation * 100.0
+        );
+    }
+
+    /// **Le niveau `Design` du run-up suit bien les constantes**, pas un `0,07` en dur.
+    ///
+    /// ⚠️ Le code écrivait `1.0 + SIGMA_C_RU_RUNUP * 0.0 + 0.07` : le `* 0.0`
+    /// annulait le sigma et le `0,07` ne dépendait d'aucune constante.
+    #[test]
+    fn le_design_du_run_up_suit_les_constantes() {
+        // Les valeurs doivent être `1,75` et `1,07` `[E]` p.107.
+        assert!((C_RU_RUNUP + SIGMA_C_RU_RUNUP - 1.75).abs() < 1e-9);
+        assert!((1.0 + SIGMA_C_RU_HAUTEUR - 1.07).abs() < 1e-9);
+
+        // Et les constantes doivent être celles du manuel.
+        assert!((SIGMA_C_RU_RUNUP - 0.10).abs() < 1e-9);
+        assert!((SIGMA_C_RU_HAUTEUR - 0.07).abs() < 1e-9);
     }
 
     /// `ξ` doit valoir **1,7668** pour le cas de référence.

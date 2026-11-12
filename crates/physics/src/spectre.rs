@@ -193,9 +193,12 @@ impl Spectre {
     /// proportionnelle à `Hm0²`, donc le facteur se calcule **une fois** par
     /// spectre.
     ///
-    /// La fonction reste néanmoins pure et sans état : [`Self::facteur_normalisation`]
-    /// est recalculé à chaque appel. Pour un usage intensif, préférer
-    /// [`Self::spectre_normalise`] qui fige le facteur.
+    /// La fonction reste néanmoins pure et sans état :
+    /// [`Self::facteur_normalisation`] est recalculé à chaque appel. Pour un usage
+    /// intensif, normaliser **une fois** puis mémoriser le facteur dans l'appelant.
+    ///
+    /// ⚠️ Une version précédente renvoyait vers `Self::spectre_normalise`, méthode
+    /// **qui n'a jamais existé** (relevé par l'audit du 12/11/2026).
     #[must_use]
     pub fn densite(&self, f: f64) -> f64 {
         self.densite_non_normalisee(f) * self.facteur_normalisation()

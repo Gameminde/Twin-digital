@@ -144,7 +144,7 @@ c  = ω/k
 c_g = c/2 · [1 + 2kd/sinh(2kd)]                       [V]
 ```
 
-Résolution : Newton sur `f(k) = g·k·tanh(kd) − ω²`, vérifier `résidu < 1e-10`.
+Résolution : **régula falsi avec bracket**, JAMAIS Newton — `tanh(kd)` sature en eau profonde, la dérivée machine s'annule et un Newton naïf produit `NaN` ou diverge en silence. Le bracket ne peut pas s'inverser. Vérifier `résidu < 1e-10`.
 Amorçage : `kd = ω²d/g` en peu profond, `kd = ω²/g` en profond.
 
 Régimes [V, mais les sources se contredisent → paramètres configurables] :
@@ -214,7 +214,7 @@ max      = 1,0 · γf · γβ · (4 - 1,5/√(γb·ξm-1,0))
 
 **Dépassement, talus déferlant** [L §5.3.1] :
 ```
-mean   : q/√(g·Hm0³) = 0,023·√(tanα)/γb · ξm-1,0 · exp[-(2,7·Rc/(ξm-1,0·Hm0·γb·γf·γβ·γv))^1,3]
+mean   : q/√(g·Hm0³) = (0,023/√(tanα)) · γb · ξm-1,0 · exp[-(2,7·Rc/(ξm-1,0·Hm0·γb·γf·γβ·γv))^1,3]
 max    : q/√(g·Hm0³) = 0,09 · exp[-(1,5·Rc/(Hm0·γf·γβ·γv·γ*))^1,3]
 design : 0,026 et 2,5 ; 0,1035 et 1,35
 ```

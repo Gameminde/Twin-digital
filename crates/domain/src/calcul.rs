@@ -215,6 +215,10 @@ pub fn calculer_depassement<'a>(
         // un paramètre à mesurer. Tout autre choix exigerait une donnée d'essai.
         revetement: eurotop::Revetement::Lisse,
         gamma_b: 1.0, // pas de berme
+        // Attaque normale : `γβ = 1,0`. Pour une incidence oblique, appeler
+        // `eurotop::gamma_beta(angle)` — champ ajouté le 12/11/2026 après audit :
+        // il manquait alors que l'équation 5.1 le comporte.
+        gamma_beta: 1.0,
     };
 
     let q = eurotop::surverse_moyenne(&cas, surete).map_err(|err| {
