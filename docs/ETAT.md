@@ -1084,3 +1084,87 @@ tests    185 verts · 0 warning
 bancs    examples/banc_saisie.rs · examples/banc_structure.rs (conservés)
 vagues   0-4 ✅ · 5 ⏳ (couche mer + aperçu faits, scène wgpu à faire) · 6 ⏸ · 7 ⏸
 ```
+## 41. VAGUE 5 — la scène côtière, sans GPU pour l''instant
+
+**Décision technique vérifiée sur crates.io (12/11/2026) :** `egui-wgpu 0.37`,
+`wgpu 30.0.1`, `glam 0.34.3`, `bytemuck 1.25.2`. **`wgpu` était déjà tiré par
+`eframe`** : zéro nouvelle dépendance graphique. Compile en 1 min 15 s.
+`kiss3d` écarté (0,6 M DL, impose sa fenêtre).
+
+### `crates/app/src/scene.rs` — toute la mathématique, testable
+
+| Élément | Contenu | Tests |
+| --- | --- | --- |
+| `grille_mer` | grille `(n+1)²` sommets, `2n²` triangles, normale par différences finies | taille, normale verticale, normale inclinée, bbox, centrage |
+| `boite` | 24 sommets (4 × 6 faces), 12 triangles, normale par face | taille, bbox |
+| `SceneCotiere` | mer + sol rive + digue + quai + duc-d''albe | composition |
+| `Camera` | œil, vue, projection, orbite, zoom | cible centrée, distance, orbite conserve `d`, bornes |
+
+**Aucun appel `wgpu` dans ce module** : c''est ce qui rend la 3D testable. Un rendu
+GPU ne se vérifie qu''à l''œil ; une matrice de projection se vérifie par un test.
+
+### ⚠️ Le piège des trois conventions de projection — vérifié dans glam 0.34.3
+
+`glam-0.34.3/src/camera/rh/proj.rs` expose trois sous-modules :
+
+| Module | Plage `z` NDC | Axe `y` |
+| --- | --- | --- |
+| `opengl` | `[-1 ; 1]` | Y-up |
+| **`directx`** | **`[0 ; 1]`** | **Y-up** |
+| `vulkan` | `[0 ; 1]` | **Y-down** |
+
+**`wgpu` suit `directx`**, pas `vulkan`. Prendre `vulkan` parce que « `wgpu` utilise
+Vulkan » **retourne l''image verticalement** — ciel en bas, eau en haut.
+
+⚠️ Et `glam 0.34` a **restructuré son API caméra** : `Mat4::look_at_rh` n''existe
+plus → `glam::camera::rh::view::look_at_mat4`.
+
+### La composition — le défaut historique corrigé
+
+| Élément | Position | ]
+| --- | --- |
+| mer | grille centrée `(0,0)`, 400 m | au large |
+| sol rive | `y ∈ [60 ; 200]` | la **rive** |
+| digue | `y = 72`, sur le sol | **sur la rive** |
+| quai | `y = 95`, derrière | **sur la rive** |
+| duc-d''albe | `(25, 40)`, dans l''eau | devant, planté |
+
+L''ancienne scène (`VesselMotionViewport`, 843 lignes, jetée) plaçait le **quai au
+milieu du bassin**. Un quai est un ouvrage d''accostage **sur la rive**.
+
+### ⚠️ Ce qui n''est PAS fait, et il faut le dire
+
+**Le rendu `wgpu` n''existe pas.** Le panneau « SCÈNE CÔTIÈRE — vue de dessus » est
+un **plan sans perspective** qui prouve la composition, pas la 3D.
+
+`Camera` est écrite, testée, et **non branchée** (`#[allow(dead_code)]` daté et
+motivé). Le `CallbackTrait` de `egui-wgpu` est identifié
+(`prepare` hors pass, `paint` dans le pass egui partagé) mais pas implémenté.
+
+**Le blocage technique est connu :** `paint` reçoit le `RenderPass` partagé avec
+egui, donc **pas de `depth_stencil_attachment` propre**. Il faut une passe séparée
+dans une texture avec sa propre profondeur, puis la présenter.
+
+## 42. ⚠️ Leçon de méthode — quatre rounds de pilotage automatique pour rien
+
+Pendant quatre rounds, j''ai tenté de piloter l''interface par `SendKeys` +
+`mouse_event` pour vérifier la saisie. **`SetForegroundWindow` échoue
+silencieusement** quand Windows refuse de donner le focus : les frappes partent
+vers une autre fenêtre, la capture est **identique** (même SHA256), et on croit
+que le code est cassé.
+
+**La bonne méthode, trouvée au round 37 :** un banc d''essai
+(`crates/app/examples/banc_structure.rs`) qui reproduit la structure réelle.
+Il a tranché en cinq minutes — `"2,0"` → `Some(2.0)`.
+
+**Règle :** ne jamais conclure d''un pilotage GUI automatique. Soit un banc
+d''essai isolé, soit un test unitaire, soit **l''utilisateur** devant l''écran.
+
+## 43. ÉTAT AU 12/11/2026 — fin de round 38
+
+```text
+tests    200 verts (app 51 · domain 42 · physics 83 · croisés 7 · vérif code 12 · vérif doc 5)
+warnings 0
+vagues   0-4 ✅ · 5 ⏳ (mathématique faite, rendu wgpu à faire) · 6 ⏸ · 7 ⏸
+dette    Camera non branchée (allow dead_code daté)
+```

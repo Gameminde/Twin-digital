@@ -613,6 +613,35 @@ pub fn resultat(ui: &mut Ui, choix: &Choix) {
         crate::apercu::panneau(ui, mer.as_ref(), choix.instant);
     });
 
+    // La scène côtière — vue de dessus, sans GPU.
+    //
+    // ⚠️ Ce panneau existe pour que `scene::SceneCotiere` ne soit pas du code
+    // mort. Le rendu `wgpu` viendra par-dessus ; d'ici là, la **composition** est
+    // vérifiable : mer au large, rive en haut, digue posée sur la rive, quai
+    // derrière, duc-d'albe devant. C'est exactement ce que l'ancienne scène avait
+    // faux — un quai au milieu du bassin.
+    if let Some(mer) = crate::apercu::mer_depuis_entrees(
+        choix.entrees.hm0,
+        choix.entrees.tm_minus_1_0,
+        choix.entrees.profondeur_m,
+    ) {
+        ui.add_space(12.0);
+        rendu::cadre(ui, "SCÈNE CÔTIÈRE — vue de dessus", |ui| {
+            if let Ok(scene) = crate::scene::SceneCotiere::construire(400.0, 40, |x, y| {
+                // `mer.elevation` prend `(x, y, t)` ; on ignore `t` pour un plan.
+                mer.elevation(f64::from(x), f64::from(y), choix.instant) as f32
+            }) {
+                crate::apercu::vue_de_dessus(ui, &scene);
+            } else {
+                ui.label(
+                    RichText::new("scène non constructible avec ces entrées")
+                        .small()
+                        .color(theme::AVERTISSEMENT),
+                );
+            }
+        });
+    }
+
     ui.add_space(12.0);
     rendu::cadre(ui, "BIAIS CONNUS DU BASSIN", |ui| {
         for b in lem_domain::BiaisConnu::systematiques() {

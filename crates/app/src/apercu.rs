@@ -147,6 +147,77 @@ pub fn panneau(ui: &mut Ui, mer: Option<&Mer>, t: f64) {
     }
 }
 
+/// Trace une **vue de dessus** de la scène côtière.
+///
+/// # Ce que ce dessin prouve, et ce qu'il ne prouve pas
+///
+/// Il prouve la **composition** : la mer au large, le sol de la rive en haut, la
+/// digue posée dessus, le quai derrière, le duc-d'albe dans l'eau devant. C'est
+/// exactement ce que le défaut historique avait faux — un quai **au milieu du
+/// bassin**.
+///
+/// Il ne prouve **pas** le rendu 3D : pas de GPU, pas de perspective. C'est un
+/// plan, et il est écrit à l'écran comme tel.
+pub fn vue_de_dessus(ui: &mut Ui, scene: &crate::scene::SceneCotiere) {
+    let (min, max) = match scene.bbox() {
+        Some(b) => b,
+        None => return,
+    };
+    let (reponse, peintre) =
+        ui.allocate_painter(egui::vec2(ui.available_width(), 180.0), Sense::hover());
+    let rect = reponse.rect;
+    peintre.rect_filled(rect, 2.0, theme::CREUX);
+
+    // Échelle commune aux deux axes (pas de distorsion).
+    let largeur_m = max.x - min.x;
+    let hauteur_m = max.y - min.y;
+    if largeur_m <= 0.0 || hauteur_m <= 0.0 {
+        return;
+    }
+    let echelle = (rect.width() / largeur_m).min(rect.height() / hauteur_m);
+    let projeter = |p: glam::Vec3| {
+        egui::pos2(
+            rect.left() + (p.x - min.x) * echelle + (rect.width() - largeur_m * echelle) * 0.5,
+            // `y` monde vers le haut → `y` écran vers le bas.
+            rect.bottom() - (p.y - min.y) * echelle - (rect.height() - hauteur_m * echelle) * 0.5,
+        )
+    };
+
+    // Les ouvrages : un rectangle par boîte, projete en 2D.
+    for triangle in scene.ouvrages.indices.chunks_exact(3) {
+        let a = scene.ouvrages.sommets[triangle[0] as usize];
+        let b = scene.ouvrages.sommets[triangle[1] as usize];
+        let c = scene.ouvrages.sommets[triangle[2] as usize];
+        let couleur = egui::Color32::from_rgb(
+            (a.couleur[0] * 255.0) as u8,
+            (a.couleur[1] * 255.0) as u8,
+            (a.couleur[2] * 255.0) as u8,
+        );
+        peintre.add(egui::Shape::convex_polygon(
+            vec![
+                projeter(glam::Vec3::from_array(a.position)),
+                projeter(glam::Vec3::from_array(b.position)),
+                projeter(glam::Vec3::from_array(c.position)),
+            ],
+            couleur,
+            Stroke::NONE,
+        ));
+    }
+
+    peintre.text(
+        egui::pos2(rect.left() + 6.0, rect.top() + 4.0),
+        egui::Align2::LEFT_TOP,
+        format!(
+            "plan · {} triangles · {:.0} × {:.0} m · pas de perspective (rendu GPU à venir)",
+            scene.triangles(),
+            largeur_m,
+            hauteur_m
+        ),
+        egui::FontId::proportional(11.0),
+        theme::TEXTE_SECONDAIRE,
+    );
+}
+
 /// Construit une mer depuis les entrées de l'écran.
 ///
 /// # Erreurs

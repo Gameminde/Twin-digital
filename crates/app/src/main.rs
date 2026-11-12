@@ -41,6 +41,7 @@
 mod apercu;
 mod mer;
 mod rendu;
+mod scene;
 mod theme;
 mod vues;
 
