@@ -54,6 +54,8 @@ fn main() {
         // et la digue est supposée perpendiculaire. `[NV]` tant que l'orientation
         // de l'ouvrage n'est pas relevée sur site.
         incidence_rad: None,
+        // Profondeur non renseignee : l'apercu de houle ne s'affichera pas.
+        profondeur_m: None,
     };
 
     println!("=== CAS : digue en enrochement, Bou-Ismail, houle de retour 100 ans ===");

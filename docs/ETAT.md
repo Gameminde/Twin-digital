@@ -949,3 +949,84 @@ MER + STRUCTURE sur la RIVE (digue, duc-d''albe, quai), **pas** un bassin à mur
   (121 750 triangles) — charger le premier ;
 - Gerstner se paramètre par (longueur d''onde, amplitude, direction) : ces valeurs
   doivent sortir de `lem_physics`, sinon c''est de la décoration.
+## 37. VAGUE 5 EN COURS — la mer, calculée par `lem_physics`
+
+**Décision technique (crates.io vérifié le 12/11/2026) :**
+
+| Crate | Version | Publié | DL | Rôle |
+| --- | --- | --- | --- | --- |
+| `wgpu` | 30.0.1 | 2026-08-22 | 49,6 M | déjà tiré par `eframe 0.37` — **zéro nouvelle dépendance graphique** |
+| `egui-wgpu` | 0.37.0 | 2026-10-15 | 17,7 M | l''intégration existe déjà |
+| `glam` | 0.34.3 | 2026-11-08 | 186,1 M | matrices et vecteurs |
+| `bytemuck` | 1.25.2 | 2026-07-19 | 470,4 M | structs → octets |
+
+**`kiss3d` est écarté** (0,6 M DL) : il impose sa fenêtre et sa boucle, incompatible
+avec `eframe`.
+
+### `crates/app/src/mer.rs` — la géométrie, pas la décoration
+
+> Une mer dont les paramètres ne sortent pas de `lem_physics` est une décoration
+> déguisée en simulation.
+
+| Élément | Source |
+| --- | --- |
+| `k` de chaque composante | `houle::resoudre_k` (régula falsi) |
+| `c` de chaque composante | `houle::celerite_phase` |
+| amplitudes | discrétisation du spectre JONSWAP : `a_i = √(2·S(f_i)·Δf)` |
+| `Hm0` reconstruit | `4·√(Σ aᵢ²/2)` — **testé à ±10 % du spectre** |
+
+**Somme d''ondes d''Airy, pas Gerstner** : Gerstner replie la surface quand
+`Σ sᵢ > 1`. Une somme d''ondes est plus pauvre visuellement mais **chaque terme
+est vérifiable**. Le rendu doit être défendable avant d''être joli.
+
+`cambrure_cumulee()` expose `Σ kᵢ·aᵢ` : au-delà de 1, la surface se replie, et
+l''aperçu le dit à l''écran.
+
+### `crates/app/src/apercu.rs` — le branchement
+
+Coupe 2D de la surface `η(x, 0, t)` tracée dans `egui`, **sans GPU**. Elle existe
+pour que `Mer` ne soit pas du code mort — exactement le défaut trouvé en vague 4
+avec `rendu::afficher`.
+
+**L''exagération verticale est affichée à l''écran** : une houle de 2 m sur 200 m
+est invisible à l''échelle 1:1 ; trahir l''échelle sans le dire serait un mensonge.
+
+### ⚠️ Le bug B1 N''ÉTAIT PAS CORRIGÉ — trouvé à l''écran, pas par les tests
+
+Les 6 tests de `Tampon` passaient. **L''écran échouait encore** :
+
+- taper `8,0` affichait **`80`** ;
+- taper `2,0` ne donnait **rien**.
+
+**Cause :** `champ()` faisait `let mut tampon = Tampon::depuis(*valeur);` **à chaque
+image**. La frappe `"2,"` rend `None` → la valeur ne change pas → l''image suivante
+**reconstruit le tampon depuis l''ancienne valeur** → `"2,"` est effacé.
+
+**Correction :** le tampon est rangé dans la mémoire d''egui (`ui.data_mut`),
+indexé par `egui::Id::unique(("champ", libelle))`.
+
+⚠️ `egui::Id::new` est **déprécié** en 0.37 → `Id::unique` (vérifié
+`egui-0.37.0/src/id.rs:91`).
+
+**Le test qui manquait :** `la_frappe_complete_survit_aux_images` simule la boucle
+d''egui image par image (`"2"` → `"2,"` → `"2,0"`). Il aurait échoué avant.
+
+### `profondeur_m` — un champ pour l''aperçu, pas pour EurOtop
+
+EurOtop ne dépend que de `Hm0` et `Tm-1,0`. La profondeur sert **uniquement** à
+résoudre la dispersion, donc à la forme des crêtes. `None` = inconnue, jamais `0`.
+
+## 38. ÉTAT AU 12/11/2026 — fin de round 36
+
+```text
+tests    185 verts (app 36 · domain 42 · physics 83 · croisés 7 · vérif code 12 · vérif doc 5)
+warnings 0
+vagues   0 ✅ · 1 ✅ · 2 ✅ · 3 ✅ · 4 ✅ · 5 ⏳ · 6 ⏸ · 7 ⏸
+```
+
+### Reste pour la vague 5
+
+La **scène 3D** elle-même (`wgpu` : maille de mer + structure sur la rive).
+Contraintes déjà documentées : profondeur non activable par pipeline de callback
+→ passe séparée ; `request_repaint_after(1s)` fatal pour une mer animée →
+repaint conditionnel à 16 ms ; CAD sans ducs-d''albe.

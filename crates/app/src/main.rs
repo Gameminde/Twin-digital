@@ -38,6 +38,8 @@
 //! le faisait la version précédente, est une boucle de reveil inutile
 //! (egui issues #3109 et #3507).
 
+mod apercu;
+mod mer;
 mod rendu;
 mod theme;
 mod vues;

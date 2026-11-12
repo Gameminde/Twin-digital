@@ -67,6 +67,15 @@ pub struct EntreesTalus {
     ///
     /// `γβ` entre dans les équations 5.1 **et** 5.2 `[E]` p.107.
     pub incidence_rad: Option<f64>,
+    /// Profondeur d'eau au pied de l'ouvrage (m).
+    ///
+    /// ⚠️ **Ajouté le 12/11/2026 (vague 5).** Aucun calcul de dépassement n'en a
+    /// besoin — EurOtop ne dépend que de `Hm0` et `Tm-1,0`. Elle sert à
+    /// l'**aperçu de la houle** : la dispersion `ω² = g·k·tanh(kd)` ne peut pas
+    /// être résolue sans elle, donc la forme des crêtes n'existe pas sans elle.
+    ///
+    /// `None` = inconnue. Jamais `0`.
+    pub profondeur_m: Option<f64>,
 }
 
 /// Le verdict d'un calcul.
@@ -376,6 +385,7 @@ mod tests {
             q_admissible_l: None,
             // Attaque normale dans le cas de test.
             incidence_rad: None,
+            profondeur_m: None,
         }
     }
 

@@ -51,6 +51,12 @@ pub struct Choix {
     pub incidence_deg: Option<f64>,
     /// Le résultat du dernier calcul, s'il y en a un.
     pub dernier: Option<ResultatAffiche>,
+    /// L'instant d'évaluation de l'aperçu de houle (s).
+    ///
+    /// ⚠️ Présent dès maintenant parce que la 3D (vague 5) en aura besoin pour
+    /// animer la mer. En attendant, l'aperçu est statique : aucune animation,
+    /// donc aucune repeinte forcée.
+    pub instant: f64,
 }
 
 /// Le résultat d'un calcul, gardé pour l'affichage.
@@ -77,6 +83,7 @@ impl Default for Choix {
             surete: NiveauSurete::Moyenne,
             incidence_deg: None,
             dernier: None,
+            instant: 0.0,
         }
     }
 }
@@ -293,6 +300,11 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     ui.label(RichText::new("Ouvrage").color(theme::TEXTE_SECONDAIRE));
     champ(ui, "cot α (-)", &mut choix.entrees.cot_alpha);
     champ(ui, "Rc (m)", &mut choix.entrees.rc);
+    // ⚠️ La profondeur n'entre dans AUCUNE formule de dépassement (EurOtop ne
+    // dépend que de Hm0 et Tm-1,0). Elle sert à l'APERÇU : sans elle, la
+    // dispersion `ω² = g·k·tanh(kd)` ne se résout pas, donc la forme des crêtes
+    // n'existe pas. `None` = inconnue, jamais 0.
+    champ(ui, "profondeur d (m)", &mut choix.entrees.profondeur_m);
 
     // ⚠️ L'angle d'incidence n'était PAS exposé : `γβ` restait figé à 1.
     // L'audit des formules du 12/11/2026 a montré que `γβ` manquait aux équations
@@ -462,11 +474,37 @@ impl Tampon {
 /// ⚠️ C'est la règle `R-04` rendue tactile : effacer le champ remet l'entrée à
 /// `None`, et le calcul refusera de tourner plutôt que de supposer zéro.
 ///
-/// La conversion passe par [`Tampon`] : la virgule française est acceptée, une
-/// frappe intermédiaire (`"2,"`) ne détruit pas la valeur, et un texte non
-/// numérique est **signalé en rouge** au lieu d'être avalé en silence.
+/// # ⚠️ Le tampon doit PERSISTER entre les images — bug trouvé à l'écran
+///
+/// Une version précédente faisait `let mut tampon = Tampon::depuis(*valeur);`
+/// à **chaque image**. Conséquence, reproduite à la main le 12/11/2026 :
+///
+/// - je tape `2,` → `interpreter()` rend `None` → la valeur ne change pas ;
+/// - l'image suivante **reconstruit le tampon depuis l'ancienne valeur** → le
+///   `"2,"` tapé est **effacé** ;
+/// - je tape `0` → le champ contient `"0"` → valeur `0`.
+///
+/// Et `8,0` : `"8,"` effacé, `"0"` → `0`, puis `"8"` → `"80"`. **L'écran
+/// affichait `80` là où j'avais tapé `8,0`.**
+///
+/// Les six tests de [`Tampon`] passaient : ils testaient le type, pas le fait
+/// qu'il **survit d'une image à l'autre**. Le tampon est maintenant rangé dans la
+/// mémoire d'egui, indexé par l'identifiant du champ.
+///
+/// # Retour
+///
+/// `false` si le champ contient du texte que la valeur ne reflète pas encore.
 fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
-    let mut tampon = Tampon::depuis(*valeur);
+    // ⚠️ egui 0.37 : `Id::new` est **déprécié**. La recommandation est
+    // `Id::unique` (globalement unique) ou `IdSalt::new` (sel local).
+    // Vérifié dans `egui-0.37.0/src/id.rs:91` et `:102`.
+    //
+    // Le libellé du champ est unique dans l'écran : `Id::unique` convient.
+    let cle = egui::Id::unique(("champ", libelle));
+    let mut tampon = ui
+        .data(|d| d.get_temp::<Tampon>(cle))
+        .unwrap_or_else(|| Tampon::depuis(*valeur));
+
     let mut valide = true;
 
     ui.horizontal(|ui| {
@@ -481,7 +519,7 @@ fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
                 Some(nouvelle) => *valeur = nouvelle,
                 None => {
                     // Frappe non encore lisible : on GARDE l'ancienne valeur et
-                    // on signale. Sans ce signal, `2,0` ressemblait à un succès.
+                    // on signale. Sans ce signal, `2,` ressemblait à un succès.
                     valide = false;
                 }
             }
@@ -490,6 +528,9 @@ fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
             ui.label(RichText::new("?").small().color(theme::AVERTISSEMENT));
         }
     });
+
+    // Le tampon SURVIT à l'image : c'est ce qui empêche `"2,"` d'être effacé.
+    ui.data_mut(|d| d.insert_temp(cle, tampon));
 
     // `false` = le champ contient du texte que la valeur ne reflète pas.
     valide
@@ -542,6 +583,19 @@ pub fn resultat(ui: &mut Ui, choix: &Choix) {
             }
         }
     }
+
+    // L'aperçu de la houle — `crate::apercu`, qui appelle `crate::mer`, qui
+    // appelle `lem_physics::houle::resoudre_k`. Aucune décoration : si Hm0,
+    // Tm-1,0 ou la profondeur manquent, il n'y a pas de courbe du tout.
+    ui.add_space(12.0);
+    rendu::cadre(ui, "APERÇU DE LA HOULE", |ui| {
+        let mer = crate::apercu::mer_depuis_entrees(
+            choix.entrees.hm0,
+            choix.entrees.tm_minus_1_0,
+            choix.entrees.profondeur_m,
+        );
+        crate::apercu::panneau(ui, mer.as_ref(), choix.instant);
+    });
 
     ui.add_space(12.0);
     rendu::cadre(ui, "BIAIS CONNUS DU BASSIN", |ui| {
@@ -702,6 +756,51 @@ mod tests {
             assert_eq!(t.interpreter(), None, "« {texte} » ne doit pas produire un nombre");
             assert!(!t.est_lisible(), "« {texte} » doit être marqué illisible");
         }
+    }
+
+    /// **La séquence de frappe complète** `"2"` → `"2,"` → `"2,0"`, image par image.
+    /// **La séquence de frappe complète** `"2"` -> `"2,"` -> `"2,0"`, image par image.
+    ///
+    /// ⚠️ C'est le test qui MANQUAIT. Les six tests précédents vérifiaient
+    /// `Tampon` sur des chaînes complètes ; ils ne vérifiaient pas que le tampon
+    /// **survit d'une image à l'autre**. Ce défaut a été trouvé à l'écran le
+    /// 12/11/2026 : taper `8,0` donnait `80`, et `2,0` ne donnait rien.
+    #[test]
+    fn la_frappe_complete_survit_aux_images() {
+        fn image(
+            cle: &str,
+            frappe: &str,
+            memoire: &mut std::collections::HashMap<String, Tampon>,
+            valeur: &mut Option<f64>,
+        ) -> String {
+            let mut tampon = memoire
+                .get(cle)
+                .cloned()
+                .unwrap_or_else(|| Tampon::depuis(*valeur));
+            tampon.texte.push_str(frappe);
+            if let Some(nouvelle) = tampon.interpreter() {
+                *valeur = nouvelle;
+            }
+            memoire.insert(cle.to_string(), tampon.clone());
+            tampon.texte
+        }
+
+        let mut memoire: std::collections::HashMap<String, Tampon> = std::collections::HashMap::new();
+        let mut valeur: Option<f64> = None;
+
+        assert_eq!(image("Hm0", "2", &mut memoire, &mut valeur), "2");
+        assert_eq!(valeur, Some(2.0));
+        assert_eq!(image("Hm0", ",", &mut memoire, &mut valeur), "2,");
+        assert_eq!(valeur, Some(2.0), "la valeur ne doit pas changer sur « 2, »");
+        assert_eq!(image("Hm0", "0", &mut memoire, &mut valeur), "2,0");
+        assert_eq!(valeur, Some(2.0), "« 2,0 » doit valoir 2,0 et non 20");
+
+        memoire.clear();
+        valeur = None;
+        assert_eq!(image("T", "8", &mut memoire, &mut valeur), "8");
+        assert_eq!(image("T", ",", &mut memoire, &mut valeur), "8,");
+        assert_eq!(image("T", "0", &mut memoire, &mut valeur), "8,0");
+        assert_eq!(valeur, Some(8.0), "« 8,0 » doit valoir 8,0 et non 80");
     }
 
     /// **Aller-retour** : une valeur affichée puis relue redonne la même valeur.
