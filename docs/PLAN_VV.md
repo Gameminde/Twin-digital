@@ -117,7 +117,35 @@ pas une exigence, c'est un souhait.
 | **F-05** | Nombre de dommages `S_d` vs seuils | 5 | cas de digue documenté (Rock Manual) | reproduit le cas | `stabilite_verif.test.ts` |
 | **F-06** | Tenir / ne pas tenir sous un état de mer | 5 | synthèse F-03/F-04/F-05 sur cas validé | réponse correcte sur 3 cas connus | `cas_verif.test.ts` |
 | **F-07** | Import d'états de mer Copernicus | 2 | Bou-Ismail déjà téléchargé | `Hs` max retrouvé à `0,01 m` | `copernicus_load.test.ts` |
-| **F-08** | Périodes de retour d'une série | 5 | comparer à `Hs100 = 7,03 m` documenté `[V]` | écart `< 10 %` | `retour_periode.test.ts` |
+| **F-08** | Périodes de retour d'une série | 5 | comparer au `Hs100` du point de référence — **⚠️ NON DÉFINI, voir ci-dessous** | écart `< 10 %` | `retour_periode.test.ts` |
+
+> ⚠️⚠️ **F-08 EST EN ÉCHEC — ET SA CIBLE N'EXISTE PAS (constat D-02, 12/11/2026)**
+>
+> Cette ligne exigeait de comparer à **`Hs100 = 7,03 m` « documenté `[V]` »**.
+> L'audit de données a vérifié : **`7,03` n'apparaît dans aucun fichier du
+> dépôt.** Les valeurs réelles sont :
+>
+> | Point de grille | `Hs100` |
+> | --- | --- |
+> | `36,6458 / 2,6667` (côtier, 5,07 km du rivage) | **6,2691 m** ← ce que le code calcule |
+> | `36,729 / 2,667` (large) | 7,0588 m |
+> | `36,729 / 2,625` (large) | 7,1003 m |
+>
+> **Conséquence mesurée** : le code donne `6,2691`, soit **−10,8 %** de `7,03`.
+> **L'exigence échoue.** Elle ne « passait » que si personne ne la vérifiait.
+>
+> Le `7,03` venait de `C_formules_et_validation.md` (publication externe, POT sur
+> 29 ans, 1992-2020), promu `[V]` dans `REFERENCE.md` **sans URL** — en violation
+> de la convention du document lui-même.
+>
+> **BLOCAGE : quel point de grille est la référence ?** C'est une information que
+> seul le LEM possède. Tant qu'elle n'est pas donnée, **F-08 ne peut être
+> déclarée ni passée ni échouée de façon définitive** — et le VVUQ 5 repose sur
+> elle.
+>
+> ⚠️ Ce n'est pas un détail de documentation : le cas de démonstration, le
+> module 5 de `REFERENCE.md`, `PROJET.md`, `PLAN_TEST_BASSIN.md` et le goal du
+> projet citent tous cette valeur.
 
 ## 3.2 Exigences de fiabilité (R)
 

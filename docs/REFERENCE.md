@@ -493,7 +493,7 @@ réanalyse couvre. **40 ans de houle horaire au droit de n'importe quel port alg
 
 ## 9. Les états de mer algériens vérifiés
 
-**Bou-Ismail, POT sur 29 ans** [V] :
+**Bou-Ismail, POT sur 29 ans (1992-2020)** — *source externe, pas ce dépôt* :
 
 | Période de retour | `Hs` |
 | --- | --- |
@@ -502,7 +502,35 @@ réanalyse couvre. **40 ans de houle horaire au droit de n'importe quel port alg
 | 30 ans | 6,56 m |
 | 100 ans | **7,03 m** |
 
-Recoupé par une observation de **6,85 m** [V].
+Recoupé par une observation de **6,85 m**.
+
+> ⚠️⚠️ **CE TABLEAU N'EST PAS DANS LE DÉPÔT (constat D-02, 12/11/2026).**
+>
+> L'audit de données a vérifié : **aucun de ces quatre chiffres n'apparaît dans un
+> fichier du dépôt.** Ils viennent de `C_formules_et_validation.md` (publication
+> externe, POT sur **29 ans, 1992-2020**), et ils étaient marqués `[V]` **sans
+> URL** — en violation de la convention de ce document.
+>
+> # Ce que le dépôt contient réellement
+>
+> `data/houle/extremes_results.json` — POT sur **41,73 ans (1985-2026)**,
+> 542 pics > 2,17 m, 365 837 enregistrements :
+>
+> | Période de retour | `Hs` (point côtier `36,6458 / 2,6667`) |
+> | --- | --- |
+> | 1 an | 4,079 m |
+> | 10 ans | 5,333 m |
+> | 30 ans | 5,814 m |
+> | 100 ans | **6,269 m**  · IC95 `[5,50 ; 6,91]` |
+>
+> **L'écart `7,03 → 6,269` (−10,8 %) n'est pas une erreur de calcul : ce sont
+> deux périodes d'analyse différentes** (29 ans contre 41,73 ans), sur deux
+> points de grille possiblement différents. L'observation de `6,85 m` tombe
+> **entre les deux**.
+>
+> ⚠️ **Décision qui attend le LEM** : quel jeu est la référence ? Tant qu'elle
+> n'est pas tranchée, l'exigence **F-08** de `PLAN_VV.md` (« écart < 10 % ») ne
+> peut être ni passée ni définitivement échouée.
 
 ⚠️ **Le `Tp` associé à ces `Hs` de retour n'a PAS été trouvé.** C'est le trou le plus
 gênant pour un jumeau opérationnel. **À combler par la réanalyse Copernicus**, qui

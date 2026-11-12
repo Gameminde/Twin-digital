@@ -3395,3 +3395,59 @@ tests    263 verts · 0 warning VÉRIFIÉ
 audit données : D-01 ✅ D-03 ✅ D-04 ✅ D-05 ✅ D-06 ✅ D-07 ✅ D-09 ✅
 reste : D-02 (BLOQUÉ SUR LO) + mineurs
 ```
+## 133. D-02 — L''EXIGENCE F-08 ÉCHOUE, ET SA CIBLE N''EXISTE PAS
+
+**Le dernier bloquant des données, et je ne peux pas le corriger seul.**
+
+`PLAN_VV.md` exige : *« F-08 · Périodes de retour · comparer à `Hs100 = 7,03 m`
+documenté `[V]` · écart < 10 % »*.
+
+**`7,03` n''apparaît dans aucun fichier du dépôt.** Il venait de
+`C_formules_et_validation.md` (publication externe, **POT sur 29 ans, 1992-2020**),
+promu `[V]` dans `REFERENCE.md` **sans URL** — en violation de la convention du
+document lui-même.
+
+### Les deux jeux, mesurés
+
+| `T` | Dépôt (41,73 ans) | `REFERENCE.md` (29 ans) | Écart |
+| --- | --- | --- | --- |
+| 1 an | 4,079 m | 4,74 m | **−13,9 %** |
+| 10 ans | 5,333 m | 6,06 m | **−12,0 %** |
+| 30 ans | 5,814 m | 6,56 m | **−11,4 %** |
+| 100 ans | **6,269 m** | **7,03 m** | **−10,8 %** |
+
+**L''écart est systématique et décroissant.** Ce n''est pas une erreur de calcul :
+ce sont **deux périodes d''analyse différentes** (29 ans contre 41,73 ans), sur
+deux points de grille possiblement différents.
+
+Et l''observation indépendante de **`6,85 m`** tombe **entre les deux**.
+
+### Corrigé : les deux jeux sont maintenant DISTINGUÉS
+
+- `PLAN_VV.md` : l''exigence F-08 est marquée **EN ÉCHEC — CIBLE NON DÉFINIE**,
+  avec les trois points de grille candidats et leurs `Hs100` ;
+- `REFERENCE.md` §9 : le tableau « 29 ans » est marqué **« source externe, pas ce
+  dépôt »**, et le tableau du dépôt (41,73 ans) est donné à côté.
+
+### ⚠️ Ce qui reste bloqué
+
+**Quel point de grille est la référence ?** — `36,6458 / 2,6667` (côtier, 5,07 km),
+`/ 2,667` (large, `Hs100 = 7,0588`), ou `/ 2,625` (large, `7,1003`) ?
+
+Tant que la réponse n''est pas donnée :
+- **F-08 ne peut être ni passée ni définitivement échouée** ;
+- le **VVUQ 5** (validation) repose sur elle ;
+- le cas de démonstration, `PROJET.md` et `PLAN_TEST_BASSIN.md` citent tous cette
+  valeur.
+
+> **Ce n''est pas un défaut de code. C''est une information que seul le LEM
+> possède.** Je ne l''invente pas.
+
+## 134. ÉTAT AU 12/11/2026 — fin de round 82
+
+```text
+tests    263 verts · 0 warning VÉRIFIÉ
+audit données : 2 BLOQUANTS — D-01 ✅ CORRIGÉ · D-02 ⛔ BLOQUÉ SUR LO
+                MAJEURS D-03 ✅ D-04 ✅ D-05 ✅ D-06 ✅ D-07 ✅ · D-09 ✅
+F-08    : EN ÉCHEC, cible non définie — documenté dans PLAN_VV.md
+```
