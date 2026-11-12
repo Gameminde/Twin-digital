@@ -3712,3 +3712,41 @@ tests    265 verts · 0 warning VÉRIFIÉ
 audit données : 19/19 · D-02 résolu (D-14) · D-08 et D-11 fermés
 CONSTANTE g : une seule valeur dans tout le dépôt
 ```
+## 145. LA MARQUE `[F]` EST ENFIN UTILISÉE — LÀ OÙ ELLE COMPTE
+
+`[F]` a été créée au round 83 (constat D-10)… et **n''était utilisée nulle part**
+hors de sa définition. C''est exactement le défaut que j''ai dénoncé trois fois ce
+soir : une abstraction créée, jamais branchée.
+
+### Où elle devait servir
+
+`hypotheses_de_saisie()` — la section du rapport exporté qui liste les entrées du
+calcul — marquait `Hm0` en **`[NV]`** avec le libellé *« saisie ou mesure du
+site »*.
+
+**Un aveu confus.** Si le bouton de site a posé la valeur, elle est `[F]` (lue
+dans `data/houle`). Si l''utilisateur l''a tapée, elle est `[NV]`. Le rapport a
+l''information (`provenance_donnee()`) et répondait « saisie ou mesure » **sans la
+regarder**.
+
+### Corrigé : le statut suit la provenance
+
+```text
+Hm0    : 6,269   [F] lu dans data/houle/extremes_results.json
+Tm-1,0 : 10,014  [C] déduite du Tp du fichier
+Dn50   : 1,5     [NV] à mesurer sur le matériau
+```
+
+**Trois marques différentes, chacune juste.** Et quand `Hm0` est tapé à la main :
+`[NV] saisi à la main`.
+
+> **Une marque qui n''est utilisée nulle part ne sert à rien.** Créer `[F]` était
+> la moitié du travail ; la brancher était l''autre.
+
+## 146. ÉTAT AU 12/11/2026 — fin de round 88
+
+```text
+tests    265 verts · 0 warning VÉRIFIÉ
+MARQUAGE : [V] [L] [C] [F] [NV] — cinq niveaux, tous UTILISÉS
+AUDIT DE CLÔTURE VAGUE 4 : lancé
+```

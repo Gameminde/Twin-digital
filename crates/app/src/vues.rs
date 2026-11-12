@@ -437,8 +437,30 @@ impl Choix {
             None => "non renseigné".to_string(),
         };
         let mut h: Vec<(&'static str, String, &'static str)> = Vec::new();
-        h.push(("Hm0", f(e.hm0), "[NV] saisie ou mesure du site"));
-        h.push(("Tm-1,0", f(e.tm_minus_1_0), "[NV] saisie"));
+        // ⚠️⚠️ Le statut de `Hm0` dépend de d'où il vient (constats D-10 et F-17) :
+        // posé par un bouton de site → `[F]` lu dans `data/houle` ; tapé à la
+        // main → `[NV]`. Un `[NV]` sur une valeur MESURÉE serait trop faible, un
+        // `[F]` sur une valeur TAPÉE serait faux. Le rapport a l'information
+        // (`provenance_donnee`) et ne doit pas répondre « saisie ou mesure ».
+        let hm0_du_fichier = self.provenance_donnee().is_some();
+        h.push((
+            "Hm0",
+            f(e.hm0),
+            if hm0_du_fichier {
+                "[F] lu dans data/houle/extremes_results.json"
+            } else {
+                "[NV] saisi à la main"
+            },
+        ));
+        h.push((
+            "Tm-1,0",
+            f(e.tm_minus_1_0),
+            if hm0_du_fichier {
+                "[C] déduite du Tp du fichier (÷1,1071)"
+            } else {
+                "[NV] saisie"
+            },
+        ));
         if self.question == QuestionUi::Stabilite {
             h.push(("Tm", f(e.tm), "[NV] saisie — période TEMPORELLE"));
             h.push(("Dn50", f(e.dn50), "[NV] à mesurer sur le matériau"));
