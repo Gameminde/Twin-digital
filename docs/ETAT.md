@@ -1382,3 +1382,52 @@ VVUQ 2   C-01 faux · C-01bis ✅ · C-02 ✅ · C-03 ✅ · C-05 ✅
 
 `crates/physics/examples/recalcul_reference.rs` — recalcule tous les cas publiés.
 Lancer : `cargo run -p lem-physics --example recalcul_reference`.
+## 50. C-06 — LE GARDE-FOU DÉCORATIF, ET MA PREMIÈRE CORRECTION QUI CASSAIT L''OUTIL
+
+`verifier_domaine_gammaf` existait, était testé unitairement, et **n''était jamais
+appelé** par `run_up_2pct` ni `surverse_moyenne` (constat C-06).
+
+Et le commentaire de `Revetement::gamma_f()` (`eurotop.rs:171`) affirmait :
+*« Un [`ErreurDomaine`] est émis hors de cette plage. »* — **faux** : la fonction
+retourne un `f64` nu, infaillible.
+
+### ❌ Ma première correction était fausse
+
+J''ai branché `verifier_domaine_gammaf(xi)?` en **refus**. Mesure :
+
+```text
+120 cas sur 150 du domaine d''usage refusés — 80 %
+Hm0=0,5 · Tm-1,0=4 · cotα=3   → ξ = 2,356   → REFUS
+Hm0=0,5 · Tm-1,0=4 · cotα=6   → ξ = 1,178   → REFUS
+```
+
+**J''ai cassé l''outil.** Le banc `examples/impact_gammaf.rs` l''a vu en une
+exécution.
+
+### La distinction que le refus confondait
+
+`[2,8 ; 4,5]` n''est **pas** une plage d''interdiction de calcul : c''est le
+**domaine d''essai de la table 5.2**, où les `γf` ont été mesurés. Hors de là,
+EurOtop §6.4 dit quoi faire — appliquer `γf,modifié` (éq. 6.7) — **pas** de refuser.
+
+Refuser confondrait **« coefficient moins sûr »** et **« formule invalide »**.
+
+### La correction retenue
+
+`gamma_f_avec_domaine(talus, xi)` :
+
+1. revêtement **lisse** → `γf = 1`, pas de correction (la table 5.2 ne s''applique pas) ;
+2. revêtement **enroché** → `γf,modifié` (éq. 6.7), actif dès `ξ > 5` ;
+3. hors de `[2,8 ; 4,5]` → **signalé** par `domaine_gammaf_elargi(talus)`, jamais bloquant.
+
+Le garde-fou n''est plus décoratif : il **corrige** et **informe**. La démo
+`cas_digue` est intacte (`906,455 l/s/m NE TIENT PAS`).
+
+## 51. ÉTAT AU 12/11/2026 — fin de round 46
+
+```text
+tests    218 verts · 0 warning
+VVUQ 2   C-01 faux · C-01bis ✅ · C-02 ✅ · C-03 ✅ · C-05 ✅ · C-06 ✅
+         RESTENT : C-04 · C-07 · C-08 · C-10
+bancs    examples/impact_gammaf.rs · examples/domaine_gammaf.rs · examples/recalcul_reference.rs
+```

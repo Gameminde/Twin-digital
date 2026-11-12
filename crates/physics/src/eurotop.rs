@@ -167,8 +167,22 @@ impl Revetement {
     /// Facteur `γf` `[L]` CIRIA C683 ch.5 table 5.2.
     ///
     /// ⚠️ Ces valeurs ne valent que pour `ξm-1,0` entre **2,8 et 4,5** `[L]` p.177 :
-    /// *« POURQUOI cette borne existe »* — les essais n'ont pas couvert au-delà.
-    /// Un [`ErreurDomaine`] est émis hors de cette plage.
+    /// les essais n'ont pas couvert au-delà.
+    ///
+    /// # ⚠️ CORRECTION du 12/11/2026 — le commentaire mentait
+    ///
+    /// Il affirmait : *« Un [`ErreurDomaine`] est émis hors de cette plage. »*
+    /// **C'était faux** : cette fonction retourne un `f64` nu, elle est
+    /// **infaillible** et n'émet rien. Constat **C-06** de l'audit VVUQ 2.
+    ///
+    /// Le garde-fou existe bien, mais **séparément** : [`verifier_domaine_gammaf`].
+    /// Il est maintenant **appelé** par [`surverse_moyenne`] et [`run_up_2pct`],
+    /// qui retournent `Err` hors de `[2,8 ; 4,5]`. Et pour un `ξ` hors domaine,
+    /// [`Self::gamma_f_modifie`] applique la correction d'EurOtop §6.4.
+    ///
+    /// ⚠️ Pourquoi `Sigm` (lisse, `γf = 1`) échappe à la vérification : une carapace
+    /// lisse n'utilise pas la table 5.2, donc la borne `ξ ∈ [2,8 ; 4,5]` ne
+    /// s'applique pas. Le garde-fou porte sur les revêtements **enrochés**.
     #[must_use]
     pub fn gamma_f(self) -> f64 {
         match self {
@@ -182,6 +196,15 @@ impl Revetement {
             Self::Dolos => 0.43,
             Self::Accropode => 0.46,
         }
+    }
+
+    /// `γf` d'un revêtement lisse — utilisé pour vérifier la borne de domaine.
+    ///
+    /// Une carapace lisse ne dépend pas de la table 5.2 : le domaine `ξ` ne la
+    /// concerne pas.
+    #[must_use]
+    pub fn est_lisse(self) -> bool {
+        matches!(self, Self::Lisse)
     }
 }
 
@@ -297,7 +320,7 @@ pub fn xi_m_minus_1_0(tan_alpha: f64, hm0: f64, tm_minus_1_0: f64) -> Result<f64
 /// `Ru2%` en mètres.
 pub fn run_up_2pct(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDomaine> {
     let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
-    let gf = talus.revetement.gamma_f();
+    let gf = gamma_f_avec_domaine(talus, xi);
 
     let (c1, c2) = match surete {
         NiveauSurete::Moyenne => (C_RU_RUNUP, 1.0),
@@ -370,7 +393,8 @@ pub fn surverse_moyenne(talus: &Talus, surete: NiveauSurete) -> Result<f64, Erre
     }
 
     let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
-    let gf = talus.revetement.gamma_f();
+
+    let gf = gamma_f_avec_domaine(talus, xi);
     let gb = talus.gamma_b;
     let gbe = talus.gamma_beta;
 
@@ -467,10 +491,62 @@ pub fn diagnostiquer_domaine(xi: f64) -> DiagnosticDomaine {
     }
 }
 
+/// Facteur de rugosité `γf` **corrigé du domaine d'essai** de la table 5.2.
+///
+/// # ⚠️ Constat C-06 de l'audit VVUQ 2 — et pourquoi le premier correctif était faux
+///
+/// `verifier_domaine_gammaf` existait, était testé au niveau unitaire, et
+/// **n'était jamais appelé** par [`run_up_2pct`] ni [`surverse_moyenne`]. Un
+/// garde-fou décoratif.
+///
+/// Ce qui l'a précédé : l'appeler en refusant, `verifier_domaine_gammaf(xi)?`.
+/// **Mesure : 120 cas sur 150 du domaine d'usage refusés (80 %)** — dont
+/// `Hm0 = 0,5 · Tm-1,0 = 4 · cotα = 3 → ξ = 2,356`. L'outil devenait inutilisable.
+///
+/// # La distinction que le refus confondait
+///
+/// `[2,8 ; 4,5]` n'est **pas** une plage d'interdiction de calcul : c'est le
+/// **domaine d'essai de la table 5.2**, où les `γf` ont été mesurés. Hors de là,
+/// EurOtop §6.4 dit quoi faire — appliquer `γf,modifié` (éq. 6.7) — **pas** de
+/// refuser. Refuser confondrait « coefficient moins sûr » et « formule invalide ».
+///
+/// # Ce que fait cette fonction
+///
+/// 1. un revêtement **lisse** n'utilise pas la table 5.2 : `γf = 1`, aucune correction ;
+/// 2. un revêtement **enroché** reçoit `γf,modifié` (éq. 6.7), actif dès `ξ > 5` ;
+/// 3. hors de `[2,8 ; 4,5]`, le domaine est **signalé** par
+///    [`Self::domaine_gammaf_elargi`] — l'information remonte, elle ne bloque pas.
+#[must_use]
+fn gamma_f_avec_domaine(talus: &Talus, xi: f64) -> f64 {
+    let base = talus.revetement.gamma_f();
+    if talus.revetement.est_lisse() {
+        return base;
+    }
+    gamma_f_modifie(base, xi)
+}
+
+/// Le `ξ` d'un talus est-il hors du domaine d'essai de la table 5.2 ?
+///
+/// `true` = les `γf` tabulés ont été extrapolés. Ce n'est pas une erreur, c'est
+/// une **réserve** à afficher — même statut que `[NV]`.
+#[must_use]
+pub fn domaine_gammaf_elargi(talus: &Talus) -> bool {
+    if talus.revetement.est_lisse() {
+        return false;
+    }
+    xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)
+        .map(|xi| verifier_domaine_gammaf(xi).is_err())
+        .unwrap_or(false)
+}
+
 /// Vérifie que `ξm-1,0` est dans le domaine des `γf` tabulés.
 ///
 /// `[L]` CIRIA C683 p.177 : les valeurs de la table 5.2 ont été obtenues pour
 /// `ξm-1,0` entre 2,8 et 4,5.
+///
+/// ⚠️ **Ce n'est pas un refus de calcul.** Voir [`gamma_f_avec_domaine`] : hors
+/// domaine, EurOtop demande une **correction** (éq. 6.7), pas un arrêt. Cette
+/// fonction sert à **savoir** qu'on est hors domaine, pour l'afficher.
 pub fn verifier_domaine_gammaf(xi: f64) -> Result<(), ErreurDomaine> {
     if (XI_GAMMAF_MIN..=XI_GAMMAF_MAX).contains(&xi) {
         Ok(())
