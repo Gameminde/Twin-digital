@@ -3909,3 +3909,54 @@ audit clôture : C-01 ✅ réfuté · C-08 ✅ corrigé · C-15 ✅ reproduit in
 reste : C-04 (signature Morison), C-09/C-10 (tests), C-02 (réserve) + mineurs
 BANC CLASH : reproductible par scripts/validation_clash_independante.py
 ```
+## 154. C-04 — LA SIGNATURE QUI PIÉGE LE FUTUR APPELANT
+
+`verifier_domaine_morison(diametre, longueur_onde)` — **mais un appelant qui
+dimensionne une pile n''a pas `L`.**
+
+Il a `D`, `T` et `h`. La longueur d''onde **se calcule**, elle ne se « passe » pas.
+
+### Le piège exact que l''auditeur a identifié
+
+Le futur appelant aurait pris **la seule longueur disponible dans son contexte** —
+`tan α` d''un talus — et le rapport serait devenu `D/tanα`. Un nombre
+**parfaitement plausible**, pour une grandeur qui n''a rien à voir.
+
+**Aucune erreur de type ne l''aurait arrêté** : les deux sont des `f64`.
+
+### Corrigé
+
+```rust
+// AVANT
+pub fn verifier_domaine_morison(diametre: f64, longueur_onde: f64)
+
+// APRÈS
+pub fn verifier_domaine_morison(diametre: f64, periode: f64, profondeur: f64)
+```
+
+La fonction résout `L` elle-même par `longueur_onde_locale`. La variante
+`depuis_longueur` reste disponible pour le cas où `L` a réellement été calculé.
+
+### Et `longueur_onde_locale` est revenue en production
+
+Elle avait été retirée au constat G-24 **parce qu''elle n''avait aucun appelant**.
+C''est devenu faux en corrigeant C-04.
+
+> **Une fonction retirée faute d''appelant peut redevenir nécessaire. La suppression
+> n''était pas une erreur — le contexte a changé.**
+
+### Le test ferme le piège
+
+`c04_le_domaine_se_calcule_depuis_periode_et_profondeur` vérifie :
+1. que `(D=2, T=10, h=20)` donne le même verdict que le chemin par `L` ;
+2. qu''un `D` énorme sort du domaine en **nommant** `D/L` ;
+3. **que passer `tan α = 1/3` comme longueur est REFUSÉ** — c''est le piège.
+   L''ancienne signature aurait accepté cet appel sans broncher.
+
+## 155. ÉTAT AU 12/11/2026 — fin de round 92
+
+```text
+tests    268 verts · 0 warning VÉRIFIÉ
+audit clôture : C-01 ✅ réfuté · C-04 ✅ corrigé · C-08 ✅ corrigé · C-15 ✅ reproduit
+reste : C-09/C-10 (tests), C-02 (réserve) + mineurs
+```

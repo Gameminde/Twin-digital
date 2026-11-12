@@ -1,4 +1,4 @@
-﻿//! Charge de Morison sur un cylindre — coefficients de **DNV-RP-C205**.
+//! Charge de Morison sur un cylindre — coefficients de **DNV-RP-C205**.
 //!
 //! # Sources
 //!
@@ -363,7 +363,15 @@ impl ForceLineique {
 /// ⚠️ **Retirée du périmètre public le 12/11/2026** (constat G-24 de l'audit) :
 /// cette fonction n'avait **aucun appelant**. Elle a été conservée en `#[cfg(test)]`
 /// ci-dessous, où l'utilise le test de validité du critère — c'est son seul usage.
-#[cfg(test)]
+///
+/// ⚠️⚠️ **RÉINTÉGRÉE EN PRODUCTION LE MÊME JOUR (constat C-04).** `verifier_domaine_morison`
+/// prend désormais `(D, T, h)` et doit résoudre `L` lui-même : cette fonction a
+/// donc un appelant, et celui-là est réel. La retirer avait été correct **au
+/// moment où on l'a fait** — elle est devenue nécessaire en corrigeant C-04.
+///
+/// # Erreurs
+///
+/// Transitives de [`crate::houle::resoudre_k`].
 pub fn longueur_onde_locale(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
     let k = crate::houle::resoudre_k(t, d)?;
     Ok(crate::houle::longueur_onde(k))
@@ -383,8 +391,55 @@ pub const SEUIL_DIFFRACTION: f64 = 0.2;
 
 /// Vérifie que le cylindre est dans le domaine de Morison.
 ///
-/// Retourne une [ErreurDomaine] dont la raison **dit** que le seuil est `[NV]`.
-pub fn verifier_domaine_morison(diametre: f64, longueur_onde: f64) -> Result<(), ErreurDomaine> {
+/// # ⚠️⚠️ Signature corrigée le 12/11/2026 — constat C-04 de l'audit de clôture
+///
+/// La version précédente était `verifier_domaine_morison(diametre, longueur_onde)`.
+/// **Un appelant qui dimensionne une pile n'a pas `L` sous la main** : il a le
+/// diamètre `D`, la période `T` et la profondeur `h`. La longueur d'onde se
+/// calcule, elle ne se « passe » pas.
+///
+/// L'auditeur avait identifié le piège exact : le futur appelant aurait pris la
+/// seule longueur disponible dans son contexte — `tan α` d'un talus — et le
+/// rapport serait devenu `D/tanα`. Un nombre parfaitement plausible, pour une
+/// grandeur qui n'a rien à voir. **Aucune erreur de type ne l'aurait arrêté** :
+/// les deux sont des `f64`.
+///
+/// La fonction prend maintenant **ce que l'appelant possède**, et résout `L`
+/// elle-même par [`longueur_onde_locale`].
+///
+/// [`verifier_domaine_morison_depuis_longueur`] reste disponible pour le cas où
+/// `L` a réellement été calculé en amont.
+///
+/// Returns une [ErreurDomaine] dont la raison **dit** que le seuil est `[NV]`.
+///
+/// # Erreurs
+///
+/// Erreur de [`longueur_onde_locale`] si `T` ou `h` sortent du domaine de
+/// dispersion, ou erreur de domaine si `D/L ≥ 0,2`.
+#[must_use = "le résultat dit si Morison s'applique : l'ignorer annule le contrôle"]
+pub fn verifier_domaine_morison(
+    diametre: f64,
+    periode: f64,
+    profondeur: f64,
+) -> Result<(), ErreurDomaine> {
+    let longueur_onde = longueur_onde_locale(periode, profondeur)?;
+    verifier_domaine_morison_depuis_longueur(diametre, longueur_onde)
+}
+
+/// Variante qui part d'une longueur d'onde **déjà calculée**.
+///
+/// ⚠️ Préférer [`verifier_domaine_morison`], qui part de `(D, T, h)` — voir le
+/// constat C-04 : passer une longueur d'onde qui n'en est pas une produit un
+/// rapport plausible et faux.
+///
+/// # Erreurs
+///
+/// Erreur de domaine si `D/L ≥ 0,2`.
+#[must_use = "le résultat dit si Morison s'applique : l'ignorer annule le contrôle"]
+pub fn verifier_domaine_morison_depuis_longueur(
+    diametre: f64,
+    longueur_onde: f64,
+) -> Result<(), ErreurDomaine> {
     let rapport = diametre / longueur_onde;
     if rapport < SEUIL_DIFFRACTION {
         Ok(())
@@ -417,6 +472,45 @@ mod tests {
     use super::*;
 
     /// Le raccord de `CDS(Δ)` est continu aux deux bornes.
+    /// **C-04 — la signature prend `(D, T, h)`, pas une longueur qu'on n'a pas.**
+    ///
+    /// ⚠️ Constat de l'audit de clôture : un appelant qui dimensionne une pile n'a
+    /// pas `L`. Il a `D`, `T` et `h`. L'ancienne signature l'aurait poussé à passer
+    /// la seule longueur présente dans son contexte — `tan α` d'un talus — et le
+    /// rapport serait devenu `D/tanα`. **Plausible et faux, sans erreur de type.**
+    #[test]
+    fn c04_le_domaine_se_calcule_depuis_periode_et_profondeur() {
+        // Une pile de 2 m de diamètre, houle de 10 s, 20 m de fond.
+        // L ≈ 87 m en eau profonde → D/L ≈ 0,023 : Morison s'applique.
+        assert!(
+            verifier_domaine_morison(2.0, 10.0, 20.0).is_ok(),
+            "D = 2 m, T = 10 s, h = 20 m : D/L doit être bien sous 0,2"
+        );
+
+        // Et une longueur calculée à part doit donner le MÊME verdict.
+        let l = longueur_onde_locale(10.0, 20.0).unwrap();
+        assert!(
+            verifier_domaine_morison_depuis_longueur(2.0, l).is_ok(),
+            "les deux chemins doivent concorder (L = {l:.3} m)"
+        );
+
+        // Un cylindre énorme sur eau peu profonde : hors domaine.
+        let erreur = verifier_domaine_morison(40.0, 10.0, 20.0)
+            .expect_err("D = 40 m sur D/L ≈ 0,46 doit sortir du domaine");
+        assert!(
+            erreur.to_string().contains("D/L"),
+            "l'erreur doit nommer le rapport : {erreur}"
+        );
+
+        // ⚠️ LE PIÈGE FERMÉ : si on passait `tan α` par erreur, avec une pente
+        // 1:3 (`tan α = 0,333`), le rapport vaudrait `2/0,333 = 6` — donc REFUSÉ.
+        // L'ancienne signature aurait accepté cet appel sans broncher.
+        let avec_tan_alpha = verifier_domaine_morison_depuis_longueur(2.0, 1.0 / 3.0);
+        assert!(
+            avec_tan_alpha.is_err(),
+            "passer tanα comme longueur doit être REFUSÉ — c'est le piège C-04"
+        );
+    }
     #[test]
     fn cds_raccorde_continuement() {
         assert!((cds_delta(1.0e-4) - CDS_LISSE).abs() < 1e-12);
@@ -608,8 +702,8 @@ mod tests {
     /// Le critère de diffraction rejette un cylindre trop gros.
     #[test]
     fn critere_de_diffraction() {
-        assert!(verifier_domaine_morison(1.0, 20.0).is_ok()); // D/L = 0,05
-        let e = verifier_domaine_morison(5.0, 10.0).unwrap_err(); // D/L = 0,5
+        assert!(verifier_domaine_morison_depuis_longueur(1.0, 20.0).is_ok()); // D/L = 0,05
+        let e = verifier_domaine_morison_depuis_longueur(5.0, 10.0).unwrap_err(); // D/L = 0,5
         assert_eq!(e.grandeur, "D/L");
         assert!(e.raison.contains("[NV]"), "la raison doit porter le statut");
     }
