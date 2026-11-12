@@ -24,6 +24,48 @@ S'y ajoute une **fuite de traçabilité silencieuse** : `SensibiliteHm0`, la sen
 
 ### D-01 — `Resultat::non_verifie` n'a aucun appelant : le garde-fou `[NV]` ne garde rien
 
+> ### ✅ CORRIGÉ — 13/11/2026
+>
+> **Ce qui était vraiment faux, et que cet audit n'avait pas vu.** Le constat disait
+> « `non_verifie` n'a aucun appelant ». La lecture du code montre pire :
+> **`Resultat::non_verifie` ne faisait pas ce que son nom dit.** Il recopiait la
+> provenance reçue telle quelle (`crates/domain/src/resultat.rs:292-299`, avant
+> correction). Un appelant qui lui passait `Provenance::livre("EurOtop 2018…")` —
+> la formule, qui est bien `[L]` — obtenait un résultat marqué **`[L]`** avec
+> `est_presentable() == true`. Le constructeur était donc **inerte** : l'appeler ne
+> marquait rien. C'est cela, la vraie cause du « 0 appelant » — il n'y avait aucun
+> intérêt à l'appeler.
+>
+> **Corrections livrées :**
+>
+> 1. `crates/domain/src/resultat.rs:303` — `non_verifie` **force** désormais
+>    `provenance.niveau = Niveau::NonVerifie`, tout en conservant la source : on lit
+>    *pourquoi* la formule serait valable ET *que* les entrées ne le sont pas.
+> 2. `crates/domain/src/calcul.rs` — nouveau type `ProvenanceEntrees` (10 champs
+>    `Option<Niveau>` : `hm0`, `tm_minus_1_0`, `tm`, `cot_alpha`, `rc`, `dn50`,
+>    `delta`, `n_vagues`, `sd`, `permeabilite`), porté par `EntreesTalus`.
+>    Deux méthodes : `sont_verifiees()` et `entrees_non_verifiees()` (qui **nomme**
+>    les entrées fautives).
+> 3. `crates/domain/src/calcul.rs:741` — `construire_resultat_selon_entrees(...)` :
+>    toutes entrées vérifiées → `Resultat::new` ; au moins une `[NV]` →
+>    `Resultat::non_verifie` + `avec_manque` nommant les entrées. **Premier appelant
+>    de production du constructeur.**
+> 4. Les deux calculateurs (`calculer_depassement`, `calculer_stabilite`) passent
+>    par cette fonction.
+> 5. `crates/domain/examples/cas_digue.rs` — l'exemple **déclare** ses provenances
+>    (`[F]` `Hm0`, `[C]` `Tm-1,0`/`Tm`, `[NV]` la géométrie). Conséquence voulue :
+>    le cas de démonstration produit un résultat **non vérifié** — c'est la vérité,
+>    la géométrie de l'ouvrage est supposée.
+>
+> **Tests d'acceptation** (`crates/domain/src/calcul.rs`) : `d01_une_entree_non_verifiee_rend_le_resultat_non_presentable`,
+> `d01_la_stabilite_marque_aussi_ses_entrees_non_verifiees`,
+> `d01_toutes_les_entrees_non_verifiees_sont_nommees`,
+> `d01_une_entree_absente_n_est_pas_une_entree_non_verifiee`,
+> `d01_le_type_refuse_toujours_nv_par_new`.
+>
+> **Injection #1 vérifiée** : retirer `provenance.niveau = Niveau::NonVerifie;`
+> fait tomber 2 tests. Restauré, 89 tests domaine verts.
+
 **Fichier :** `crates/domain/src/resultat.rs:283-300` · `crates/domain/src/calcul.rs:576,742`
 **Sévérité : BLOQUANT**
 
@@ -50,6 +92,29 @@ Le raisonnement est inversé : le code refuse de calculer si une entrée **manqu
 ---
 
 ### D-02 — `Provenance::fichier()` et `calculee()` jamais appelés : l'écran affiche `[F]` et `[C]` qui ne viennent pas du domaine
+
+> ### ✅ CORRIGÉ — 13/11/2026
+>
+> **Corrections livrées :**
+>
+> 1. `crates/app/src/vues.rs` — `hypotheses_de_saisie()` rend désormais
+>    `Vec<(&'static str, String, Provenance<'static>)>`. Les marques sortent de
+>    [`Provenance::to_string`] → `Niveau::marqueur()`. **Plus aucun `"[NV]"`/`"[C]"`/
+>    `"[F]"` n'est écrit à la main dans l'interface.**
+> 2. Deux constantes de source remplacent les chaînes préfixées :
+>    `HM0_SOURCE_FICHIER = "lu dans data/houle/extremes_results.json"` passée à
+>    `Provenance::fichier(...)`, et `TM_SOURCE_CALCULEE` passée à
+>    `Provenance::calculee(...)`. **`Provenance::fichier` et
+>    `Provenance::calculee` ont enfin des appelants de production.**
+> 3. À l'export (`vues.rs::exporter`), le statut imprimé est `prov.to_string()` —
+>    la marque est produite par le domaine, pas peinte.
+> 4. `vues.rs` — **légende du pied corrigée** : `[V] vérifié · [L] ouvrage ·
+>    [F] fichier de données · [C] calculé · [NV] non vérifié`. `[F]` manquait,
+>    alors que c'est précisément la marque des données de `data/`.
+>
+> **Test d'acceptation** : `d02_les_marques_viennent_du_domaine` compare la marque
+> rendue à `lem_physics::Provenance::Fichier.marqueur()` — il échoue si un littéral
+> revient.
 
 **Fichier :** `crates/domain/src/provenance.rs:92-113` · `crates/app/src/vues.rs:446-463`
 **Sévérité : BLOQUANT**
@@ -86,6 +151,29 @@ Le système de provenance à cinq marques existe dans le domaine, et l'interface
 
 ### D-03 — Le `Tm-1,0` déduit d'un spectre est marqué `[C]` même quand il a été tapé à la main
 
+> ### ✅ CORRIGÉ — 13/11/2026
+>
+> **Correction livrée :** le booléen global `hm0_du_fichier` a **disparu**.
+> `crates/app/src/vues.rs` porte une fonction `provenance_entree(&self, entree: EntreeUi)`
+> qui compare chaque entrée **à sa propre** valeur posée :
+>
+> - `EntreeUi::Hm0` → `origine.hm0_pose == self.entrees.hm0` → `[F]` ou `[NV]` ;
+> - `EntreeUi::TmMinus10` → `origine.tm_pose == self.entrees.tm_minus_1_0` → `[C]` ou `[NV]`.
+>
+> Le type `EntreeUi` force à **nommer** l'entrée dont on demande l'origine : on ne
+> peut plus décider du statut d'un champ en regardant son voisin.
+>
+> **Tests d'acceptation** :
+> - `d03_tm_saisie_a_la_main_ne_reste_pas_c` — `Hm0` posée depuis le fichier +
+>   `Tm-1,0` **retapée** → `[NV]`, et `Hm0` reste `[F]` ;
+> - `d03_hm0_saisie_a_la_main_n_est_pas_f` — le cas symétrique.
+>
+> ⚠️ **Une réserve honnête** : la correction rend le statut **propre à chaque
+> champ** et **testé**, mais elle repose encore sur une comparaison de valeurs
+> (`==`) plutôt que sur un type portant l'origine. Un `OrigineDonnee` par valeur
+> (la forme suggérée par l'audit) serait plus forte : elle rendrait la coïncidence
+> numérique impossible. C'est noté comme dette, pas comme fait.
+
 **Fichier :** `crates/app/src/vues.rs:455-463` · conditionnée par `hm0_du_fichier` (l.445)
 **Sévérité :** MAJEUR
 
@@ -120,6 +208,38 @@ Chaque ligne d'hypothèse lit la provenance de **sa** valeur, et compose `[NV]` 
 ---
 
 ### D-04 — `SensibiliteHm0` : calculée, payée, stockée — et affichée nulle part, exportée nulle part
+
+> ### ✅ CORRIGÉ — 13/11/2026
+>
+> **Corrections livrées :**
+>
+> 1. `crates/app/src/rendu.rs` — nouvelle fonction `sensibilite_ic95(ui, &SensibiliteHm0)`,
+>    appelée par `vues::resultat` sous la plage. Elle affiche les deux bornes
+>    d'IC95 et les deux `q` correspondants.
+> 2. `crates/domain/src/export.rs` — nouvelle section
+>    `── SENSIBILITÉ À L'IC95 SUR Hm0 ──`, insérée entre la plage et le verdict.
+> 3. Quand l'IC95 **manque**, le rapport ne se tait pas : il écrit
+>    *« Aucun IC95 fourni sur Hm0 : q n'est qualifié que par sa plage de
+>    coefficients (moyenne → design). L'incertitude de la DONNÉE d'entrée n'est
+>    donc pas quantifiée ici. »*
+>
+> **Le libellé, qui est une décision et pas une décoration** — écran et export :
+>
+> > *« Ce n'est PAS un intervalle de confiance sur q. C'est la sensibilité du
+> > résultat à l'incertitude de sa donnée d'entrée, évaluée au MÊME niveau de
+> > sûreté. »*
+>
+> **Tests d'acceptation** (`export.rs`) :
+> - `d04_la_sensibilite_ic95_est_dans_le_rapport` — les 4 nombres sont présents ET
+>   la phrase « PAS un intervalle de confiance sur q » aussi ;
+> - `d04_sans_ic95_le_rapport_le_dit` — l'absence est nommée.
+>
+> ⚠️ **Non fait, volontairement** : le point 3 de la correction proposée par l'audit
+> (« rendre `sensibilite_hm0` non optionnel ; un IC95 fourni mais non propageable
+> doit être une erreur, pas un `None` »). Le `_ => None` de `calcul.rs:532` absorbe
+> toujours silencieusement un échec d'évaluation partielle. La propagation a un
+> test qui vérifie que la sensibilité est bien calculée quand l'IC95 est fourni,
+> mais pas que l'échec est signalé. **Dette ouverte.**
 
 **Fichier :** `crates/domain/src/calcul.rs:518-534, 212, 624` · `crates/domain/src/export.rs` (aucune ligne)
 **Sévérité : BLOQUANT**

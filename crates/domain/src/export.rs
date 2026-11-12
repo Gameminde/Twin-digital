@@ -214,6 +214,38 @@ pub fn construire_complet(
         ));
     }
 
+    // -------------------------------------------------- sensibilité IC95 (D-04)
+    //
+    // ⚠️⚠️ CONSTAT D-04 — `SensibiliteHm0` était calculée, PAYÉE (trois
+    // évaluations EurOtop supplémentaires), stockée dans la réponse… et
+    // **exportée nulle part**. Le rapport imprimait une plage de coefficients et
+    // laissait croire que c'était toute l'incertitude.
+    //
+    // Le libellé est une décision : ce n'est PAS un intervalle de confiance sur
+    // `q`, c'est la sensibilité au même niveau de sûreté. Le texte le dit.
+    t.push_str("── SENSIBILITÉ À L'IC95 SUR Hm0 ─────────────────────────────────\n\n");
+    if let Some(s) = reponse.sensibilite_hm0 {
+        t.push_str(&format!(
+            "  Hm0 bas  = {:.3} m  →  q = {:.4} m³/s/m\n",
+            s.hm0_bas, s.q_a_hm0_bas
+        ));
+        t.push_str(&format!(
+            "  Hm0 haut = {:.3} m  →  q = {:.4} m³/s/m\n\n",
+            s.hm0_haut, s.q_a_hm0_haut
+        ));
+        t.push_str(
+            "  ⚠️ Ce n'est PAS un intervalle de confiance sur q. C'est la\n  \
+             sensibilité du résultat à l'incertitude de sa donnée d'entrée,\n  \
+             évaluée au MÊME niveau de sûreté.\n\n",
+        );
+    } else {
+        t.push_str(
+            "  Aucun IC95 fourni sur Hm0 : q n'est qualifié que par sa plage de\n  \
+             coefficients (moyenne → design). L'incertitude de la DONNÉE d'entrée\n  \
+             n'est donc pas quantifiée ici.\n\n",
+        );
+    }
+
     // ---------------------------------------------------------------- verdict
     t.push_str(&format!("  verdict    : {}\n", reponse.verdict.libelle()));
     // ⚠️ G-19 : le seuil, AVEC son statut, juste sous le verdict. Un verdict
@@ -506,6 +538,72 @@ mod tests {
 
     fn reponse() -> ReponseCalcul<'static> {
         calculer_depassement(&entrees(), NiveauSurete::Moyenne).unwrap()
+    }
+
+    /// **D-04 — la sensibilité à l'IC95 est EXPORTÉE, avec le bon libellé.**
+    ///
+    /// Avant cette correction, `SensibiliteHm0` était calculée, payée (trois
+    /// évaluations EurOtop), stockée — et **0 ligne dans le rapport**. Un
+    /// ingénieur lisait une plage de coefficients et croyait que c'était toute
+    /// l'incertitude, alors que son `Hm0` bouge de 5,50 à 6,91 m (+26 %).
+    #[test]
+    fn d04_la_sensibilite_ic95_est_dans_le_rapport() {
+        let r = reponse();
+        let s = r
+            .sensibilite_hm0
+            .expect("la fixture fournit un IC95 → la sensibilité doit exister");
+
+        let texte = construire_complet(
+            "t",
+            &r,
+            None,
+            "2026-11-13T00:00:00",
+            None,
+            None,
+        ).texte;
+
+        assert!(
+            texte.contains("SENSIBILITÉ À L'IC95 SUR Hm0"),
+            "la section doit être titrée"
+        );
+        // Les quatre nombres qui composent la sensibilité sont présents.
+        assert!(
+            texte.contains(&format!("{:.3} m", s.hm0_bas)),
+            "la borne basse de l'IC95 doit être imprimée"
+        );
+        assert!(
+            texte.contains(&format!("{:.3} m", s.hm0_haut)),
+            "la borne haute de l'IC95 doit être imprimée"
+        );
+        assert!(
+            texte.contains(&format!("{:.4} m³/s/m", s.q_a_hm0_bas)),
+            "q à la borne basse doit être imprimé"
+        );
+        assert!(
+            texte.contains(&format!("{:.4} m³/s/m", s.q_a_hm0_haut)),
+            "q à la borne haute doit être imprimé"
+        );
+        // Le libellé qui empêche la lecture fautive.
+        assert!(
+            texte.contains("PAS un intervalle de confiance sur q"),
+            "le rapport doit interdire explicitement la lecture « IC sur q »"
+        );
+    }
+
+    /// **D-04 — sans IC95, le rapport dit que l'incertitude d'entrée n'est pas
+    /// quantifiée.** Un silence se lirait comme « il n'y a pas d'incertitude ».
+    #[test]
+    fn d04_sans_ic95_le_rapport_le_dit() {
+        let mut e = entrees();
+        e.hm0_ic95 = None;
+        let r = calculer_depassement(&e, NiveauSurete::Moyenne).unwrap();
+        assert!(r.sensibilite_hm0.is_none());
+
+        let texte = construire_complet("t", &r, None, "2026-11-13T00:00:00", None, None).texte;
+        assert!(
+            texte.contains("Aucun IC95 fourni sur Hm0"),
+            "l'absence doit être NOMMÉE, pas silencieuse"
+        );
     }
 
     /// **Le rapport contient TOUT ce qui est à l'écran — et rien de moins.**

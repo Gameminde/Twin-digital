@@ -784,14 +784,12 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     ui.label(RichText::new("Type de structure").color(theme::TEXTE_SECONDAIRE));
     ui.add_space(4.0);
 
-    for t in [
-        StructureType::Protection,
-        StructureType::Port,
-        StructureType::Navire,
-        StructureType::Sablette,
-        StructureType::Barrage,
-        StructureType::Dessalement,
-    ] {
+    // ⚠️⚠️ Constat N-06 de l'audit du 13/11/2026 — cette boucle énumérait les
+    // six types **à la main**. Ajouter une variante à `StructureType` compilait
+    // sans erreur et **n'apparaissait jamais à l'écran** : un ingénieur livrant un
+    // 7ᵉ domaine aurait cru l'avoir intégré, l'interface ne l'aurait pas proposé.
+    // `StructureType::TOUS` est désormais la liste unique (exigence N-06).
+    for t in StructureType::TOUS {
         let calculable = t.est_calculable();
         let selectionne = choix.type_structure == t;
 
