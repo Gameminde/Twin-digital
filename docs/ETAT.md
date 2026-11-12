@@ -2752,4 +2752,53 @@ tests    260 verts · 0 warning VÉRIFIÉ
 audit global : 25/25 traités
 audit vérification : 17 constats, 9 traités (V-04, V-05, V-09, V-12, V-13, V-14, V-16, V-17, + warnings)
 RESTE : REFERENCE.md §21, SPEC_DOMAINE interface Plage, ~7 symboles pub sans lecteur
+```## 106. LES TROIS DERNIERS RESTES DE L'AUDIT DE VÉRIFICATION
+
+### G-24 — les 3 fonctions publiques mortes, tranchées une par une
+
+| Fonction | Décision | Pourquoi |
+| --- | --- | --- |
+| `donnees::incertitude_relative` | **BRANCHÉE** | Sa doc dit *« sert à décider si un chiffre mérite d'être affiché comme serré ou large »* — c'est une information d'ingénieur réelle. |
+| `stabilite::densite_relative` | **BRANCHÉE** | Sert à calculer `Δ` depuis une densité **mesurée**. La fonction documente elle-même qu'il n'existe **aucune valeur par défaut** (Rock Manual 1,65 vs Wikipédia 1,58) : on demande ρr et ρe, on ne les suppose pas. |
+| `morison::longueur_onde_locale` | **RETIRÉE de l'API publique** | `#[cfg(test)]` : son seul usage est le test du critère de diffraction. Redondante avec `houle::longueur_onde`. |
+
+### Ce que l'incertitude relative révèle, maintenant qu'elle est affichée
+
+```text
+Port d'Alger   ±14 %   IC moyen
+Arzew          ±21 %   IC moyen
+Bou-Ismail     ±11 %   IC moyen
+Djen Djen      ±11 %   IC moyen
+```
+
+**Arzew : `Hs100 = 6,17 m` mais `[5,06 ; 7,61]`.** Un ingénieur qui dimensionne
+avec ça doit le savoir — c'était la fonction la plus utile de la liste, et elle
+était morte.
+
+### G-19 (tel que commandé) — `REFERENCE.md` §21
+
+L'audit avait raison : ce paragraphe **n'avait pas été touché**. Il disait
+« les **trois** vérités inconfortables » (il y en a quatre) et sa table **omettait
+le seuil** — alors qu'un verdict est toujours une comparaison à un seuil.
+
+Corrigé : la ligne « Son seuil » existe, et le compte des biais n'est plus écrit
+en dur dans la doc (il se lit dans `BiaisConnu::systematiques()`).
+
+### V-14 (suite) — `SPEC_DOMAINE.md` : l'interface `Plage` était périmée
+
+L'audit de vérification relève : *« l'interface TypeScript de `Plage` n'a pas
+`origine_min`/`origine_max` »*. Elle décrivait donc **du code qui n'existe plus**,
+c'est-à-dire exactement ce que le goal interdit.
+
+Corrigé : `interface Plage` porte `origineMin` / `origineMax`, le type
+`OrigineBorne` est déclaré, et la décision est écrite — *l'origine d'une borne ne
+se déduit pas de sa position*.
+
+## 107. ÉTAT AU 12/11/2026 — fin de round 70
+
+```text
+tests    260 verts · 0 warning VÉRIFIÉ (cargo test --workspace | '^warning:')
+fonctions pub sans lecteur : 1, et c'est une fonction de test (#[cfg(test)])
+audit global        : 25/25 ✅
+audit vérification  : 17/17 ✅ TRAITÉS
 ```

@@ -791,8 +791,22 @@ L'écran répond, avec :
 | **Le chiffre** | la réponse, en plus gros corps de l'écran |
 | **Sa plage** | l'incertitude (modèle + protocole) |
 | **Sa provenance** | `[V]` formulaire, `[C]` calculé, `[NV]` non vérifié |
-| **Ses biais** | les trois vérités inconfortables, **affichées** |
+| **Son seuil** | la valeur à laquelle on compare — **avec son statut** |
+| **Ses biais** | les vérités inconfortables, **affichées** |
 | **Ce qui manque** | les données absentes, nommées |
+
+> ⚠️ **Corrigé le 12/11/2026** (constat G-19 de l'audit de vérification).
+>
+> 1. Ce tableau disait « les **trois** vérités inconfortables ». Le code en
+>    déclare **quatre** depuis le round 52 (le quatrième mesure la dispersion
+>    inter-ouvrages sur 6 057 essais CLASH). Le compte exact n'est plus écrit
+>    ici : il se lit dans `BiaisConnu::systematiques()`.
+> 2. La ligne **« Son seuil »** manquait. Or un verdict est **toujours** une
+>    comparaison à un seuil : `NE TIENT PAS` sans le seuil ressemble à une
+>    conclusion, alors que ce n'est qu'une comparaison. Les trois seuils
+>    proposés à l'écran (`piéton` 0,1 · `véhicule` 10 · `structure` 50 l/s/m)
+>    sont des valeurs de **pratique** marquées `[NV]` — le rapport exporté les
+>    imprime avec ce statut (`export::construire_avec_seuil`).
 
 ## 22. La règle non négociable
 

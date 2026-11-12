@@ -103,6 +103,15 @@ pub struct Choix {
     /// marquées [NV]. Le rapport doit dire d'où vient le seuil à côté du
     /// verdict, sinon NE TIENT PAS a l'air de venir d'une norme.
     pub origine_seuil: Option<OrigineSeuil>,
+    /// Densité du rocher (kg/m³), **mesurée** — sert à calculer Δ.
+    ///
+    /// ⚠️ Constat G-24 : stabilite::densite_relative n'avait aucun appelant.
+    /// La fonction documente que la densité **doit être mesurée** (le Rock Manual
+    /// et Wikipédia divergent : 1,65 vs 1,58 pour le granit) — on la demande donc
+    /// à l'utilisateur, on ne la suppose pas.
+    pub rho_rocher: Option<f64>,
+    /// Densité de l'eau (kg/m³). None = inconnue, jamais 1000 en dur.
+    pub rho_eau: Option<f64>,
     /// Le dernier message d'export (succès ou échec), affiché sous le bouton.
     pub message_export: Option<String>,
 }
@@ -132,6 +141,27 @@ pub enum ResultatAffiche {
     },
     /// Un calcul refusé, avec la liste des manques.
     Refus(CalculImpossible),
+}
+
+/// Qualifie l'intervalle de confiance : « serré » ou « large ».
+///
+/// ⚠️ **Constat G-24/V-14 de l'audit du 12/11/2026.** `SiteExtremes::incertitude_relative`
+/// était écrite, documentée, testée — et **jamais appelée**, alors que sa doc
+/// dit : *« Sert à décider si un chiffre mérite d'être affiché comme serré ou
+/// comme large »*. C'est le défaut de `rendu::afficher` (round 34) et de
+/// `de_la_formule_eurotop` (round 61), pour la troisième fois.
+///
+/// Un ingénieur doit savoir si son `Hs100` est précis à 5 % ou à 30 % : la
+/// décision de dimensionnement n'est pas la même.
+fn qualite_du_ic(incertitude_relative: Option<f64>) -> String {
+    match incertitude_relative {
+        // Seuils de LECTURE, pas de physique : ils servent à choisir une
+        // formulation, pas à décider d'une tenue. 10 % = intervalle serré.
+        Some(u) if u <= 0.10 => format!(" · IC serré (±{:.0} %)", u * 100.0),
+        Some(u) if u <= 0.25 => format!(" · IC moyen (±{:.0} %)", u * 100.0),
+        Some(u) => format!(" · IC LARGE (±{:.0} %) — résultat à manier avec précaution", u * 100.0),
+        None => String::new(),
+    }
 }
 
 /// L'origine d'un **seuil** posé par un bouton de pratique.
@@ -255,6 +285,8 @@ impl Default for Choix {
             origine_donnee: None,
             question: QuestionUi::Depassement,
             origine_seuil: None,
+            rho_rocher: None,
+            rho_eau: None,
             message_export: None,
         }
     }
@@ -666,15 +698,17 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                                 provenance: match site.tp.get(&100) {
                                     Some(tp) => format!(
                                         "{} · Tm-1,0 déduite de Tp={tp:.2} s \
-                                         (rapport JONSWAP γ=3,3)",
-                                        site.provenance(100)
+                                         (rapport JONSWAP γ=3,3){}",
+                                        site.provenance(100),
+                                        qualite_du_ic(site.incertitude_relative(100))
                                     ),
                                     // `Tp` absent du fichier : `Hm0` seul vient de la
                                     // mesure, la période reste à l'opérateur. On le dit.
                                     None => format!(
                                         "{} · Hm0 seul (Tp absent du fichier : \
-                                         Tm-1,0 non déduite)",
-                                        site.provenance(100)
+                                         Tm-1,0 non déduite){}",
+                                        site.provenance(100),
+                                        qualite_du_ic(site.incertitude_relative(100))
                                     ),
                                 },
                                 hm0_pose: choix.entrees.hm0,
@@ -726,6 +760,50 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     ui.label(RichText::new("Matériau et essai").color(theme::TEXTE_SECONDAIRE));
     champ(ui, "Dn50 (m)", &mut choix.entrees.dn50);
     champ(ui, "Δ (-)", &mut choix.entrees.delta);
+
+    // ⚠️ CONSTAT G-24 DE L'AUDIT DU 12/11/2026 — `stabilite::densite_relative`
+    // était écrite et **jamais appelée**. On la branche ici, dans son seul usage
+    // légitime : calculer `Δ` à partir d'une densité **mesurée**.
+    //
+    // ⚠️ Et surtout PAS de boutons « granit 1,65 » : la doc de la fonction dit
+    // *« la densité du rocher doit être mesurée : le Rock Manual et Wikipédia
+    // divergent (1,65 vs 1,58 pour le granit). Ce module ne fournit donc AUCUNE
+    // valeur par défaut. »*
+    //
+    // On demande donc ρr et ρe, jamais on ne les suppose.
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new("ρrocher (kg/m³)").small());
+        champ(ui, "rho_rocher", &mut choix.rho_rocher);
+        ui.label(RichText::new("ρeau").small());
+        champ(ui, "rho_eau", &mut choix.rho_eau);
+        if let (Some(rr), Some(re)) = (choix.rho_rocher, choix.rho_eau) {
+            if re > 0.0 && rr > re {
+                let d = lem_physics::stabilite::densite_relative(rr, re);
+                if ui
+                    .small_button(format!("Δ = {d:.4} → appliquer"))
+                    .on_hover_text(
+                        "Δ = ρrocher/ρeau − 1 · CIRIA C683 ch.5 p.564. \
+                         Les densités doivent être MESURÉES.",
+                    )
+                    .clicked()
+                {
+                    choix.entrees.delta = Some(d);
+                }
+            } else {
+                ui.label(
+                    RichText::new("ρrocher doit dépasser ρeau")
+                        .small()
+                        .color(theme::ERREUR),
+                );
+            }
+        } else {
+            ui.label(
+                RichText::new("renseigner les deux densités")
+                    .small()
+                    .color(theme::TEXTE_NON_VERIFIE),
+            );
+        }
+    });
     // ⚠️ `N`, `Sd` et `P` n'étaient PAS exposés : le calcul de stabilité était
     // donc toujours refusé, faute de pouvoir les renseigner.
     champ(ui, "N vagues", &mut choix.entrees.n_vagues);

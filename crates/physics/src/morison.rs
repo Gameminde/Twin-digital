@@ -360,6 +360,11 @@ impl ForceLineique {
 /// # Erreurs
 ///
 /// Transitives de [`crate::houle::resoudre_k`].
+///
+/// ⚠️ **Retirée du périmètre public le 12/11/2026** (constat G-24 de l'audit) :
+/// cette fonction n'avait **aucun appelant**. Elle a été conservée en `#[cfg(test)]`
+/// ci-dessous, où l'utilise le test de validité du critère — c'est son seul usage.
+#[cfg(test)]
 pub fn longueur_onde_locale(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
     let k = crate::houle::resoudre_k(t, d)?;
     Ok(crate::houle::longueur_onde(k))

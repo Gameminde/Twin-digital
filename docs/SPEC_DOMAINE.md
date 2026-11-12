@@ -153,7 +153,7 @@ interface Result {
   readonly valeur: number;
   readonly unite: string;
   /** Incertitude : combinaison modèle + protocole + paramètres. */
-  readonly plage: { readonly min: number; readonly max: number; readonly niveau: number };
+  readonly plage: Plage;
   /** D'où vient le chiffre. */
   readonly provenance: SourcePreuve;
   /** Les biais connus, affichés avec le chiffre. */
@@ -161,7 +161,36 @@ interface Result {
   /** Ce qui manque pour répondre mieux. */
   readonly manques: readonly string[];
 }
+
+interface Plage {
+  readonly min: number;
+  readonly max: number;
+  readonly niveau: number;
+  /** D'où vient la borne basse. */
+  readonly origineMin: OrigineBorne;
+  /** D'où vient la borne haute. */
+  readonly origineMax: OrigineBorne;
+}
+
+/**
+ * ⚠️ L'origine d'une borne ne se DÉDUIT PAS de sa position.
+ *
+ * `Inconnue` est le défaut : un constructeur qui ne reçoit pas l'origine
+ * l'avoue. Poser `CasMoyen` « par défaut » est un mensonge dès qu'on ne sait pas.
+ */
+type OrigineBorne = 'Inconnue' | 'CasMoyen' | 'CasDesign' | 'DonneeBasse' | 'DonneeHaute';
 ```
+
+> ⚠️ **Corrigé le 12/11/2026** (constat V-04 de l'audit de vérification).
+>
+> Cette interface décrivait `plage` comme un objet anonyme
+> `{ min, max, niveau }`. Le code porte maintenant `origine_min` /
+> `origine_max` (type `OrigineBorne`), et **aucun** constructeur ne devine.
+>
+> C'est la correction du défaut bloquant G-04 : le rapport imprimait
+> `autre bord : 5,9265 m (cas moyen)` sur une valeur qui n'était ni moyenne ni
+> de design, parce que l'origine était déduite de la position dans la plage.
+> Depuis l'UQ (enveloppe de quatre évaluations), la position ne dit plus rien.
 
 **Décision — c'est la structure la plus importante du document :**
 
