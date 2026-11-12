@@ -118,7 +118,11 @@ pub fn resoudre_k(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
     };
 
     // Sécurise le bracket : g(lo) doit être ≤ 0 et g(hi) ≥ 0.
-    let mut facteur = 2.0;
+    //
+    // `facteur` est le pas de dilatation du bracket : ×2 à chaque tentative,
+    // jusqu'à ce que les deux bornes encadrent la racine. Le garde-fou de 400
+    // itérations (soit 2⁴⁰⁰) empêche une boucle infinie sur une entrée absurde.
+    let facteur = 2.0;
     let mut garde = 0;
     while g_de_k(lo) > 0.0 {
         lo /= facteur;
@@ -147,7 +151,11 @@ pub fn resoudre_k(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
             ));
         }
     }
-    facteur = 2.0;
+    // Fin de l'encadrement.
+    //
+    // ⚠️ Une ligne `facteur = 2.0;` traînait ici alors que `facteur` n'est plus
+    // relu après : vestige d'un remaniement, supprimé le 2026-11-12 après revue.
+    // Elle produisait le warning « value assigned to `facteur` is never read ».
 
     // Régula falsi. `g` est monotone, le bracket ne s'inverse jamais.
     //

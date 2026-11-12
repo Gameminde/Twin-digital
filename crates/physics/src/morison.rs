@@ -93,6 +93,11 @@ pub fn cds_delta(delta: f64) -> f64 {
 ///
 /// Au-delà de `KC = 12`, le facteur vaut `Cπ` (palier asymptotique) : le document
 /// donne la formule pour `KC < 12` et les courbes au-delà.
+///
+/// Le nom garde la casse mathématique (`ψ_KC`, écrit `psi_KC`) plutôt que
+/// `psi_kc` : c'est la notation du document, et la retrouver à l'identique rend
+/// la vérification contre la source possible. L'exception est explicite.
+#[allow(non_snake_case)]
 #[must_use]
 pub fn psi_KC(kc: f64, cds: f64) -> f64 {
     let c_pi = 1.50 - 0.024 * (12.0 / cds - 10.0);
