@@ -367,6 +367,33 @@ pub fn calculer_depassement<'a>(
     let (q_bas, q_haut, origine_bas, origine_haut) = match e.hm0_ic95 {
         None => (q_bas, q_haut, origine_bas, origine_haut),
         Some((hm0_bas, hm0_haut)) => {
+            // ⚠️ CONSTAT G-15 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+            //
+            // Un intervalle INVERSÉ `(3.0, 1.0)` était accepté silencieusement :
+            // les deux bornes étaient évaluées, leurs valeurs empilées, et la
+            // plage s'élargissait d'un facteur 60 sans que rien ne le dise.
+            // Une borne NÉGATIVE était ignorée en silence (l'évaluation
+            // échouait, on gardait la plage des coefficients, sans prévenir).
+            //
+            // Un intervalle de confiance a une définition : `bas ≤ haut`, et les
+            // deux bornes sont dans le domaine physique (`Hm0 > 0`).
+            // **Une entrée qui ne respecte pas ça est une ERREUR, pas une
+            // variante.** L'ignorer serait fabriquer une plage.
+            let intervalle_valide = hm0_bas.is_finite()
+                && hm0_haut.is_finite()
+                && hm0_bas > 0.0
+                && hm0_haut > 0.0
+                && hm0_bas <= hm0_haut;
+
+            if !intervalle_valide {
+                return Err(CalculImpossible::nouveau(vec![format!(
+                    "IC95 sur Hm0 invalide : [{hm0_bas} ; {hm0_haut}] — il faut \
+                     des bornes finies, strictement positives, et croissantes \
+                     (bas ≤ haut). Une plage ne peut pas être fabriquée à partir \
+                     d'un intervalle incohérent."
+                )]));
+            }
+
             let q_a = |h: f64| -> Option<f64> {
                 let mut cas = cas;
                 cas.hm0 = h;
@@ -757,6 +784,57 @@ mod tests {
             a > b && b >= c,
             "q doit décroître avec l'incidence et plafonner à 45° : \
              {a:.4e} -> {b:.4e} -> {c:.4e}"
+        );
+    }
+
+    /// **G-15 — un IC95 incohérent est REFUSÉ, pas absorbé en silence.**
+    ///
+    /// ⚠️ Constat majeur de l'audit du 12/11/2026. Avant la correction :
+    ///
+    /// - un intervalle **inversé** `(3.0, 1.0)` était accepté ; les deux bornes
+    ///   étaient évaluées, leurs valeurs empilées, et la plage s'élargissait
+    ///   d'un **facteur 60** sans que rien ne le dise ;
+    /// - une borne **négative** faisait échouer l'évaluation en silence : on
+    ///   gardait la plage des coefficients, sans prévenir.
+    ///
+    /// Un intervalle de confiance a une définition : `bas ≤ haut`, bornes finies
+    /// et strictement positives. **Ce qui n'y répond pas est une erreur.**
+    #[test]
+    fn g15_un_ic95_incoherent_est_refuse() {
+        let mut e = entrees_completes();
+        e.hm0 = Some(6.0);
+        e.tm_minus_1_0 = Some(9.0);
+
+        for (nom, ic) in [
+            ("inversé", (3.0_f64, 1.0_f64)),
+            ("négatif", (-1.0, 6.0)),
+            ("zéro", (0.0, 6.0)),
+            ("NaN", (f64::NAN, 6.0)),
+            ("infini", (f64::INFINITY, 6.0)),
+        ] {
+            e.hm0_ic95 = Some(ic);
+            let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne);
+            assert!(r.is_err(), "IC95 {nom} ({ic:?}) doit être REFUSÉ");
+            let msg = format!("{}", r.unwrap_err().manques[0]);
+            assert!(
+                msg.contains("IC95"),
+                "{nom} : le message doit nommer la cause : {msg}"
+            );
+        }
+
+        // Un intervalle valide passe toujours.
+        e.hm0_ic95 = Some((5.0, 7.0));
+        assert!(
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).is_ok(),
+            "un IC95 valide doit être accepté"
+        );
+
+        // Et une borne égale (intervalle dégénéré) est valide : `bas == haut`
+        // n'est pas une incohérence, c'est une donnée sans incertitude.
+        e.hm0_ic95 = Some((6.0, 6.0));
+        assert!(
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).is_ok(),
+            "un IC95 dégénéré (bas == haut) est cohérent"
         );
     }
 

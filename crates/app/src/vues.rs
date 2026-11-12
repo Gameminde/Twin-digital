@@ -1069,7 +1069,18 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
             }
             None => {
                 ui.label(
-                    RichText::new("pas de GPU disponible — affichage en plan")
+                    // ⚠️ CONSTAT G-09 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+                //
+                // Le message disait « pas de GPU disponible » : il **accusait le
+                // matériel** alors que le rendu 3D est désactivé **par décision**
+                // (`main::initialiser_gpu` retourne `None` volontairement, après
+                // trois échecs mesurés — voir `docs/ETAT.md` §58).
+                //
+                // Un message qui accuse le matériel détourne de la vraie cause
+                // et fait chercher un pilote là où il n'y a qu'un choix.
+                RichText::new(
+                    "rendu 3D désactivé par décision (voir ETAT.md §58) — affichage en plan",
+                )
                         .small()
                         .color(theme::AVERTISSEMENT),
                 );

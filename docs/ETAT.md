@@ -2402,3 +2402,54 @@ audit global : 2 BLOQUANTS ✅ · 7 MAJEURS ✅ (G-02,G-03,G-04,G-05,G-10,G-11,G
 MAJEURS restants : G-09 · G-15
 MINEURS restants : 16
 ```
+## 87. G-15 — UN IC95 INCOHÉRENT ÉTAIT ACCEPTÉ ET FABRIQUAIT UNE PLAGE
+
+**Constat majeur de l''audit.** Avant correction :
+
+- un intervalle **inversé** `(3.0, 1.0)` était accepté ; les deux bornes étaient
+  évaluées, leurs valeurs empilées, et la plage s''élargissait d''un **facteur 60**
+  sans que rien ne le dise ;
+- une borne **négative** faisait échouer l''évaluation **en silence** : on gardait
+  la plage des coefficients, sans prévenir.
+
+**Un intervalle de confiance a une définition** : bornes finies, strictement
+positives, et `bas ≤ haut`. Ce qui n''y répond pas est une **erreur**.
+
+### Vérifié par exécution
+
+```text
+inverse (3.0, 1.0)   -> REFUSE  « IC95 sur Hm0 invalide : [3 ; 1] … »
+négatif (-1.0, 6.0)  -> REFUSE
+zéro    (0.0, 6.0)   -> REFUSE
+NaN                  -> REFUSE
+validé  (5.0, 7.0)   -> ACCEPTE  plage [1,3291 ; 2,0790]
+absent               -> ACCEPTE  plage [1,6988 ; 2,0143]
+```
+
+⚠️ Un intervalle **dégénéré** (`bas == haut`) reste **valide** : ce n''est pas une
+incohérence, c''est une donnée sans incertitude. Testé.
+
+## 88. G-09 — LE MESSAGE ACCUSAIT LE MATÉRIEL
+
+L''écran affichait :
+
+```text
+pas de GPU disponible — affichage en plan
+```
+
+**Faux.** Le rendu 3D est désactivé **par décision** (`main::initialiser_gpu`
+retourne `None` volontairement, après trois échecs mesurés — §58). Le message
+**accusait le matériel** et faisait chercher un pilote là où il n''y a qu''un
+choix.
+
+**Corrigé** : *« rendu 3D désactivé par décision (voir ETAT.md §58) — affichage en
+plan »*. Vérifié à l''écran (`docs/audits/_v6_g09.png`).
+
+## 89. ÉTAT AU 12/11/2026 — fin de round 62
+
+```text
+tests    257 verts (app 70 · domain 75 · physics 84 · croisés 7 · vérif 14+7)
+warnings 0
+audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ TOUS TRAITÉS
+RESTE : 16 MINEURS
+```
