@@ -165,15 +165,31 @@ interface Result {
 
 **Décision — c'est la structure la plus importante du document :**
 
-Une réponse d'ingénierie ne peut pas être un nombre nu. Elle porte **quatre choses** :
+Une réponse d'ingénierie ne peut pas être un nombre nu. Elle porte **cinq choses** :
 
 | Élément | Pourquoi |
 | --- | --- |
 | `valeur` | la réponse |
 | `plage` | un chiffre sans incertitude n'est pas un résultat, c'est une affirmation |
 | `provenance` | `[V]`/`[L]`/`[C]`/`[NV]` — d'où vient la formule ou la donnée |
-| `biais` | les trois biais connus du bassin (REFERENCE.md Partie II) |
+| `biais` | les biais connus, affichés avec le chiffre (voir ci-dessous) |
 | `manques` | ce qui empêcherait de répondre mieux |
+
+> ⚠️ **Corrigé le 12/11/2026 (audit global, constat G-18).** Ce paragraphe disait
+> « quatre choses » en listant cinq lignes, et « les **trois** biais connus du
+> bassin » alors que le code en déclare **quatre** depuis le round 52.
+>
+> Les biais ne sont d'ailleurs plus « ceux du bassin » : ils sont séparés par
+> **nature** depuis le constat G-05 —
+>
+> | Méthode | Contenu |
+> | --- | --- |
+> | `BiaisConnu::du_bassin()` | 3 biais du modèle réduit |
+> | `BiaisConnu::de_la_formule_eurotop()` | 1 biais mesuré sur 6 057 essais CLASH |
+> | `BiaisConnu::systematiques()` | les 4, registre complet pour l'écran |
+>
+> Poser le biais EurOtop sur un résultat Van der Meer est faux : c'est
+> exactement ce que G-05 a corrigé.
 
 ---
 

@@ -1,4 +1,4 @@
-//! Dépassement et run-up — **EurOtop 2018**, pas le Rock Manual.
+﻿//! Dépassement et run-up — **EurOtop 2018**, pas le Rock Manual.
 //!
 //! # La découverte qui a évité une erreur majeure
 //!
@@ -762,7 +762,6 @@ mod tests {
         assert!((gamma_beta(45.0) - 0.72).abs() < 1e-9);
         assert!((gamma_beta(60.0) - 0.72).abs() < 1e-9);
     }
-}
     /// Le diagnostic signale le régime des pentes raides sous `ξ = 0,5`.
     #[test]
     fn le_diagnostic_signale_les_pentes_raides() {
@@ -801,3 +800,4 @@ mod tests {
             "aucun avertissement ne doit être émis pour ce cas"
         );
     }
+}

@@ -2515,3 +2515,48 @@ tests    257 verts · 0 warning
 audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 5/16 MINEURS ✅
 RESTE : 11 MINEURS (G-07, G-08, G-13, G-14, G-16, G-18, G-19, G-20, G-24, G-25)
 ```
+## 92. G-20 — DES TESTS HORS DE LEUR MODULE, ÉQUILIBRÉS PAR COÏNCIDENCE
+
+**Le défaut le plus vicieux de la catégorie « mineur ».** Dans `eurotop.rs`, la
+fermeture de `mod tests` se trouvait à **L765**, et deux fonctions `#[test]`
+vivaient **hors du module** (L766-780 et L782-803). Les accolades totales
+s''équilibraient : la fonction et la fermeture de module se compensaient.
+
+`cargo test` passait. `cargo check` n''émettait **aucun** avertissement.
+
+### Pourquoi c''est grave malgré le silence
+
+C''est un **piège de maintenance pur** : ajouter une fonction après la dernière
+ligne — geste trivial — casse la compilation de façon incompréhensible. Retirer
+un test « en trop » dans cette zone casse l''équilibre.
+
+### Vérification avant/après
+
+```text
+AVANT : L765 [profondeur 1 -> 0]   <- mod tests se ferme
+        L766-780  hors module     fn le_diagnostic_signale_les_pentes_raides
+        L782-803  hors module     fn le_cas_bou_ismail_est_dans_le_domaine_usuel
+
+APRÈS : profondeur 0 atteinte UNE SEULE FOIS après L579 : L803 (dernière ligne)
+        et les 13 tests sont tous sous `eurotop::tests::`
+```
+
+## 93. G-18 — LA DOC DISAIT « QUATRE » POUR CINQ, « TROIS » POUR QUATRE
+
+`docs/SPEC_DOMAINE.md` §2.6 :
+
+- « Elle porte **quatre choses** » — le tableau en liste **cinq** ;
+- « les **trois** biais connus du bassin » — il y en a **quatre** depuis le
+  round 52.
+
+**Corrigé**, et complété : les biais ne sont plus « ceux du bassin », ils sont
+séparés par nature depuis G-05 (`du_bassin`, `de_la_formule_eurotop`,
+`systematiques`). La doc dit maintenant la même chose que le code.
+
+## 94. ÉTAT AU 12/11/2026 — fin de round 64
+
+```text
+tests    257 verts · 0 warning
+audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 7/16 MINEURS ✅
+RESTE : 9 MINEURS (G-07, G-08, G-13, G-14, G-16, G-19, G-24, G-25)
+```
