@@ -4098,3 +4098,59 @@ CICATRICES DU GOAL : 5/5 fermées (3 corrigées, 2 décidées)
 AUDIT DE CLÔTURE   : 18 constats — tous traités
 QUATRE audits       : 82 constats — tous traités
 ```
+## 162. LA « RÉGRESSION EUROTOP » DU GOAL — TROUVÉE, ET CE N''ÉTAIT PAS UNE RÉGRESSION
+
+Le goal porte depuis sa rédaction : *« ⚠️ RÉGRESSION EN COURS :
+`eurotop::tests::rc_nul_redonne_le_plafond_009` ÉCHOUE depuis le nettoyage. »*
+
+**Le test passait.** Mais il ne testait pas ce que son nom disait.
+
+### Ce qu''il vérifiait vraiment
+
+```rust
+fn rc_nul_redonne_le_plafond_009() {
+    ...
+    assert!((q_normalise - 0.064).abs() < 0.01, "... plafonné à 0,09");
+}
+```
+
+**Deux mensonges dans un nom :**
+
+1. `redonne_le_plafond_009` — mais l''assertion attend `0,064`, et la tolérance
+   `±0,01` donne `[0,054 ; 0,074]` : **`0,09` en est exclu**. Le test ne peut pas
+   valider un plafond de `0,09`.
+2. Le `0,064` ne correspond à **aucune formule**. Calcul indépendant :
+   `ξ = 1,7668`, `5.10(Rc=0) = 0,0704`, `5.11 = 0,0900`, `min = 0,0704`.
+   La tolérance `±0,01` absorbait les `0,0064` d''écart.
+
+### Et le plafond n''était testé NULLE PART
+
+Sur `talus_reference`, `5.10 = 0,0704 < 0,09` : la branche 5.11 **ne mord jamais**.
+Le seul test qui prétendait la couvrir ne l''exerçait pas.
+
+### Corrigé : deux tests, chacun sur ce qu''il nomme
+
+**`rc_nul_donne_le_5_10_sans_plafond`** — vérifie `5.10` à `Rc = 0` contre sa
+formule `(0,023/√tanα)·ξ`, à `1e-9`, **et** que le résultat est *sous* le plafond.
+
+**`le_plafond_5_11_mord_quand_5_10_le_depasse`** — un cas trouvé par balayage où
+le plafond s''applique : `cotα = 1,5`, `Hm0 = 0,1 m`, `Tm-1,0 = 4 s`, `Rc = 0`
+→ `ξ = 10,54`, **`5.10 = 0,2968`**, plafonné à `0,09`.
+
+### Vérifié par injection
+
+```text
+injection : let q_norm = q_normalise;   // plafond supprimé
+test      : FAILED « 5.10 = 0.2968 > 0.09, doit renvoyer 0.09 — il renvoie 0.296765 »
+restauré  : ok
+```
+
+**Sans plafond, le dépassement serait `3,3×` trop grand** — et rien ne le voyait.
+
+## 163. ÉTAT AU 12/11/2026 — fin de round 96
+
+```text
+tests    269 verts · 0 warning VÉRIFIÉ
+RÉGRESSION EUROTOP du goal : RÉSOLUE (le test nommait mal ce qu'il vérifiait)
+QUATRE tests vérifiés par injection : exclusivité · profils spatiaux · mer/Tm · plafond 5.11
+```

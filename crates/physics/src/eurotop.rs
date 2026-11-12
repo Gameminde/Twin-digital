@@ -770,17 +770,96 @@ mod tests {
         );
     }
 
-    /// `Rc = 0` (crête au niveau d'eau) : le plafond EurOtop donne `0,09`.
+    /// **`Rc = 0` : c'est 5.10 qui s'applique, et le plafond NE mord PAS.**
+    ///
+    /// ⚠️⚠️ Ce test s'appelait `rc_nul_redonne_le_plafond_009` et vérifiait `0,064`.
+    /// **Son nom était faux sur les deux points.**
+    ///
+    /// # Mesuré (`talus_reference` : Hm0 = 2, Tm-1,0 = 6, cotα = 3, lisse)
+    ///
+    /// ```text
+    /// ξ              = 1,7668
+    /// 5.10 (Rc = 0)  = 0,0704   <- ce que le code renvoie
+    /// 5.11 (plafond) = 0,0900
+    /// min            = 0,0704
+    /// ```
+    ///
+    /// Le plafond **ne peut pas** mordre sur ce cas : `5.10` à `Rc = 0` vaut
+    /// `(0,023/√tanα)·ξ`, il faudrait `ξ > 6,77` pour atteindre `0,09`, et ce
+    /// talus est à `1,77`. **Le test ne nommait pas ce qu'il vérifiait.**
+    ///
+    /// Et le `0,064` attendu ne correspond à **aucune** formule : le calcul
+    /// indépendant donne `0,0704`. La tolérance `±0,01` le laissait passer.
     #[test]
-    fn rc_nul_redonne_le_plafond_009() {
+    fn rc_nul_donne_le_5_10_sans_plafond() {
         let mut t = talus_reference();
         t.rc = 0.0;
         let q = surverse_moyenne(&t, NiveauSurete::Moyenne).unwrap();
         let q_normalise = q / (G * t.hm0.powi(3)).sqrt();
+
+        // Référence INDÉPENDANTE de 5.10 à Rc = 0 : `(0,023/√tanα)·ξ·exp(0)`.
+        let xi = xi_m_minus_1_0(t.tan_alpha, t.hm0, t.tm_minus_1_0).unwrap();
+        let attendu = (C_QM_MEAN / t.tan_alpha.sqrt()) * xi;
         assert!(
-            (q_normalise - 0.064).abs() < 0.01,
-            "q/√(gHm0³) à Rc=0 = {q_normalise:.4}, attendu ≈ 0,064 \
-             (0,023/√tanα × ξ, plafonné à 0,09)"
+            (q_normalise - attendu).abs() < 1e-9,
+            "à Rc = 0, q/√(gHm0³) = {q_normalise:.6}, et 5.10 donne {attendu:.6} \
+             ((0,023/√tanα)·ξ avec ξ = {xi:.4})"
+        );
+
+        // Et c'est bien SOUS le plafond — donc 5.10 gouverne, pas 5.11.
+        assert!(
+            q_normalise < C_QM_MAX,
+            "q/√(gHm0³) = {q_normalise:.6} atteint le plafond {C_QM_MAX} : \
+             sur ce talus de référence, c'est 5.10 qui doit gouverner"
+        );
+    }
+
+    /// **Le plafond 5.11 s'applique — sur un cas où 5.10 le dépasse.**
+    ///
+    /// ⚠️ Corrigé au round 96. Le test précédent **n'exerçait jamais** la branche
+    /// 5.11 : sur `talus_reference`, `5.10` reste à `0,0704 < 0,09`. **Un test du
+    /// plafond qui n'atteint jamais le plafond ne prouve rien.**
+    ///
+    /// # Le cas trouvé par balayage
+    ///
+    /// Pour que `5.10 > 0,09` à `Rc = 0`, il faut `ξ > 6,77`. Mesuré :
+    /// `cotα = 1,5`, `Hm0 = 0,1 m`, `Tm-1,0 = 4 s` donne **`ξ = 10,54`** et
+    /// **`5.10 = 0,297`** — le plafond mord alors à `0,09`.
+    ///
+    /// Ce n'est pas un cas de terrain : c'est une onde de 10 cm sur 4 s contre une
+    /// pente 1:1,5. Mais **c'est exactement là** que la branche 5.11 doit être
+    /// vérifiée, sinon elle ne l'est nulle part.
+    #[test]
+    fn le_plafond_5_11_mord_quand_5_10_le_depasse() {
+        let t = Talus {
+            hm0: 0.1,
+            tm_minus_1_0: 4.0,
+            tan_alpha: 1.0 / 1.5,
+            rc: 0.0,
+            revetement: Revetement::Lisse,
+            gamma_b: 1.0,
+            gamma_beta: 1.0,
+        };
+        let q = surverse_moyenne(&t, NiveauSurete::Moyenne).unwrap();
+        let q_normalise = q / (G * t.hm0.powi(3)).sqrt();
+
+        let xi = xi_m_minus_1_0(t.tan_alpha, t.hm0, t.tm_minus_1_0).unwrap();
+        let q_510_seul = (C_QM_MEAN / t.tan_alpha.sqrt()) * xi;
+        assert!(
+            q_510_seul > C_QM_MAX,
+            "le cas de test doit avoir 5.10 ({q_510_seul:.4}) AU-DESSUS du plafond \
+             {C_QM_MAX}, sinon il n'exerce pas 5.11"
+        );
+
+        // Le code doit renvoyer le PLAFOND, pas 5.10.
+        assert!(
+            (q_normalise - C_QM_MAX).abs() < 1e-9,
+            "à Rc = 0 avec 5.10 = {q_510_seul:.4} > {C_QM_MAX}, le code doit \
+             renvoyer le plafond {C_QM_MAX} — il renvoie {q_normalise:.6}"
+        );
+        assert!(
+            q_normalise < q_510_seul,
+            "le plafond doit RÉDUIRE {q_510_seul:.4} à {q_normalise:.4}"
         );
     }
 
