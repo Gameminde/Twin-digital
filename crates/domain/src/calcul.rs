@@ -1,4 +1,4 @@
-﻿//! Le **calculateur de cas** — le pont entre le domaine et la physique.
+//! Le **calculateur de cas** — le pont entre le domaine et la physique.
 //!
 //! # Le rôle de ce module
 //!
@@ -648,23 +648,49 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     // de `c_pl`/`c_s` (éq. 5.138). Si la branche change aux coefficients de
     // design, le rapport de l'autre branche est appliqué à tort.
     //
-    // # Ce qui est fait
+    // ⚠️⚠️ CONSTAT F-03 DE L'AUDIT FINAL DU 12/11/2026 — LA BORNE BASSE EST
+    // MAINTENANT RÉELLEMENT RÉÉVALUÉE.
     //
-    // On garde le rapport — `stabilite` n'expose qu'un niveau de sûreté, et
-    // l'ajout d'un paramètre serait une modification de la physique sourcée
-    // (hors périmètre de cette correction). **Mais on ne prétend plus recalculer.**
+    // Avant :
     //
-    // # Ce qui est AFFICHÉ
+    // ```text
+    // let hs_min = admis.hs_m * (c_pl_design/C_PL).min(c_s_design/C_S);
+    // ```
     //
-    // Un manque explicite sur le résultat : « la plage est estimée par le
-    // rapport des coefficients, pas par une réévaluation — si la branche change
-    // aux coefficients de design, la borne basse est fausse ». Un manque est
-    // honnête ; un commentaire faux ne l'est pas.
-    let hs_min = admis.hs_m
-        * (stabilite::c_pl_design() / stabilite::C_PL)
-            .min(stabilite::c_s_design() / stabilite::C_S);
-    let plage = Plage::new(hs_min, admis.hs_m, 0.68)
-        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+    // C'est un **rapport de coefficients**, pas une évaluation. Le commentaire
+    // voisin disait « on ne prétend plus recalculer » — mais l'auditeur a
+    // relevé que le MANQUE annoncé n'existait pas dans le code, et que la ligne
+    // de calcul multipliait toujours. **Le mensonge avait changé de forme, pas
+    // de nature.**
+    //
+    // Maintenant : on **réévalue** réellement avec `c_pl_design` et `c_s_design`,
+    // et `branche_vdm` choisit sa branche AVEC ces coefficients. Si la branche
+    // change à cause des coefficients de design, la borne basse le reflète.
+    let stabilite_design = stabilite::hs_admissible_vdm_avec_coefficients(
+        &cas,
+        dn50,
+        stabilite::c_pl_design(),
+        stabilite::c_s_design(),
+    )
+    .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+
+    let hs_min = stabilite_design.hs_m;
+    let plage = Plage::avec_origines(
+        hs_min.min(admis.hs_m),
+        hs_min.max(admis.hs_m),
+        0.68,
+        if hs_min < admis.hs_m {
+            OrigineBorne::CasDesign
+        } else {
+            OrigineBorne::CasMoyen
+        },
+        if hs_min < admis.hs_m {
+            OrigineBorne::CasMoyen
+        } else {
+            OrigineBorne::CasDesign
+        },
+    )
+    .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
 
     let resultat = Resultat::new(
         admis.hs_m,

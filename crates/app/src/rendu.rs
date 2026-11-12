@@ -25,6 +25,7 @@
 
 use crate::theme;
 use eframe::egui::{self, RichText, Ui};
+use lem_domain::resultat::OrigineBorne;
 use lem_domain::Resultat;
 
 /// Affiche un résultat complet.
@@ -79,33 +80,49 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
     // à la stabilité (mètres). Une première version faisait `* 1000.0` en dur,
     // ce qui aurait affiché « 3032 m » pour une hauteur en mètres — exactement le
     // bug d'unité que ce round corrige par ailleurs.
-    // ⚠️ CONSTAT G-04 DE L'AUDIT DU 12/11/2026 — même correction qu'`export.rs`.
+    // ⚠️⚠️ CONSTATS G-04 ET F-02 — MÊME CORRECTION QU'`export.rs`.
     //
-    // L'origine d'une borne ne se déduit PAS de sa position : depuis l'UQ, la
-    // plage est l'enveloppe de quatre évaluations, et la borne haute peut être
-    // `q(hm0_bas)`. `Plage` porte désormais `origine_min` / `origine_max`.
+    // Le code choisissait la borne utile par sa POSITION :
+    //
+    // ```text
+    // let (borne, nom) = if (valeur - min).abs() < (valeur - max).abs() { (max, …) } else { (min, …) };
+    // ```
+    //
+    // Juste par coïncidence, tant que `q` était exactement l'une des deux
+    // bornes. **On ne déduit plus rien** : la plage est un encadrement
+    // `[q(CasMoyen) ; q(CasDesign)]`, garanti par `calculer_depassement`.
+    // Si l'origine n'est pas celle d'un encadrement moyenne/design, on
+    // **refuse d'afficher** plutôt que d'inventer une étiquette.
     let plage = resultat.plage();
-    let (borne_utile, nom_borne) = if (resultat.valeur() - plage.min).abs()
-        < (resultat.valeur() - plage.max).abs()
-    {
-        (plage.max, plage.origine_max.libelle())
-    } else {
-        (plage.min, plage.origine_min.libelle())
+    let bornes = match (plage.origine_min, plage.origine_max) {
+        (OrigineBorne::CasMoyen, o) => Some((plage.max, o.libelle())),
+        (OrigineBorne::CasDesign, o) => Some((plage.min, o.libelle())),
+        _ => None,
     };
 
     // `q` est calculé en m³/s/m mais l'utilisateur lit des l/s/m : la conversion
     // est décidée par l'unité déclarée, pas par le site d'appel.
-    let facteur = if resultat.unite().contains("m³/s/m") { 1000.0 } else { 1.0 };
+    let facteur = if resultat.unite().contains("m³/s/m") {
+        1000.0
+    } else {
+        1.0
+    };
 
-    ui.label(
-        RichText::new(format!(
-            "plage {} à {:.0} % · l'autre bord vaut {:.2} ({nom_borne})",
-            plage,
+    let texte = match bornes {
+        Some((borne_utile, nom_borne)) => format!(
+            "plage {plage} à {:.0} % · l'autre bord vaut {:.2} ({nom_borne})",
             plage.niveau * 100.0,
             borne_utile * facteur
-        ))
-        .font(theme::police_secondaire())
-        .color(theme::TEXTE_SECONDAIRE),
+        ),
+        None => format!(
+            "plage {plage} à {:.0} % · origine des bornes non tracée",
+            plage.niveau * 100.0
+        ),
+    };
+    ui.label(
+        RichText::new(texte)
+            .font(theme::police_secondaire())
+            .color(theme::TEXTE_SECONDAIRE),
     );
 
     // ------------------------------------------------------------------

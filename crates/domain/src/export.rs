@@ -1,4 +1,4 @@
-﻿//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
+//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
 //!
 //! # Le défaut que ce module corrige
 //!
@@ -144,31 +144,45 @@ pub fn construire_avec_seuil(
         ));
     }
 
-    // L'autre bord, comme à l'écran : c'est lui qui informe.
+    // L'autre bord : c'est lui qui informe.
     //
-    // ⚠️ CONSTAT G-04 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+    // ⚠️⚠️ CONSTATS G-04 ET F-02 — LA DÉDUCTION PAR POSITION EST SUPPRIMÉE.
     //
-    // On LISAIT l'origine de la position de la valeur dans la plage :
+    // Le code a d'abord fait (G-04) :
     //
     // ```text
     // let vers_min = (valeur - min).abs() < (valeur - max).abs();
     // let (autre, role) = if vers_min { (max, "cas de design") } else { (min, "cas moyen") };
     // ```
     //
-    // Exact tant que la plage ne contenait que deux évaluations d'EurOtop.
-    // **Faux depuis l'UQ** : la plage est l'enveloppe de quatre évaluations, et
-    // la borne haute peut être `q(hm0_bas)` — une évaluation **moyenne**. Le
-    // rapport imprimait alors « cas de design » sur un chiffre qui ne l'était pas.
+    // puis (correction G-04) il a gardé `vers_min` pour choisir la VALEUR et
+    // pris l'origine dans `plage.origine_*` — ce qui était juste **par
+    // coïncidence**, tant que `q` était exactement l'une des deux bornes.
     //
-    // La position ne dit plus rien : seule [`OrigineBorne`] le dit.
-    let vers_min = (r.valeur() - plage.min).abs() < (r.valeur() - plage.max).abs();
-    let (autre, origine) = if vers_min {
-        (plage.max, plage.origine_max)
-    } else {
-        (plage.min, plage.origine_min)
+    // L'audit final (F-02) a relevé que la position décidait encore de la
+    // valeur : si `q` n'est plus sur une borne, la ligne affiche une étiquette
+    // qui ne correspond pas au chiffre.
+    //
+    // **On ne déduit plus rien.** La plage est un encadrement
+    // `[q(CasMoyen) ; q(CasDesign)]` — c'est garanti par `calculer_depassement`.
+    // L'autre bord est celui qui n'a PAS produit la valeur, et son origine vient
+    // du type. Si elle est inconnue, on l'écrit au lieu de l'inventer.
+    let (autre, origine) = match (plage.origine_min, plage.origine_max) {
+        // La borne basse est la moyenne : l'autre bord est le design.
+        (crate::resultat::OrigineBorne::CasMoyen, o) => (plage.max, o),
+        // La borne basse est le design : l'autre bord est la moyenne.
+        (crate::resultat::OrigineBorne::CasDesign, o) => (plage.min, o),
+        // Toute autre combinaison : on ne devine pas.
+        _ => (f64::NAN, crate::resultat::OrigineBorne::Inconnue),
     };
+
     // G-06 : même remarque que pour la plage — deux unités ou aucune.
-    if facteur != 1.0 {
+    if autre.is_nan() {
+        t.push_str(
+            "  autre bord : non affiché — l'origine des bornes n'est pas celle d'un \
+             encadrement moyenne/design.\n\n",
+        );
+    } else if facteur != 1.0 {
         t.push_str(&format!(
             "  autre bord : {autre:.4} {unite}  =  {autre_l:.1} l/s/m  ({role})\n\n",
             unite = r.unite(),

@@ -2927,3 +2927,57 @@ tests    260 verts · 0 warning VÉRIFIÉ
 audit final : 2 BLOQUANTS ✅ TRAITÉS (F-13 revêtement · F-01 plage/sensibilité)
 MAJEURS restants : F-02, F-03, F-04, F-08, F-09, F-10, F-14, F-16, F-17
 ```
+## 112. F-02 — LA DÉDUCTION PAR POSITION, SECONDE FOIS
+
+L''audit final avait raison : **G-04 était réapparu** dans `export.rs` et
+`rendu.rs`. La correction précédente avait remplacé la constante `"cas de design"`
+par `plage.origine_max` — mais elle gardait `vers_min` pour **choisir la valeur**.
+Le libellé venait d''une borne, le chiffre d''une autre.
+
+**Mesuré avant correction** : les deux cas testés tombaient juste (`q` était
+exactement sur une borne). Donc pas de mensonge observable — mais la position
+décidait encore.
+
+**Corrigé** : on ne déduit plus rien. La plage est un encadrement
+`[q(CasMoyen) ; q(CasDesign)]` **garanti par le type**. Si l''origine n''est pas
+celle d''un encadrement moyenne/design, on **refuse d''afficher** (« origine des
+bornes non tracée ») au lieu d''inventer.
+
+## 113. F-03 — G-17 ÉTAIT CORRIGÉ DANS LE COMMENTAIRE, PAS DANS LE CALCUL
+
+L''audit a été précis : *« G-17 n''a été corrigé que dans le commentaire ; la
+ligne de calcul, elle, multiplie toujours. »* **C''était vrai.**
+
+Avant :
+
+```rust
+let hs_min = admis.hs_m * (c_pl_design/C_PL).min(c_s_design/C_S);
+```
+
+Un **rapport de coefficients**, pas une évaluation. Et le manque annoncé par le
+commentaire **n''existait pas dans le code**.
+
+### Corrigé par une vraie réévaluation
+
+`stabilite::hs_admissible_vdm_avec_coefficients(cas, dn50, c_pl, c_s)` —
+nouvelle variante qui recalcule `Ns` avec les coefficients fournis et laisse
+`branche_vdm` choisir. `calculer_stabilite` l''appelle avec
+`c_pl_design()` / `c_s_design()`.
+
+### Mesuré
+
+```text
+AVANT (rapport de coefficients) : [5,1594 ; 5,9385]
+APRÈS (réévaluation réelle)     : [5,3102 ; 5,9385]
+```
+
+Le rapport **surestimait** l''incertitude de `0,151 m`. La réévaluation donne une
+plage plus étroite, et cette fois elle est **vraie**.
+
+## 114. ÉTAT AU 12/11/2026 — fin de round 73
+
+```text
+tests    260 verts · 0 warning VÉRIFIÉ
+audit final : 2 BLOQUANTS ✅ · 2 MAJEURS ✅ (F-02, F-03)
+MAJEURS restants : F-04, F-08, F-09, F-10, F-14, F-16, F-17
+```

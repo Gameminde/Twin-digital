@@ -641,6 +641,58 @@ pub fn hs_admissible_vdm(cas: &CasVanDerMeer, dn50_m: f64) -> Result<HsAdmissibl
     // ⚠️ LE GARDE-FOU QUI MANQUAIT. Sans lui, on extrapolait en silence.
     verifier_domaine_vdm(cas)?;
 
+    hs_admissible_vdm_avec_coefficients(cas, dn50_m, C_PL, C_S)
+}
+
+/// [`hs_admissible_vdm`] **avec des coefficients explicites**.
+///
+/// ⚠️⚠️ **Constat F-03 de l'audit final du 12/11/2026.**
+///
+/// La borne basse de la plage de stabilité était obtenue par
+/// `hs_m × min(c_pl_design/C_PL, c_s_design/C_S)` — un **rapport de
+/// coefficients**, pas une évaluation. Or `Hs` n'est pas proportionnelle à `c` :
+/// le **branchement** déferlante/glissante dépend de `ξcr` (éq. 5.138), qui ne
+/// dépend pas de `c`. Mais `Ns` en dépend, et `Hs = Ns·Δ·Dn50`.
+///
+/// Avec les **coefficients de design** `C_PL − 1,64·σ` et `C_S − 1,64·σ`, la
+/// valeur de `Ns` baisse — et le rapport appliqué est celui de la mauvaise
+/// branche si `ξcr` tombe entre les deux.
+///
+/// Cette variante permet de **réévaluer** réellement : on recalcule `Ns` avec
+/// les coefficients de design et on laisse `branche_vdm` choisir.
+///
+/// # Erreurs
+///
+/// Identiques à [`hs_admissible_vdm`].
+pub fn hs_admissible_vdm_avec_coefficients(
+    cas: &CasVanDerMeer,
+    dn50_m: f64,
+    c_pl: f64,
+    c_s: f64,
+) -> Result<HsAdmissible, ErreurDomaine> {
+    const MODELE: &str = "stabilite.vdm.hs_admissible";
+
+    if !(dn50_m.is_finite() && dn50_m > 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "Dn50",
+            dn50_m,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "un diamètre nominal est strictement positif",
+        ));
+    }
+    if !(c_pl.is_finite() && c_pl > 0.0) || !(c_s.is_finite() && c_s > 0.0) {
+        return Err(ErreurDomaine::new(
+            MODELE,
+            "c_pl/c_s",
+            c_pl.min(c_s),
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "les coefficients de Van der Meer sont strictement positifs",
+        ));
+    }
+
+    verifier_domaine_vdm(cas)?;
+
     let (branche, xi) = branche_vdm(cas)?;
     let rapport_sd = (cas.sd / cas.n.sqrt()).powf(0.2);
     let tan_alpha = 1.0 / cas.cot_alpha;
@@ -648,18 +700,14 @@ pub fn hs_admissible_vdm(cas: &CasVanDerMeer, dn50_m: f64) -> Result<HsAdmissibl
     let ns = match branche {
         // Éq. 5.136 : cpl·P^0,18·(Sd/√N)^0,2·ξm^-0,5
         BrancheVdM::Deferlante | BrancheVdM::DeferlanteParTalusDoux => {
-            C_PL * cas.p.powf(0.18) * rapport_sd * xi.powf(-0.5)
+            c_pl * cas.p.powf(0.18) * rapport_sd * xi.powf(-0.5)
         }
         // Éq. 5.137 : cs·P^-0,13·(Sd/√N)^0,2·√cotα·ξm^P
         BrancheVdM::Glissante => {
-            C_S * cas.p.powf(-0.13) * rapport_sd * tan_alpha.sqrt().recip() * xi.powf(cas.p)
+            c_s * cas.p.powf(-0.13) * rapport_sd * tan_alpha.sqrt().recip() * xi.powf(cas.p)
         }
     };
 
-    // Le RESULTAT doit aussi rester dans le domaine — table 5.24 : Ns ∈ [1 ; 4].
-    //
-    // Ce contrôle est APRÈS le calcul, pas avant : `Ns` n'est pas une entrée.
-    // Le borner en amont reviendrait à décider du résultat avant de le produire.
     verifier_ns_vdm(ns)?;
 
     Ok(HsAdmissible {
