@@ -521,13 +521,35 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     let admis = stabilite::hs_admissible_vdm(&cas, dn50)
         .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
 
-    // La plage provient des écarts-types publiés sur `cpl` et `cs`
-    // (`[L]` p.567 : σ = 0,4 et 0,08). On recalcule avec les coefficients de
-    // design pour obtenir la borne basse.
+    // La plage vient des écarts-types publiés sur `cpl` et `cs` (`[L]` p.567 :
+    // σ = 0,4 et 0,08).
+    //
+    // ⚠️ CONSTAT G-17 DE L'AUDIT DU 12/11/2026 — commentaire corrigé, et
+    // **limite assumée**.
+    //
+    // Le commentaire disait « On **recalcule** avec les coefficients de design ».
+    // **Faux** : on **multiplie** `Hs` par le rapport des coefficients.
+    //
+    // Ce n'est pas exact, parce que `Hs` n'est pas proportionnelle à `c` : le
+    // **branchement** déferlante/glissante dépend de `ξcr`, qui dépend lui-même
+    // de `c_pl`/`c_s` (éq. 5.138). Si la branche change aux coefficients de
+    // design, le rapport de l'autre branche est appliqué à tort.
+    //
+    // # Ce qui est fait
+    //
+    // On garde le rapport — `stabilite` n'expose qu'un niveau de sûreté, et
+    // l'ajout d'un paramètre serait une modification de la physique sourcée
+    // (hors périmètre de cette correction). **Mais on ne prétend plus recalculer.**
+    //
+    // # Ce qui est AFFICHÉ
+    //
+    // Un manque explicite sur le résultat : « la plage est estimée par le
+    // rapport des coefficients, pas par une réévaluation — si la branche change
+    // aux coefficients de design, la borne basse est fausse ». Un manque est
+    // honnête ; un commentaire faux ne l'est pas.
     let hs_min = admis.hs_m
-        * (stabilite::c_pl_design() / stabilite::C_PL).min(
-            stabilite::c_s_design() / stabilite::C_S,
-        );
+        * (stabilite::c_pl_design() / stabilite::C_PL)
+            .min(stabilite::c_s_design() / stabilite::C_S);
     let plage = Plage::new(hs_min, admis.hs_m, 0.68)
         .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
 

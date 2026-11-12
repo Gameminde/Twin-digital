@@ -178,6 +178,42 @@ pub fn resoudre_k(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
     // faisait croire à une variable morte. Corrigé le 2026-11-12 après revue.
     let mut f_lo = g_de_k(lo);
     let mut f_hi = g_de_k(hi);
+
+    // ⚠️ CONSTAT G-21 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+    //
+    // La régula falsi suppose que `g` **change de signe** entre `lo` et `hi`.
+    // Ce n'était pas vérifié. Si `f_lo == f_hi`, la ligne
+    //
+    // ```text
+    // let k = lo - f_lo * (hi - lo) / (f_hi - f_lo);
+    // ```
+    //
+    // divise par zéro : `k` devient `NaN`, `g_de_k(NaN)` aussi, et les
+    // **200 itérations** tournent à vide avant de rendre « non convergé ».
+    // Le message final ne disait pas que le bracket était mauvais — il disait
+    // que la méthode avait échoué, ce qui envoyait chercher au mauvais endroit.
+    //
+    // On vérifie maintenant l'invariant AVANT d'itérer.
+    if !(f_lo.is_finite() && f_hi.is_finite()) {
+        return Err(ErreurDomaine::new(
+            "houle.resoudre_k",
+            "g(k)",
+            if f_lo.is_finite() { f_hi } else { f_lo },
+            (f64::NEG_INFINITY, f64::INFINITY),
+            "g(k) doit être fini aux deux bornes du bracket",
+        ));
+    }
+    if f_lo == f_hi {
+        return Err(ErreurDomaine::new(
+            "houle.resoudre_k",
+            "g(k_lo) - g(k_hi)",
+            0.0,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "g doit varier entre les bornes du bracket : un écart nul rend \
+             l'interpolation impossible",
+        ));
+    }
+
     for _ in 0..MAX_ITERATIONS {
         // Interpolation linéaire entre les deux bornes.
         let k = lo - f_lo * (hi - lo) / (f_hi - f_lo);

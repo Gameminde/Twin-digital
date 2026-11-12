@@ -98,13 +98,29 @@ pub fn construire(
     }
 
     // ---------------------------------------------------------------- plage
-    t.push_str(&format!(
-        "  plage      : [{:.4} ; {:.4}] {}  à {:.0} %\n",
-        plage.min,
-        plage.max,
-        r.unite(),
-        plage.niveau * 100.0
-    ));
+    //
+    // ⚠️ Constat G-06 de l'audit du 12/11/2026 : la VALEUR était imprimée en
+    // deux unités, la PLAGE en une seule (`m³/s/m`). Un lecteur qui compare les
+    // deux lignes doit pouvoir le faire sans convertir de tête.
+    if facteur != 1.0 {
+        t.push_str(&format!(
+            "  plage      : [{:.4} ; {:.4}] {}  =  [{:.1} ; {:.1}] l/s/m  à {:.0} %\n",
+            plage.min,
+            plage.max,
+            r.unite(),
+            plage.min * facteur,
+            plage.max * facteur,
+            plage.niveau * 100.0
+        ));
+    } else {
+        t.push_str(&format!(
+            "  plage      : [{:.4} ; {:.4}] {}  à {:.0} %\n",
+            plage.min,
+            plage.max,
+            r.unite(),
+            plage.niveau * 100.0
+        ));
+    }
 
     // L'autre bord, comme à l'écran : c'est lui qui informe.
     //
@@ -129,11 +145,21 @@ pub fn construire(
     } else {
         (plage.min, plage.origine_min)
     };
-    t.push_str(&format!(
-        "  autre bord : {autre:.4} {unite}  ({role})\n\n",
-        unite = r.unite(),
-        role = origine.libelle()
-    ));
+    // G-06 : même remarque que pour la plage — deux unités ou aucune.
+    if facteur != 1.0 {
+        t.push_str(&format!(
+            "  autre bord : {autre:.4} {unite}  =  {autre_l:.1} l/s/m  ({role})\n\n",
+            unite = r.unite(),
+            autre_l = autre * facteur,
+            role = origine.libelle()
+        ));
+    } else {
+        t.push_str(&format!(
+            "  autre bord : {autre:.4} {unite}  ({role})\n\n",
+            unite = r.unite(),
+            role = origine.libelle()
+        ));
+    }
 
     // ---------------------------------------------------------------- verdict
     t.push_str(&format!("  verdict    : {}\n\n", reponse.verdict.libelle()));

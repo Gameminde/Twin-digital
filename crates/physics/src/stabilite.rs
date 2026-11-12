@@ -593,7 +593,13 @@ pub fn branche_vdm(cas: &CasVanDerMeer) -> Result<(BrancheVdM, f64), ErreurDomai
 ///   du domaine de la table 5.24 ;
 /// - Transitives de [`verifier_ns_vdm`] : le `Ns` obtenu doit rester dans `[1 ; 4]`.
 pub fn hs_admissible_vdm(cas: &CasVanDerMeer, dn50_m: f64) -> Result<HsAdmissible, ErreurDomaine> {
-    const MODELE: &str = "stabilite.vdm.ns";
+    // ⚠️ Constat G-23 de l'audit du 12/11/2026 : ce `MODELE` valait
+    // `"stabilite.vdm.ns"`, mais il étiquette des erreurs qui **ne portent pas
+    // sur `Ns`** — `Sd` invalide, `N` invalide, `Dn50` invalide. Une erreur qui
+    // se présente comme dépendant de `Ns` envoie chercher au mauvais endroit.
+    // Le `Ns` lui-même est vérifié ailleurs, par `verifier_ns_vdm`
+    // (`"stabilite.vdm.ns_domaine"`).
+    const MODELE: &str = "stabilite.vdm.hs_admissible";
 
     if !(cas.sd.is_finite() && cas.sd > 0.0) {
         return Err(ErreurDomaine::new(

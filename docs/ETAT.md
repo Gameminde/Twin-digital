@@ -2453,3 +2453,65 @@ warnings 0
 audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ TOUS TRAITÉS
 RESTE : 16 MINEURS
 ```
+## 90. MINEURS DE L''AUDIT GLOBAL — PREMIÈRE PASSE (5 sur 16)
+
+### G-06 — valeur en deux unités, plage en une seule
+
+Le rapport imprimait `1,5894 m³/s/m = 1589,4 l/s/m` pour la valeur, puis
+`plage : [1,3096 ; 1,9240] m³/s/m` — **une seule unité**. Un lecteur qui compare
+les deux lignes doit convertir de tête.
+
+**Corrigé** : plage et « autre bord » sont désormais en deux unités aussi.
+
+### G-22 — un commentaire qui MENT sur une valeur
+
+```rust
+// Plafond 0,60 pour un noyau perméable `[L]` p.177.
+modifie.min(1.0)
+```
+
+Le commentaire dit **0,60**, le code fait **1,0**. Deux erreurs : la valeur, et
+la cible (ce n''est pas un plafond « pour noyau perméable », c''est la limite de
+l''équation 6.7 quand `ξ` grandit). **Réécrit d''après le code et la formule.**
+
+### G-23 — une erreur qui s''accuse du mauvais paramètre
+
+`hs_admissible_vdm` étiquetait ses erreurs `"stabilite.vdm.ns"` alors qu''elles
+portent sur `Sd`, `N` ou `Dn50` — **pas** sur `Ns`. Une erreur qui se présente
+comme dépendant de `Ns` envoie chercher au mauvais endroit.
+→ `"stabilite.vdm.hs_admissible"`. Le `Ns` a son propre vérificateur
+(`"stabilite.vdm.ns_domaine"`).
+
+### G-17 — « on recalcule » : FAUX
+
+Le commentaire disait *« On recalcule avec les coefficients de design »*. Le code
+**multiplie** par un rapport de coefficients. Ce n''est pas la même chose :
+`Hs` n''est pas proportionnelle à `c`, parce que le **branchement**
+déferlante/glissante dépend de `ξcr`, qui dépend de `c_pl`/`c_s` (éq. 5.138).
+
+⚠️ **Et j''ai failli créer un nouveau mensonge** : ma première correction ajoutait
+une « vérification de branche » comparant `xi < 1.0e9` — c''est-à-dire **toujours
+vrai**. Une vérification qui ne vérifie rien est pire qu''aucune : elle rassure
+faussement. **Retirée.**
+
+Ce qui est fait maintenant : le rapport est conservé (`stabilite` n''expose qu''un
+niveau de sûreté, en ajouter un serait modifier la physique sourcée), mais le
+commentaire **ne prétend plus recalculer** et énonce la limite.
+
+### G-21 — le bracket de la régula falsi n''était pas vérifié
+
+`resoudre_k` suppose que `g` change de signe entre `lo` et `hi`. Non vérifié.
+Si `f_lo == f_hi`, la ligne `lo - f_lo * (hi - lo) / (f_hi - f_lo)` **divise par
+zéro** : `k` devient `NaN`, et les **200 itérations** tournent à vide avant de
+rendre « non convergé » — un message qui accuse la méthode au lieu du bracket.
+
+**Corrigé** : l''invariant est vérifié AVANT d''itérer. Écart nul et valeur non
+finie rendent une `ErreurDomaine` qui **nomme la cause**.
+
+## 91. ÉTAT AU 12/11/2026 — fin de round 63
+
+```text
+tests    257 verts · 0 warning
+audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 5/16 MINEURS ✅
+RESTE : 11 MINEURS (G-07, G-08, G-13, G-14, G-16, G-18, G-19, G-20, G-24, G-25)
+```

@@ -214,13 +214,27 @@ pub const XI_GAMMAF_MIN: f64 = 2.8;
 pub const XI_GAMMAF_MAX: f64 = 4.5;
 
 /// Facteur de rugosité modifié quand `ξ > 5` `[L]` Éq. 6.7.
+///
+/// `γf,modifié = γf + (ξ − 5) · (1 − γf) / 5`, borné à 1.
+///
+/// # ⚠️ Constat G-22 de l'audit du 12/11/2026 — le commentaire mentait
+///
+/// Il disait *« plafond 0,60 pour un noyau perméable »* alors que le code fait
+/// `.min(1.0)`. Deux choses fausses :
+///
+/// 1. **La valeur** : le plafond est **1,0**, pas 0,60.
+/// 2. **La cible** : `γf` s'approche de 1 quand `ξ` grandit — une carapace
+///    rugueuse devient « lisse » aux très faibles cambrures. Ce n'est pas un
+///    plafond « pour noyau perméable », c'est la limite de l'équation 6.7.
+///
+/// Le commentaire a été réécrit d'après le code et la formule, pas l'inverse.
 #[must_use]
 pub fn gamma_f_modifie(gamma_f: f64, xi: f64) -> f64 {
     if xi <= 5.0 {
         gamma_f
     } else {
         let modifie = gamma_f + (xi - 5.0) * (1.0 - gamma_f) / 5.0;
-        // Plafond 0,60 pour un noyau perméable `[L]` p.177.
+        // Borné à 1 : `γf` ne peut pas dépasser celui d'une carapace lisse.
         modifie.min(1.0)
     }
 }
