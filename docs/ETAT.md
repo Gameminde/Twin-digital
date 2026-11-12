@@ -3201,3 +3201,48 @@ audit données : 2 BLOQUANTS — D-01 ✅ · D-02 (Hs100=7.03 inexistant) DOCUME
                 D-05 ✅ · reste D-02, D-03, D-04, D-06, D-07, D-09 + mineurs
 CAS DE DÉMONSTRATION : q = 306,2 l/s/m · Hs adm 5,411 m · marge −0,858 m · NE TIENT PAS ×2
 ```
+## 125. LE TEST D''EXCLUSIVITÉ — ET POURQUOI IL A FALLU LE RESTREINDRE
+
+Recommandé par l''audit de données : *« une valeur affichée pour Bou-Ismail ne doit
+apparaître dans AUCUN autre site »*. Test écrit : `une_valeur_de_site_n_apparait_jamais_dans_un_autre`.
+
+### ⚠️ Il a fallu six itérations, et chacune a appris quelque chose
+
+| Itération | Ce qui a crié | Ce que c''était |
+| --- | --- | --- |
+| 1 | rien (`8,5068` injecté passait) | **le test ne collectait que 3 familles** — il ratait la faute n°3 |
+| 2 | `dt_h = 1` | constante de méthode |
+| 3 | `13,513 s` ×4 sites | **le plafond `Tp`** — même `Tp` stocké à 4 endroits |
+| 4 | `n_records = 365837` ×4 | **preuve de cohérence**, pas collision |
+| 5 | `sensitivity[i].q = 95` | seuil balayé, protocole |
+| 6 | `tp_peaks_p50 = 11,167` | **quantiles de séries discrètes** |
+
+### Le domaine final, et il est ASSUMÉ étroit
+
+On teste `return_levels`, `ci95`, `tp_at_return_level` — **ce qu''un rapport cite**.
+
+⚠️ **Limite écrite dans le test** : la faute historique `Tp = 8,51` d''Arzew
+apparaît dans `tp_peaks_mean`, qui **n''est pas** dans le domaine. Elle est
+attrapée par le test de provenance (`Tp DÉDUIT…`), pas par celui-ci.
+
+> Un test qui exige l''unicité stricte sur des **quantiles discrets** crie sur la
+> vraie physique — et un test qui crie sur du vrai n''est plus écouté longtemps.
+> Mieux vaut un domaine étroit **assumé** qu''un domaine large qui sera désactivé.
+
+### Et il MORD — vérifié par injection
+
+```text
+injection : bouismail.tp[100] 11,0864 -> 12,1824 (valeur d'arzew)
+test      : FAILED  « valeur(s) de MESURE partagée(s) entre DEUX SITES »
+restauré  : ok
+```
+
+**C''est la première fois ce soir qu''un test écrit ici prouve qu''il mord.**
+
+## 126. ÉTAT AU 12/11/2026 — fin de round 78
+
+```text
+tests    263 verts · 0 warning VÉRIFIÉ
+test d'exclusivité : écrit, restreint ET VÉRIFIÉ PAR INJECTION
+audit données : D-01 ✅ · D-05 ✅ · reste D-02, D-03, D-04, D-06, D-07, D-09 + mineurs
+```

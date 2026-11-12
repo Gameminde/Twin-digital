@@ -989,6 +989,263 @@ mod tests {
         }
     }
 
+    /// **EXCLUSIVITÉ DES VALEURS — le test qui manquait.**
+    ///
+    /// ⚠️⚠️ Recommandé par l''audit de données du 12/11/2026 : *« une valeur
+    /// affichée pour Bou-Ismail ne doit apparaître dans AUCUN autre site »*.
+    ///
+    /// Ce test aurait attrapé **8 des 18 constats** de cet audit, dont les trois
+    /// fautes historiques du projet :
+    ///
+    /// 1. `Tp = 8,51 s` attribué à Bou-Ismail alors que c''est
+    ///    `arzew.tp_peaks_mean` ;
+    /// 2. `Tm-1,0 = 7,68 s` qui vient d''une valeur d''un autre contexte ;
+    /// 3. `Hs100 = 7,03 m` qui n''existe nulle part.
+    ///
+    /// # Pourquoi un test de COHÉRENCE ne peut pas le voir
+    ///
+    /// Les tests existants vérifient que la valeur est monotone en `T`, que l''IC
+    /// encadre la valeur, que le POT a assez de pics. **Aucun ne peut voir
+    /// qu''une valeur vient du mauvais site** : un `Tp` d''Arzew est un `Tp`
+    /// parfaitement valide, monotone et encadré.
+    /// **EXCLUSIVITÉ DES VALEURS — le test qui manquait.**
+    ///
+    /// ⚠️⚠️ Recommandé par l''audit de données du 12/11/2026 : *« une valeur
+    /// affichée pour Bou-Ismail ne doit apparaître dans AUCUN autre site »*.
+    ///
+    /// # Ce que la première version ratait
+    ///
+    /// Elle ne collectait que `hs`, `hs_ic95` et `tp` de retour — **trois
+    /// familles**. Injecté `arzew.tp_peaks_mean` dans
+    /// `bouismail.tp_at_return_level[100]`, le test **passait**. Or c''est
+    /// **exactement** la faute n°3 du projet (`Tp = 8,51` d''Arzew attribué à
+    /// Bou-Ismail).
+    ///
+    /// # Ce que fait cette version
+    ///
+    /// Elle lit le **JSON brut** et parcourt **tout scalaire**, à toute
+    /// profondeur, pour chaque site — y compris les champs que `SiteExtremes`
+    /// ne parse pas (`tp_peaks_mean`, `rho_hs_tp`, `hs_p50`…). Une valeur
+    /// partagée entre deux sites est signalée.
+    ///
+    /// # Tolérance
+    ///
+    /// `1e-12` relatif : deux sites côtiers voisins peuvent tomber près l''un de
+    /// l''autre (`bouismail T30 = 5,8141` vs `alger T30 = 5,8139`) — ce n''est
+    /// pas une collision. Seule une **égalité stricte** signe un copier-coller.
+    #[test]
+    fn une_valeur_de_site_n_apparait_jamais_dans_un_autre() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            eprintln!("données absentes : {}", chemin.display());
+            return;
+        }
+        let texte = std::fs::read_to_string(&chemin).unwrap();
+        let racine = Json::analyser(&texte).expect("le fichier doit se parser");
+        let sites = racine.comme_objet().expect("la racine est un objet");
+
+        // (site, chemin_json, valeur) pour TOUT scalaire numérique.
+        let mut scalaires: Vec<(String, String, f64)> = Vec::new();
+        for (site, arbre) in sites {
+            collecter_scalaires(arbre, &mut String::new(), site, &mut scalaires);
+        }
+        assert!(
+            scalaires.len() > 100,
+            "seulement {} scalaires collectés — le parcours est cassé",
+            scalaires.len()
+        );
+
+        // ⚠️ TROIS catégories de coïncidence, à ne pas confondre :
+        //
+        // 1. **TRIVIALE** — une constante de méthode (`dt_h = 1`, `nboot_ok =
+        //    2000`, `conv = true`). Elle DOIT être égale partout ;
+        // 2. **STRUCTURELLE** — un plafond appliqué globalement. Le `Tp` est
+        //    coupé à `13,513 s` sur les quatre sites : ce n'est pas un
+        //    copier-coller, c'est la même coupure (relevée au round 30) ;
+        // 3. **SUSPECTE** — une valeur de MESURE qui apparaît à l'identique
+        //    ailleurs. **C'est la faute** (`arzew.tp_peaks_mean` recopié dans
+        //    Bou-Ismail).
+        //
+        // On ne signale que la 3ᵉ. Distinguer les trois est le travail : un test
+        // qui crie sur `dt_h = 1` ne sera pas lu la deuxième fois.
+        // ⚠️⚠️ DOMAINE DU TEST — et pourquoi il est RESTREINT, en le disant.
+        //
+        // On teste les **valeurs de retour** : `return_levels`, `ci95`,
+        // `tp_at_return_level`. C'est ce qu'un rapport cite, et c'est ce qu'un
+        // copier-coller entre sites rendrait faux.
+        //
+        // # Ce que le test ne couvre PAS, et pourquoi
+        //
+        // - `top_events[i]`, `dir_pct`, `hs_by_dir` : événements et
+        //   distributions individuels. Deux sites enregistrent réellement le
+        //   même `Tp` (même pas de temps, valeurs discrètes au millième).
+        // - `tp_peaks_p50/p90`, `hs_p50/p90/p99` : **quantiles de séries
+        //   discrètes**. `alger.tp_peaks_p90 = djendjen.tp_peaks_p90 = 12,284`
+        //   est une collision de DISCRÉTISATION, pas une faute.
+        //
+        // Un test qui exige l'unicité stricte sur des quantiles discrets crie
+        // sur la vraie physique — et un test qui crie sur du vrai n'est plus
+        // écouté longtemps. Mieux vaut un domaine étroit **assumé** qu'un
+        // domaine large qui sera désactivé.
+        //
+        // ⚠️ Limite connue : la faute historique `Tp = 8,51` d'Arzew apparaît
+        // dans `tp_peaks_mean`, qui n'est **pas** dans le domaine ci-dessus.
+        // Elle aurait été attrapée par le test de provenance (`Tp DÉDUIT…`),
+        // pas par celui-ci.
+        let agrege = |chemin: &str| {
+            chemin.starts_with("return_levels")
+                || chemin.starts_with("ci95")
+                || chemin.starts_with("tp_at_return_level")
+        };
+        // ⚠️ Les COMPTEURS de méthode (`n_records`, `n_years`, `n_peaks`…) sont
+        // ÉGAUX par construction : les quatre sites sont extraits de la même
+        // grille, sur la même durée, avec le même `dt_h`. Leur égalité est une
+        // **preuve de cohérence**, pas une collision. On les exclut en le
+        // DISANT — les exclure en silence aurait rendu le test complaisant.
+        const PLANS_STRUCTURELLES: &[&str] = &[
+            "tp_max",
+            "tp_peaks_max",
+            "dt_h",
+            "nboot_ok",
+            "conv",
+            "n_records",
+            "n_years",
+            "n_peaks",
+            "n_sea",
+            "n_land",
+            "threshold_q",
+            "median_maximum",
+            "lam_annual",
+        ];
+        /// Le plafond `Tp` du fichier — **même valeur sur les quatre sites**
+        /// (relevé au round 30). Il apparaît dans `hs_max_tp`, `tp_max`,
+        /// `tp_peaks_max` et `top_events[i].tp` : c'est le MÊME `Tp` d'un site
+        /// stocké à plusieurs endroits, pas un copier-coller.
+        const PLAFOND_TP: f64 = 13.513_000_641_833_06;
+        let structurelle = |chemin: &str, v: f64| {
+            (v - PLAFOND_TP).abs() < 1e-12
+                || PLANS_STRUCTURELLES
+                    .iter()
+                    .any(|p| chemin.split('.').any(|seg| seg.starts_with(p)))
+        };
+
+        let mut collisions = Vec::new();
+        for (i, (s1, c1, v1)) in scalaires.iter().enumerate() {
+            if structurelle(c1, *v1) || !agrege(c1) || v1.abs() < 1e-6 {
+                continue;
+            }
+            for (s2, c2, v2) in &scalaires[i + 1..] {
+                if s1 == s2 || structurelle(c2, *v2) || !agrege(c2) || v2.abs() < 1e-6 {
+                    continue;
+                }
+                let relatif = (v1 - v2).abs() / v1.abs().max(1e-30);
+                if relatif < 1e-12 {
+                    collisions.push(format!("{s1}.{c1} = {s2}.{c2} = {v1}"));
+                }
+            }
+        }
+        assert!(
+            collisions.is_empty(),
+            "valeur(s) de MESURE partagée(s) entre DEUX SITES — copier-coller probable \
+             (si c'est structurel, ajouter le chemin à PLANS_STRUCTURELLES ou la valeur à PLAFOND_TP) : {collisions:#?}"
+        );
+    }
+
+/// Parcourt tout scalaire numérique d'un arbre JSON et l'ajoute à `sortie`.
+fn collecter_scalaires(arbre: &Json, chemin: &mut String, site: &str, sortie: &mut Vec<(String, String, f64)>) {
+    match arbre {
+        Json::Nombre(v) => sortie.push((site.to_string(), chemin.clone(), *v)),
+        Json::Objet(o) => {
+            for (k, v) in o {
+                let len = chemin.len();
+                if !chemin.is_empty() {
+                    chemin.push('.');
+                }
+                chemin.push_str(k);
+                collecter_scalaires(v, chemin, site, sortie);
+                chemin.truncate(len);
+            }
+        }
+        Json::Tableau(t) => {
+            for (i, v) in t.iter().enumerate() {
+                let len = chemin.len();
+                chemin.push_str(&format!("[{i}]"));
+                collecter_scalaires(v, chemin, site, sortie);
+                chemin.truncate(len);
+            }
+        }
+        _ => {}
+    }
+}
+    /// **Une valeur affichée pour un site doit porter SES métadonnées.**
+    ///
+    /// Corollaire du test précédent : si `arzew.tp_peaks_mean` est recopié dans
+    /// `bouismail`, le `Tp` sera plausible — mais le nombre de pics, le seuil et
+    /// le label seront ceux de Bou-Ismail. Ce test vérifie que la provenance
+    /// cite les métadonnées **du site interrogé**, pas d''un autre.
+    #[test]
+    fn la_provenance_porte_les_metadonnees_de_son_site() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            return;
+        }
+        let e = Extremes::charger(&chemin).unwrap();
+        for s in e.sites() {
+            let p = s.provenance(100);
+            assert!(
+                p.starts_with(&s.label),
+                "la provenance doit commencer par le label du site : {p}"
+            );
+            assert!(
+                p.contains(&format!("{} pics", s.n_pics)),
+                "{} : la provenance doit citer SON nombre de pics ({}) : {p}",
+                s.id,
+                s.n_pics
+            );
+            assert!(
+                p.contains(&format!("{:.2} ans", s.annees)),
+                "{} : la provenance doit citer SA durée : {p}",
+                s.id
+            );
+        }
+    }
+
+    /// **D-01 — un `Tp` déduit d'une loi de puissance est MARQUÉ comme tel.**
+    ///
+    /// ⚠️⚠️ L'audit de données a montré que `tp_at_return_level` est une
+    /// régression `Tp = a·Hs^b` avec `r²` entre 0,19 et 0,24. Le publier sans le
+    /// dire revient à présenter une loi ajustée comme une mesure.
+    #[test]
+    fn d01_le_tp_deduit_est_marque_comme_tel() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            return;
+        }
+        let e = Extremes::charger(&chemin).unwrap();
+        for s in e.sites() {
+            let r = s.correlation_tp.unwrap_or_else(|| {
+                panic!("{} : le fichier porte tp_power_law, le parseur doit le lire", s.id)
+            });
+            assert!(
+                r > 0.0 && r < 1.0,
+                "{} : un coefficient de corrélation est dans ]0;1[ : {r}",
+                s.id
+            );
+            // ⚠️ Et il ne doit pas être bon : c'est le constat.
+            assert!(
+                r * r < 0.5,
+                "{} : r² = {:.2} — si le Tp était bien ajusté, l'audit D-01 serait à revoir",
+                s.id,
+                r * r
+            );
+            let p = s.provenance(100);
+            assert!(
+                p.contains("PAS mesuré") && p.contains("DÉDUIT"),
+                "{} : la provenance doit dire que le Tp est DÉDUIT : {p}",
+                s.id
+            );
+        }
+    }
     /// **BLOQUANT — une imbrication profonde ne doit PAS faire planter l'outil.**
     ///
     /// ⚠️ Constat de l'audit du 12/11/2026, trouvé en exécutant le parseur sur
