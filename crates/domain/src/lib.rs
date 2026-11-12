@@ -36,6 +36,7 @@
 
 pub mod biais;
 pub mod calcul;
+pub mod donnees;
 pub mod cas;
 pub mod provenance;
 pub mod resultat;

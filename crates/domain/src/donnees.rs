@@ -1,0 +1,715 @@
+//! Le **pont entre les données mesurées et le calcul**.
+//!
+//! # Le défaut que ce module corrige
+//!
+//! Le projet possède **1 463 348 enregistrements horaires** de houle sur
+//! **41,73 ans** et **4 sites** (`data/houle/extremes_results.json`), avec
+//! périodes de retour, IC95 et distribution directionnelle.
+//!
+//! **Aucun de ces chiffres n'entrait dans le code.** Un ingénieur devait ouvrir
+//! le JSON lui-même, relever `Hs100 = 6,269 m`, et le taper à la main dans
+//! `Hm0`. La provenance du résultat disait *« EurOtop 2018 p.115 »* mais **jamais**
+//! *« bouismail, POT 41,73 ans, 542 pics, IC95 [5,50 ; 6,91] »*.
+//!
+//! C'est exactement ce que la règle `[V]`/`[L]`/`[C]`/`[NV]` existe pour
+//! empêcher : **un chiffre dont on ne peut pas remonter à la mesure.**
+//!
+//! # Ce que ce module fait
+//!
+//! Il lit [`extremes_results.json`] et expose, pour chaque site et chaque
+//! période de retour :
+//!
+//! - `Hm0` et `Tm-1,0` **[C] calculés** par POT + ajustement, avec leur IC95 ;
+//! - la **source complète** : site, nombre d'années, nombre de pics, seuil ;
+//! - les **données directionnelles**, pour renseigner l'incidence `β`.
+//!
+//! L'interface peut alors proposer « Bou-Ismail, retour 100 ans » au lieu de
+//! laisser l'utilisateur recopier un nombre.
+//!
+//! # Ce que ce module ne fait PAS
+//!
+//! Il **ne calcule rien**. Il lit un fichier produit par un autre outil et en
+//! expose le contenu sans le transformer. Les valeurs restent `[C]` — calculées
+//! par le code de traitement, pas par ce module.
+
+use std::collections::BTreeMap;
+
+/// Le contenu de `data/houle/extremes_results.json`, par site.
+#[derive(Debug, Clone)]
+pub struct Extremes {
+    /// Les sites, indexés par leur identifiant (`bouismail`, `alger`, …).
+    sites: BTreeMap<String, SiteExtremes>,
+}
+
+/// Les extrêmes d'un site.
+#[derive(Debug, Clone)]
+pub struct SiteExtremes {
+    /// L'identifiant court (`bouismail`).
+    pub id: String,
+    /// Le libellé lisible (`Bou-Ismail`).
+    pub label: String,
+    /// Le point de grille `(lon, lat)`.
+    pub point: (f64, f64),
+    /// Distance entre le point de grille et la côte (km).
+    ///
+    /// ⚠️ Explique l'écart entre la période de retour « offshore » et sa
+    /// valeur « côtière » : pour Bou-Ismail, 5,065 km au large donnent
+    /// `Hs100 = 7,03 m` offshore contre `6,269 m` à la côte (−11 %).
+    pub distance_cote_km: f64,
+    /// Début de la période (ISO 8601).
+    pub t0: String,
+    /// Fin de la période (ISO 8601).
+    pub t1: String,
+    /// Durée couverte (années).
+    pub annees: f64,
+    /// Nombre d'enregistrements horaires.
+    pub n_enregistrements: u64,
+    /// Nombre de pics au-dessus du seuil (POT).
+    pub n_pics: u64,
+    /// Seuil de sélection des pics (m).
+    pub seuil: f64,
+    /// `Hm0` par période de retour (années → m).
+    pub hs: BTreeMap<u32, f64>,
+    /// IC95 de `Hm0` par période de retour.
+    pub hs_ic95: BTreeMap<u32, (f64, f64)>,
+    /// `Tp` conditionnelle par période de retour (s).
+    pub tp: BTreeMap<u32, f64>,
+    /// `Hs` moyen (m).
+    pub hs_moyen: f64,
+    /// `Hs` maximal observé (m).
+    pub hs_max: f64,
+    /// Date du `Hs` max.
+    pub hs_max_date: String,
+    /// Direction du `Hs` max (degrés, provenance).
+    pub hs_max_direction: f64,
+}
+
+impl SiteExtremes {
+    /// La provenance **complète** d'un `Hm0` de période de retour donnée.
+    ///
+    /// C'est ce texte qui doit accompagner le chiffre dans l'interface. Il dit
+    /// **d'où** vient la valeur, sur **combien** d'années, avec **combien** de
+    /// pics, et **quelle** est son incertitude.
+    ///
+    /// # Exemple
+    ///
+    /// ```text
+    /// Bou-Ismail, POT 41,73 ans (542 pics > 2,17 m), retour 100 ans,
+    /// IC95 [5,50 ; 6,91] m
+    /// ```
+    #[must_use]
+    pub fn provenance(&self, retour_annees: u32) -> String {
+        let ic = self
+            .hs_ic95
+            .get(&retour_annees)
+            .map(|(a, b)| format!("IC95 [{a:.2} ; {b:.2}] m"))
+            .unwrap_or_else(|| "IC95 non disponible".to_string());
+        format!(
+            "{}, POT {:.2} ans ({} pics > {:.2} m), retour {} ans, {}",
+            self.label, self.annees, self.n_pics, self.seuil, retour_annees, ic
+        )
+    }
+
+    /// L'incertitude relative sur `Hm0` pour une période de retour : `(haut-bas)/(2·Hs)`.
+    ///
+    /// Sert à décider si un chiffre mérite d'être affiché comme « serré » ou
+    /// comme « large ». `[C]` — dérivée des IC95 fournis.
+    #[must_use]
+    pub fn incertitude_relative(&self, retour_annees: u32) -> Option<f64> {
+        let hs = *self.hs.get(&retour_annees)?;
+        let (bas, haut) = *self.hs_ic95.get(&retour_annees)?;
+        if hs <= 0.0 {
+            return None;
+        }
+        Some((haut - bas) / (2.0 * hs))
+    }
+}
+
+impl Extremes {
+    /// Lit le fichier `extremes_results.json`.
+    ///
+    /// # Erreurs
+    ///
+    /// Fichier illisible, JSON invalide, ou structure inattendue.
+    pub fn charger(chemin: &std::path::Path) -> Result<Self, ErreurDonnees> {
+        let texte = std::fs::read_to_string(chemin).map_err(|e| ErreurDonnees::Lecture {
+            chemin: chemin.display().to_string(),
+            cause: e.to_string(),
+        })?;
+        Self::depuis_json(&texte)
+    }
+
+    /// Analyse le JSON.
+    ///
+    /// # Une analyse sans dépendance
+    ///
+    /// Le projet n'a **aucune** dépendance JSON (`serde_json` serait une
+    /// dépendance de plus pour lire **un** fichier, écrit par nos soins). On
+    /// analyse donc à la main, avec un parseur minimal et **strict** : toute
+    /// forme inattendue est une erreur, jamais une valeur par défaut.
+    pub fn depuis_json(texte: &str) -> Result<Self, ErreurDonnees> {
+        let racine = Json::analyser(texte)?;
+        let objet = racine
+            .comme_objet()
+            .ok_or(ErreurDonnees::Structure("la racine doit être un objet"))?;
+
+        let mut sites = BTreeMap::new();
+        for (id, valeur) in objet {
+            let s = SiteExtremes::depuis_json(id, valeur)?;
+            sites.insert(id.clone(), s);
+        }
+
+        if sites.is_empty() {
+            return Err(ErreurDonnees::Structure("aucun site dans le fichier"));
+        }
+        Ok(Self { sites })
+    }
+
+    /// Les sites, triés par identifiant.
+    #[must_use]
+    pub fn sites(&self) -> impl Iterator<Item = &SiteExtremes> {
+        self.sites.values()
+    }
+
+    /// Un site par identifiant.
+    #[must_use]
+    pub fn site(&self, id: &str) -> Option<&SiteExtremes> {
+        self.sites.get(id)
+    }
+
+    /// Nombre de sites.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.sites.len()
+    }
+
+    /// Vrai si le fichier ne contenait aucun site.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.sites.is_empty()
+    }
+}
+
+impl SiteExtremes {
+    fn depuis_json(id: &str, valeur: &Json) -> Result<Self, ErreurDonnees> {
+        let o = valeur
+            .comme_objet()
+            .ok_or(ErreurDonnees::Structure("un site doit être un objet"))?;
+
+        let nombre = |cle: &str| -> Result<f64, ErreurDonnees> {
+            o.get(cle)
+                .and_then(Json::comme_nombre)
+                .ok_or_else(|| ErreurDonnees::ChampManquant(cle.to_string()))
+        };
+        let texte = |cle: &str| -> Result<String, ErreurDonnees> {
+            o.get(cle)
+                .and_then(Json::comme_chaine)
+                .map(str::to_string)
+                .ok_or_else(|| ErreurDonnees::ChampManquant(cle.to_string()))
+        };
+
+        // `point` est un OBJET `{lat, lon, dist_km}`, pas un tableau.
+        //
+        // ⚠️ `dist_km` n'est pas décoratif : c'est la distance entre le point de
+        // grille de la réanalyse et la côte. Bou-Ismail est à **5,065 km** au
+        // large — c'est ce qui explique l'écart de 11 % entre la période de
+        // retour « offshore » (Hs100 = 7,03 m) et sa valeur « côtière »
+        // (6,269 m). Sans ce champ, l'écart serait inexplicable.
+        let point_obj = o
+            .get("point")
+            .and_then(Json::comme_objet)
+            .ok_or_else(|| ErreurDonnees::ChampManquant("point".to_string()))?;
+        let point_nombre = |cle: &str| -> Result<f64, ErreurDonnees> {
+            point_obj
+                .get(cle)
+                .and_then(Json::comme_nombre)
+                .ok_or_else(|| ErreurDonnees::ChampManquant(format!("point.{cle}")))
+        };
+        let point = (point_nombre("lon")?, point_nombre("lat")?);
+        let distance_cote_km = point_nombre("dist_km")?;
+
+        // Les périodes de retour : clés numériques sous forme de chaîne.
+        let hs = Self::tableau_par_retour(o.get("return_levels"), "return_levels")?;
+        let ci = o
+            .get("ci95")
+            .and_then(Json::comme_objet)
+            .ok_or_else(|| ErreurDonnees::ChampManquant("ci95".to_string()))?;
+        let mut hs_ic95 = BTreeMap::new();
+        for (k, v) in ci {
+            let retour: u32 = k
+                .parse()
+                .map_err(|_| ErreurDonnees::Structure("clé de retour non entière"))?;
+            let t = v
+                .comme_tableau()
+                .filter(|t| t.len() == 2)
+                .ok_or(ErreurDonnees::Structure("un IC95 doit être [bas, haut]"))?;
+            let bas = t[0].comme_nombre().ok_or(ErreurDonnees::Structure("IC bas"))?;
+            let haut = t[1].comme_nombre().ok_or(ErreurDonnees::Structure("IC haut"))?;
+            hs_ic95.insert(retour, (bas, haut));
+        }
+        let tp = Self::tableau_par_retour(o.get("tp_at_return_level"), "tp_at_return_level")?;
+
+        Ok(Self {
+            id: id.to_string(),
+            label: texte("label")?,
+            point,
+            distance_cote_km,
+            t0: texte("t0")?,
+            t1: texte("t1")?,
+            annees: nombre("n_years")?,
+            n_enregistrements: nombre("n_records")? as u64,
+            n_pics: nombre("n_peaks")? as u64,
+            seuil: nombre("threshold")?,
+            hs,
+            hs_ic95,
+            tp,
+            hs_moyen: nombre("hs_mean")?,
+            hs_max: nombre("hs_max")?,
+            hs_max_date: texte("hs_max_time")?,
+            hs_max_direction: nombre("hs_max_dir")?,
+        })
+    }
+
+    fn tableau_par_retour(
+        valeur: Option<&Json>,
+        nom: &str,
+    ) -> Result<BTreeMap<u32, f64>, ErreurDonnees> {
+        let o = valeur
+            .and_then(Json::comme_objet)
+            .ok_or_else(|| ErreurDonnees::ChampManquant(nom.to_string()))?;
+        let mut sortie = BTreeMap::new();
+        for (k, v) in o {
+            let retour: u32 = k.parse().map_err(|_| {
+                ErreurDonnees::Structure("une clé de période de retour doit être entière")
+            })?;
+            let n = v
+                .comme_nombre()
+                .ok_or(ErreurDonnees::Structure("une valeur de retour doit être un nombre"))?;
+            sortie.insert(retour, n);
+        }
+        Ok(sortie)
+    }
+}
+
+/// Ce qui empêche de lire les données.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ErreurDonnees {
+    /// Le fichier n'a pas pu être lu.
+    Lecture {
+        /// Le chemin tenté.
+        chemin: String,
+        /// La cause système.
+        cause: String,
+    },
+    /// Le JSON est mal formé.
+    Json(String),
+    /// Un champ attendu est absent.
+    ChampManquant(String),
+    /// La structure ne correspond pas à ce qui est attendu.
+    Structure(&'static str),
+}
+
+impl core::fmt::Display for ErreurDonnees {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Lecture { chemin, cause } => write!(f, "lecture de {chemin} : {cause}"),
+            Self::Json(e) => write!(f, "JSON invalide : {e}"),
+            Self::ChampManquant(c) => write!(f, "champ « {c} » absent"),
+            Self::Structure(e) => write!(f, "structure inattendue : {e}"),
+        }
+    }
+}
+
+impl std::error::Error for ErreurDonnees {}
+
+// ---------------------------------------------------------------------------
+// Parseur JSON minimal — strict, sans dépendance
+// ---------------------------------------------------------------------------
+
+/// Une valeur JSON.
+#[derive(Debug, Clone, PartialEq)]
+enum Json {
+    Nul,
+    Bool(bool),
+    Nombre(f64),
+    Chaine(String),
+    Tableau(Vec<Json>),
+    Objet(BTreeMap<String, Json>),
+}
+
+impl Json {
+    fn analyser(texte: &str) -> Result<Self, ErreurDonnees> {
+        let mut p = Parseur {
+            octets: texte.as_bytes(),
+            pos: 0,
+        };
+        p.espaces();
+        let v = p.valeur()?;
+        p.espaces();
+        if p.pos != p.octets.len() {
+            return Err(ErreurDonnees::Json(format!(
+                "contenu résiduel à l'octet {}",
+                p.pos
+            )));
+        }
+        Ok(v)
+    }
+
+    fn comme_objet(&self) -> Option<&BTreeMap<String, Json>> {
+        if let Self::Objet(o) = self { Some(o) } else { None }
+    }
+    fn comme_tableau(&self) -> Option<&[Json]> {
+        if let Self::Tableau(t) = self { Some(t) } else { None }
+    }
+    fn comme_nombre(&self) -> Option<f64> {
+        if let Self::Nombre(n) = self { Some(*n) } else { None }
+    }
+    fn comme_chaine(&self) -> Option<&str> {
+        if let Self::Chaine(s) = self { Some(s) } else { None }
+    }
+}
+
+struct Parseur<'a> {
+    octets: &'a [u8],
+    pos: usize,
+}
+
+impl Parseur<'_> {
+    fn espaces(&mut self) {
+        while self.pos < self.octets.len()
+            && matches!(self.octets[self.pos], b' ' | b'\t' | b'\n' | b'\r')
+        {
+            self.pos += 1;
+        }
+    }
+
+    fn valeur(&mut self) -> Result<Json, ErreurDonnees> {
+        self.espaces();
+        let Some(&c) = self.octets.get(self.pos) else {
+            return Err(ErreurDonnees::Json("fin de flux inattendue".into()));
+        };
+        match c {
+            b'{' => self.objet(),
+            b'[' => self.tableau(),
+            b'"' => Ok(Json::Chaine(self.chaine()?)),
+            b't' => {
+                self.mot(b"true")?;
+                Ok(Json::Bool(true))
+            }
+            b'f' => {
+                self.mot(b"false")?;
+                Ok(Json::Bool(false))
+            }
+            b'n' => {
+                self.mot(b"null")?;
+                Ok(Json::Nul)
+            }
+            b'-' | b'0'..=b'9' => self.nombre(),
+            autre => Err(ErreurDonnees::Json(format!(
+                "caractère inattendu « {} » à l'octet {}",
+                autre as char, self.pos
+            ))),
+        }
+    }
+
+    fn mot(&mut self, m: &[u8]) -> Result<(), ErreurDonnees> {
+        if self.octets[self.pos..].starts_with(m) {
+            self.pos += m.len();
+            Ok(())
+        } else {
+            Err(ErreurDonnees::Json(format!(
+                "mot-clé attendu à l'octet {}",
+                self.pos
+            )))
+        }
+    }
+
+    fn nombre(&mut self) -> Result<Json, ErreurDonnees> {
+        let debut = self.pos;
+        while self.pos < self.octets.len()
+            && matches!(self.octets[self.pos],
+                b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')
+        {
+            self.pos += 1;
+        }
+        let s = std::str::from_utf8(&self.octets[debut..self.pos])
+            .map_err(|_| ErreurDonnees::Json("octets non UTF-8 dans un nombre".into()))?;
+        s.parse::<f64>()
+            .map(Json::Nombre)
+            .map_err(|_| ErreurDonnees::Json(format!("nombre invalide « {s} »")))
+    }
+
+    fn chaine(&mut self) -> Result<String, ErreurDonnees> {
+        self.pos += 1; // guillemet ouvrant
+        let mut sortie = String::new();
+        loop {
+            let Some(&c) = self.octets.get(self.pos) else {
+                return Err(ErreurDonnees::Json("chaîne non terminée".into()));
+            };
+            self.pos += 1;
+            match c {
+                b'"' => return Ok(sortie),
+                b'\\' => {
+                    let Some(&e) = self.octets.get(self.pos) else {
+                        return Err(ErreurDonnees::Json("échappement incomplet".into()));
+                    };
+                    self.pos += 1;
+                    sortie.push(match e {
+                        b'"' => '"',
+                        b'\\' => '\\',
+                        b'/' => '/',
+                        b'n' => '\n',
+                        b't' => '\t',
+                        b'r' => '\r',
+                        b'u' => {
+                            let hex = self
+                                .octets
+                                .get(self.pos..self.pos + 4)
+                                .ok_or_else(|| ErreurDonnees::Json("\\u incomplet".into()))?;
+                            self.pos += 4;
+                            let code = u32::from_str_radix(
+                                std::str::from_utf8(hex)
+                                    .map_err(|_| ErreurDonnees::Json("\\u non UTF-8".into()))?,
+                                16,
+                            )
+                            .map_err(|_| ErreurDonnees::Json("\\u invalide".into()))?;
+                            char::from_u32(code)
+                                .ok_or_else(|| ErreurDonnees::Json("\\u hors plage".into()))?
+                        }
+                        autre => {
+                            return Err(ErreurDonnees::Json(format!(
+                                "échappement inconnu « \\{} »",
+                                autre as char
+                            )))
+                        }
+                    });
+                }
+                _ => sortie.push(c as char),
+            }
+        }
+    }
+
+    fn tableau(&mut self) -> Result<Json, ErreurDonnees> {
+        self.pos += 1;
+        let mut v = Vec::new();
+        self.espaces();
+        if self.octets.get(self.pos) == Some(&b']') {
+            self.pos += 1;
+            return Ok(Json::Tableau(v));
+        }
+        loop {
+            v.push(self.valeur()?);
+            self.espaces();
+            match self.octets.get(self.pos) {
+                Some(b',') => self.pos += 1,
+                Some(b']') => {
+                    self.pos += 1;
+                    return Ok(Json::Tableau(v));
+                }
+                _ => return Err(ErreurDonnees::Json("tableau mal formé".into())),
+            }
+        }
+    }
+
+    fn objet(&mut self) -> Result<Json, ErreurDonnees> {
+        self.pos += 1;
+        let mut o = BTreeMap::new();
+        self.espaces();
+        if self.octets.get(self.pos) == Some(&b'}') {
+            self.pos += 1;
+            return Ok(Json::Objet(o));
+        }
+        loop {
+            self.espaces();
+            if self.octets.get(self.pos) != Some(&b'"') {
+                return Err(ErreurDonnees::Json("clé d'objet attendue".into()));
+            }
+            let cle = self.chaine()?;
+            self.espaces();
+            if self.octets.get(self.pos) != Some(&b':') {
+                return Err(ErreurDonnees::Json("« : » attendu".into()));
+            }
+            self.pos += 1;
+            let v = self.valeur()?;
+            o.insert(cle, v);
+            self.espaces();
+            match self.octets.get(self.pos) {
+                Some(b',') => self.pos += 1,
+                Some(b'}') => {
+                    self.pos += 1;
+                    return Ok(Json::Objet(o));
+                }
+                _ => return Err(ErreurDonnees::Json("objet mal formé".into())),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chemin_donnees() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("data")
+            .join("houle")
+            .join("extremes_results.json")
+    }
+
+    /// **Les vraies données se chargent.**
+    ///
+    /// Si ce test échoue, le fichier a changé de schéma ou a disparu — et le
+    /// pont est rompu.
+    #[test]
+    fn les_donnees_reelles_se_chargent() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            // Les `.nc` sont ignorés par git ; le JSON peut manquer sur un clone
+            // frais. On le signale sans faire échouer toute la suite.
+            eprintln!("données absentes : {}", chemin.display());
+            return;
+        }
+        let e = Extremes::charger(&chemin).expect("le fichier doit se charger");
+        assert_eq!(e.len(), 4, "quatre sites attendus");
+        for id in ["bouismail", "alger", "arzew", "djendjen"] {
+            assert!(e.site(id).is_some(), "site {id} absent");
+        }
+    }
+
+    /// **Les périodes de retour sont cohérentes** : croissantes avec la période.
+    #[test]
+    fn les_periodes_de_retour_croissent() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            return;
+        }
+        let e = Extremes::charger(&chemin).unwrap();
+        for site in e.sites() {
+            let mut precedent = 0.0;
+            for (retour, hs) in &site.hs {
+                assert!(
+                    hs.is_finite() && *hs > 0.0,
+                    "{} : Hs({retour}) = {hs} invalide",
+                    site.id
+                );
+                assert!(
+                    *hs >= precedent,
+                    "{} : Hs({retour}) = {hs} < Hs précédent {precedent}",
+                    site.id
+                );
+                precedent = *hs;
+            }
+        }
+    }
+
+    /// **L'IC95 encadre la valeur.** Un intervalle qui ne contient pas la valeur
+    /// qu'il est censé encadrer est un défaut de calcul, pas de présentation.
+    #[test]
+    fn l_ic95_encadre_la_valeur() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            return;
+        }
+        let e = Extremes::charger(&chemin).unwrap();
+        for site in e.sites() {
+            for (retour, hs) in &site.hs {
+                if let Some(&(bas, haut)) = site.hs_ic95.get(retour) {
+                    assert!(
+                        bas <= *hs && *hs <= haut,
+                        "{} : Hs({retour}) = {hs} hors de son IC95 [{bas} ; {haut}]",
+                        site.id
+                    );
+                }
+            }
+        }
+    }
+
+    /// **La provenance cite le site, les années, les pics et l'IC.**
+    ///
+    /// C'est le texte qui doit accompagner le chiffre à l'écran. S'il manque un
+    /// élément, l'utilisateur ne peut pas remonter à la mesure.
+    #[test]
+    fn la_provenance_est_complete() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            return;
+        }
+        let e = Extremes::charger(&chemin).unwrap();
+        let s = e.site("bouismail").unwrap();
+        let p = s.provenance(100);
+        for attendu in ["Bou-Ismail", "41.7", "pics", "retour 100", "IC95"] {
+            assert!(
+                p.contains(attendu),
+                "la provenance doit contenir « {attendu} » : {p}"
+            );
+        }
+    }
+
+    /// **`Hs100` de Bou-Ismail vaut bien 6,269 m** — le chiffre utilisé dans la
+    /// démonstration `cas_digue`.
+    ///
+    /// Ce test relie la documentation au fichier de données. Si quelqu'un
+    /// retraite les données et obtient autre chose, la démo et ce test divergent
+    /// et c'est visible.
+    #[test]
+    fn hs100_bouismail_est_celle_de_la_demo() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            return;
+        }
+        let e = Extremes::charger(&chemin).unwrap();
+        let s = e.site("bouismail").unwrap();
+        let hs100 = s.hs.get(&100).copied().expect("retour 100 ans");
+        assert!(
+            (hs100 - 6.269).abs() < 0.001,
+            "Hs100 = {hs100:.4} m, attendu 6,269 m (valeur de `cas_digue` et d'ETAT.md)"
+        );
+    }
+
+    // ---- Le parseur JSON, testé en isolation -----------------------------
+
+    #[test]
+    fn le_parseur_lit_les_types_simples() {
+        assert_eq!(Json::analyser("null").unwrap(), Json::Nul);
+        assert_eq!(Json::analyser("true").unwrap(), Json::Bool(true));
+        assert_eq!(Json::analyser("false").unwrap(), Json::Bool(false));
+        assert_eq!(Json::analyser("42").unwrap(), Json::Nombre(42.0));
+        assert_eq!(Json::analyser("-3.5e2").unwrap(), Json::Nombre(-350.0));
+        assert_eq!(
+            Json::analyser(r#""abc""#).unwrap(),
+            Json::Chaine("abc".into())
+        );
+    }
+
+    #[test]
+    fn le_parseur_lit_les_structures() {
+        let v = Json::analyser(r#"[1, 2, {"a": true}]"#).unwrap();
+        let t = v.comme_tableau().unwrap();
+        assert_eq!(t.len(), 3);
+        assert_eq!(t[2].comme_objet().unwrap()["a"], Json::Bool(true));
+    }
+
+    #[test]
+    fn le_parseur_refuse_le_json_mal_forme() {
+        for mauvais in ["", "{", "[1,", "{\"a\"}", "tru", "{\"a\": }", "1 2"] {
+            assert!(
+                Json::analyser(mauvais).is_err(),
+                "« {mauvais} » aurait dû être refusé"
+            );
+        }
+    }
+
+    /// **Un champ manquant est une ERREUR, jamais une valeur par défaut.**
+    #[test]
+    fn un_champ_manquant_est_refuse() {
+        let json = r#"{"x": {"label": "X"}}"#;
+        match Extremes::depuis_json(json) {
+            Err(ErreurDonnees::ChampManquant(c)) => {
+                assert_eq!(c, "point", "le premier champ manquant doit être signalé");
+            }
+            autre => panic!("attendu ChampManquant, obtenu {autre:?}"),
+        }
+    }
+}

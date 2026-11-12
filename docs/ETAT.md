@@ -1626,3 +1626,77 @@ warnings 0
 VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ❌ · 6 ❌
 vagues   0-4 ✅ · 5 ⏳ (plan CPU, wgpu désactivé) · 6 ⏸ · 7 ⏸
 ```
+## 60. LE DÉFAUT LE PLUS FONDAMENTAL TROUVÉ — LA DONNÉE N''ENTRAIT PAS DANS LE CODE
+
+**Mesuré le 12/11/2026, round 50.**
+
+```text
+1 463 348 enregistrements horaires · 41,73 ans · 4 sites
+0 lecture de ce fichier par le code de calcul
+```
+
+Le projet possède `data/houle/extremes_results.json` : périodes de retour, IC95,
+bootstrap, distribution directionnelle, `dist_km` par site. **Aucun de ces
+chiffres n''entrait dans `crates/`.**
+
+Un ingénieur devait **ouvrir le JSON lui-même**, relever `Hs100 = 6,269 m`, et le
+**taper à la main** dans `Hm0`. La provenance du résultat disait
+*« EurOtop 2018 p.115 »* — **jamais** *« bouismail, POT 41,73 ans, 542 pics,
+IC95 [5,50 ; 6,91] »*.
+
+C''est exactement ce que la règle `[V]`/`[L]`/`[C]`/`[NV]` existe pour empêcher :
+**un chiffre dont on ne peut pas remonter à la mesure.**
+
+### Ce qui a été construit
+
+`crates/domain/src/donnees.rs` — le **pont**, sans aucune dépendance :
+
+- parseur JSON **minimal et strict** (le projet n''a pas `serde_json`, et lire
+  **un** fichier écrit par nos soins ne justifie pas une dépendance de plus) ;
+- `Extremes::charger()` → 4 sites, `Hm0`/`Tm-1,0` par période de retour, IC95,
+  distance côte ;
+- **`SiteExtremes::provenance(retour)`** — le texte qui accompagne le chiffre :
+
+```text
+Bou-Ismail (LEM Hydra), POT 41.73 ans (542 pics > 2.17 m), retour 100 ans,
+IC95 [5.50 ; 6.91] m
+```
+
+### Le pont est BRANCHÉ dans l''interface
+
+```text
+Houle au pied
+depuis la mesure :  [Port d''Alger]  [Arzew]
+                    [Bou-Ismail (LEM Hydra)]  [Djen Djen]
+```
+
+Un clic remplit `Hm0` et `Tm-1,0` depuis la mesure, et affiche la provenance en
+bleu sous le champ. **Vérifié à l''écran** (`docs/audits/_v6_donnees.png`) :
+`données de houle chargées : 4 sites`.
+
+### ⚠️ Et une information que le schéma portait et que personne n''utilisait
+
+`point.dist_km = 5,065` pour Bou-Ismail. **C''est ce qui explique l''écart de 11 %**
+entre la période de retour « offshore » (`Hs100 = 7,03 m`, citée dans le goal) et
+sa valeur « côtière » (`6,269 m`). Sans ce champ, l''écart était inexplicable.
+Il est maintenant lu et exposé.
+
+### Les tests (9)
+
+| Test | Ce qu''il garantit |
+| --- | --- |
+| `les_donnees_reelles_se_chargent` | 4 sites, fichier lisible |
+| `les_periodes_de_retour_croissent` | `Hs(T)` monotone |
+| `l_ic95_encadre_la_valeur` | l''IC contient la valeur qu''il encadre |
+| `la_provenance_est_complete` | le texte cite site, années, pics, IC |
+| `hs100_bouismail_est_celle_de_la_demo` | cohérence avec `cas_digue` et ETAT.md |
+| `un_champ_manquant_est_refuse` | **jamais de valeur par défaut** |
+| + 3 sur le parseur JSON | types simples, structures, JSON mal formé |
+
+## 61. ÉTAT AU 12/11/2026 — fin de round 50
+
+```text
+tests    229 verts (app 66 · domain 51 · physics 84 · croisés 7 · vérif code 12 · vérif doc 7)
+warnings 0
+défaut   le plus fondamental du projet : la donnée mesurée n''entrait pas dans le code → CORRIGÉ
+```

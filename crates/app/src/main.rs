@@ -92,9 +92,57 @@ impl App {
         Self {
             choix: vues::Choix {
                 texture_scene,
+                // ⚠️ Chargement des DONNÉES MESURÉES au démarrage.
+                //
+                // 1 463 348 enregistrements horaires sur 41,73 ans et 4 sites
+                // (`data/houle/extremes_results.json`). Sans ce chargement,
+                // l'utilisateur doit recopier `Hs100 = 6,269` à la main depuis
+                // un JSON, et la provenance du résultat ne cite jamais la mesure.
+                //
+                // En cas d'absence (clone frais, `.nc` non versionnés), on
+                // continue : l'outil reste utilisable en saisie manuelle.
+                extremes: charger_extremes(),
                 ..Default::default()
             },
             animer: false,
+        }
+    }
+}
+
+/// Charge les extrêmes de houle mesurés.
+///
+/// # Pourquoi cette fonction existe
+///
+/// Le chemin est résolu **depuis l'exécutable**, pas depuis le répertoire
+/// courant : un lancement par double-clic dans `target\debug\` doit trouver les
+/// données trois niveaux au-dessus.
+///
+/// # Retour
+///
+/// `None` si le fichier est absent ou illisible. **Jamais de panique** : un clone
+/// frais n'a pas les `.nc` (ils sont dans `.gitignore`), et l'outil doit rester
+/// utilisable en saisie manuelle.
+#[must_use]
+fn charger_extremes() -> Option<lem_domain::donnees::Extremes> {
+    // `target/debug/lem-app.exe` → remonter à la racine du dépôt.
+    let racine = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent()?.parent()?.parent().map(std::path::Path::to_path_buf))
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+
+    let chemin = racine.join("data").join("houle").join("extremes_results.json");
+    match lem_domain::donnees::Extremes::charger(&chemin) {
+        Ok(e) => {
+            eprintln!(
+                "données de houle chargées : {} sites, {}",
+                e.len(),
+                chemin.display()
+            );
+            Some(e)
+        }
+        Err(err) => {
+            eprintln!("données de houle non chargées ({err}) — saisie manuelle");
+            None
         }
     }
 }

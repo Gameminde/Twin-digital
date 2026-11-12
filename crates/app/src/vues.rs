@@ -65,6 +65,16 @@ pub struct Choix {
     pub camera: crate::scene::Camera,
     /// Nombre de triangles de la scène courante, pour l'afficher.
     pub triangles_scene: usize,
+    /// Les extrêmes de houle mesurés, chargés au démarrage.
+    ///
+    /// None : fichier de données absent (clone frais) — les champs restent
+    /// saisissables à la main, l'outil n'est pas bloqué.
+    pub extremes: Option<lem_domain::donnees::Extremes>,
+    /// La provenance de la DONNÉE utilisée, si elle vient de la mesure.
+    ///
+    /// Distincte de la provenance du résultat (qui dit la FORMULE). C'est ce
+    /// texte qui permet de remonter du chiffre à l'enregistrement.
+    pub provenance_donnee: Option<String>,
 }
 
 /// Le résultat d'un calcul, gardé pour l'affichage.
@@ -95,6 +105,8 @@ impl Default for Choix {
             texture_scene: None,
             camera: crate::scene::Camera::default(),
             triangles_scene: 0,
+            extremes: None,
+            provenance_donnee: None,
         }
     }
 }
@@ -297,8 +309,55 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
 
     // Bloquant nº6 : la question du domaine a maintenant des contrôles.
     ui.label(RichText::new("Houle au pied").color(theme::TEXTE_SECONDAIRE));
+
+    // ⚠️ LE PONT VERS LES DONNÉES MESURÉES — ajouté le 12/11/2026.
+    //
+    // Le projet possède 1 463 348 enregistrements horaires sur 41,73 ans et
+    // 4 sites (`data/houle/extremes_results.json`). **Aucun n'entrait dans le
+    // code** : l'utilisateur devait recopier `Hs100 = 6,269` à la main depuis un
+    // JSON, et la provenance du résultat ne citait jamais la mesure.
+    //
+    // Ces boutons remplissent Hm0 et Tm-1,0 depuis la donnée réelle, et
+    // **journalisent la provenance complète** (site, années, pics, IC95).
+    if let Some(extremes) = &choix.extremes {
+        let sites: Vec<(String, String)> = extremes
+            .sites()
+            .map(|s| (s.id.clone(), s.label.clone()))
+            .collect();
+
+        ui.add_space(2.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new("depuis la mesure :")
+                    .small()
+                    .color(theme::TEXTE_SECONDAIRE),
+            );
+            for (id, label) in &sites {
+                if ui.small_button(label).clicked() {
+                    if let Some(site) = extremes.site(id) {
+                        // Retour 100 ans : le cas de dimensionnement courant.
+                        if let (Some(&hs), Some(&tp)) = (site.hs.get(&100), site.tp.get(&100)) {
+                            choix.entrees.hm0 = Some(hs);
+                            choix.entrees.tm_minus_1_0 = Some(tp);
+                            choix.provenance_donnee = Some(site.provenance(100));
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     champ(ui, "Hm0 (m)", &mut choix.entrees.hm0);
     champ(ui, "Tm-1,0 (s)", &mut choix.entrees.tm_minus_1_0);
+
+    // La provenance de la DONNÉE, distincte de celle de la FORMULE.
+    if let Some(prov) = &choix.provenance_donnee {
+        ui.label(
+            RichText::new(format!("  ← {prov}"))
+                .small()
+                .color(theme::ACCENT),
+        );
+    }
     // ⚠️ `Tm-1,0`, PAS `Tp`. Le rapport vaut 1,1071 à γ = 3,3 : confondre les
     // deux change ξ de 10,7 %, donc le run-up et le dépassement.
     ui.label(
