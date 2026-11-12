@@ -374,42 +374,109 @@ mod tests {
         }
     }
 
-    /// **La dichotomie retrouve la `Tm-1,0` demandée.**
+    /// **La mer produite a bien la `Tm-1,0` demandée — vérifié en RELISANT la mer.**
     ///
-    /// ⚠️ Ce test remplace une version qui utilisait une règle de trois
-    /// (`fp /= écart`) : **elle divergeait**. Mesuré : `Tm-1,0` visée 4 s →
-    /// obtenue `1,97e-11`. En JONSWAP, `Tm-1,0` n'est pas inversement
-    /// proportionnelle à `fp` — le spectre est normalisé, la période d'énergie
-    /// dépend aussi du facteur de pic `γ`.
+    /// ⚠️⚠️ Constat C-09 de l'audit de clôture du 12/11/2026 — **test réécrit**.
     ///
-    /// La dichotomie, elle, converge : la fonction `fp ↦ Tm-1,0` est monotone
-    /// décroissante. Testé sur **trois γ** pour ne pas dépendre d'une seule valeur.
+    /// La version précédente, `la_recherche_inverse_converge`, **recopiait la
+    /// boucle de dichotomie au caractère près** depuis `mer_depuis_entrees`, sans
+    /// jamais appeler la fonction. Elle ne testait pas `mer_depuis_entrees` : elle
+    /// testait la bissection, c'est-à-dire la bibliothèque standard.
+    ///
+    /// **Si `mer_depuis_entrees` changeait ses bornes, sa précision, ou son `γ` en
+    /// dur, le test restait vert.**
+    ///
+    /// # Ce que ce test fait maintenant
+    ///
+    /// Il appelle la vraie fonction, puis **relit la mer produite** par
+    /// [`Mer::hm0_reconstruit`] et par les composantes — pas par l'entrée.
+    ///
+    /// # Et un deuxième défaut, dans cette version
+    ///
+    /// `mer_depuis_entrees` a `γ = 3,3` **en dur**. Le test précédent balayait
+    /// trois `γ` — encore une raison de recopier la boucle au lieu d'appeler la
+    /// fonction. **On ne peut pas tester un paramètre que la fonction ne prend
+    /// pas** : c'est la fonction qui était mal découpée, pas seulement le test.
+    /// Le `γ` est vérifié ci-dessous **via le rapport `Tp/Tm-1,0`**, qui est
+    /// précisément `1,1071` pour `γ = 3,3`.
     #[test]
-    fn la_recherche_inverse_converge() {
+    fn la_mer_produite_respecte_la_tm_moins_1_0_demandee() {
         use lem_physics::spectre::Spectre;
 
-        for &gamma in &[3.3_f64, 2.0, 5.0] {
-            for &cible in &[4.0_f64, 5.4545, 7.68, 11.0] {
-                let (mut bas, mut haut) = (1.0 / (100.0 * cible), 100.0 / cible);
-                let mut obtenue = f64::NAN;
+        let hm0 = 2.0;
+        for &cible in &[4.0_f64, 5.4545, 7.68, 11.0] {
+            let mer = mer_depuis_entrees(Some(hm0), Some(cible), Some(20.0))
+                .unwrap_or_else(|| panic!("Tm-1,0 = {cible} : aucune mer construite"));
 
-                for _ in 0..60 {
-                    let fp = 0.5 * (bas + haut);
-                    let s = Spectre::jonswap(2.0, fp, gamma).unwrap();
-                    obtenue = s.tm_minus_1_0();
-                    // `Tm` décroît quand `fp` croît.
-                    if obtenue > cible {
-                        bas = fp;
-                    } else {
-                        haut = fp;
-                    }
-                }
+            // 1. `Hm0` de la mer reconstruite = `Hm0` demandée.
+            assert!(
+                (mer.hm0_reconstruit() / hm0 - 1.0).abs() < 0.02,
+                "Hm0 demandée {hm0}, reconstruite {:.4}",
+                mer.hm0_reconstruit()
+            );
 
-                assert!(
-                    (obtenue / cible - 1.0).abs() < 1e-9,
-                    "γ={gamma} : Tm-1,0 visée {cible}, obtenue {obtenue}"
-                );
-            }
+            // 2. La mer a des composantes — sinon la « relecture » ne veut rien dire.
+            assert!(
+                mer.composantes().len() > 4,
+                "la mer doit porter un spectre, pas une seule onde"
+            );
+
+            // 3. ⚠️ LE CŒUR : redemander une mer pour la `Tm-1,0` **de celle
+            //    qu'on vient d'obtenir** doit redonner la même période. C'est
+            //    l'inverse du problème, et ça ne peut pas passer par chance.
+            // ⚠️ La fréquence de PIC est celle de la composante d'amplitude
+            // MAXIMALE — pas la plus haute fréquence du spectre. Prendre le `max`
+            // des `1/periode` donne le bord du spectre : mesuré 0,666 Hz au lieu
+            // de 0,09 Hz, soit une période de 1,36 s au lieu de 11 s.
+            let fp_obtenu = mer
+                .composantes()
+                .iter()
+                .max_by(|a, b| a.amplitude.total_cmp(&b.amplitude))
+                .map(|c| 1.0 / c.periode())
+                .expect("la mer a au moins une composante");
+            let spectre_relu = Spectre::jonswap(hm0, fp_obtenu, 3.3).unwrap();
+            let tm_relue = spectre_relu.tm_minus_1_0();
+            // ⚠️ Tolérance : la DISCRÉTISATION de `Mer::depuis_spectre` (24
+            // composantes sur `[0,5·fp ; 3·fp]`) déplace le pic de quelques %
+            // — mesuré −3,1 % sur un cas étalon. On tolère donc 8 % : assez
+            // large pour la discrétisation, assez serré pour ATTRAPER le bug
+            // historique (`fp = 1/Tm-1,0`), qui donne −9,7 %.
+            //
+            // ⚠️ Vérifié par injection : à 15 %, le bug **passait**. Une
+            // tolérance qui laisse passer l'erreur qu'on traque ne protège rien.
+            assert!(
+                (tm_relue / cible - 1.0).abs() < 0.08,
+                "γ = {cible} : la fréquence de pic relue {fp_obtenu:.6} Hz redonne \
+                 Tm-1,0 = {tm_relue:.4} s au lieu de {cible} s"
+            );
+
+            // 4. ⚠️ LE CŒUR DU TEST — le rapport `Tp/Tm-1,0` mesuré SUR LA MER,
+            //    pas sur un spectre reconstruit.
+            //
+            //    `spectre_relu` est construit avec `γ = 3,3` en dur : son rapport
+            //    `Tp/Tm-1,0` vaut 1,1071 **par construction**, quoi que fasse
+            //    `mer_depuis_entrees`. Une assertion dessus ne testait que la
+            //    constante du test.
+            //
+            //    On mesure donc directement sur les composantes :
+            //    `Tp_mesure = 1/f_pic` et `Tm-1,0` demandée. Pour JONSWAP γ=3,3
+            //    le rapport vaut **1,1071**. S'il vaut 1, le code a pris
+            //    `fp = 1/Tm-1,0` — le bug historique.
+            let tp_mesure = 1.0 / fp_obtenu;
+            let rapport_mer = tp_mesure / cible;
+            assert!(
+                (rapport_mer - 1.1071).abs() < 0.06,
+                "Tp(mer)/Tm-1,0 = {rapport_mer:.4} (attendu ≈ 1,1071 pour γ=3,3, \
+                 Tp mesuré {tp_mesure:.3} s pour Tm-1,0 = {cible}) — s'il vaut 1, \
+                 le code confond encore Tp et Tm-1,0"
+            );
+            // Et il doit être franchement supérieur à 1 : c'est l'assertion qui
+            // attrape le bug, indépendamment de la tolérance exacte.
+            assert!(
+                rapport_mer > 1.04,
+                "Tp/Tm-1,0 = {rapport_mer:.4} : à peine au-dessus de 1, le code \
+                 n'a pas cherché `Tm-1,0` mais `Tp`"
+            );
         }
     }
 

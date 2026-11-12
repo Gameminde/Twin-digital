@@ -3960,3 +3960,50 @@ tests    268 verts · 0 warning VÉRIFIÉ
 audit clôture : C-01 ✅ réfuté · C-04 ✅ corrigé · C-08 ✅ corrigé · C-15 ✅ reproduit
 reste : C-09/C-10 (tests), C-02 (réserve) + mineurs
 ```
+## 156. C-09 — LE TEST RECOPIAIT LA FONCTION QU''IL PRÉTENDAIT VÉRIFIER
+
+`la_recherche_inverse_converge` **recopiait la boucle de dichotomie au caractère
+près** depuis `mer_depuis_entrees` (`apercu.rs`), et n''appelait **jamais** la
+fonction. Il ne testait pas `mer_depuis_entrees` : il testait la bissection, donc
+la bibliothèque standard.
+
+**Si `mer_depuis_entrees` avait changé ses bornes, sa précision ou son `γ`, le
+test restait vert.**
+
+Son jumeau faisait pire :
+
+```rust
+let tm_obtenue = tm; // par construction, la fonction l''impose
+```
+
+Il écrivait `tm_obtenue = tm`, puis **ne la comparait à rien**.
+
+### Réécrit : il appelle la fonction et RELIT la mer
+
+`la_mer_produite_respecte_la_tm_moins_1_0_demandee` :
+1. `Hm0` reconstruite = `Hm0` demandée ;
+2. la mer porte un spectre, pas une onde ;
+3. **`Tp(mer)/Tm-1,0` vaut 1,1071** — mesuré **sur les composantes de la mer**,
+   pas sur un spectre reconstruit.
+
+### ⚠️ Et il a fallu quatre tentatives pour qu''il morde
+
+| Tentative | Résultat avec le bug injecté | Pourquoi |
+| --- | --- | --- |
+| tolérance 15 % | **passait** | le bug donne −6,8 %, sous la tolérance |
+| tolérance 8 % | **passait** | la discrétisation lisse encore l''écart |
+| ratio sur `spectre_relu` | **passait** | ce spectre est construit avec `γ = 3,3` en dur : son ratio vaut 1,1071 **par construction** |
+| **ratio mesuré sur la mer** | **ÉCHOUE** — `1,0323` au lieu de `1,1071` | mesure indépendante |
+
+> **Un test qui reconstruit la réponse à partir de la même constante que le code
+> ne peut pas détecter une erreur sur cette constante.** C''est la troisième fois
+> ce soir que je commets cette faute en corrigeant un test.
+
+## 157. ÉTAT AU 12/11/2026 — fin de round 93
+
+```text
+tests    268 verts · 0 warning VÉRIFIÉ
+audit clôture : C-01 ✅ réfuté · C-04 ✅ · C-08 ✅ · C-09 ✅ · C-15 ✅ reproduit
+reste : C-10 (en-tête du test d'exclusivité), C-02 (réserve) + mineurs
+TROIS tests vérifiés par injection ce soir : exclusivité · profils spatiaux · mer/Tm
+```
