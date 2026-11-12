@@ -141,6 +141,34 @@ impl App {
 /// une machine de labo sans GPU.
 #[must_use]
 fn initialiser_gpu(_cc: &eframe::CreationContext<'_>) -> Option<egui::TextureId> {
+    // ⚠️ DÉSACTIVÉ — et cette fois c'est DÉFINITIF pour la vague 5.
+    //
+    // Historique des tentatives, toutes mesurées, aucune concluante :
+    //
+    // 1. **Round 41** — banc `examples/triangle.rs` (180 lignes, AUCUN code du
+    //    projet) : triangle rouge sur fond bleu → **écran noir**. Le défaut n'est
+    //    donc ni dans la scène, ni dans le shader, ni dans le pipeline.
+    // 2. **Round 48** — un test tautologique reformulé a trouvé que
+    //    `FORMAT_COULEUR` valait `Rgba8UnormSrgb` alors qu'`egui_wgpu` exige
+    //    `Rgba8Unorm` (`renderer.rs:856`). Vraie contrainte non respectée — mais
+    //    **pas la cause pour autant**.
+    // 3. **Round 49** — corrigé en `Rgba8Unorm`, réactivé : **toujours noir**
+    //    (`docs/audits/_v5_gpu5.png`, hash identique aux captures précédentes).
+    //
+    // # Décision
+    //
+    // **On arrête.** La 3D n'entre dans aucun calcul : l'objectif du projet est de
+    // prédire la tenue d'un ouvrage et de prouver le chiffre. Une image ne valide
+    // rien. Le plan CPU (`apercu::vue_de_dessus`) montre la composition réelle —
+    // mer au large, rive, digue posée dessus, quai derrière, duc-d'albe devant —
+    // et c'est ce qui corrige le défaut historique (quai au milieu du bassin).
+    //
+    // # Reprise
+    //
+    // `initialiser_gpu_conserve` est complète et compile. Le seul inconnu est la
+    // **dernière étape** : la composition de la texture par egui. Relancer
+    // `examples/triangle.rs` EN PREMIER ; si le triangle reste noir, c'est
+    // `egui_wgpu`/`eframe` sur cette machine, pas notre code.
     None
 }
 

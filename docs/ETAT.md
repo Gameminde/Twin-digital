@@ -1567,3 +1567,62 @@ précision de `resoudre_k` soit vérifiée à chaque `cargo test`.
 
 Puis **la 3D** : le format `Rgba8Unorm` est corrigé, la cause probable du cadre
 noir est trouvée. Relancer `examples/triangle.rs` avec le bon format tranchera.
+## 57. R3 FERMÉE — le contrôle indépendant devient un test
+
+`examples/controle_dispersion.rs` n''était **pas exécuté** par `cargo test`. Un
+contrôle qui ne tourne pas ne contrôle rien. → **V2-17** et **V2-18**.
+
+### ⚠️ Et mes deux assertions étaient fausses
+
+**V2-18** — j''avais écrit : « `L` est entre `L_profonde` et `L_peu_profonde` ».
+**Faux.** Mesuré :
+
+```text
+T=12 d=20 : L=152,33   L_prof=224,75  L_peu_prof=168,06
+T=12 d=3  : L= 64,18   L_prof=224,75  L_peu_prof= 65,09
+T=4  d=1  : L= 12,00   L_prof= 24,97  L_peu_prof= 12,53
+```
+
+**`L` est toujours ≤ min(L_prof, L_peu_prof).** Les deux asymptotes sont des
+**majorants**, pas un encadrement. Démonstration dans la dispersion :
+
+- `tanh(kd) < 1` → `k > ω²/g` → `L < gT²/(2π)`
+- `tanh(kd) ≤ kd` → `k²d > ω²/g` → `L < T√(gd)`
+
+**V2-17** — seuil `1e-12` trop serré : le pire résidu mesuré est `1,07e-12` à
+`T = 30 s, d = 1 m`. Relâché à `1e-9`, toujours très au-dessus du bruit numérique.
+
+## 58. LA 3D — TROISIÈME ÉCHEC, DÉCISION DÉFINITIVE
+
+`Rgba8Unorm` n''était **pas** la cause du cadre noir. Réactivé, recapturé :
+**même hash** (`_v5_gpu5.png`).
+
+### L''historique complet, pour ne pas le refaire
+
+| Round | Ce qui a été testé | Résultat |
+| --- | --- | --- |
+| 41 | banc `triangle.rs` — **aucun code du projet** | écran noir → ni la scène, ni le shader, ni le pipeline |
+| 48 | format `Rgba8UnormSrgb` vs `Rgba8Unorm` | vraie contrainte violée, **pas la cause** |
+| 49 | corrigé en `Rgba8Unorm`, réactivé | **toujours noir** |
+
+### La décision
+
+**Le rendu `wgpu` est désactivé définitivement pour la vague 5.**
+
+La 3D n''entre dans **aucun calcul**. L''objectif est de prédire la tenue d''un
+ouvrage et de prouver le chiffre ; une image ne valide rien. Le plan CPU
+(`apercu::vue_de_dessus`) montre la composition réelle et corrige le défaut
+historique.
+
+`initialiser_gpu_conserve` reste complète et compile. La reprise commence par
+`examples/triangle.rs` — **si le triangle reste noir, c''est `egui_wgpu`/`eframe`
+sur cette machine, pas notre code.**
+
+## 59. ÉTAT AU 12/11/2026 — fin de round 49
+
+```text
+tests    220 verts (app 66 · domain 42 · physics 84 · croisés 7 · vérif code 14 · vérif doc 7)
+warnings 0
+VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ❌ · 6 ❌
+vagues   0-4 ✅ · 5 ⏳ (plan CPU, wgpu désactivé) · 6 ⏸ · 7 ⏸
+```

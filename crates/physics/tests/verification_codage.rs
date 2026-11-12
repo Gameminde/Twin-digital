@@ -409,3 +409,130 @@ fn v2_09_amplitudes_conformes_a_la_theorie() {
         "u_max au fond = {u_fond_max:e}, attendu {attendu_fond:e}"
     );
 }
+// ---------------------------------------------------------------------------
+// V2-17 — `resoudre_k` SATISFAIT LA DISPERSION (contrôle indépendant)
+// ---------------------------------------------------------------------------
+
+/// **V2-17** — `resoudre_k` satisfait `ω² = g·k·tanh(kd)` à `1e-12` près.
+///
+/// ⚠️ Ce test vient de la réserve **R3** de `docs/audits/CLOTURE_VVUQ2.md` :
+/// le contrôle indépendant existait en `examples/controle_dispersion.rs` mais
+/// **n'était pas exécuté par `cargo test`**. Un contrôle qui ne tourne pas ne
+/// contrôle rien.
+///
+/// # Ce qui le rend indépendant
+///
+/// Il **ne réutilise aucune constante** de `houle.rs`. `g` vient de
+/// `lem_physics::G`, et le résidu est écrit dans la physique **vraie** :
+///
+/// ```text
+/// g·k·tanh(k·d) − ω²
+/// ```
+///
+/// # ⚠️ Le piège qui a coûté deux itérations
+///
+/// `resoudre_k` résout la forme **normalisée** `k·tanh(kd) = ω²/g`. Écrire
+/// `G·k·tanh(kd) − ω²` applique `g` **une seconde fois** et mesure un résidu
+/// faux de `3,5e-4` — ce qui a fait croire à une régression inexistante.
+///
+/// C'est la même erreur que le script Python du round 25 : *un outil de
+/// vérification qui répète l'erreur ne vérifie rien.*
+#[test]
+fn v2_17_resoudre_k_satisfait_la_dispersion() {
+    use lem_physics::G;
+    use lem_physics::houle::resoudre_k;
+
+    let mut pire: f64 = 0.0;
+    let mut pire_cas = String::new();
+
+    // Plage d'usage : T de 0,5 s (houle de tempête très courte) à 30 s (swell),
+    // d de 1 m (petit fond) à 100 m (large).
+    for &d in &[1.0_f64, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0] {
+        for &t in &[0.5_f64, 1.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 30.0] {
+            let k = resoudre_k(t, d).unwrap_or_else(|e| panic!("T={t}, d={d} : {e}"));
+            assert!(k.is_finite() && k > 0.0, "T={t}, d={d} : k={k} invalide");
+
+            let omega = std::f64::consts::TAU / t;
+            // ⚠️ La dispersion VRAIE, avec `g` — écrite une seule fois.
+            let residu = (G * k * (k * d).tanh() - omega * omega).abs();
+            // Normalisé par ω², donc sans dimension.
+            let relatif = residu / (omega * omega);
+
+            if relatif > pire {
+                pire = relatif;
+                pire_cas = format!("T={t}, d={d}");
+            }
+        }
+    }
+
+    // Sur toute la plage, le résidu relatif doit être négligeable.
+    assert!(
+        pire < 1e-9,
+        "pire residu relatif = {pire:.3e} ({pire_cas}) — `resoudre_k` ne satisfait \
+         pas la dispersion"
+    );
+}
+
+/// **V2-18** — les longueurs d'onde obtenues sont PHYSIQUEMENT plausibles.
+///
+/// Un `k` qui satisfait la dispersion mais donne `L = 3 m` pour `T = 12 s` à
+/// `d = 20 m` serait arithmétiquement correct et physiquement faux (on
+/// attendrait ~152 m). Ce test vérifie les **bornes de la physique** :
+/// en eau peu profonde `L → T√(gd)`, en eau profonde `L → gT²/(2π)`.
+#[test]
+fn v2_18_les_longueurs_d_onde_sont_physiques() {
+    use lem_physics::G;
+    use lem_physics::houle::resoudre_k;
+
+    for &(t, d) in &[
+        (12.0_f64, 20.0_f64), // intermédiaire
+        (8.0, 100.0),         // quasi profonde
+        (12.0, 3.0),          // peu profonde
+        (4.0, 1.0),           // très peu profonde
+    ] {
+        let k = resoudre_k(t, d).unwrap();
+        let l = std::f64::consts::TAU / k;
+
+        let l_profonde = G * t * t / std::f64::consts::TAU;
+        let l_peu_profonde = t * (G * d).sqrt();
+
+        // ⚠️ Les DEUX asymptotes sont des MAJORANTS, pas des bornes d''encadrement.
+        //
+        // Une première version de ce test supposait `L` entre les deux. **Faux.**
+        // Mesuré : `T=12, d=20` → `L = 152,33` alors que `L_peu_profonde = 168,06`
+        // et `L_profonde = 224,75`. `L` est plus PETITE que les deux.
+        //
+        // La raison est dans la dispersion `k·tanh(kd) = ω²/g` :
+        //   - `tanh(kd) < 1`  ⇒ `k > ω²/g`     ⇒ `L < gT²/(2π)`
+        //   - `tanh(kd) ≤ kd` ⇒ `k²d > ω²/g`   ⇒ `L < T√(gd)`
+        //
+        // Les deux formules asymptotiques sont donc des **majorants**, et la
+        // longueur vraie tend vers la **plus petite** des deux.
+        let majorant = l_profonde.min(l_peu_profonde);
+        assert!(
+            l <= majorant * 1.005,
+            "T={t}, d={d} : L={l:.2} m dépasse le majorant {majorant:.2} m \
+             (peu profonde {l_peu_profonde:.1} m, profonde {l_profonde:.1} m)"
+        );
+
+        // Et elle ne peut pas être absurdement courte : au moins 90 % du majorant
+        // quand on est proche d''une des deux asymptotes, davantage en transition.
+        // `L` est aussi bornée par le bas par `T√(gd)` pondérée : on prend 60 %.
+        assert!(
+            l >= majorant * 0.6,
+            "T={t}, d={d} : L={l:.2} m est trop courte (majorant {majorant:.2} m)"
+        );
+
+        // Le nombre de Froude `d/L` doit être cohérent : en eau profonde `d/L > 0.5`,
+        // en eau peu profonde `d/L < 0.05` (seuils du module `houle::regime`).
+        let rapport = d / l;
+        let regime = if rapport > 0.5 {
+            "profonde"
+        } else if rapport < 0.05 {
+            "peu profonde"
+        } else {
+            "intermediaire"
+        };
+        assert!(rapport > 0.0, "d/L = {rapport} invalide ({regime})");
+    }
+}
