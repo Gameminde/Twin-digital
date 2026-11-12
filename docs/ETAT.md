@@ -430,26 +430,58 @@ trompait. Un test qui n'exige jamais une **valeur absolue** ne vérifie rien.
 
 La règle de pouce `1,1` n'est valable qu'à `γ ≈ 3,3`.
 
-### 18.2 La table 5.24 n'est pas une intersection
+### 18.2 ❌ CORRECTION — « la table 5.24 n'est pas une intersection » était FAUX
 
-`[L]` CIRIA C683 p.570 borne `ξm ∈ [0,7 ; 7]` **et** `s_om ∈ [0,01 ; 0,06]`.
+⚠️ **Cette section affirmait une découverte qui reposait sur mon erreur de calcul.**
+Elle est conservée pour mémoire, puis corrigée.
 
-Or l'identité suivante est exacte (vérifiée sur trois cas) :
+**Ce qui avait été annoncé :** l'identité `ξm · cot α · √s_om · g = 1`, qui aurait
+prouvé que `ξm ∈ [0,7 ; 7]` et `s_om ∈ [0,01 ; 0,06]` sont incompatibles.
+
+**Ce qui est vrai :** l'identité correcte est
 
 ```text
-ξm · cot α · √s_om · g = 1        ⟺        ξm = 1 / (g · cot α · √s_om)
+ξm = tan α / √(s_om)
 ```
 
-Avec `s_om = 0,02` et `cot α = 2` — les valeurs de l'exemple **p.90** — on obtient
-`ξm = 0,36`, alors que le manuel annonce `ξm = 1,85` p.571.
+déduite de `ξm = tanα/√(Hm0/Lm-1,0)` et `s_om = Hm0/L_om`. Avec `s_om = 0,02` et
+`cot α = 2` : `ξm = 3,54`, bien dans `[0,7 ; 7]`. **Aucune incompatibilité.**
 
-**Les deux bornes ne peuvent donc pas être vérifiées ensemble :** imposer
-`s_om ≥ 0,01` ET `ξm ≥ 0,7` exclurait tout cas physique. Ce sont des **extrêmes
-indépendants** relevés sur l'ensemble des essais, pas une intersection.
+**L'origine de l'erreur — et c'est la vraie leçon :**
 
-Conséquence dans le code : `verifier_domaine_vdm` contrôle `ξm`, `N`, `Sd`, `Δ`,
-`P`, la pente — et **exclut `s_om`** (définition `[NV]`) et `Ns` (c'est le
-résultat, pas une entrée).
+`stabilite::CasVanDerMeer::xi_m` écrivait
+
+```rust
+tan_alpha * tm / (TAU * G * hs).sqrt()      // FAUX
+```
+
+c'est-à-dire `tanα·Tm/√(2π·g·Hm0)`, avec un **`g` en trop au dénominateur**. La
+forme correcte `tanα/√(2π·Hs/(g·Tm²))` place le `g` au **numérateur**. Le rapport
+entre les deux vaut **exactement `g` = 9,81**.
+
+**Effet mesuré :** sur le cas réel de Bou-Ismail (`Hm0 = 6,269 m`, `Tm-1,0 = 7,68 s`,
+pente 1:3), le code donnait `ξm = 0,130` — hors domaine — alors que la valeur
+correcte est **`ξm = 1,277`**, parfaitement valide. Le module **refusait** un cas
+qu'il savait calculer.
+
+**Comment l'erreur a été trouvée :** `eurotop::xi_m_minus_1_0` employait la bonne
+formule. La revue de code avait signalé la « redondance à trancher » entre les deux
+fonctions, **sans voir que l'une des deux était fausse**. C'est la divergence entre
+les deux qui a mis sur la piste.
+
+**Comment elle a failli ne pas être trouvée :** un script de vérification Python du
+Lead portait **la même erreur**. Il a d'abord confirmé le code faux, ce qui a
+donné une fausse confiance pendant une heure. C'est le test `le_cas_bou_ismail`
+qui a divergé (`1,277` attendu, `0,130` obtenu) et forcé la comparaison avec
+`eurotop`, fonction qui, elle, était juste.
+
+**Leçon** : deux implémentations de la même formule ne sont pas une redondance à
+supprimer — c'est un **test croisé**. Diviser `1,277` par `0,130` donne `9,807` :
+le facteur `g` saute aux yeux dès qu'on compare.
+
+**Conséquence dans le code, aujourd'hui :** `verifier_domaine_vdm` contrôle `ξm`,
+`N`, `Sd`, `Δ`, `P`, la pente. `verifier_ns_vdm` contrôle `Ns ∈ [1 ; 4]` **après**
+le calcul (c'est un résultat, pas une entrée). `s_om` reste `[NV]`.
 
 ## 19. La prémisse CLASH était fausse
 
@@ -507,3 +539,66 @@ et doit être **conditionnel**.
 
 **Niveau VVUQ : 1/6 (SQA)**. La vérification de code est partielle (physics oui,
 domain non). La calibration et la validation n'ont pas commencé.
+## 22. La correction `xi_m` — le facteur `g`
+
+**Erreur :** `stabilite::CasVanDerMeer::xi_m` divisait par `√(2π·g·Hm0)` au lieu de
+multiplier par `√g/√(2π)` — un `g` en trop au dénominateur. Rapport exact : `9,807`.
+
+**Détection :** `eurotop::xi_m_minus_1_0` était juste. Les deux fonctions
+divergeaient ; la revue avait noté la redondance sans voir le défaut. Le test
+`le_cas_bou_ismail` a exigé `1,277`, le code a rendu `0,130` — le rapport `g` a
+sauté aux yeux.
+
+**Aggravant :** un script de vérification indépendant du Lead portait **la même
+erreur**, et a donc confirmé le code faux.
+
+**Effet avéré :** le module **refusait** de calculer un cas valide.
+
+**Corrigé le 12/11/2026.** Tests de garde ajoutés :
+- `un_xi_hors_domaine_est_refuse` — sortie par le bas (`ξm = 0,640`)
+- `un_xi_trop_grand_est_refuse` — sortie par le haut (`ξm = 7,213`)
+
+## 23. Le cas de démonstration — résultat final
+
+`crates/domain/examples/cas_digue.rs`, données réelles :
+
+```text
+Digue en enrochement, Bou-Ismail, houle de retour 100 ans
+  Hm0 = 6,269 m  [C] point côtier 5,07 km, IC95 [5,50 ; 6,91]  (41,73 ans, POT)
+  Tm-1,0 = 7,68 s [C] Tp = 8,5 s mesuré en 2024
+
+DÉPASSEMENT   906,5 l/s/m  [906,5 ; 1128,7]   [L] EurOtop 2018 p.115-116
+              Rc/Hm0 = 0,479                  verdict : NE TIENT PAS
+
+STABILITÉ     Hs admissible 5,938 m  [5,159 ; 5,939]   [L] CIRIA C683 p.567
+              houle subie 6,269 m → marge −0,331 m      verdict : NE TIENT PAS
+
+SANS Δ        refusé — « à MESURER sur les agrégats locaux »
+```
+
+**Une digue de `Dn50 = 1,50 m` et `Rc = 3 m` ne tient pas sous la houle
+centennale.** Elle tient jusqu'à **5,94 m**. C'est le premier résultat
+d'ingénierie complet, sourcé, avec sa plage, produit par la plateforme.
+
+## 24. Les données de houle — 41,73 ans, 4 sites
+
+`docs/recherche/L_houle_algerie_1985_2026.md`, `data/houle/extremes_results.json`.
+
+| Site | Dist. côte | `Hs` moy | `Hs` max | `Hs100` | IC95 |
+| --- | --- | --- | --- | --- | --- |
+| Bou-Ismail | 5,07 km | 0,688 m | 6,43 m | **6,269 m** | [5,50 ; 6,91] |
+| Alger | 2,08 km | 0,677 m | 6,49 m | 6,466 m | [5,61 ; 7,39] |
+| Arzew | 5,69 km | 0,595 m | 6,11 m | 6,170 m | [5,06 ; 7,61] |
+| Djen Djen | 4,19 km | 0,945 m | **8,91 m** | **8,180 m** | [7,16 ; 8,96] |
+
+⚠️ **La bibliographie (`Hs100 = 7,03 m`) mesure le point au LARGE (11,1 km), pas
+devant le LEM.** Le profil est monotone (7,28 → 6,43 m en approchant la côte) :
+c'est la décroissance physique du modèle. `6,269` et `7,03` sont toutes deux
+justes — elles ne parlent pas du même point.
+
+**Le `Tp` associé est maintenant disponible** (§5.4 du rapport), mais **déduit par
+loi de puissance** (`ρ = 0,45–0,50` seulement) : `Tp` n'est pas assimilé dans
+cette réanalyse. À traiter comme `[NV]` renforcé.
+
+**Trois limites déclarées :** `Tp` non assimilé · plafond artificiel à 13,51 s
+(bande WAM la plus basse) · « point côtier » = 2-6 km au large, rien au rivage.

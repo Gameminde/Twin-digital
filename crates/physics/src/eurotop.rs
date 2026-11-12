@@ -361,6 +361,69 @@ pub fn surverse_moyenne(talus: &Talus, surete: NiveauSurete) -> Result<f64, Erre
     Ok(q_norm * (G * talus.hm0.powi(3)).sqrt())
 }
 
+/// Seuil sous lequel la houle est si cambrée que l'on entre dans le régime des
+/// **pentes raides** décrit par EurOtop §5.2.4 `[E]` p.111.
+///
+/// # Statut : `[NV]` sur la valeur, `[E]` sur l'existence du régime
+///
+/// EurOtop 2018 **ne fixe pas de borne basse explicite** sur `ξm-1,0` pour les
+/// équations 5.10/5.11. Il écrit seulement que les pentes raides, *« say 1:2 up to
+/// vertical walls, give less wave run-up (and wave overtopping) than the maximum
+/// given in Equation 5.2, see Section 5.2.4 »* `[E]` p.107.
+///
+/// Le `0,5` est donc un **choix du laboratoire**, pas une donnée publiée. Il sert à
+/// **avertir**, jamais à refuser : le calcul est mené, mais l'avertissement dit que
+/// le cas relève d'une autre section du manuel.
+pub const XI_PENTES_RAIDES: f64 = 0.5;
+
+/// Diagnostic de domaine pour un calcul EurOtop.
+///
+/// # Pourquoi ce diagnostic existe
+///
+/// Le 12/11/2026, sur un cas réel (Bou-Ismail, `Hm0 = 6,269 m`, `Tp = 8,5 s`,
+/// pente 1:3), le calcul a rendu `ξm-1,0 = 0,130` et `q = 0,00 l/s/m` — avec
+/// aplomb. Or `ξ = 0,13` correspond à une houle **très cambrée** (`s = 0,0556`),
+/// que l'on n'obtient qu'avec `Tp ≥ 32,6 s` pour cette hauteur. EurOtop renvoie
+/// explicitement ce régime au §5.2.4 (« steep slopes up to vertical walls »,
+/// formules de Victor et al. 2012), qui n'est **pas** ce que 5.10 applique.
+///
+/// Rien dans le résultat ne le signalait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiagnosticDomaine {
+    /// Le cas est dans la zone usuelle des formules 5.10/5.11.
+    Usuel,
+    /// `ξm-1,0` sous [`XI_PENTES_RAIDES`] : houle très cambrée sur pente raide,
+    /// régime du §5.2.4 `[E]` p.111. Le résultat reste calculé — mais il doit
+    /// être présenté comme dégradé.
+    PentesRaides,
+}
+
+impl DiagnosticDomaine {
+    /// Le message à afficher avec le résultat, ou `None` si rien à signaler.
+    #[must_use]
+    pub fn avertissement(self) -> Option<&'static str> {
+        match self {
+            Self::Usuel => None,
+            Self::PentesRaides => Some(
+                "ξm-1,0 < 0,5 : houle très cambrée sur pente raide. EurOtop renvoie ce \
+                 régime au §5.2.4 « steep slopes up to vertical walls » (Victor et al. \
+                 2012), qui n'est pas l'équation 5.10. Seuil de pratique [NV] : le \
+                 manuel ne chiffre pas de borne basse.",
+            ),
+        }
+    }
+}
+
+/// Évalue le diagnostic de domaine pour un `ξm-1,0` donné.
+#[must_use]
+pub fn diagnostiquer_domaine(xi: f64) -> DiagnosticDomaine {
+    if xi < XI_PENTES_RAIDES {
+        DiagnosticDomaine::PentesRaides
+    } else {
+        DiagnosticDomaine::Usuel
+    }
+}
+
 /// Vérifie que `ξm-1,0` est dans le domaine des `γf` tabulés.
 ///
 /// `[L]` CIRIA C683 p.177 : les valeurs de la table 5.2 ont été obtenues pour
@@ -511,3 +574,41 @@ mod tests {
         assert!((gamma_beta(60.0) - 0.72).abs() < 1e-9);
     }
 }
+    /// Le diagnostic signale le régime des pentes raides sous `ξ = 0,5`.
+    #[test]
+    fn le_diagnostic_signale_les_pentes_raides() {
+        assert_eq!(diagnostiquer_domaine(1.5), DiagnosticDomaine::Usuel);
+        assert_eq!(diagnostiquer_domaine(0.5), DiagnosticDomaine::Usuel);
+        assert_eq!(diagnostiquer_domaine(0.49), DiagnosticDomaine::PentesRaides);
+        assert_eq!(diagnostiquer_domaine(0.13), DiagnosticDomaine::PentesRaides);
+
+        assert!(DiagnosticDomaine::Usuel.avertissement().is_none());
+        let av = DiagnosticDomaine::PentesRaides
+            .avertissement()
+            .expect("un avertissement doit être fourni");
+        assert!(av.contains("5.2.4"), "l'avertissement doit renvoyer à la section : {av}");
+        assert!(av.contains("[NV]"), "le seuil doit porter son statut : {av}");
+    }
+
+    /// Le cas réel de Bou-Ismail tombe bien dans le domaine **usuel**.
+    ///
+    /// `Hm0 = 6,269 m` (période de retour 100 ans au point côtier), `Tm-1,0 = 7,68 s`,
+    /// pente 1:3 → **`ξ = 1,277`**.
+    ///
+    /// ⚠️ Une version précédente de ce test annonçait `ξ = 0,130` : c'était le
+    /// résultat d'un **script du Lead portant un `g` en trop**. La formule du code
+    /// (`ξ = tanα/√(Hm0/Lm-1,0)`) était correcte depuis le début ; c'est la
+    /// vérification indépendante qui divisait par 9,81.
+    #[test]
+    fn le_cas_bou_ismail_est_dans_le_domaine_usuel() {
+        let xi = xi_m_minus_1_0(1.0 / 3.0, 6.269, 7.68).unwrap();
+        assert!(
+            (xi - 1.277).abs() < 0.01,
+            "ξ = {xi:.4}, attendu 1,277 pour Hm0 = 6,269 m et Tm-1,0 = 7,68 s"
+        );
+        assert_eq!(diagnostiquer_domaine(xi), DiagnosticDomaine::Usuel);
+        assert!(
+            DiagnosticDomaine::Usuel.avertissement().is_none(),
+            "aucun avertissement ne doit être émis pour ce cas"
+        );
+    }

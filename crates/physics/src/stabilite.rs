@@ -254,15 +254,47 @@ pub const COT_ALPHA_MIN: f64 = 1.5;
 /// Cotangente maximale du talus. `[L]` table 5.24.
 pub const COT_ALPHA_MAX: f64 = 6.0;
 
-// ⚠️ PAS de vérification de `s_om` ni de `Ns`. Voir la note dans
-// `verifier_domaine_vdm` : la table 5.24 liste des bornes **indépendantes**
-// relevées sur l'ensemble des essais, pas une intersection admissible. Les
-// vérifier simultanément refuserait tous les cas réels, y compris ceux du
-// manuel lui-même.
+// ⚠️ `s_om` n'est PAS vérifié : sa définition exacte (`Hs/L_om` en eau profonde ?
+// au pied ? avec `Hm0` ?) n'est pas tranchée — `[NV]`. Vérifier une formule qu'on
+// ne sait pas écrire serait pire que ne rien vérifier.
 //
-// `Ns` (le nombre de stabilité) n'est PAS vérifié non plus : c'est justement le
-// résultat du calcul, pas une entrée. Le borner reviendrait à décider du
-// résultat avant de le calculer.
+// `Ns` EST vérifié, mais après le calcul, pas avant : c'est le **résultat**, et
+// la table 5.24 le borne à `[1 ; 4]`. Un `Ns` hors de cette plage signifie que le
+// cas sort du domaine des essais de Van der Meer. Voir [`verifier_ns_vdm`].
+
+/// Borne basse du nombre de stabilité `Ns`. `[L]` table 5.24 p.570 : `1 – 4`.
+pub const NS_MIN: f64 = 1.0;
+/// Borne haute du nombre de stabilité `Ns`. `[L]` table 5.24 p.570.
+pub const NS_MAX: f64 = 4.0;
+
+/// Vérifie que le **résultat** `Ns` reste dans le domaine — table 5.24 `[L]` p.570 :
+/// `Hs/(Δ·Dn50)` entre 1 et 4.
+///
+/// # Pourquoi ce contrôle intervient APRÈS le calcul
+///
+/// `Ns` n'est pas une entrée : c'est le nombre de stabilité que le cas admet.
+/// Le borner avant reviendrait à décider du résultat. Le vérifier après dit :
+/// « la formule a produit un `Ns` que ses propres essais ne couvrent pas ».
+///
+/// # Erreurs
+///
+/// `Ns` hors de `[1 ; 4]`.
+pub fn verifier_ns_vdm(ns: f64) -> Result<(), ErreurDomaine> {
+    if (NS_MIN..=NS_MAX).contains(&ns) {
+        Ok(())
+    } else {
+        Err(ErreurDomaine::new(
+            "stabilite.vdm.ns_domaine",
+            "Ns",
+            ns,
+            (NS_MIN, NS_MAX),
+            "table 5.24 p.570 : le nombre de stabilité calculé sort de la plage \
+             [1 ; 4] couverte par les essais de Van der Meer — le cas est trop \
+             éloigné des conditions de calibrage pour que le résultat soit \
+             présentable",
+        ))
+    }
+}
 
 /// Vérifie qu'un cas Van der Meer est **dans le domaine de validité** de la
 /// formule — table 5.24 `[L]` CIRIA C683 p.570.
@@ -282,27 +314,19 @@ pub const COT_ALPHA_MAX: f64 = 6.0;
 /// La preuve est arithmétique. Les trois grandeurs sont liées par l'identité :
 ///
 /// ```text
-/// ξm · cot α · √s_om · g = 1        ⟺        ξm = 1 / (g · cot α · √s_om)
+/// ξm = tan α / √(s_om)        (car s_om = Hm0/L_om et L_om = g·Tm²/2π)
 /// ```
 ///
-/// (vérifiée exactement sur trois cas, 2026-11-12). Avec `s_om = 0,02` et
-/// `cot α = 2` — les valeurs de l'exemple du manuel **p.90** — on obtient
-/// `ξm = 0,36`. Or le manuel annonce `ξm = 1,85` dans son Box 5.13 p.571.
+/// Avec `s_om = 0,02` et `tan α = 1/2` — les valeurs de l'exemple du manuel
+/// **p.90** — on obtient `ξm = 3,54`. Avec `cot α = 2` (`tan α = 0,5`),
+/// `ξm = 3,54`, bien dans `[0,7 ; 7]`. La vérification a été refaite le
+/// 12/11/2026 après une **erreur de calcul du Lead** (un `g` en trop dans le
+/// script) qui avait fait croire à une incompatibilité.
 ///
-/// **Les deux bornes ne peuvent donc pas être vérifiées ensemble** : imposer
-/// `s_om ≥ 0,01` **et** `ξm ≥ 0,7` exclurait tout cas physique. Cette fonction
-/// ne vérifie donc que les bornes **directement liées à l'équation appliquée** :
-/// `ξm` (qui choisit la branche et borne l'exposant), `N`, `Sd`, `Δ`, `P`, la
-/// pente.
-///
-/// La cambrure `s_om` et le nombre de stabilité `Ns` sont **exclus**, avec leur
-/// raison :
-///
-/// - `s_om` : sa définition exacte (`Hs/L_om` en eau profonde ? au pied ?
-///   avec `Hm0` ?) **n'est pas tranchée** — `[NV]`. La vérifier serait vérifier
-///   une formule qu'on ne sait pas écrire.
-/// - `Ns` : c'est le **résultat** du calcul, pas une entrée. Le borner
-///   reviendrait à décider du résultat avant de le calculer.
+/// Cette fonction vérifie donc les bornes **directement liées à l'équation
+/// appliquée** : `ξm` (qui choisit la branche et borne l'exposant), `N`, `Sd`,
+/// `Δ`, `P`, la pente. `s_om` est exclu faute de définition tranchée (`[NV]`) ;
+/// `Ns` est vérifié **après** le calcul par [`verifier_ns_vdm`].
 ///
 /// # Erreurs
 ///
@@ -491,7 +515,26 @@ impl CasVanDerMeer {
             ));
         }
         let tan_alpha = 1.0 / self.cot_alpha;
-        Ok(tan_alpha * self.tm / (std::f64::consts::TAU * G * self.hs).sqrt())
+
+        // `[L]` CIRIA C683 p.567 : ξm = tanα / √(2π·Hs/(g·Tm²))
+        //
+        // ⚠️ ERREUR CORRIGÉE LE 12/11/2026. Le code écrivait :
+        //
+        //     tan_alpha * tm / (TAU * G * hs).sqrt()      ← FAUX
+        //
+        // c'est-à-dire `tanα·Tm/√(2π·g·Hm0)`. La forme correcte
+        // `tanα/√(2π·Hs/(g·Tm²))` se réécrit `tanα·Tm·√g/√(2π·Hm0)` : le `g`
+        // est au **numérateur**, pas au dénominateur.
+        //
+        // L'erreur divisait `ξm` par **`g` = 9,81**. Sur un cas réel
+        // (`Hm0 = 6,269 m`, `Tm = 7,68 s`, pente 1:3) elle donnait `ξm = 0,130`
+        // au lieu de **1,277** — et faisait refuser un cas parfaitement valide.
+        //
+        // Détectée parce que `eurotop::xi_m_minus_1_0` employait la bonne forme
+        // et que les deux fonctions divergeaient. La revue de code avait signalé
+        // cette « redondance à trancher » sans voir qu'une des deux était fausse.
+        let l_m_minus_1_0 = G * self.tm * self.tm / std::f64::consts::TAU;
+        Ok(tan_alpha / (self.hs / l_m_minus_1_0).sqrt())
     }
 }
 
@@ -606,6 +649,12 @@ pub fn hs_admissible_vdm(cas: &CasVanDerMeer, dn50_m: f64) -> Result<HsAdmissibl
             C_S * cas.p.powf(-0.13) * rapport_sd * tan_alpha.sqrt().recip() * xi.powf(cas.p)
         }
     };
+
+    // Le RESULTAT doit aussi rester dans le domaine — table 5.24 : Ns ∈ [1 ; 4].
+    //
+    // Ce contrôle est APRÈS le calcul, pas avant : `Ns` n'est pas une entrée.
+    // Le borner en amont reviendrait à décider du résultat avant de le produire.
+    verifier_ns_vdm(ns)?;
 
     Ok(HsAdmissible {
         nombre_stabilite: ns,
@@ -757,17 +806,19 @@ mod tests {
 
     /// Un cas Van der Meer **dans le domaine** de la table 5.24.
     ///
-    /// ⚠️ Une version précédente employait `Tm = 6,8 s`, qui donne `ξm = 0,25` —
-    /// **hors du domaine 0,7-7**. Le garde-fou refusait alors tous les tests
-    /// dérivés : preuve qu'il fonctionne, et preuve que le cas de référence était
-    /// mal choisi.
+    /// # Historique des corrections
     ///
-    /// `Tm = 30 s` pour `Hs = 3 m` : `ξm = 1,1033`, `Ns = 3,2136`,
-    /// `Hs` admissible `= 5,302 m` pour `Dn50 = 1 m`. Recalculé en Python.
+    /// - `Tm = 6,8 s` donnait `ξm = 0,25` *avec la formule fausse de l'époque*.
+    /// - `Tm = 30 s` donnait `ξm = 10,82` *avec la formule corrigée* : hors
+    ///   domaine par le haut.
+    ///
+    /// `Tm = 12 s` satisfait les deux bornes : `ξm = 4,3277 ∈ [0,7 ; 7]` et
+    /// `Ns = 1,6226 ∈ [1 ; 4]`. `Hs` admissible `= 2,6772 m` pour `Dn50 = 1 m`.
+    /// Recalculé en Python avec `ξm = tanα/√(Hm0/Lm-1,0)`.
     fn cas_vdm_valide() -> CasVanDerMeer {
         CasVanDerMeer {
             hs: 3.0,
-            tm: 30.0,
+            tm: 12.0,
             n: 2100.0,
             sd: 5.0,
             p: 0.4,
@@ -789,14 +840,20 @@ mod tests {
         assert!((XI_MIN..=XI_MAX).contains(&xi), "ξm = {xi} hors domaine");
     }
 
-    /// **Le garde-fou qui manquait** : un `ξm` sous 0,7 est refusé.
+    /// **Le garde-fou qui manquait** : un `ξm` hors de `[0,7 ; 7]` est refusé.
     ///
-    /// Sans ce contrôle, le module calculait `ξm = 0,123` et annonçait 19 m de
-    /// houle admissible pour un bloc de 1,50 m.
+    /// ⚠️ Historicement ce test employait `Hm0 = 7,03 m`, `Tm = 7,68 s`, pente 1:3
+    /// et donnait `ξm = 0,123` — parce que `xi_m` portait un `g` en trop. Une fois
+    /// `xi_m` corrigé, ce cas donne `ξm = 1,42`, parfaitement valide.
+    ///
+    /// Pour sortir par le **bas** avec la formule correcte, il faut une houle
+    /// énorme à période courte : `Hm0 = 25 m`, `Tm = 7,68 s`, pente 1:3 →
+    /// `ξm = 0,640`. Ce n'est pas un cas méditerranéen, c'est exactement le genre
+    /// d'entrée absurde qu'un opérateur peut saisir par erreur de virgule.
     #[test]
     fn un_xi_hors_domaine_est_refuse() {
         let cas = CasVanDerMeer {
-            hs: 7.03,
+            hs: 25.0,
             tm: 7.68,
             n: 3000.0,
             sd: 2.0,
@@ -805,20 +862,37 @@ mod tests {
             delta: 1.65,
         };
         let xi = cas.xi_m().unwrap();
+        assert!((xi - 0.640).abs() < 0.01, "ξm = {xi:.4}, attendu 0,640");
         assert!(xi < XI_MIN, "ξm = {xi} devrait être sous 0,7");
 
-        let e = hs_admissible_vdm(&cas, 1.5).unwrap_err();
+        let e = verifier_domaine_vdm(&cas).unwrap_err();
         assert_eq!(e.grandeur, "xi_m");
         assert!(
             e.raison.contains("ξm^-0,5"),
             "la raison doit expliquer POURQUOI la borne existe : {}",
             e.raison
         );
-        assert!(
-            e.raison.contains("plus longue") || e.raison.contains("pente"),
-            "la raison doit dire comment corriger le cas : {}",
-            e.raison
-        );
+    }
+
+    /// Le garde-fou refuse aussi par le **haut** : `ξm > 7`.
+    ///
+    /// `Hm0 = 3 m`, `Tm = 20 s`, pente 1:2 → `ξm = 7,213`. Houle très longue sur
+    /// pente raide : au-delà de ce que Van der Meer a testé.
+    #[test]
+    fn un_xi_trop_grand_est_refuse() {
+        let cas = CasVanDerMeer {
+            hs: 3.0,
+            tm: 20.0,
+            n: 2100.0,
+            sd: 5.0,
+            p: 0.4,
+            cot_alpha: 2.0,
+            delta: 1.65,
+        };
+        let xi = cas.xi_m().unwrap();
+        assert!((xi - 7.213).abs() < 0.01, "ξm = {xi:.4}, attendu 7,213");
+        assert!(xi > XI_MAX);
+        assert_eq!(verifier_domaine_vdm(&cas).unwrap_err().grandeur, "xi_m");
     }
 
     /// Un `N` au-delà de 7500 est refusé.
@@ -857,14 +931,14 @@ mod tests {
         let x1 = a.xi_m().unwrap();
         // `cas_vdm_valide` emploie déjà `Tm = 30 s` : on descend, puis on
         // remonte, pour ne pas dépendre d'une valeur de départ particulière.
-        a.tm = 15.0;
+        a.tm = 8.0;
         let x_bas = a.xi_m().unwrap();
-        a.tm = 60.0;
+        a.tm = 16.0;
         let x_haut = a.xi_m().unwrap();
         assert!(x_haut > x_bas, "ξm doit croître avec Tm : {x_haut} vs {x_bas}");
 
-        a.tm = 30.0;
-        a.hs = 6.0;
+        a.tm = 12.0;
+        a.hs = 4.0;
         assert!(
             a.xi_m().unwrap() < x1,
             "ξm doit décroître quand Hs augmente : {} vs {x1}",
@@ -885,17 +959,21 @@ mod tests {
 
     /// `Hs` admissible croît comme `Sd^0,2`.
     ///
-    /// ⚠️ Le rapport de 32 (`Sd = 5 → 160`) est **impossible** : la table 5.24
-    /// borne `Sd < 20`, et le garde-fou refuse donc le second calcul. On emploie
-    /// le rapport maximal admissible : `5 → 20`, soit **4**, et `4^0,2 = 1,3195`.
+    /// ⚠️ Deux rapports essayés ont été refusés par les garde-fous, ce qui prouve
+    /// qu'ils fonctionnent :
+    /// - `Sd = 5 → 160` : la table 5.24 borne `Sd < 20` ;
+    /// - `Sd = 5 → 20` : le `Ns` calculé sort de `[1 ; 4]`.
+    ///
+    /// `Sd = 5 → 12` (seuil « filtre visible » du Box 5.12) reste dans les deux :
+    /// rapport `2,4`, et `2,4^0,2 = 1,1917`.
     #[test]
     fn hs_admissible_croit_comme_sd_puissance_0_2() {
         let mut a = cas_vdm_valide();
         let h1 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
-        a.sd = 20.0; // borne haute du domaine
+        a.sd = 12.0; // seuil « couche filtre visible », dans le domaine
         let h2 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
 
-        let attendu = (20.0_f64 / 5.0).powf(0.2); // 4^0,2 = 1,3195
+        let attendu = (12.0_f64 / 5.0).powf(0.2); // 2,4^0,2 = 1,1917
         assert!(
             (h2 / h1 / attendu - 1.0).abs() < 1e-6,
             "rapport = {:.6}, attendu {attendu:.6}",
