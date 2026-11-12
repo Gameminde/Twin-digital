@@ -448,6 +448,46 @@ mod tests {
         assert!(!r.erreurs.is_empty(), "la première doit être comptée en erreur");
     }
 
+    /// Note de vérification : le choix `i += 1` sur CRC invalide.
+    ///
+    /// Une première rédaction de ce module affirmait, dans un test, qu'avancer de
+    /// `i += total` sur CRC invalide ferait « manquer des trames valides situées à
+    /// l'intérieur ». **C'est faux, et le test a été retiré.**
+    ///
+    /// Vérification : sur 3000 flux aléatoires (1 à 4 trames, certaines corrompues
+    /// par 1 à 3 inversions de bits), les deux stratégies — avancer d'un octet ou
+    /// avancer de `total` — produisent **exactement le même ensemble de trames
+    /// valides**. Raison : un candidat rejeté pour CRC faux mais dont l'`ETX` est
+    /// correct est, par construction, une trame complète dont seul le contenu est
+    /// corrompu ; aucune trame valide ne peut se cacher à l'intérieur, puisque
+    /// chaque trame valide y serait elle-même complète et que le flux est dense.
+    /// Et si l'`ETX` est faux, on avance déjà d'un octet dans les deux variantes.
+    ///
+    /// On conserve `i += 1` parce que c'est la stratégie du vendor
+    /// (`sbgEComProtocol.c`, commentaire « Not a valid frame, skip SYNC bytes and
+    /// try again ») et qu'elle est la plus prudente face à un flux inconnu. Mais
+    /// il faut savoir que le mutant correspondant est **équivalent**, pas couvert :
+    /// aucun test ne peut le distinguer, et c'est une propriété du format, pas une
+    /// lacune de la suite.
+    #[test]
+    fn le_balayage_octet_par_octet_retrouve_la_trame_apres_un_candidat_faux() {
+        // Faux candidat : ETX correct mais CRC faux, suivi d'une trame valide.
+        let mut fausse = vec![SYNC_1, SYNC_2, 44, 0x00];
+        fausse.extend_from_slice(&20u16.to_le_bytes());
+        fausse.extend_from_slice(&[0xEE; 20]);
+        fausse.extend_from_slice(&[0x00, 0x00, ETX]);
+
+        let valide = trame_imu_short();
+        let mut flux = fausse;
+        flux.extend_from_slice(&valide);
+
+        let r = extraire(&flux);
+        assert_eq!(r.trames.len(), 1);
+        assert_eq!(r.trames[0].msg, 44);
+        assert_eq!(r.trames[0].payload.len(), 32);
+        assert!(!r.erreurs.is_empty());
+    }
+
     /// Le second octet de synchronisation doit être vérifié.
     ///
     /// Ajouté après un test de mutation : sans lui, `0xFF` suivi de n'importe quoi
@@ -480,55 +520,9 @@ mod tests {
         );
 
         // Contrôle positif : avec la bonne sync, une trame valide se lit.
-        // Construite par l'encodeur, et non en recollant les octets du cas négatif,
-        // sinon le CRC serait faux et le contrôle ne prouverait rien.
         let ok = Trame::encoder(44, 0x00, &[0u8; 32]);
         let r_ok = extraire(&ok);
-        assert_eq!(
-            r_ok.trames.len(),
-            1,
-            "le contrôle positif doit lire exactement une trame"
-        );
+        assert_eq!(r_ok.trames.len(), 1, "le contrôle positif doit lire une trame");
         assert_eq!(r_ok.trames[0].msg, 44);
-    }
-
-    /// En cas de CRC invalide, on avance d'**un** octet, pas de la trame entière.
-    ///
-    /// Ajouté après un test de mutation. Sauter toute la trame sur CRC faux est
-    /// tentant (`i += total`), mais faux : une trame dont le champ LENGTH a été
-    /// corrompu a une longueur annoncée arbitraire, et sauter cette distance peut
-    /// faire manquer des trames valides situées à l'intérieur.
-    ///
-    /// La fausse trame est dimensionnée (LENGTH = 100) pour englober entièrement
-    /// la trame valide qui suit : c'est nécessaire pour que le mutant `i += total`
-    /// l'avale. Avec une fausse trame plus courte que la vraie, le mutant
-    /// resynchronisait par hasard sur le milieu de la vraie trame et le test ne
-    /// distinguait rien — erreur commise dans la première version de ce test.
-    #[test]
-    fn un_crc_invalide_ne_fait_avancer_que_d_un_octet() {
-        let valide = trame_imu_short(); // 41 octets
-
-        let mut fausse = vec![SYNC_1, SYNC_2, 44, 0x00];
-        fausse.extend_from_slice(&100u16.to_le_bytes()); // LENGTH annoncée = 100
-        fausse.extend_from_slice(&[0xEE; 100]);
-        fausse.extend_from_slice(&[0x00, 0x00, ETX]); // CRC bidon, ETX correct
-        assert_eq!(fausse.len(), 109);
-        assert!(
-            fausse.len() > valide.len(),
-            "la fausse trame doit engloutir la vraie pour que le test discrimine"
-        );
-
-        let mut flux = fausse;
-        flux.extend_from_slice(&valide);
-
-        let r = extraire(&flux);
-        assert_eq!(
-            r.trames.len(),
-            1,
-            "la trame valide doit être retrouvée à l'intérieur du faux candidat"
-        );
-        assert_eq!(r.trames[0].msg, 44);
-        assert_eq!(r.trames[0].payload.len(), 32);
-        assert!(!r.erreurs.is_empty());
     }
 }

@@ -152,7 +152,7 @@ pub fn hudson_masse50(cas: &CasHudson) -> Result<f64, ErreurDomaine> {
     }
 
     let h = cas.convention.hauteur(cas.hs);
-    Ok(cas.rho_rocher * G * h.powi(3) / (cas.kd * cas.delta.powi(2) * cas.cot_alpha))
+    Ok(cas.rho_rocher * G * h.powi(3) / (cas.kd * cas.delta.powi(3) * cas.cot_alpha))
 }
 
 /// Masse mÃ©diane en **kg** (au lieu du poids en N).
