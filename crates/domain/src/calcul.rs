@@ -1,0 +1,427 @@
+//! Le **calculateur de cas** — le pont entre le domaine et la physique.
+//!
+//! # Le rôle de ce module
+//!
+//! Jusqu'ici, `crates/domain` savait porter un [`Cas`] et `crates/physics` savait
+//! calculer, mais **personne ne les reliait**. Une question posée par l'utilisateur
+//! restait sans réponse : l'écran affichait « aucun résultat ».
+//!
+//! Ce module assemble les deux. Il est le seul endroit du dépôt où une question du
+//! domaine devient un appel de formule physique.
+//!
+//! # La règle qu'il doit tenir
+//!
+//! `docs/PROJET.md` §8 : **aucun chiffre fabriqué**. Trois conséquences concrètes :
+//!
+//! 1. **Un paramètre manquant n'a pas de valeur par défaut.** Si `Δ` n'est pas
+//!    fourni, on ne calcule pas : on **retourne la liste de ce qui manque**.
+//! 2. **Chaque résultat porte sa provenance** avec le numéro de page du document
+//!    qui le justifie.
+//! 3. **La plage n'est pas décorative.** Elle vient des écarts-types publiés sur
+//!    les coefficients (EurOtop, Van der Meer) et du domaine de validité.
+//!
+//! # Ce que ce module ne fait PAS
+//!
+//! Il ne calcule **aucune** physique lui-même : il appelle `lem_physics` et
+//! emballe le résultat. La règle d'or de `docs/SPEC_DOMAINE.md` §3.2.
+
+use crate::biais::BiaisConnu;
+use crate::provenance::Provenance;
+use crate::resultat::{Plage, Resultat};
+use lem_physics::eurotop;
+use lem_physics::stabilite;
+
+/// Ce qu'il faut fournir pour répondre à une question de stabilité.
+///
+/// Chaque champ optionnel est un **manque possible**, pas une commodité : l'écran
+/// les affiche un par un pour dire à l'ingénieur quoi aller chercher.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct EntreesTalus {
+    /// `Hm0` au pied (m). Obligatoire.
+    pub hm0: Option<f64>,
+    /// `Tm-1,0` (s). Obligatoire — **pas `Tp`**.
+    pub tm_minus_1_0: Option<f64>,
+    /// Cotangente de pente du talus. Obligatoire.
+    pub cot_alpha: Option<f64>,
+    /// Revanche `Rc` (m). Obligatoire pour le dépassement.
+    pub rc: Option<f64>,
+    /// Diamètre nominal `Dn50` (m). Obligatoire pour la stabilité.
+    pub dn50: Option<f64>,
+    /// Densité relative `Δ` (-). **Aucune valeur par défaut** — à mesurer.
+    pub delta: Option<f64>,
+    /// Nombre de vagues `N` du cas de calcul. Obligatoire pour Van der Meer.
+    pub n_vagues: Option<f64>,
+    /// Nombre de dommages admissible `Sd`. Vient de la question.
+    pub sd: Option<f64>,
+    /// Perméabilité notionnelle `P` (-), dans `[0,1 ; 0,6]`.
+    pub permeabilite: Option<f64>,
+    /// Débit de dépassement admissible (m³/s/m), pour juger.
+    pub q_admissible: Option<f64>,
+}
+
+/// Le verdict d'un calcul.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verdict {
+    /// La grandeur calculée est sous le seuil : la structure tient.
+    Tient,
+    /// La grandeur dépasse le seuil : la structure ne tient pas.
+    NeTientPas,
+    /// Pas de seuil fourni : le calcul donne une valeur, sans jugement.
+    SansSeuil,
+}
+
+impl Verdict {
+    /// Le libellé affiché.
+    #[must_use]
+    pub fn libelle(self) -> &'static str {
+        match self {
+            Self::Tient => "TIENT",
+            Self::NeTientPas => "NE TIENT PAS",
+            Self::SansSeuil => "calculé, sans seuil",
+        }
+    }
+}
+
+/// Le résultat complet d'un calcul de cas.
+#[derive(Debug)]
+pub struct ReponseCalcul<'a> {
+    /// Le résultat principal, prêt pour l'affichage.
+    pub resultat: Resultat<'a>,
+    /// Le verdict par rapport au seuil, si un seuil existe.
+    pub verdict: Verdict,
+    /// Le dépassement calculé, si la question le concernait.
+    pub q_calcule: Option<f64>,
+    /// L'effort linéique, si la question le concernait.
+    pub effort_calcule: Option<f64>,
+}
+
+/// Erreur d'un calcul qui n'a pas pu être mené.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CalculImpossible {
+    /// Ce qui manque, en clair, un élément par ligne.
+    pub manques: Vec<String>,
+}
+
+impl CalculImpossible {
+    fn nouveau(manques: Vec<String>) -> Self {
+        Self { manques }
+    }
+}
+
+impl core::fmt::Display for CalculImpossible {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "calcul impossible — {} manque(s) :", self.manques.len())?;
+        for m in &self.manques {
+            write!(f, "\n  · {m}")?;
+        }
+        Ok(())
+    }
+}
+
+/// Rassemble les manques d'un jeu d'entrées pour un calcul de **dépassement**.
+///
+/// # Pourquoi cette liste est séparée du calcul
+///
+/// Parce que l'écran doit pouvoir l'afficher **avant** de lancer quoi que ce soit :
+/// un utilisateur qui voit « il manque Δ » la première fois ne perd pas son temps
+/// à remplir le reste.
+#[must_use]
+pub fn manques_depassement(e: &EntreesTalus) -> Vec<String> {
+    let mut m = Vec::new();
+    if e.hm0.is_none() {
+        m.push("Hm0 au pied de l'ouvrage".to_string());
+    }
+    if e.tm_minus_1_0.is_none() {
+        m.push(
+            "Tm-1,0 — la période d'énergie moyenne, PAS Tp (EurOtop p.115)".to_string(),
+        );
+    }
+    if e.cot_alpha.is_none() {
+        m.push("pente du talus (cotangente)".to_string());
+    }
+    if e.rc.is_none() {
+        m.push("revanche Rc (crête − niveau d'eau)".to_string());
+    }
+    m
+}
+
+/// Rassemble les manques pour un calcul de **stabilité** Van der Meer.
+#[must_use]
+pub fn manques_stabilite(e: &EntreesTalus) -> Vec<String> {
+    let mut m = Vec::new();
+    if e.hm0.is_none() {
+        m.push("Hm0 au pied".to_string());
+    }
+    if e.tm_minus_1_0.is_none() {
+        m.push("Tm-1,0 — NI Tp ni Tm-1,0 n'est interchangeable ici".to_string());
+    }
+    if e.cot_alpha.is_none() {
+        m.push("pente du talus".to_string());
+    }
+    if e.dn50.is_none() {
+        m.push("Dn50 du matériau".to_string());
+    }
+    if e.delta.is_none() {
+        m.push(
+            "densité relative Δ — à MESURER sur les agrégats locaux ; le Rock Manual \
+             dit 1,65 pour la roche, Wikipédia 1,58 pour le granit : aucune valeur \
+             par défaut ne peut trancher à votre place"
+                .to_string(),
+        );
+    }
+    if e.n_vagues.is_none() {
+        m.push("nombre de vagues N du cas de calcul".to_string());
+    }
+    if e.sd.is_none() {
+        m.push("nombre de dommages admissible Sd".to_string());
+    }
+    if e.permeabilite.is_none() {
+        m.push("perméabilité notionnelle P, dans [0,1 ; 0,6]".to_string());
+    }
+    m
+}
+
+/// Calcule le **dépassement moyen** `q` d'un talus — EurOtop 2018 éq. 5.10/5.11.
+///
+/// # Provenance
+///
+/// `[E]` EurOtop (2018), 2ᵉ éd., p.115-116. Le domaine peut donc présenter ce
+/// résultat comme vérifié.
+///
+/// # Erreurs
+///
+/// [`CalculImpossible`] si une entrée obligatoire manque — avec la liste.
+pub fn calculer_depassement<'a>(
+    e: &EntreesTalus,
+    surete: eurotop::NiveauSurete,
+) -> Result<ReponseCalcul<'a>, CalculImpossible> {
+    let manques = manques_depassement(e);
+    if !manques.is_empty() {
+        return Err(CalculImpossible::nouveau(manques));
+    }
+
+    // `unwrap` justifié : la liste de manques vide garantit la présence.
+    //
+    // ⚠️ `eurotop::Talus` attend `tan α`, pas `cot α` : conversion explicite
+    // ici plutôt qu'implicite chez l'appelant. Une pente 1:3 (cot = 3) donne
+    // tan = 0,3333.
+    let cot_alpha = e.cot_alpha.unwrap();
+    let cas = eurotop::Talus {
+        hm0: e.hm0.unwrap(),
+        tm_minus_1_0: e.tm_minus_1_0.unwrap(),
+        tan_alpha: 1.0 / cot_alpha,
+        rc: e.rc.unwrap(),
+        // Surface lisse : c'est le seul revêtement dont le `γf = 1,00` n'est pas
+        // un paramètre à mesurer. Tout autre choix exigerait une donnée d'essai.
+        revetement: eurotop::Revetement::Lisse,
+        gamma_b: 1.0, // pas de berme
+    };
+
+    let q = eurotop::surverse_moyenne(&cas, surete).map_err(|err| {
+        CalculImpossible::nouveau(vec![err.to_string()])
+    })?;
+
+    // La plage vient de l'écart-type publié sur les coefficients : le design
+    // (+1σ) majore, la moyenne minore. C'est un encadrement **documenté**, pas
+    // un intervalle de confiance statistique inventé.
+    let q_min = eurotop::surverse_moyenne(&cas, eurotop::NiveauSurete::Moyenne)
+        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+    let q_max = eurotop::surverse_moyenne(&cas, eurotop::NiveauSurete::Design)
+        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+    let plage = Plage::new(q_min.min(q), q_max.max(q), 0.68)
+        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+
+    let resultat = Resultat::new(
+        q,
+        "m³/s/m",
+        plage,
+        Provenance::livre("EurOtop 2018 p.115-116, éq. 5.10/5.11"),
+    )
+    .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?
+    .avec_biais_bassin()
+    .avec_biais(BiaisConnu::DepassementRugueuxSousEstime)
+    .avec_manque("la houle au pied dépend du coefficient de réflexion de l'ouvrage, non mesuré ici");
+
+    let verdict = match e.q_admissible {
+        None => Verdict::SansSeuil,
+        Some(seuil) => {
+            if q <= seuil {
+                Verdict::Tient
+            } else {
+                Verdict::NeTientPas
+            }
+        }
+    };
+
+    Ok(ReponseCalcul {
+        resultat,
+        verdict,
+        q_calcule: Some(q),
+        effort_calcule: None,
+    })
+}
+
+/// Calcule la **hauteur admissible** pour un `Dn50` — Van der Meer 1988.
+///
+/// # Provenance
+///
+/// `[L]` CIRIA C683 ch.5 p.567, éq. 5.136/5.137/5.138.
+///
+/// # Erreurs
+///
+/// [`CalculImpossible`] si une entrée obligatoire manque — avec la liste.
+pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, CalculImpossible> {
+    let manques = manques_stabilite(e);
+    if !manques.is_empty() {
+        return Err(CalculImpossible::nouveau(manques));
+    }
+
+    let cas = stabilite::CasVanDerMeer {
+        // `hs` sert à `xi_m` : on part de `Hm0` comme hauteur de travail.
+        hs: e.hm0.unwrap(),
+        tm: e.tm_minus_1_0.unwrap(),
+        n: e.n_vagues.unwrap(),
+        sd: e.sd.unwrap(),
+        p: e.permeabilite.unwrap(),
+        cot_alpha: e.cot_alpha.unwrap(),
+        delta: e.delta.unwrap(),
+    };
+
+    let dn50 = e.dn50.unwrap();
+    let admis = stabilite::hs_admissible_vdm(&cas, dn50)
+        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+
+    // La plage provient des écarts-types publiés sur `cpl` et `cs`
+    // (`[L]` p.567 : σ = 0,4 et 0,08). On recalcule avec les coefficients de
+    // design pour obtenir la borne basse.
+    let hs_min = admis.hs_m
+        * (stabilite::c_pl_design() / stabilite::C_PL).min(
+            stabilite::c_s_design() / stabilite::C_S,
+        );
+    let plage = Plage::new(hs_min, admis.hs_m, 0.68)
+        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+
+    let resultat = Resultat::new(
+        admis.hs_m,
+        "m",
+        plage,
+        Provenance::livre("CIRIA C683 ch.5 p.567, éq. 5.136-5.138"),
+    )
+    .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?
+    .avec_biais_bassin()
+    .avec_biais(BiaisConnu::SeuilsDommageVariables)
+    .avec_manque(
+        "la branche appliquée est la dépassante ou la glissante selon ξm : vérifier la \
+         continuité à ξcr avant usage à un seuil",
+    );
+
+    // Le verdict compare la houle subie à la houle admissible.
+    let verdict = {
+        let hs_subie = e.hm0.unwrap();
+        if hs_subie <= admis.hs_m {
+            Verdict::Tient
+        } else {
+            Verdict::NeTientPas
+        }
+    };
+
+    Ok(ReponseCalcul {
+        resultat,
+        verdict,
+        q_calcule: None,
+        effort_calcule: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entrees_completes() -> EntreesTalus {
+        EntreesTalus {
+            hm0: Some(2.0),
+            tm_minus_1_0: Some(5.4545),
+            cot_alpha: Some(3.0),
+            rc: Some(3.0),
+            dn50: Some(1.0),
+            delta: Some(1.65),
+            n_vagues: Some(3000.0),
+            sd: Some(2.0),
+            permeabilite: Some(0.4),
+            q_admissible: None,
+        }
+    }
+
+    /// **Un calcul complet doit produire un résultat présentable.**
+    #[test]
+    fn un_depassement_complet_produit_un_resultat() {
+        let e = entrees_completes();
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap();
+
+        assert!(r.resultat.est_presentable(), "provenance [E] → présentable");
+        assert!(r.resultat.valeur() > 0.0);
+        assert!(!r.resultat.incoherence_interne(), "la valeur doit être dans sa plage");
+        assert_eq!(r.resultat.biais().len(), 3, "les 3 biais du bassin + le rugueux");
+    }
+
+    /// **Un paramètre manquant empêche le calcul** — jamais de valeur par défaut.
+    #[test]
+    fn un_parametre_manquant_bloque_et_le_dit() {
+        let mut e = entrees_completes();
+        e.delta = None;
+
+        let err = calculer_stabilite(&e).unwrap_err();
+        assert_eq!(err.manques.len(), 1);
+        assert!(
+            err.manques[0].contains("MESURER"),
+            "le manque doit exiger une mesure : {:?}",
+            err.manques
+        );
+    }
+
+    /// Tous les manques sont listés **d'un coup**, pas un par un.
+    #[test]
+    fn tous_les_manques_sont_listes_d_un_coup() {
+        let e = EntreesTalus::default();
+        let err = calculer_stabilite(&e).unwrap_err();
+        assert_eq!(err.manques.len(), 8, "8 champs manquants : {:?}", err.manques);
+    }
+
+    /// Le verdict bascule au seuil.
+    #[test]
+    fn le_verdict_bascule_au_seuil() {
+        let mut e = entrees_completes();
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap();
+        let q = r.q_calcule.unwrap();
+
+        e.q_admissible = Some(q * 2.0);
+        assert_eq!(
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap().verdict,
+            Verdict::Tient
+        );
+
+        e.q_admissible = Some(q * 0.5);
+        assert_eq!(
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap().verdict,
+            Verdict::NeTientPas
+        );
+    }
+
+    /// Sans seuil, le verdict ne juge pas.
+    #[test]
+    fn sans_seuil_le_verdict_ne_juge_pas() {
+        let e = entrees_completes();
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap();
+        assert_eq!(r.verdict, Verdict::SansSeuil);
+    }
+
+    /// La provenance du dépassement cite **EurOtop 2018** avec sa page.
+    #[test]
+    fn la_provenance_cite_la_page() {
+        let e = entrees_completes();
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap();
+        let p = r.resultat.provenance().to_string();
+        assert!(p.starts_with("[L]"), "provenance : {p}");
+        assert!(p.contains("p.115"), "la page doit être citée : {p}");
+    }
+}

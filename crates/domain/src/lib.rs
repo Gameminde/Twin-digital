@@ -35,6 +35,7 @@
 //! **rien d'autre**. Il ne connaît ni l'interface, ni la 3D, ni l'acquisition.
 
 pub mod biais;
+pub mod calcul;
 pub mod cas;
 pub mod provenance;
 pub mod resultat;
@@ -42,6 +43,7 @@ pub mod site;
 pub mod structure;
 
 pub use biais::BiaisConnu;
+pub use calcul::{calculer_depassement, calculer_stabilite, CalculImpossible, EntreesTalus, ReponseCalcul, Verdict};
 pub use cas::{Cas, Question, StructureType};
 pub use provenance::Provenance;
 pub use resultat::{ErreurDeResultat, Plage, Resultat};

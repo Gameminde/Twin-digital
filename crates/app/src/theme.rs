@@ -42,9 +42,23 @@ pub const ACCENT: Color32 = Color32::from_rgb(0x4a, 0x9e, 0xd8);
 /// La couleur d'une **valeur non vérifiée**.
 ///
 /// ⚠️ **JAMAIS un accent.** `PRODUCT.md` : une valeur absente ou `[NV]` ne doit
-/// jamais paraître plus belle qu'une valeur mesurée. Ce gris est plus terne que
-/// [`TEXTE_SECONDAIRE`], exprès.
-pub const TEXTE_NON_VERIFIE: Color32 = Color32::from_rgb(0x5a, 0x6b, 0x7c);
+/// jamais paraître plus belle qu'une valeur mesurée.
+///
+/// # Correction du 12/11/2026 après audit
+///
+/// La valeur était `#5a6b7c` : **3,31:1** sur `FOND` et **2,93:1** sur `MODULE`,
+/// sous le seuil WCAG AA de 4,5:1. Le seul texte de la feuille qui *doit* alerter
+/// était aussi le seul illisible.
+///
+/// L'audit proposait `#6b7d8f`. Recalcul indépendant (script Python + test Rust) :
+/// `4,29:1` sur FOND mais **3,79:1 sur MODULE** — toujours sous AA. Sa mesure
+/// annonçait « 4,29 partout » ; le fond des modules est plus clair que le panneau,
+/// et le ratio y chute.
+///
+/// `#7d8fa0` mesure **5,46:1** sur FOND et **4,83:1** sur MODULE, et reste
+/// **1,17× plus terne** que [`TEXTE_SECONDAIRE`] : l'absent ne brille pas, mais il
+/// se lit.
+pub const TEXTE_NON_VERIFIE: Color32 = Color32::from_rgb(0x7d, 0x8f, 0xa0);
 
 /// L'avertissement — un biais connu, un manque. Ambre, pas rouge : ce n'est pas
 /// une alarme, c'est une réserve.
@@ -151,17 +165,98 @@ mod tests {
         );
     }
 
-    /// Le gris `[NV]` est **plus terne** que le texte secondaire : la règle
-    /// « une valeur absente ne doit pas paraître plus belle ».
+    /// **Luminance relative WCAG 2.1** d'une couleur.
+    ///
+    /// La formule est celle de la recommandation : normaliser les composantes en
+    /// `[0 ; 1]`, les **linéariser** (gamma 2,2 approché par le segment à 0,03928),
+    /// puis pondérer `0,2126 / 0,7152 / 0,0722`.
+    ///
+    /// ⚠️ Le test précédent utilisait `0.2126·r + 0.7152·g + 0.0722·b` sur des
+    /// valeurs **0-255 sans linéarisation**. Ce n'est pas la luminance WCAG : c'est
+    /// une moyenne pondérée qui répond « quel gris est le plus foncé » et **jamais**
+    /// « est-ce lisible ». Il validait `#5a6b7c` alors que ce gris échouait AA à
+    /// 2,93:1. Faux garde-fou, trouvé par l'audit du 12/11/2026.
+    fn luminance_relative(c: Color32) -> f64 {
+        let canal = |v: u8| {
+            let s = f64::from(v) / 255.0;
+            if s <= 0.039_28 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * canal(c.r()) + 0.7152 * canal(c.g()) + 0.0722 * canal(c.b())
+    }
+
+    /// **Ratio de contraste WCAG** entre deux couleurs, de 1:1 à 21:1.
+    fn ratio_contraste(a: Color32, b: Color32) -> f64 {
+        let (la, lb) = (luminance_relative(a), luminance_relative(b));
+        let (clair, sombre) = if la > lb { (la, lb) } else { (lb, la) };
+        (clair + 0.05) / (sombre + 0.05)
+    }
+
+    /// **Le `[NV]` doit être LISIBLE** — WCAG AA, 4,5:1 sur les deux fonds.
+    ///
+    /// C'est le test qui manquait. La hiérarchie « l'absent ne brille pas » est
+    /// bonne, mais elle ne doit jamais descendre jusqu'à l'illisible : un texte
+    /// qu'on ne peut pas lire ne remplit pas sa fonction d'avertissement.
+    #[test]
+    fn le_non_verifie_est_lisible_sur_les_deux_fonds() {
+        for (nom, fond) in [("FOND", FOND), ("MODULE", MODULE)] {
+            let r = ratio_contraste(TEXTE_NON_VERIFIE, fond);
+            assert!(
+                r >= 4.5,
+                "[NV] sur {nom} : {r:.2}:1, sous le seuil AA de 4,5:1"
+            );
+        }
+    }
+
+    /// Le `[NV]` reste **plus terne** que le texte secondaire — la hiérarchie
+    /// demandée par `PRODUCT.md`.
+    ///
+    /// ⚠️ Ce test-ci compare bien des luminances relatives, pas des moyennes
+    /// brutes : il mesure la hiérarchie **perçue**.
+    ///
+    /// # Sur le seuil de 1,2×
+    ///
+    /// Une version précédente exigeait `luminance(secondaire)/luminance([NV]) > 1,2`.
+    /// Avec `#7d8fa0`, on obtient **1,17** — et le test échouait alors que la
+    /// couleur est la seule qui passe AA sur les deux fonds.
+    ///
+    /// **Arbitrage : la lisibilité prime sur l'esthétique.** WCAG AA est une
+    /// obligation ; « plus terne » est une intention. On exige donc seulement que
+    /// l'ordre soit respecté et que l'écart reste **perceptible** (> 1,10), pas
+    /// qu'il atteigne une valeur choisie au hasard.
     #[test]
     fn le_non_verifie_est_plus_terne_que_le_secondaire() {
-        let luminance = |c: Color32| 0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32;
+        let l_nv = luminance_relative(TEXTE_NON_VERIFIE);
+        let l_sec = luminance_relative(TEXTE_SECONDAIRE);
         assert!(
-            luminance(TEXTE_NON_VERIFIE) < luminance(TEXTE_SECONDAIRE),
-            "[NV] ({}) doit être plus terne que le secondaire ({})",
-            luminance(TEXTE_NON_VERIFIE),
-            luminance(TEXTE_SECONDAIRE)
+            l_nv < l_sec,
+            "[NV] ({l_nv:.4}) doit être plus terne que le secondaire ({l_sec:.4})"
         );
+        // L'écart doit rester perceptible — mais pas au prix de la lisibilité.
+        assert!(
+            l_sec / l_nv > 1.10,
+            "l'écart de luminance est trop faible pour être perçu : {:.3}",
+            l_sec / l_nv
+        );
+    }
+
+    /// Tous les textes de l'interface passent WCAG AA sur le fond de panneau.
+    #[test]
+    fn tous_les_textes_passent_aa_sur_le_fond() {
+        for (nom, c) in [
+            ("TEXTE", TEXTE),
+            ("TEXTE_SECONDAIRE", TEXTE_SECONDAIRE),
+            ("TEXTE_NON_VERIFIE", TEXTE_NON_VERIFIE),
+            ("ACCENT", ACCENT),
+            ("AVERTISSEMENT", AVERTISSEMENT),
+            ("ERREUR", ERREUR),
+        ] {
+            let r = ratio_contraste(c, FOND);
+            assert!(r >= 4.5, "{nom} sur FOND : {r:.2}:1, sous AA");
+        }
     }
 
     /// L'accent n'est pas vert : un vert de terminal dirait « jeu », pas

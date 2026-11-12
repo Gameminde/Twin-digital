@@ -213,37 +213,45 @@ def return_periods(hs_rate_per_year, peaks, threshold, levels, xi, sigma):
 # ----------------------------------------------------------------------------
 # 4. BOOTSTRAP IC 95%
 # ----------------------------------------------------------------------------
-def bootstrap_return_levels(peaks, threshold, levels, hours_per_year, nboot=2000, seed=42):
+def bootstrap_return_levels(peaks, threshold, levels, lam_annual, nboot=2000, seed=42):
+    """
+    IC 95% par bootstrap non parametrique des pointes independantes.
+
+    IMPORTANT : on ne filtre PAS les tirages a xi <= 0. Un GPD a xi<0 (queue
+    bornee) est parfaitement legitime sur des donnees de houle. Filtrer ces
+    tirages biaise l'IC vers le haut et peut le vider completement.
+
+    On ecarte seulement les tirages ou l'ajustement a echoue OU dont la borne
+    superieure GPD est physiquement incoherente (< seuil), ce qui ne doit pas
+    arriver si l'ajustement est sain.
+    """
     rng = np.random.default_rng(seed)
     n = peaks.size
     if n < 12:
-        return {T: (np.nan, np.nan) for T in levels}
-    res = {T: [] for T in levels}
+        return {T: (np.nan, np.nan) for T in levels}, 0
     exc_all = peaks - threshold
+    vals = {T: [] for T in levels}
     ok = 0
     for _ in range(nboot):
         idx = rng.integers(0, n, n)
-        exc = exc_all[idx]
-        xi, sigma, _, conv = gpd_fit_mle(exc)
-        if not np.isfinite(xi) or not np.isfinite(sigma) or xi <= 0:
+        xi, sigma, _, conv = gpd_fit_mle(exc_all[idx])
+        if not (np.isfinite(xi) and np.isfinite(sigma) and sigma > 0):
+            continue
+        # borne superieure physique du GPD : doit rester au-dessus du seuil
+        if xi < 0 and (threshold - sigma / xi) <= threshold:
             continue
         ok += 1
-        lam = n / (SEC_PER_YEAR / 3600.0) if False else None
-        # taux : n pointes sur (n_annees) ans, deja normalise par l'appelant
         for T in levels:
-            prob_exc = 1.0 / (T * hours_per_year)
+            prob_exc = 1.0 / (T * lam_annual)
             try:
-                rl = threshold + gpd_return_level(xi, sigma, prob_exc)
+                vals[T].append(threshold + gpd_return_level(xi, sigma, prob_exc))
             except Exception:
-                rl = np.nan
-            res[T].append(rl)
+                pass
     out = {}
     for T in levels:
-        a = np.array([x for x in res[T] if np.isfinite(x)])
-        if a.size >= 100:
-            out[T] = (float(np.percentile(a, 2.5)), float(np.percentile(a, 97.5)))
-        else:
-            out[T] = (np.nan, np.nan)
+        a = np.array([x for x in vals[T] if np.isfinite(x)])
+        out[T] = (float(np.percentile(a, 2.5)), float(np.percentile(a, 97.5))) if a.size >= 100 \
+            else (np.nan, np.nan)
     return out, ok
 
 
