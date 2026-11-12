@@ -2034,3 +2034,80 @@ NOYÉ** (`gf = 1,0`, `RF ∈ {2,3,4}`, `Hm0` médian 9 cm), pas des digues.
 tests    232 verts · 0 warning
 VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ (1 source, stratification faite) · 6 ⚠️
 ```
+## 74. R2 FERMÉE — LA SORTIE FICHIER
+
+**Résreve de la clôture vague 4, ouverte depuis le round 35 :**
+*« Aucune sortie fichier. Un ingénieur ne peut pas emporter son résultat. »*
+
+**Fermée le 12/11/2026, round 56.**
+
+### Le module `domain::export`
+
+Un fichier exporté est **une capture de l''écran**, pas un chiffre nu. Il contient :
+
+1. la valeur, **en deux unités** (`1,5894 m³/s/m = 1589,4 l/s/m`) ;
+2. sa plage et son niveau de confiance ;
+3. **l''autre bord** (« cas de design ») — l''information qui manquait à l''écran
+   avant le round 44 ;
+4. le verdict ;
+5. la provenance de la **formule** ;
+6. la provenance de la **donnée** — ou l''aveu de saisie manuelle ;
+7. **tous** les biais connus, dont celui de la plage partielle ;
+8. les manques ;
+9. un **avertissement final** : *« Ce rapport ne constitue PAS une validation du
+   modèle. Le niveau VVUQ 5 n''est pas atteint. »*
+
+### Pourquoi du texte et pas du JSON
+
+Un JSON est fait pour une machine. Un ingénieur qui ouvre le fichier dans cinq ans
+doit comprendre **sans** le schéma.
+
+⚠️ Ce n''est **pas** un format d''archivage : ni version de schéma, ni garantie de
+relecture automatique. C''est un **rapport**.
+
+### Ce qui a dû être corrigé dans l''interface
+
+`ResultatAffiche::Ok` portait `resultat: Box<Resultat>` et un `verdict: String`.
+**La `ReponseCalcul` était jetée.** L''export a besoin du verdict **structuré**.
+
+→ Un seul porteur de chiffre : `reponse: Box<ReponseCalcul>`. Garder `resultat`
+ET `reponse` aurait dupliqué la même valeur avec le risque qu''elles divergent.
+
+### Vérifié à l''écriture
+
+```text
+ECRIT : target/debug/examples/lem-depassement-digue-bou-ismail-2026-11-12t04-20-00.txt
+taille : 3678 octets, 54 lignes
+```
+
+Le nom de fichier est **slugifié et daté** : dix essais dans l''heure se
+distinguent sans être ouverts.
+
+### ⚠️ Et une leçon de manipulation
+
+Ce round a été **laborieux** : trois tentatives avant de trouver la bonne
+structure d''`impl`. J''ai inséré `exporter` au milieu d''une doc existante, puis
+déplacé des lignes à l''aveugle par script, ce qui a cassé le fichier
+(`unclosed delimiter`).
+
+**Restauré par `git checkout --`**, puis refait **une édition à la fois**, en
+vérifiant la compilation après chacune.
+
+> **Quand un script casse du Rust, `git checkout` puis l''outil d''édition.**
+> Pas de deuxième script pour réparer le premier.
+
+## 75. ÉTAT AU 12/11/2026 — fin de round 56
+
+```text
+tests    243 verts (app 66 · domain 65 · physics 84 · croisés 7 · vérif 14+7)
+warnings 0
+R2       ✅ FERMÉE — sortie fichier avec provenance complète
+VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ · 6 ⚠️
+```
+
+### Réserves de la vague 4 — état
+
+| # | Réserve | État |
+| --- | --- | --- |
+| R1 | saisie non retapée à la main au clavier | ⏳ attend LO |
+| **R2** | **aucune sortie fichier** | ✅ **FERMÉE** |

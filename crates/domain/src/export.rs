@@ -1,0 +1,446 @@
+//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
+//!
+//! # Le défaut que ce module corrige
+//!
+//! Constat **R2** de `docs/audits/CLOTURE_VAGUE_4.md`, présent depuis la vague 4 :
+//! *« Aucune sortie fichier. Un ingénieur ne peut pas emporter son résultat. »*
+//!
+//! # La règle qui gouverne ce module
+//!
+//! Un fichier exporté est **une capture de l'écran**, pas un chiffre nu. Il doit
+//! contenir, dans cet ordre :
+//!
+//! 1. la **valeur** avec son unité ;
+//! 2. sa **plage** et son niveau de confiance ;
+//! 3. sa **provenance** (formule, source, page) ;
+//! 4. ses **biais connus** — tous, y compris celui de la plage partielle ;
+//! 5. ses **manques** — ce qu'on ne sait pas ;
+//! 6. la **provenance de la donnée** d'entrée, si elle vient d'une mesure ;
+//! 7. un **avertissement final** qui dit ce que le fichier ne prouve pas.
+//!
+//! # Pourquoi du texte et pas du JSON seul
+//!
+//! Un JSON est fait pour une machine. Un ingénieur qui ouvre le fichier dans cinq
+//! ans doit comprendre **sans** le schéma. On écrit donc du texte structuré,
+//! lisible, avec les chiffres alignés.
+//!
+//! ⚠️ Ce n'est **pas** un format d'archivage : il n'y a ni version de schéma, ni
+//! garantie de relecture automatique. C'est un **rapport**.
+
+use crate::calcul::ReponseCalcul;
+use crate::resultat::Resultat;
+
+/// Une ligne du rapport, prête à écrire.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rapport {
+    /// Le contenu texte, en UTF-8.
+    pub texte: String,
+    /// Le nom de fichier proposé, sans répertoire.
+    pub nom_fichier: String,
+}
+
+impl Rapport {
+    /// Le nombre de lignes.
+    #[must_use]
+    pub fn lignes(&self) -> usize {
+        self.texte.lines().count()
+    }
+}
+
+/// Construit le rapport texte d'un résultat de calcul.
+///
+/// # Paramètres
+///
+/// - `titre` : ce que l'utilisateur a demandé (« dépassement, digue ») ;
+/// - `reponse` : la réponse complète — **c'est elle qui porte le verdict** ;
+/// - `donnee` : provenance de la donnée d'entrée, si elle vient d'une mesure
+///   (`None` = saisie manuelle).
+///
+/// # Le nom de fichier
+///
+/// Il est **daté à la seconde** et **slugifié** : un ingénieur qui produit dix
+/// essais dans l'heure doit pouvoir les distinguer sans les ouvrir.
+#[must_use]
+pub fn construire(
+    titre: &str,
+    reponse: &ReponseCalcul<'_>,
+    donnee: Option<&str>,
+    horodatage: &str,
+) -> Rapport {
+    let r = &reponse.resultat;
+    let plage = r.plage();
+
+    let mut t = String::with_capacity(2048);
+
+    // ---------------------------------------------------------------- en-tête
+    t.push_str("══════════════════════════════════════════════════════════════════\n");
+    t.push_str("  LEM — Laboratoire d'Études Maritimes\n");
+    t.push_str("  Rapport de calcul\n");
+    t.push_str("══════════════════════════════════════════════════════════════════\n\n");
+    t.push_str(&format!("  objet      : {titre}\n"));
+    t.push_str(&format!("  produit le : {horodatage}\n\n"));
+
+    // ---------------------------------------------------------------- valeur
+    t.push_str("── RÉSULTAT ──────────────────────────────────────────────────────\n\n");
+    // ⚠️ Le domaine calcule en `m³/s/m`, l'ingénieur lit des `l/s/m`.
+    // On imprime les DEUX : l'unité de calcul (traçable) et l'unité de lecture
+    // (lisible). Une seule des deux laisserait un doute sur l'échelle.
+    let facteur = if r.unite().contains("m³/s/m") { 1000.0 } else { 1.0 };
+    if facteur != 1.0 {
+        t.push_str(&format!(
+            "  {:.4} {}   =   {:.1} l/s/m\n\n",
+            r.valeur(),
+            r.unite(),
+            r.valeur() * facteur
+        ));
+    } else {
+        t.push_str(&format!("  {:.4} {}\n\n", r.valeur(), r.unite()));
+    }
+
+    // ---------------------------------------------------------------- plage
+    t.push_str(&format!(
+        "  plage      : [{:.4} ; {:.4}] {}  à {:.0} %\n",
+        plage.min,
+        plage.max,
+        r.unite(),
+        plage.niveau * 100.0
+    ));
+
+    // L'autre bord, comme à l'écran : c'est lui qui informe.
+    let vers_min = (r.valeur() - plage.min).abs() < (r.valeur() - plage.max).abs();
+    let (autre, role) = if vers_min {
+        (plage.max, "cas de design")
+    } else {
+        (plage.min, "cas moyen")
+    };
+    t.push_str(&format!(
+        "  autre bord : {autre:.4} {unite}  ({role})\n\n",
+        unite = r.unite()
+    ));
+
+    // ---------------------------------------------------------------- verdict
+    t.push_str(&format!("  verdict    : {}\n\n", reponse.verdict.libelle()));
+
+    // ---------------------------------------------------------------- provenance
+    t.push_str("── PROVENANCE DE LA FORMULE ──────────────────────────────────────\n\n");
+    t.push_str(&format!("  {}\n\n", r.provenance()));
+
+    // ---------------------------------------------------- provenance donnée
+    t.push_str("── PROVENANCE DE LA DONNÉE ───────────────────────────────────────\n\n");
+    match donnee {
+        Some(d) => t.push_str(&format!("  {d}\n\n")),
+        None => t.push_str(
+            "  Saisie manuelle. Aucun enregistrement n'accompagne cette valeur :\n  \
+             sa provenance est la responsabilité de l'opérateur.\n\n",
+        ),
+    }
+
+    // ---------------------------------------------------------------- biais
+    t.push_str("── BIAIS CONNUS ──────────────────────────────────────────────────\n\n");
+    if r.biais().is_empty() {
+        t.push_str("  Aucun biais déclaré. Ce n'est PAS une garantie d'exactitude :\n  \
+                    c'est l'absence de biais répertorié à cette date.\n\n");
+    } else {
+        for (i, b) in r.biais().iter().enumerate() {
+            t.push_str(&format!("  {}. {}\n\n", i + 1, b.description()));
+        }
+    }
+
+    // ---------------------------------------------------------------- manques
+    t.push_str("── CE QUI MANQUE ─────────────────────────────────────────────────\n\n");
+    if r.manques().is_empty() {
+        t.push_str("  Rien de déclaré manquant.\n\n");
+    } else {
+        for m in r.manques() {
+            t.push_str(&format!("  · {m}\n"));
+        }
+        t.push('\n');
+    }
+
+    // ------------------------------------------------------- incohérence
+    if r.incoherence_interne() {
+        t.push_str("── ⚠️ INCOHÉRENCE INTERNE ────────────────────────────────────────\n\n");
+        t.push_str(&format!(
+            "  La valeur {:.4} sort de sa propre plage [{:.4} ; {:.4}].\n  \
+             La plage a été calculée sur autre chose que la valeur.\n\n",
+            r.valeur(),
+            plage.min,
+            plage.max
+        ));
+    }
+
+    // ------------------------------------------------------- avertissement
+    t.push_str("── AVERTISSEMENT ─────────────────────────────────────────────────\n\n");
+    if biais_plage_partielle(r) {
+        t.push_str(
+            "  La plage de ce résultat ne couvre PAS la variabilité entre ouvrages.\n  \
+             Mesure sur 6 057 essais CLASH : dispersion 1,23 décade contre 0,52 publiée.\n  \
+             Le chiffre est juste en moyenne, son INTERVALLE est trop optimiste.\n  \
+             Voir docs/audits/BANC_CLASH.md.\n\n",
+        );
+    }
+    t.push_str(
+        "  Ce rapport ne constitue PAS une validation du modèle. Le niveau VVUQ 5\n  \
+         (validation) n'est pas atteint : une seule source indépendante, sans\n  \
+         stratification. Un chiffre juste n'est pas un chiffre validé.\n\n",
+    );
+
+    // ---------------------------------------------------------------- pied
+    t.push_str("══════════════════════════════════════════════════════════════════\n");
+    t.push_str("  Marquage : [V] vérifié · [L] lu avec page · [C] calculé et testé\n");
+    t.push_str("             [NV] non vérifié — jamais présentable comme résultat\n");
+    t.push_str("══════════════════════════════════════════════════════════════════\n");
+
+    Rapport {
+        texte: t,
+        nom_fichier: nom_de_fichier(titre, horodatage),
+    }
+}
+
+/// Construit le rapport puis l'**écrit** à côté de l'exécutable.
+///
+/// # Erreurs
+///
+/// Écriture impossible (disque plein, droits, chemin invalide).
+pub fn ecrire(
+    titre: &str,
+    reponse: &ReponseCalcul<'_>,
+    donnee: Option<&str>,
+    horodatage: &str,
+    repertoire: &std::path::Path,
+) -> std::io::Result<std::path::PathBuf> {
+    let rapport = construire(titre, reponse, donnee, horodatage);
+    let chemin = repertoire.join(&rapport.nom_fichier);
+    std::fs::write(&chemin, rapport.texte.as_bytes())?;
+    Ok(chemin)
+}
+
+/// Le biais « plage partielle » est-il posé ?
+fn biais_plage_partielle(r: &Resultat<'_>) -> bool {
+    r.biais().contains(&crate::biais::BiaisConnu::PlageNeCouvrePasLaVariabiliteInterOuvrages)
+}
+
+/// Slugifie un titre pour en faire un nom de fichier.
+///
+/// Garde les lettres ASCII, les chiffres et les tirets ; remplace le reste par
+/// `-`. Jamais d'accent ni d'espace dans un nom de fichier.
+#[must_use]
+pub fn slug(titre: &str) -> String {
+    let mut s = String::with_capacity(titre.len());
+    let mut dernier_tiret = true;
+    for c in titre.chars() {
+        if c.is_ascii_alphanumeric() {
+            s.push(c.to_ascii_lowercase());
+            dernier_tiret = false;
+        } else if !dernier_tiret {
+            s.push('-');
+            dernier_tiret = true;
+        }
+    }
+    while s.ends_with('-') {
+        s.pop();
+    }
+    if s.is_empty() {
+        "resultat".to_string()
+    } else {
+        s
+    }
+}
+
+/// `lem-<slug>-<horodatage>.txt`
+#[must_use]
+fn nom_de_fichier(titre: &str, horodatage: &str) -> String {
+    let h = slug(horodatage);
+    format!("lem-{}-{}.txt", slug(titre), h)
+}
+
+// Exposer le biais pour les appelants qui veulent le nom sans la constante.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::biais::BiaisConnu;
+    use crate::calcul::{calculer_depassement, EntreesTalus, Verdict};
+    use crate::provenance::Provenance;
+    use crate::resultat::{Plage, Resultat};
+    use lem_physics::eurotop::NiveauSurete;
+
+    fn entrees() -> EntreesTalus {
+        EntreesTalus {
+            hm0: Some(6.269),
+            tm_minus_1_0: Some(10.014),
+            cot_alpha: Some(3.0),
+            rc: Some(3.0),
+            dn50: None,
+            delta: None,
+            n_vagues: None,
+            sd: None,
+            permeabilite: None,
+            q_admissible_l: Some(1.0),
+            incidence_rad: None,
+            profondeur_m: None,
+            hm0_ic95: Some((5.50, 6.91)),
+        }
+    }
+
+    fn reponse() -> ReponseCalcul<'static> {
+        calculer_depassement(&entrees(), NiveauSurete::Moyenne).unwrap()
+    }
+
+    /// **Le rapport contient TOUT ce qui est à l'écran — et rien de moins.**
+    ///
+    /// C'est le test qui empêche la régression : un rapport qui n'aurait que la
+    /// valeur redeviendrait un chiffre nu.
+    #[test]
+    fn le_rapport_contient_tout_l_ecran() {
+        let rap = construire("dépassement, digue", &reponse(), Some("Bou-Ismail, POT"), "2026-11-12T04:00");
+        let t = &rap.texte;
+
+        for (nom, attendu) in [
+            ("la valeur", "l/s/m"),
+            ("la plage", "plage      : ["),
+            ("l'autre bord", "autre bord :"),
+            ("le verdict", "verdict    :"),
+            ("la provenance", "EurOtop"),
+            ("la donnée", "Bou-Ismail, POT"),
+            ("les biais", "BIAIS CONNUS"),
+            ("les manques", "CE QUI MANQUE"),
+            ("l'avertissement", "AVERTISSEMENT"),
+            ("le marquage", "[NV]"),
+        ] {
+            assert!(t.contains(attendu), "le rapport doit contenir {nom} (« {attendu} »)");
+        }
+    }
+
+    /// **Sans donnée mesurée, le rapport le DIT.**
+    #[test]
+    fn sans_donnee_le_rapport_le_dit() {
+        let rap = construire("test", &reponse(), None, "2026-11-12T04:00");
+        assert!(
+            rap.texte.contains("Saisie manuelle"),
+            "le rapport doit signaler une saisie manuelle : {}",
+            rap.texte
+        );
+    }
+
+    /// **Le biais de plage partielle est repris en toutes lettres.**
+    #[test]
+    fn le_rapport_repete_la_plage_partielle() {
+        let rap = construire("test", &reponse(), None, "2026-11-12T04:00");
+        assert!(
+            rap.texte.contains("ne couvre PAS la variabilité entre ouvrages"),
+            "le rapport doit reprendre le biais de plage : {}",
+            rap.texte
+        );
+        assert!(
+            rap.texte.contains("6 057 essais CLASH"),
+            "et citer sa source mesurée"
+        );
+    }
+
+    /// **Le rapport dit qu'il n'est PAS une validation.**
+    ///
+    /// C'est la phrase la plus importante du fichier : un ingénieur qui
+    /// l'envoie à un tiers ne doit pas laisser croire que le modèle est validé.
+    #[test]
+    fn le_rapport_dit_qu_il_n_est_pas_une_validation() {
+        let rap = construire("test", &reponse(), None, "2026-11-12T04:00");
+        assert!(
+            rap.texte.contains("ne constitue PAS une validation"),
+            "le rapport doit refuser le mot « validation » : {}",
+            rap.texte
+        );
+        assert!(rap.texte.contains("VVUQ 5"));
+    }
+
+    /// **Le verdict est celui de la réponse**, pas une conclusion reformulée.
+    #[test]
+    fn le_verdict_est_celui_de_la_reponse() {
+        let r = reponse();
+        assert_eq!(r.verdict, Verdict::NeTientPas, "cas de test : dépasse le seuil");
+        let rap = construire("test", &r, None, "2026-11-12T04:00");
+        assert!(
+            rap.texte.contains(r.verdict.libelle()),
+            "le rapport doit citer le verdict littéral : {}",
+            rap.texte
+        );
+    }
+
+    /// **Un résultat incohérent est signalé dans le fichier.**
+    #[test]
+    fn une_incoherence_est_signalee_dans_le_fichier() {
+        // On fabrique un résultat dont la valeur sort de sa plage.
+        let plage = Plage::new(1.0, 2.0, 0.68).unwrap();
+        let resultat = Resultat::new(5.0, "m", plage, Provenance::livre("test")).unwrap();
+        let r = ReponseCalcul {
+            resultat,
+            verdict: Verdict::SansSeuil,
+        };
+        let rap = construire("test", &r, None, "2026-11-12T04:00");
+        assert!(
+            rap.texte.contains("INCOHÉRENCE INTERNE"),
+            "le fichier doit signaler l'incohérence : {}",
+            rap.texte
+        );
+    }
+
+    /// **Le nom de fichier ne contient ni accent ni espace.**
+    #[test]
+    fn le_nom_de_fichier_est_sain() {
+        let rap = construire(
+            "Dépassement — digue du port d'Alger",
+            &reponse(),
+            None,
+            "2026-11-12T04:05:09",
+        );
+        let n = &rap.nom_fichier;
+        assert!(n.starts_with("lem-"), "préfixe : {n}");
+        assert!(n.ends_with(".txt"), "extension : {n}");
+        assert!(
+            n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.'),
+            "le nom doit être ASCII sans espace : {n}"
+        );
+    }
+
+    /// Le slug est stable et lisible.
+    #[test]
+    fn le_slug_est_stable() {
+        assert_eq!(slug("Dépassement, digue"), "d-passement-digue");
+        assert_eq!(slug("  ---  "), "resultat");
+        assert_eq!(slug("A_b C"), "a-b-c");
+    }
+
+    /// **Le rapport fait au moins 25 lignes** — un rapport de 3 lignes n'est pas
+    /// un rapport.
+    #[test]
+    fn le_rapport_a_une_vraie_taille() {
+        let rap = construire("test", &reponse(), Some("donnée"), "2026-11-12T04:00");
+        assert!(
+            rap.lignes() >= 25,
+            "rapport trop court : {} lignes",
+            rap.lignes()
+        );
+    }
+
+    /// **Écriture réelle sur disque, puis relecture.**
+    #[test]
+    fn le_fichier_s_ecrit_et_se_relit() {
+        let dir = std::env::temp_dir().join("lem-test-export");
+        std::fs::create_dir_all(&dir).unwrap();
+        let chemin = ecrire("essai", &reponse(), None, "2026-11-12T04:00", &dir).unwrap();
+        let relu = std::fs::read_to_string(&chemin).unwrap();
+        assert!(relu.contains("RÉSULTAT"));
+        assert!(relu.contains("AVERTISSEMENT"));
+        std::fs::remove_file(&chemin).ok();
+    }
+
+    /// Le biais exposé par `biais_plage_partielle` est bien celui du résultat.
+    #[test]
+    fn le_biais_de_plage_est_detecte() {
+        let r = reponse();
+        assert!(r
+            .resultat
+            .biais()
+            .contains(&BiaisConnu::PlageNeCouvrePasLaVariabiliteInterOuvrages));
+        assert!(biais_plage_partielle(&r.resultat));
+    }
+}

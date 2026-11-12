@@ -75,6 +75,8 @@ pub struct Choix {
     /// Distincte de la provenance du résultat (qui dit la FORMULE). C'est ce
     /// texte qui permet de remonter du chiffre à l'enregistrement.
     pub provenance_donnee: Option<String>,
+    /// Le dernier message d'export (succès ou échec), affiché sous le bouton.
+    pub message_export: Option<String>,
 }
 
 /// Le résultat d'un calcul, gardé pour l'affichage.
@@ -83,11 +85,24 @@ pub enum ResultatAffiche {
     /// domaine** (p. ex. `ξm` hors plage, régime critique de Reynolds).
     Ok {
         /// Le résultat à rendre.
-        resultat: Box<lem_domain::Resultat<'static>>,
+        ///
+        /// ⚠️ Retiré le 12/11/2026 (round 56) au profit de `reponse` : garder les
+        /// deux aurait dupliqué la même valeur, avec le risque qu'elles
+        /// divergent. **Un seul porteur de chiffre.** L'affichage lit
+        /// `reponse.resultat`.
         /// Le verdict par rapport au seuil.
         verdict: String,
         /// Les avertissements à afficher **sous** le chiffre.
         avertissements: Vec<String>,
+        /// La réponse COMPLÈTE, conservée pour l'export.
+        ///
+        /// ⚠️ Ajouté le 12/11/2026 (round 56). L'écran convertissait la
+        /// `ReponseCalcul` en `String` et la **jetait**. Conséquence : impossible
+        /// d'exporter (R2 de la clôture vague 4), puisque l'export a besoin du
+        /// verdict **structuré**.
+        ///
+        /// L'écran ne doit pas détruire ce que le domaine produit.
+        reponse: Box<lem_domain::ReponseCalcul<'static>>,
     },
     /// Un calcul refusé, avec la liste des manques.
     Refus(CalculImpossible),
@@ -107,6 +122,7 @@ impl Default for Choix {
             triangles_scene: 0,
             extremes: None,
             provenance_donnee: None,
+            message_export: None,
         }
     }
 }
@@ -150,9 +166,9 @@ impl Choix {
                 let verdict = r.verdict.libelle().to_string();
                 let avertissements = self.avertissements_de_domaine();
                 ResultatAffiche::Ok {
-                    resultat: Box::new(r.resultat),
                     verdict,
                     avertissements,
+                    reponse: Box::new(r),
                 }
             }
             Err(e) => ResultatAffiche::Refus(e),
@@ -205,6 +221,86 @@ impl Choix {
 
         av
     }
+
+    /// Écrit le dernier résultat dans un fichier.
+    ///
+    /// ⚠️ **R2 de la clôture vague 4** : l'outil n'avait aucune sortie fichier.
+    /// Un ingénieur ne pouvait pas emporter son résultat ; le chiffre restait
+    /// dans une fenêtre.
+    ///
+    /// Le fichier contient TOUT ce que l'écran affiche : valeur (en deux
+    /// unités), plage, autre bord, verdict, provenance de la formule,
+    /// **provenance de la donnée**, biais, manques, et l'avertissement qu'il
+    /// n'est pas une validation.
+    pub fn exporter(&mut self) {
+        let Some(ResultatAffiche::Ok { reponse, .. }) = &self.dernier else {
+            return;
+        };
+
+        // Répertoire de sortie : à côté de l'exécutable, sinon le répertoire courant.
+        let dir = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+
+        let titre = format!(
+            "{} — {}",
+            nom_du_type(self.type_structure),
+            self.surete_nom()
+        );
+
+        match lem_domain::export::ecrire(
+            &titre,
+            reponse,
+            self.provenance_donnee.as_deref(),
+            &horodatage_iso(),
+            &dir,
+        ) {
+            Ok(chemin) => {
+                self.message_export = Some(format!("exporté : {}", chemin.display()));
+            }
+            Err(e) => {
+                self.message_export = Some(format!("échec de l'écriture : {e}"));
+            }
+        }
+    }
+
+    /// Nom lisible du niveau de sûreté, pour le titre du rapport.
+    fn surete_nom(&self) -> &'static str {
+        match self.surete {
+            NiveauSurete::Moyenne => "cas moyen",
+            NiveauSurete::Design => "cas de design",
+        }
+    }
+}
+
+/// L'horodatage ISO 8601, à la seconde.
+///
+/// ⚠️ Pas de dépendance `chrono` : une seule fonction, et `std` ne donne que
+/// l'instant UNIX. On convertit à la main (UTC, sans fuseau) — suffisant pour
+/// dater un fichier et le trier.
+#[must_use]
+fn horodatage_iso() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let (jours, reste) = ((secs / 86_400) as i64, secs % 86_400);
+    let (h, mi, s) = (reste / 3600, (reste % 3600) / 60, reste % 60);
+
+    // `civil_from_days` (Howard Hinnant), sans table.
+    let z = jours + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let an = if m <= 2 { y + 1 } else { y };
+
+    format!("{an:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{s:02}")
 }
 
 /// Les actions épinglées en bas de la colonne.
@@ -224,7 +320,24 @@ pub fn actions(ui: &mut Ui, choix: &mut Choix) {
         if choix.dernier.is_some() && ui.button("Effacer le résultat").clicked() {
             choix.dernier = None;
         }
+        // ⚠️ R2 de la clôture vague 4 : aucune sortie fichier. Corrigé le
+        // 12/11/2026 — le bouton n'apparaît que s'il y a un résultat à exporter.
+        if choix.dernier.is_some() && ui.button("Exporter").clicked() {
+            choix.exporter();
+        }
     });
+    // Le message d'export (succès ou échec) — jamais silencieux.
+    if let Some(msg) = &choix.message_export {
+        ui.label(
+            RichText::new(msg.as_str())
+                .small()
+                .color(if msg.starts_with("exporté") {
+                    theme::ACCENT
+                } else {
+                    theme::ERREUR
+                }),
+        );
+    }
     ui.add_space(4.0);
 }
 
@@ -661,12 +774,12 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
             rendu::absence(ui, &e.manques);
         }
         Some(ResultatAffiche::Ok {
-            resultat,
+            reponse,
             verdict,
             avertissements,
         }) => {
             // Bloquant nº1 : `rendu::afficher` était défini et **jamais appelé**.
-            rendu::afficher(ui, resultat);
+            rendu::afficher(ui, &reponse.resultat);
             ui.add_space(10.0);
             ui.label(
                 RichText::new(format!("Verdict : {verdict}"))
@@ -1058,15 +1171,15 @@ mod tests {
 
         match c.dernier {
             Some(ResultatAffiche::Ok {
-                resultat,
+                reponse,
                 verdict,
                 avertissements,
             }) => {
                 assert!(
-                    resultat.est_presentable(),
+                    reponse.resultat.est_presentable(),
                     "la réponse doit être présentable"
                 );
-                assert!(resultat.valeur() > 0.0);
+                assert!(reponse.resultat.valeur() > 0.0);
                 assert!(!verdict.is_empty(), "un verdict doit être fourni");
                 // Sans incidence renseignée, « γβ = 1,0 supposé » doit apparaître :
                 // c'est une information d'ingénieur, pas un détail d'implémentation.
