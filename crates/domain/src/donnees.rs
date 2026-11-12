@@ -457,9 +457,30 @@ impl Parseur<'_> {
         }
         let s = std::str::from_utf8(&self.octets[debut..self.pos])
             .map_err(|_| ErreurDonnees::Json("octets non UTF-8 dans un nombre".into()))?;
-        s.parse::<f64>()
-            .map(Json::Nombre)
-            .map_err(|_| ErreurDonnees::Json(format!("nombre invalide « {s} »")))
+        let v = s
+            .parse::<f64>()
+            .map_err(|_| ErreurDonnees::Json(format!("nombre invalide « {s} »")))?;
+
+        // ⚠️ CONSTAT G-02 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+        //
+        // `"1e400".parse::<f64>()` **réussit** et rend `f64::INFINITY`. Le nombre
+        // était donc accepté, et se retrouvait dans les données : la provenance
+        // affichait « POT inf ans », et toute la suite du calcul travaillait sur
+        // l'infini.
+        //
+        // En JSON, `1e400` n'est pas un nombre représentable : c'est un fichier
+        // corrompu. **Un parseur strict doit le refuser**, pas absorber un
+        // infini silencieux.
+        //
+        // `NaN` ne peut pas venir d'un littéral JSON (pas de mot-clé), mais on
+        // vérifie les deux par sécurité.
+        if !v.is_finite() {
+            return Err(ErreurDonnees::Json(format!(
+                "nombre « {s} » non représentable (infini) : un fichier corrompu \
+                 ne doit pas produire de valeur infinie"
+            )));
+        }
+        Ok(Json::Nombre(v))
     }
 
     fn chaine(&mut self) -> Result<String, ErreurDonnees> {
@@ -484,21 +505,9 @@ impl Parseur<'_> {
                         b'n' => '\n',
                         b't' => '\t',
                         b'r' => '\r',
-                        b'u' => {
-                            let hex = self
-                                .octets
-                                .get(self.pos..self.pos + 4)
-                                .ok_or_else(|| ErreurDonnees::Json("\\u incomplet".into()))?;
-                            self.pos += 4;
-                            let code = u32::from_str_radix(
-                                std::str::from_utf8(hex)
-                                    .map_err(|_| ErreurDonnees::Json("\\u non UTF-8".into()))?,
-                                16,
-                            )
-                            .map_err(|_| ErreurDonnees::Json("\\u invalide".into()))?;
-                            char::from_u32(code)
-                                .ok_or_else(|| ErreurDonnees::Json("\\u hors plage".into()))?
-                        }
+                        b'b' => '\u{08}',
+                        b'f' => '\u{0C}',
+                        b'u' => self.caractere_unicode()?,
                         autre => {
                             return Err(ErreurDonnees::Json(format!(
                                 "échappement inconnu « \\{} »",
@@ -507,9 +516,99 @@ impl Parseur<'_> {
                         }
                     });
                 }
-                _ => sortie.push(c as char),
+                // ⚠️ CONSTAT G-03 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+                //
+                // Le code faisait `sortie.push(c as char)` : un `u8` converti en
+                // `char`. Pour un octet ASCII c'est juste ; pour un octet UTF-8
+                // multi-octets c'est **faux**. « Côte » s'écrit `43 C3 B4 74 65`
+                // et devenait « CÃ´te » (`C3`→`Ã`, `B4`→`´`).
+                //
+                // Latent aujourd'hui (le fichier de houle est ASCII), mais tout
+                // libellé accentué — et il y en a, « Bou-Ismail » a failli en
+                // avoir — aurait été corrompu **sans erreur**.
+                //
+                // On décode maintenant la séquence UTF-8 complète.
+                0x00..=0x7F => sortie.push(c as char),
+                _ => {
+                    // Octet de tête d'une séquence multi-octets : reculer d'un
+                    // cran et laisser `str::from_utf8` valider la séquence.
+                    self.pos -= 1;
+                    let fin = self.fin_de_sequence_utf8()?;
+                    let morceau = std::str::from_utf8(&self.octets[self.pos..fin])
+                        .map_err(|_| {
+                            ErreurDonnees::Json("séquence UTF-8 invalide dans une chaîne".into())
+                        })?;
+                    sortie.push_str(morceau);
+                    self.pos = fin;
+                }
             }
         }
+    }
+
+    /// Rend la position de fin de la séquence UTF-8 commençant à `self.pos`.
+    fn fin_de_sequence_utf8(&self) -> Result<usize, ErreurDonnees> {
+        let premier = self.octets[self.pos];
+        let longueur = match premier {
+            0x00..=0x7F => 1,
+            0xC2..=0xDF => 2,
+            0xE0..=0xEF => 3,
+            0xF0..=0xF4 => 4,
+            _ => {
+                return Err(ErreurDonnees::Json(format!(
+                    "octet {premier:#04x} invalide en tête de séquence UTF-8"
+                )))
+            }
+        };
+        let fin = self.pos + longueur;
+        if fin > self.octets.len() {
+            return Err(ErreurDonnees::Json(
+                "séquence UTF-8 tronquée en fin de chaîne".into(),
+            ));
+        }
+        Ok(fin)
+    }
+
+    /// Décode un `\uXXXX`, y compris une paire de substitution.
+    fn caractere_unicode(&mut self) -> Result<char, ErreurDonnees> {
+        let code = self.quatre_hex()?;
+        // Paire de substitution : \uD800-\uDBFF suivi de \uDC00-\uDFFF.
+        if (0xD800..=0xDBFF).contains(&code) {
+            if self.octets.get(self.pos..self.pos + 2) != Some(b"\\u") {
+                return Err(ErreurDonnees::Json(
+                    "demi-substitution haute sans demi-basse".into(),
+                ));
+            }
+            self.pos += 2;
+            let bas = self.quatre_hex()?;
+            if !(0xDC00..=0xDFFF).contains(&bas) {
+                return Err(ErreurDonnees::Json(
+                    "demi-substitution haute suivie d'autre chose".into(),
+                ));
+            }
+            let scalaire = 0x1_0000 + ((code - 0xD800) << 10) + (bas - 0xDC00);
+            return char::from_u32(scalaire)
+                .ok_or_else(|| ErreurDonnees::Json("paire de substitution hors plage".into()));
+        }
+        if (0xDC00..=0xDFFF).contains(&code) {
+            return Err(ErreurDonnees::Json(
+                "demi-substitution basse isolée".into(),
+            ));
+        }
+        char::from_u32(code).ok_or_else(|| ErreurDonnees::Json("\\u hors plage".into()))
+    }
+
+    /// Lit exactement 4 chiffres hexadécimaux.
+    fn quatre_hex(&mut self) -> Result<u32, ErreurDonnees> {
+        let hex = self
+            .octets
+            .get(self.pos..self.pos + 4)
+            .ok_or_else(|| ErreurDonnees::Json("\\u incomplet".into()))?;
+        self.pos += 4;
+        u32::from_str_radix(
+            std::str::from_utf8(hex).map_err(|_| ErreurDonnees::Json("\\u non UTF-8".into()))?,
+            16,
+        )
+        .map_err(|_| ErreurDonnees::Json("\\u invalide".into()))
     }
 
     fn tableau(&mut self) -> Result<Json, ErreurDonnees> {
@@ -706,6 +805,73 @@ mod tests {
     }
 
     // ---- Le parseur JSON, testé en isolation -----------------------------
+
+    #[test]
+    /// **G-03 — une chaîne UTF-8 doit survivre intacte.**
+    ///
+    /// ⚠️ Constat majeur de l'audit du 12/11/2026. Le décodeur faisait
+    /// `sortie.push(c as char)` sur chaque octet : `0xC3` devenait `Ã`, `0xB4`
+    /// devenait `´`. « Côte » s'écrivait `43 C3 B4 74 65` et ressortait
+    /// **« CÃ´te »**.
+    ///
+    /// Latent (le fichier actuel est ASCII) — mais tout libellé accentué aurait
+    /// été corrompu **sans erreur**.
+    #[test]
+    fn g03_une_chaine_utf8_survit() {
+        for (entree, attendu) in [
+            ("Côte", "Côte"),
+            ("Bou-Ismail — Port d'Alger", "Bou-Ismail — Port d'Alger"),
+            ("αβγ", "αβγ"),
+            ("Azur ✕ 北", "Azur ✕ 北"),
+        ] {
+            let json = format!("{{\"s\": \"{entree}\"}}");
+            let v = Json::analyser(&json).expect("doit se parser");
+            let s = v.comme_objet().unwrap()["s"].comme_chaine().unwrap();
+            assert_eq!(s, attendu, "« {entree} » corrompu en « {s} »");
+        }
+    }
+
+    /// **G-02 — `1e400` doit être REFUSÉ, pas absorbé en `f64::INFINITY`.**
+    ///
+    /// ⚠️ Constat majeur de l'audit du 12/11/2026. `"1e400".parse::<f64>()`
+    /// **réussit** et rend `INFINITY`. Le nombre entrait dans les données :
+    /// « POT inf ans » dans la provenance, et tout le calcul sur l'infini.
+    #[test]
+    fn g02_un_nombre_infini_est_refuse() {
+        for mauvais in ["1e400", "-1e400", "1e999"] {
+            let json = format!("{{\"x\": {mauvais}}}");
+            let r = Json::analyser(&json);
+            assert!(r.is_err(), "« {mauvais} » doit être REFUSÉ, pas rendu infini");
+            let msg = format!("{}", r.unwrap_err());
+            assert!(
+                msg.contains("infini") || msg.contains("non représentable"),
+                "le message doit nommer la cause : {msg}"
+            );
+        }
+
+        // Et un grand nombre FINI passe toujours.
+        assert_eq!(
+            Json::analyser("1e308").unwrap(),
+            Json::Nombre(1e308),
+            "1e308 est représentable, il doit passer"
+        );
+    }
+
+    /// **G-03 (suite) — les paires de substitution `\uXXXX` sont décodées.**
+    #[test]
+    fn g03_les_paires_de_substitution_sont_decodees() {
+        // U+1F600 (😀) s'écrit \uD83D\uDE00 en JSON.
+        let v = Json::analyser(r#""\uD83D\uDE00""#).unwrap();
+        assert_eq!(v.comme_chaine(), Some("\u{1F600}"));
+
+        // Une demi-substitution isolée est REFUSÉE.
+        for mauvais in [r#""\uD800""#, r#""\uDC00""#, r#""\uD800\u0041""#] {
+            assert!(
+                Json::analyser(mauvais).is_err(),
+                "« {mauvais} » doit être refusé"
+            );
+        }
+    }
 
     #[test]
     fn le_parseur_lit_les_types_simples() {

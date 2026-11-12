@@ -2247,3 +2247,55 @@ warnings 0
 BLOQUANTS de l'audit global : 2/2 CORRIGES ET TESTES
 MAJEURS restants : G-02 · G-03 · G-05 · G-09 · G-10 · G-15
 ```
+## 81. G-02 ET G-03 — DEUX CORRUPTIONS SILENCIEUSES DU PARSEUR, CORRIGÉES
+
+### G-02 — `1e400` était accepté comme `f64::INFINITY`
+
+`"1e400".parse::<f64>()` **réussit** en Rust et rend `INFINITY`. Le nombre entrait
+dans les données : la provenance affichait **« POT inf ans »**, et tout le calcul
+travaillait sur l''infini.
+
+**Corrigé** : tout nombre non fini est refusé. Le message nomme la cause
+(« non représentable (infini) »). Un grand nombre fini (`1e308`) passe toujours.
+
+### G-03 — les chaînes UTF-8 étaient corrompues
+
+Le décodeur faisait `sortie.push(c as char)` sur **chaque octet**. Pour un octet
+ASCII c''est juste ; pour un octet multi-octets c''est faux :
+
+```text
+« Côte »  =  43 C3 B4 74 65
+             C3 -> « Ã »
+             B4 -> « ´ »
+résultat  =  « CÃ´te »
+```
+
+**Latent** (le fichier de houle est ASCII) — mais tout libellé accentué aurait été
+corrompu **sans erreur**. Et « Bou-Ismail » a failli en avoir.
+
+**Corrigé** : décodage UTF-8 complet, avec validation de la séquence. Les
+**paires de substitution** `\uD83D\uDE00` sont décodées ; les demi-substitutions
+isolées (`\uD800` seule, `\uD800\u0041`) sont **refusées**.
+
+### Vérifié
+
+```text
+g02_un_nombre_infini_est_refuse              ok
+g03_une_chaine_utf8_survit                   ok   (« Côte » · « — » · « αβγ » · « ✕ 北 »)
+g03_les_paires_de_substitution_sont_decodees ok   (😀 décodé, \uD800 refusé)
+les_donnees_reelles_se_chargent              ok   (les vraies données passent)
+hs100_bouismail_est_celle_de_la_demo         ok   (6,269 m)
+```
+
+⚠️ Les deux corrections sont **strictes** : elles refusent au lieu d''absorber.
+Un fichier corrompu doit produire une **erreur**, pas un chiffre faux.
+
+## 82. ÉTAT AU 12/11/2026 — fin de round 59
+
+```text
+tests    254 verts (app 68 · domain 74 · physics 84 · croisés 7 · vérif 14+7)
+warnings 0
+audit global : 2 BLOQUANTS ✅ · 4 MAJEURS ✅ (G-02, G-03, G-04, G-11, G-12)
+MAJEURS restants : G-05 · G-09 · G-10 · G-15
+MINEURS : 16
+```
