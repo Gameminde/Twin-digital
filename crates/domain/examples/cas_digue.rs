@@ -71,13 +71,38 @@ fn main() {
     let tp_au_retour = 11.0864_f64;
     let tm_minus_1_0 = tp_au_retour / 1.1071; // JONSWAP γ=3,3, test V2-16
 
+    // ⚠️⚠️ CONSTAT D-05 DE L'AUDIT DE DONNÉES DU 12/11/2026 — CORRIGÉ.
+    //
+    // Ce fichier utilisait `Tm/Tm-1,0 = 0,86`. **C'est faux.** Pour JONSWAP
+    // `γ = 3,3`, le rapport vaut **0,9237** — et le module `spectre` sait le
+    // mesurer depuis ses propres moments :
+    //
+    //   `Tm0,1 = m0/m1` (les moments sont en Hz, donc `T = 1/f` : PAS de `2π`)
+    //   `m0 = 2,4563` · `m1 = 0,2655`  →  `Tm0,1 = 9,2519 s`
+    //   `Tm0,1/Tm-1,0 = 9,2519/10,0143 = 0,9239`
+    //
+    // # Impact mesuré de l'erreur
+    //
+    // ```text
+    // avec 0,86   : Hs admissible = 5,608 m · marge −0,661 m
+    // avec 0,9239 : Hs admissible = 5,411 m · marge −0,858 m
+    // ```
+    //
+    // L'ancien rapport **sous-estimait la marge de 30 %**, dans le sens NON
+    // conservateur : la digue paraissait plus sûre qu'elle n'est.
+    let tm = {
+        use lem_physics::spectre::Spectre;
+        let s = Spectre::jonswap(6.269, 1.0 / tp_au_retour, 3.3)
+            .expect("spectre JONSWAP valide");
+        // `moment(n) = ∫ fⁿ·S(f) df` en Hz⁻ⁿ·m² ; `Tm0,1 = m0/m1` (pas de 2π).
+        s.moment(0) / s.moment(1)
+    };
+
     let entrees = EntreesTalus {
         hm0: Some(6.269),
         tm_minus_1_0: Some(tm_minus_1_0),
-        // ⚠️ Van der Meer veut `Tm` (période moyenne TEMPORELLE) — ni `Tp` ni
-        // `Tm-1,0`. Pour JONSWAP γ=3,3 : `Tm/Tm-1,0 ≈ 0,86`.
-        // ⚠️ Conversion de commodité, PAS une donnée mesurée.
-        tm: Some(tm_minus_1_0 * 0.86),
+        // `Tm` (période moyenne TEMPORELLE) — MESURÉE sur le spectre, pas estimée.
+        tm: Some(tm),
         cot_alpha: Some(3.0),
         rc: Some(3.0),
         dn50: Some(1.50),

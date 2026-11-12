@@ -3135,3 +3135,69 @@ audit final : 2 BLOQUANTS ✅ · 7 MAJEURS ✅
 MAJEURS restants : F-14, F-16
 CAS DE DÉMONSTRATION : données RÉELLES (Tp = 11,09 s), verdict NE TIENT PAS sur les deux questions
 ```
+## 122. ⚠️⚠️⚠️ D-01 — LE `Tp` N''EST PAS MESURÉ : C''EST UNE RÉGRESSION À r² = 0,19
+
+**Second audit de données. Le constat le plus grave du projet.**
+
+`tp_at_return_level` n''est **pas** une période de pic observée. C''est une **loi de
+puissance** `Tp = a·Hs^b` ajustée sur les pics. L''auditeur a vérifié sur
+**4 sites × 9 retours** que l''écart à cette loi vaut **exactement `0,00e+00`**.
+
+Coefficients réels (dans `tp_power_law`, que **le code ne lisait pas**) :
+
+```text
+bouismail  a=6,7816  b=0,2678  r=0,4337  →  r² = 0,19
+alger      a=7,7913  b=0,2938  r=0,4627  →  r² = 0,21
+arzew      a=6,5795  b=0,3385  r=0,4929  →  r² = 0,24
+djendjen   a=7,2977  b=0,2946  r=0,4830  →  r² = 0,23
+```
+
+**Une régression qui n''explique qu''un cinquième de la variance.**
+
+Et `cas_digue` la publiait `[C]`, puis en tirait `Tm-1,0 = 10,01 s` → `ξ` → `q` →
+Van der Meer. **Le seul résultat d''ingénierie du produit reposait dessus.**
+
+### Ce qui est corrigé
+
+1. `SiteExtremes.correlation_tp` **lit enfin** `tp_power_law.r` du fichier.
+2. `provenance()` **l''affiche** :
+
+```text
+Bou-Ismail (LEM Hydra), POT 41.73 ans (542 pics > 2.17 m), retour 100 ans,
+  IC95 [5.50 ; 6.91] m, point de grille à 5.07 km de la côte
+  · Tp DÉDUIT d''une loi de puissance (r = 0.43, r² = 0.19), PAS mesuré
+```
+
+La réserve existait dans `docs/recherche/` (« DÉDUIT… une hypothèse, pas un
+résultat », « ±1,5 à 2 s ») — elle s''était **perdue** en passant dans `cas_digue`
+parce qu''elle n''était pas dans le chemin de données. **Elle y est maintenant.**
+
+## 123. D-05 — `Tm/Tm-1,0 = 0,86` ÉTAIT FAUX, ET DANS LE SENS DANGEREUX
+
+`cas_digue` estimait `Tm = 0,86 × Tm-1,0`. Le module `spectre` sait le mesurer
+depuis ses propres moments :
+
+```text
+Tm0,1 = m0/m1          (moments en Hz → T = 1/f, PAS de 2π)
+m0 = 2,4563 · m1 = 0,2655  →  Tm0,1 = 9,2519 s
+Tm0,1/Tm-1,0 = 9,2519/10,0143 = 0,9239
+```
+
+### Impact mesuré
+
+```text
+avec 0,86   : Hs admissible 5,608 m · marge −0,661 m
+avec 0,9239 : Hs admissible 5,411 m · marge −0,858 m
+```
+
+**L''ancien rapport sous-estimait la marge de 30 %, dans le sens NON
+conservateur** : la digue paraissait plus sûre qu''elle n''est.
+
+## 124. ÉTAT AU 12/11/2026 — fin de round 77
+
+```text
+tests    260 verts · 0 warning VÉRIFIÉ
+audit données : 2 BLOQUANTS — D-01 ✅ · D-02 (Hs100=7.03 inexistant) DOCUMENTÉ
+                D-05 ✅ · reste D-02, D-03, D-04, D-06, D-07, D-09 + mineurs
+CAS DE DÉMONSTRATION : q = 306,2 l/s/m · Hs adm 5,411 m · marge −0,858 m · NE TIENT PAS ×2
+```

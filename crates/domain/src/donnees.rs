@@ -1,4 +1,4 @@
-﻿//! Le **pont entre les données mesurées et le calcul**.
+//! Le **pont entre les données mesurées et le calcul**.
 //!
 //! # Le défaut que ce module corrige
 //!
@@ -73,7 +73,28 @@ pub struct SiteExtremes {
     /// IC95 de `Hm0` par période de retour.
     pub hs_ic95: BTreeMap<u32, (f64, f64)>,
     /// `Tp` conditionnelle par période de retour (s).
+    ///
+    /// ⚠️⚠️ **CE N'EST PAS UNE MESURE** — constat D-01 de l'audit de données du
+    /// 12/11/2026.
+    ///
+    /// Le champ `tp_at_return_level` du fichier est une **loi de puissance**
+    /// `Tp = a·Hs^b` ajustée sur les pics (vérifié : l'écart à cette loi est
+    /// `0,00e+00` sur 4 sites × 9 retours). Voir [`Self::correlation_tp`] : la
+    /// corrélation va de `r = 0,43` à `0,49`, soit `r²` entre `0,19` et `0,24`.
+    ///
+    /// **Une régression qui n'explique qu'un cinquième de la variance ne doit
+    /// pas être présentée comme une période de retour mesurée.**
     pub tp: BTreeMap<u32, f64>,
+
+    /// Coefficient de corrélation `r` de la loi `Tp = a·Hs^b`.
+    ///
+    /// ⚠️ Constat D-01. Il était **dans le fichier** et **ce code ne le lisait
+    /// pas** — c'est pourquoi la réserve du document de recherche s'est perdue
+    /// en route.
+    ///
+    /// `None` = loi absente du fichier (le `Tp` est alors une autre sorte de
+    /// valeur, dont on ne peut rien dire).
+    pub correlation_tp: Option<f64>,
     /// `Hs` moyen (m).
     pub hs_moyen: f64,
     /// `Hs` maximal observé (m).
@@ -118,9 +139,26 @@ impl SiteExtremes {
             .unwrap_or_else(|| "IC95 non disponible".to_string());
         format!(
             "{}, POT {:.2} ans ({} pics > {:.2} m), retour {} ans, {}, \
-             point de grille à {:.2} km de la côte",
-            self.label, self.annees, self.n_pics, self.seuil, retour_annees, ic,
-            self.distance_cote_km
+             point de grille à {:.2} km de la côte{}",
+            self.label,
+            self.annees,
+            self.n_pics,
+            self.seuil,
+            retour_annees,
+            ic,
+            self.distance_cote_km,
+            // ⚠️⚠️ CONSTAT D-01 — le `Tp` n'est PAS mesuré. On le dit À CÔTÉ du
+            // `Hm0`, qui l'est. Un lecteur du rapport ne peut pas deviner que
+            // `Hm0` vient d'un POT sur 542 pics et `Tp` d'une régression à
+            // `r² = 0,19` : il faut l'écrire.
+            match self.correlation_tp {
+                Some(r) => format!(
+                    " · Tp DÉDUIT d'une loi de puissance (r = {r:.2}, r² = {:.2}), \
+                     PAS mesuré",
+                    r * r
+                ),
+                None => String::new(),
+            }
         )
     }
 
@@ -263,6 +301,27 @@ impl SiteExtremes {
         }
         let tp = Self::tableau_par_retour(o.get("tp_at_return_level"), "tp_at_return_level")?;
 
+        // ⚠️⚠️ CONSTAT D-01 DE L'AUDIT DE DONNÉES DU 12/11/2026 — CORRIGÉ.
+        //
+        // `tp_at_return_level` n'est **PAS une mesure**. C'est une **loi de
+        // puissance** `Tp = a·Hs^b` ajustée sur les pics, et l'audit a vérifié
+        // sur les 4 sites × 9 retours que l'écart à cette loi est **exactement
+        // `0,00e+00`** — donc le champ est calculé, pas observé.
+        //
+        // Le fichier porte les coefficients dans `tp_power_law`, **et ce code ne
+        // les lisait pas**. C'est pourquoi la réserve du document de recherche
+        // (`L_houle` : « DÉDUIT… une hypothèse, pas un résultat », « ±1,5 à 2 s »)
+        // s'est **perdue** en passant dans `cas_digue` : elle n'était pas dans le
+        // chemin de données.
+        //
+        // Corrélation réelle : `r = 0,4337` à Bou-Ismail, soit `r² = 0,19`. La
+        // loi n'explique qu'un cinquième de la variance du `Tp` observé.
+        let correlation_tp = o
+            .get("tp_power_law")
+            .and_then(Json::comme_objet)
+            .and_then(|p| p.get("r"))
+            .and_then(Json::comme_nombre);
+
         Ok(Self {
             id: id.to_string(),
             label: texte("label")?,
@@ -281,6 +340,7 @@ impl SiteExtremes {
             hs_max: nombre("hs_max")?,
             hs_max_date: texte("hs_max_time")?,
             hs_max_direction: nombre("hs_max_dir")?,
+            correlation_tp,
         })
     }
 
