@@ -116,8 +116,20 @@ impl SiteExtremes {
     ///
     /// ```text
     /// Bou-Ismail, POT 41,73 ans (542 pics > 2,17 m), retour 100 ans,
-    /// IC95 [5,50 ; 6,91] m, point de grille à 5,07 km de la côte
+    /// IC95 [5,50 ; 6,91] m, point de grille à ≈5 km de la côte
     /// ```
+    ///
+    /// ⚠️⚠️ **Constat D-11 de l'audit de données du 12/11/2026 — la distance est
+    /// affichée à l'unité, pas au centième.**
+    ///
+    /// Le fichier porte `dist_km = 5,065356747018722`. L'afficher `5,07 km`
+    /// **affirme une précision que la donnée n'a pas** : la grille CMEMS est à
+    /// `1/24° ≈ 4,2 km`, et la méthode de calcul de `dist_km` (quelle côte ? quel
+    /// niveau de référence ?) **n'est pas dans le dépôt**.
+    ///
+    /// Une provenance qui affiche trois chiffres significatifs sur une donnée
+    /// résolue au kilomètre est un mensonge par formatage — moins grave que les
+    /// autres constats, du même genre.
     ///
     /// ⚠️ **Constat G-24/V-14 de l'audit du 12/11/2026 — `distance_cote_km`
     /// entre enfin dans la citation.**
@@ -139,7 +151,7 @@ impl SiteExtremes {
             .unwrap_or_else(|| "IC95 non disponible".to_string());
         format!(
             "{}, POT {:.2} ans ({} pics > {:.2} m), retour {} ans, {}, \
-             point de grille à {:.2} km de la côte{}",
+             point de grille à ≈{:.0} km de la côte{}",
             self.label,
             self.annees,
             self.n_pics,

@@ -21,7 +21,7 @@ fn main() {
     };
     match stabilite::hudson_masse50(&hudson) {
         Ok(w50) => {
-            let m50 = w50 / 9.807;
+            let m50 = w50 / lem_physics::G;
             let dn50 = (m50 / 2650.0).cbrt();
             println!("  W50  = {w50:.2} N");
             println!("  M50  = {m50:.2} kg");
@@ -53,7 +53,7 @@ fn main() {
         Ok(xi) => println!("  xi_m-1,0 (EurOtop, Tm-1,0)   = {xi:.6}"),
         Err(e) => println!("  xi   : REFUS -> {e}"),
     }
-    let l0 = 9.807_f64 * 64.0 / std::f64::consts::TAU;
+    let l0 = lem_physics::G * 64.0 / std::f64::consts::TAU;
     println!("  L0(Tm) = {l0:.4} m");
     println!("  controle manuel tanA/sqrt(Hm0/L0) = {:.6}", 0.5 / (3.0 / l0).sqrt());
 

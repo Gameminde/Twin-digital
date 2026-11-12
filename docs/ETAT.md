@@ -3668,3 +3668,47 @@ audit données : 17/19 · D-02 RÉSOLU (décision D-14) · reste D-08, D-11..D-1
 F-08     : RÉÉCRITE — traçabilité au profil versionné, écart < 1 %
 VVUQ 5   : ❌ TOUJOURS — reproduire une estimation n'est pas valider un modèle
 ```
+## 143. D-08 ET D-11 — LA PRÉCISION AFFICHÉE DOIT ÊTRE CELLE DE LA DONNÉE
+
+### D-08 — une seule valeur de `g`
+
+Il en restait **deux** dans `crates/physics/examples/recalcul_reference.rs`
+(`9.807`). Corrigées vers `lem_physics::G`.
+
+Vérification exhaustive sur tout le dépôt (`crates/**/src`, `tests`, `examples`) :
+**il ne reste qu''une occurrence — la définition elle-même**, `lib.rs:33`.
+
+```text
+grep '9\.80[0-9]+' sur crates/  ->  lib.rs:33 uniquement
+```
+
+### D-11 — `5,07 km` affichait une précision 20× supérieure à la donnée
+
+Le fichier porte `dist_km = 5,065356747018722`. La provenance affichait
+`point de grille à 5,07 km`.
+
+**La grille CMEMS est à `1/24° ≈ 4,2 km`.** Afficher le centième de kilomètre
+**affirme une précision que la donnée n''a pas** — et la méthode de calcul de
+`dist_km` (quelle côte ? quel niveau de référence ?) **n''est pas dans le dépôt**.
+
+> C''est un **mensonge par formatage** : moins grave que les précédents, du même
+> genre. Un texte de provenance qui affiche trois chiffres significatifs sur une
+> donnée résolue au kilomètre fabrique de la confiance.
+
+**Corrigé** : `≈{:.0} km`. La provenance affiche maintenant
+
+```text
+Bou-Ismail (LEM Hydra), POT 41.73 ans (542 pics > 2.17 m), retour 100 ans,
+  IC95 [5.50 ; 6.91] m, point de grille à ≈5 km de la côte
+  · Tp DÉDUIT d''une loi de puissance (r = 0.43, r² = 0.19), PAS mesuré
+```
+
+Sur une grille à 4,2 km, `≈5 km` est **la seule précision honnête**.
+
+## 144. ÉTAT AU 12/11/2026 — fin de round 87
+
+```text
+tests    265 verts · 0 warning VÉRIFIÉ
+audit données : 19/19 · D-02 résolu (D-14) · D-08 et D-11 fermés
+CONSTANTE g : une seule valeur dans tout le dépôt
+```
