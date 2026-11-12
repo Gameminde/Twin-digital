@@ -1,4 +1,4 @@
-//! Le **pont entre les données mesurées et le calcul**.
+﻿//! Le **pont entre les données mesurées et le calcul**.
 //!
 //! # Le défaut que ce module corrige
 //!
@@ -95,8 +95,20 @@ impl SiteExtremes {
     ///
     /// ```text
     /// Bou-Ismail, POT 41,73 ans (542 pics > 2,17 m), retour 100 ans,
-    /// IC95 [5,50 ; 6,91] m
+    /// IC95 [5,50 ; 6,91] m, point de grille à 5,07 km de la côte
     /// ```
+    ///
+    /// ⚠️ **Constat G-24/V-14 de l'audit du 12/11/2026 — `distance_cote_km`
+    /// entre enfin dans la citation.**
+    ///
+    /// Le champ était parsé et **jamais lu**, alors que son commentaire
+    /// affirmait *« `dist_km` n'est pas décoratif »*. C'était faux du code :
+    /// la valeur était jetée.
+    ///
+    /// Elle explique un écart que l'utilisateur doit voir : Bou-Ismail est à
+    /// **5,07 km au large**, et c'est ce qui rend compte de l'écart entre la
+    /// période de retour offshore et sa valeur côtière. Sans elle, la citation
+    /// ne dit pas **où** la houle a été mesurée.
     #[must_use]
     pub fn provenance(&self, retour_annees: u32) -> String {
         let ic = self
@@ -105,8 +117,10 @@ impl SiteExtremes {
             .map(|(a, b)| format!("IC95 [{a:.2} ; {b:.2}] m"))
             .unwrap_or_else(|| "IC95 non disponible".to_string());
         format!(
-            "{}, POT {:.2} ans ({} pics > {:.2} m), retour {} ans, {}",
-            self.label, self.annees, self.n_pics, self.seuil, retour_annees, ic
+            "{}, POT {:.2} ans ({} pics > {:.2} m), retour {} ans, {}, \
+             point de grille à {:.2} km de la côte",
+            self.label, self.annees, self.n_pics, self.seuil, retour_annees, ic,
+            self.distance_cote_km
         )
     }
 

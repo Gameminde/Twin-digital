@@ -142,12 +142,19 @@ pub enum ResultatAffiche {
 /// son statut suive : l'export imprimait `verdict : NE TIENT PAS` sans dire que
 /// le seuil était non vérifié. **Un lecteur croyait que le verdict venait d'une
 /// norme.**
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct OrigineSeuil {
     /// Le libellé du bouton cliqué, avec sa valeur.
     pub libelle: String,
     /// Son statut de preuve — `[NV]` pour ces trois-là.
     pub statut: String,
+    /// La VALEUR posée par le bouton.
+    ///
+    /// ⚠️ Constat V-17 de l'audit de vérification du 12/11/2026 : sans elle,
+    /// origine_seuil survivait à une édition manuelle du champ et le rapport
+    /// imprimait « piéton (0.1) [NV] » pour un seuil **tapé à la main**. C'est
+    /// la leçon de G-12 (OrigineDonnee), non appliquée au voisin immédiat.
+    pub valeur: f64,
 }
 
 /// La question posée à l'écran.
@@ -647,17 +654,32 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                             // `OrigineDonnee` porte maintenant les valeurs POSÉES ;
                             // `provenance_donnee()` ne rend la provenance que si l'état
                             // courant y correspond encore.
-                            choix.origine_donnee = site.tp.get(&100).copied().map(|tp| {
-                                OrigineDonnee {
-                                    provenance: format!(
+                            //
+                            // ⚠️ CONSTAT V-16 DE L'AUDIT DE VÉRIFICATION DU 12/11/2026.
+                            //
+                            // Le `map` sur `tp` rendait `None` quand `Tp` MANQUAIT —
+                            // alors que `Hm0` avait bien été posé depuis la mesure.
+                            // Le rapport affichait « Saisie manuelle » **sur une valeur
+                            // mesurée**. On compose maintenant la provenance d'après ce
+                            // qui a RÉELLEMENT été posé, pas d'après une condition.
+                            choix.origine_donnee = Some(OrigineDonnee {
+                                provenance: match site.tp.get(&100) {
+                                    Some(tp) => format!(
                                         "{} · Tm-1,0 déduite de Tp={tp:.2} s \
                                          (rapport JONSWAP γ=3,3)",
                                         site.provenance(100)
                                     ),
-                                    hm0_pose: choix.entrees.hm0,
-                                    tm_pose: choix.entrees.tm_minus_1_0,
-                                    ic95_pose: choix.entrees.hm0_ic95,
-                                }
+                                    // `Tp` absent du fichier : `Hm0` seul vient de la
+                                    // mesure, la période reste à l'opérateur. On le dit.
+                                    None => format!(
+                                        "{} · Hm0 seul (Tp absent du fichier : \
+                                         Tm-1,0 non déduite)",
+                                        site.provenance(100)
+                                    ),
+                                },
+                                hm0_pose: choix.entrees.hm0,
+                                tm_pose: choix.entrees.tm_minus_1_0,
+                                ic95_pose: choix.entrees.hm0_ic95,
                             });
                         }
                     }
@@ -716,6 +738,16 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     ui.add_space(6.0);
     ui.label(RichText::new("Seuil admissible").color(theme::TEXTE_SECONDAIRE));
     champ(ui, "q admis (l/s/m)", &mut choix.entrees.q_admissible_l);
+    // ⚠️ V-17 : si l'utilisateur a tapé un seuil à la main, la provenance du
+    // bouton ne s'applique plus. Même règle que G-12 : on ne garde l'origine
+    // que si la valeur courante est ENCORE celle qu'elle a posée.
+    if choix
+        .origine_seuil
+        .as_ref()
+        .is_some_and(|o| choix.entrees.q_admissible_l != Some(o.valeur))
+    {
+        choix.origine_seuil = None;
+    }
     for (libelle, valeur) in SEUILS_Q {
         if ui
             .small_button(format!("{libelle} ({valeur} l/s/m)"))
@@ -735,6 +767,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                 choix.origine_seuil = Some(OrigineSeuil {
                     libelle: format!("{libelle} ({valeur} l/s/m)"),
                     statut: "[NV] valeur de pratique, non sourcée".to_string(),
+                    valeur: *valeur,
                 });
         }
     }

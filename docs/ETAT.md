@@ -1,4 +1,4 @@
-﻿# ÉTAT DU PROJET — point d'entrée
+# ÉTAT DU PROJET — point d'entrée
 
 > **Lis ce document en premier, à chaque session.** Il dit où on en est, ce qui bloque,
 > et quelle est la prochaine action. Il est mis à jour à la fin de chaque session.
@@ -2695,4 +2695,61 @@ mensonge ; elle est notée ici.
 tests    260 verts · 0 warning VÉRIFIÉ (cargo test --workspace | Select-String '^warning:')
 audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 16/16 MINEURS ✅ TRAITÉS en round 67
 audit VÉRIFICATION : 17 constats V-01..V-17 — 5 MAJEURS EN COURS DE CORRECTION
+```
+## 104. CONSTATS V-16, V-17, V-09, V-14 — LES QUATRE DERNIERS
+
+### V-16 — « Saisie manuelle » sur une valeur MESURÉE
+
+Si `Tp` manquait dans le fichier, `origine_donnee` restait `None` **alors que
+`Hm0` avait été posé depuis la mesure**. Le rapport affichait « Saisie manuelle »
+sur une valeur qui venait du POT.
+
+**Corrigé** : la provenance se compose d'après ce qui a **réellement** été posé.
+Si `Tp` manque : *« Hm0 seul (Tp absent du fichier : Tm-1,0 non déduite) »*.
+
+### V-17 — le seuil du bouton survivait à l'édition manuelle
+
+`origine_seuil` n'était jamais invalidé. Taper `q = 0,2` après avoir cliqué
+« piéton (0.1) » faisait imprimer *« piéton (0.1) [NV] »* pour un seuil **tapé à
+la main**.
+
+**C'est la leçon de G-12, non appliquée au voisin immédiat.** Corrigé :
+`OrigineSeuil` porte sa `valeur`, et l'origine est effacée dès que la valeur
+courante ne correspond plus.
+
+### V-09 — la course `exists()` → `write()`
+
+La première version de G-07 testait `chemin.exists()` **puis** écrivait. Entre
+les deux, un autre processus pouvait créer le fichier : c'est une **course**
+(TOCTOU), et `fs::write` écrasait alors le rapport d'autrui.
+
+**Corrigé** : `create_new(true)`, qui est **atomique** au niveau du système. Et le
+message d'erreur a été corrigé — *« 100 exports dans la même seconde ? »* était un
+**diagnostic inventé**. On dit ce qu'on sait : les 100 noms sont pris.
+
+### V-14 — `distance_cote_km` était parsée puis JETÉE
+
+Son commentaire affirmait *« `dist_km` n'est pas décoratif »*. C'était **vrai de
+la donnée et faux du code**.
+
+**Corrigé par le branchement**, pas par la suppression : la distance entre
+maintenant dans la citation de provenance.
+
+```text
+Port d'Alger, POT 41.73 ans (483 pics > 2.10 m), retour 100 ans,
+  IC95 [5.61 ; 7.39] m, point de grille à 2.08 km de la côte
+Bou-Ismail (LEM Hydra), … IC95 [5.50 ; 6.91] m, point de grille à 5.07 km
+Arzew, … 5.69 km · Djen Djen, … 4.19 km
+```
+
+C'est ce qui rend visible l'écart entre la période de retour **offshore** et sa
+valeur **côtière**.
+
+## 105. ÉTAT AU 12/11/2026 — fin de round 69
+
+```text
+tests    260 verts · 0 warning VÉRIFIÉ
+audit global : 25/25 traités
+audit vérification : 17 constats, 9 traités (V-04, V-05, V-09, V-12, V-13, V-14, V-16, V-17, + warnings)
+RESTE : REFERENCE.md §21, SPEC_DOMAINE interface Plage, ~7 symboles pub sans lecteur
 ```

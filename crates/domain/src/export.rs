@@ -306,23 +306,50 @@ pub fn ecrire(
     // Après 100 tentatives, on rend une erreur plutôt que d'écraser.
     let base = chemin_sans_extension(&rapport.nom_fichier);
     let mut chemin = repertoire.join(&rapport.nom_fichier);
-    let mut n = 0_u32;
-    while chemin.exists() {
-        n += 1;
-        if n > 100 {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::AlreadyExists,
-                format!(
-                    "impossible de trouver un nom libre pour « {} » : 100 exports \
-                     dans la même seconde ?",
-                    rapport.nom_fichier
-                ),
-            ));
-        }
-        chemin = repertoire.join(format!("{base}-{n}.txt"));
-    }
 
-    std::fs::write(&chemin, rapport.texte.as_bytes())?;
+    // ⚠️ CONSTAT V-09 DE L'AUDIT DE VÉRIFICATION DU 12/11/2026 — CORRIGÉ.
+    //
+    // La première version testait `chemin.exists()` PUIS écrivait. Entre les
+    // deux, un autre processus pouvait créer le fichier : c'est une **course**
+    // (TOCTOU), et `fs::write` écrasait alors le rapport d'autrui.
+    //
+    // On crée maintenant le fichier **atomiquement** avec `create_new(true)` :
+    // le système refuse si le nom existe déjà, sans fenêtre entre le test et
+    // l'écriture. Si le nom est pris, on essaie le suivant.
+    //
+    // Le message d'erreur a aussi été corrigé : « 100 exports dans la même
+    // seconde ? » était un **diagnostic inventé**. On ne sait pas pourquoi les
+    // 100 noms sont pris ; on dit ce qu'on sait.
+    let mut n = 0_u32;
+    let mut fichier = loop {
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&chemin)
+        {
+            Ok(f) => break f,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                n += 1;
+                if n > 100 {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::AlreadyExists,
+                        format!(
+                            "aucun nom libre pour « {} » après 100 tentatives \
+                             ({base}, {base}-1 … {base}-100). Le répertoire \
+                             contient peut-être déjà d'autres rapports du même \
+                             objet.",
+                            rapport.nom_fichier
+                        ),
+                    ));
+                }
+                chemin = repertoire.join(format!("{base}-{n}.txt"));
+            }
+            Err(e) => return Err(e),
+        }
+    };
+
+    use std::io::Write;
+    fichier.write_all(rapport.texte.as_bytes())?;
     Ok(chemin)
 }
 
