@@ -1,4 +1,4 @@
-﻿//! Dépassement et run-up — **EurOtop 2018**, pas le Rock Manual.
+//! Dépassement et run-up — **EurOtop 2018**, pas le Rock Manual.
 //!
 //! # La découverte qui a évité une erreur majeure
 //!
@@ -243,8 +243,35 @@ pub fn gamma_f_modifie(gamma_f: f64, xi: f64) -> f64 {
 ///
 /// `[L]` EurOtop §7, utilisé pour les murs verticaux : `γβ = 1 − 0,0062·β` pour
 /// `β < 45°`, et `γβ = 0,72` au-delà.
+///
+/// # ⚠️ Constat G-14 de l'audit du 12/11/2026 — l'entrée n'était pas bornée
+///
+/// Une incidence de **200°** rendait `0,72` — une valeur parfaitement plausible.
+/// L'écran affichait alors *« incidence 200,0° appliquée : γβ = 0,720 »* : une
+/// incidence **impossible**, présentée comme appliquée.
+///
+/// C'est pire qu'une erreur : c'est **une valeur crédible pour une entrée
+/// absurde**. Rien dans le chiffre ne permet de s'en apercevoir.
+///
+/// # Domaine
+///
+/// `|β| ≤ 90°` — au-delà, « l'angle d'incidence de la houle » n'a plus de sens
+/// (la houle viendrait de derrière l'ouvrage). Hors domaine, on rend **`NaN`**,
+/// jamais une valeur plafonnée : un `NaN` se propage et se voit ; un `0,72` se
+/// cache.
+///
+/// # Exemple
+///
+/// ```
+/// # use lem_physics::eurotop::gamma_beta;
+/// assert!((gamma_beta(45.0) - 0.72).abs() < 1e-12);
+/// assert!(gamma_beta(200.0).is_nan(), "une incidence de 200° n'a pas de γβ");
+/// ```
 #[must_use]
 pub fn gamma_beta(beta_deg: f64) -> f64 {
+    if !beta_deg.is_finite() || beta_deg.abs() > 90.0 {
+        return f64::NAN;
+    }
     let beta = beta_deg.abs();
     if beta >= 45.0 {
         0.72

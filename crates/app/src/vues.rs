@@ -96,6 +96,13 @@ pub struct Choix {
     /// [`QuestionUi`] rend le choix explicite : l'utilisateur dit ce qu'il
     /// demande, et l'écran appelle le bon calculateur.
     pub question: QuestionUi,
+    /// L'origine du seuil saisi, quand il vient d'un bouton de pratique.
+    ///
+    /// ⚠️ Constat G-19 de l'audit du 12/11/2026. Les trois seuils proposés
+    /// (piéton, éhicule, structure) sont des valeurs de **pratique**
+    /// marquées [NV]. Le rapport doit dire d'où vient le seuil à côté du
+    /// verdict, sinon NE TIENT PAS a l'air de venir d'une norme.
+    pub origine_seuil: Option<OrigineSeuil>,
     /// Le dernier message d'export (succès ou échec), affiché sous le bouton.
     pub message_export: Option<String>,
 }
@@ -125,6 +132,22 @@ pub enum ResultatAffiche {
     },
     /// Un calcul refusé, avec la liste des manques.
     Refus(CalculImpossible),
+}
+
+/// L'origine d'un **seuil** posé par un bouton de pratique.
+///
+/// ⚠️ Constat G-19 de l'audit du 12/11/2026. Les trois seuils proposés à l'écran
+/// (`piéton` 0,1 · `véhicule` 10 · `structure` 50 l/s/m) sont des valeurs de
+/// **pratique**, marquées `[NV]`. Sans ce type, un clic posait la valeur sans que
+/// son statut suive : l'export imprimait `verdict : NE TIENT PAS` sans dire que
+/// le seuil était non vérifié. **Un lecteur croyait que le verdict venait d'une
+/// norme.**
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrigineSeuil {
+    /// Le libellé du bouton cliqué, avec sa valeur.
+    pub libelle: String,
+    /// Son statut de preuve — `[NV]` pour ces trois-là.
+    pub statut: String,
 }
 
 /// La question posée à l'écran.
@@ -224,6 +247,7 @@ impl Default for Choix {
             extremes: None,
             origine_donnee: None,
             question: QuestionUi::Depassement,
+            origine_seuil: None,
             message_export: None,
         }
     }
@@ -370,6 +394,9 @@ impl Choix {
             reponse,
             self.provenance_donnee(),
             &horodatage_iso(),
+            self.origine_seuil
+                .as_ref()
+                .map(|o| (o.libelle.as_str(), o.statut.as_str())),
             &dir,
         ) {
             Ok(chemin) => {
@@ -695,6 +722,20 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
             .clicked()
         {
             choix.entrees.q_admissible_l = Some(*valeur);
+            // ⚠️ CONSTAT G-19 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+            //
+            // Ces trois seuils sont des valeurs de **pratique**, marquées `[NV]`.
+            // Le clic les posait sans que leur statut **suive la valeur** :
+            // l'export imprimait `verdict : NE TIENT PAS` sans dire que le seuil
+            // était non vérifié. Un lecteur croyait que le verdict venait d'une
+            // norme.
+            //
+            // `OrigineSeuil` mémorise le libellé ET le statut ; le rapport les
+            // imprime à côté du verdict.
+                choix.origine_seuil = Some(OrigineSeuil {
+                    libelle: format!("{libelle} ({valeur} l/s/m)"),
+                    statut: "[NV] valeur de pratique, non sourcée".to_string(),
+                });
         }
     }
 

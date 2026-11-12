@@ -67,6 +67,28 @@ pub fn construire(
     donnee: Option<&str>,
     horodatage: &str,
 ) -> Rapport {
+    construire_avec_seuil(titre, reponse, donnee, horodatage, None)
+}
+
+/// Construit le rapport **en documentant le seuil utilisé** quand il vient d'un
+/// bouton de pratique.
+///
+/// ⚠️ Constat G-19 de l'audit du 12/11/2026. Les trois seuils proposés à l'écran
+/// (piéton 0,1 · éhicule 10 · structure 50 l/s/m) sont marqués [NV].
+/// Sans cette ligne, le rapport imprimait erdict : NE TIENT PAS sans dire que
+/// le seuil était une valeur de pratique : **le lecteur croyait que le verdict
+/// venait d'une norme**.
+///
+/// origine = None pour un seuil saisi à la main (sa provenance est alors la
+/// responsabilité de l'opérateur, et le rapport le dit).
+#[must_use]
+pub fn construire_avec_seuil(
+    titre: &str,
+    reponse: &ReponseCalcul<'_>,
+    donnee: Option<&str>,
+    horodatage: &str,
+    origine_seuil: Option<(&str, &str)>,
+) -> Rapport {
     let r = &reponse.resultat;
     let plage = r.plage();
 
@@ -162,7 +184,25 @@ pub fn construire(
     }
 
     // ---------------------------------------------------------------- verdict
-    t.push_str(&format!("  verdict    : {}\n\n", reponse.verdict.libelle()));
+    t.push_str(&format!("  verdict    : {}\n", reponse.verdict.libelle()));
+    // ⚠️ G-19 : le seuil, AVEC son statut, juste sous le verdict. Un verdict
+    // sans seuil documenté a l'air de sortir d'une norme.
+    match origine_seuil {
+        Some((libelle, statut)) => {
+            t.push_str(&format!("  seuil      : {libelle}  {statut}\n\n"));
+        }
+        None => {
+            // Pas de bouton : c'est l'opérateur qui a posé le seuil. On le dit.
+            if !matches!(reponse.verdict, crate::calcul::Verdict::SansSeuil) {
+                t.push_str(
+                    "  seuil      : saisi à la main — sa provenance n'est pas \
+                     enregistrée\n\n",
+                );
+            } else {
+                t.push('\n');
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- provenance
     t.push_str("── PROVENANCE DE LA FORMULE ──────────────────────────────────────\n\n");
@@ -250,9 +290,10 @@ pub fn ecrire(
     reponse: &ReponseCalcul<'_>,
     donnee: Option<&str>,
     horodatage: &str,
+    origine_seuil: Option<(&str, &str)>,
     repertoire: &std::path::Path,
 ) -> std::io::Result<std::path::PathBuf> {
-    let rapport = construire(titre, reponse, donnee, horodatage);
+    let rapport = construire_avec_seuil(titre, reponse, donnee, horodatage, origine_seuil);
 
     // ⚠️ CONSTAT G-07 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
     //
@@ -501,7 +542,7 @@ mod tests {
     fn le_fichier_s_ecrit_et_se_relit() {
         let dir = std::env::temp_dir().join("lem-test-export");
         std::fs::create_dir_all(&dir).unwrap();
-        let chemin = ecrire("essai", &reponse(), None, "2026-11-12T04:00", &dir).unwrap();
+        let chemin = ecrire("essai", &reponse(), None, "2026-11-12T04:00", None, &dir).unwrap();
         let relu = std::fs::read_to_string(&chemin).unwrap();
         assert!(relu.contains("RÉSULTAT"));
         assert!(relu.contains("AVERTISSEMENT"));
@@ -527,9 +568,9 @@ mod tests {
         }
 
         let horo = "2026-11-12T05:00:00";
-        let a = ecrire("collision", &reponse(), None, horo, &dir).unwrap();
-        let b = ecrire("collision", &reponse(), None, horo, &dir).unwrap();
-        let c = ecrire("collision", &reponse(), None, horo, &dir).unwrap();
+        let a = ecrire("collision", &reponse(), None, horo, None, &dir).unwrap();
+        let b = ecrire("collision", &reponse(), None, horo, None, &dir).unwrap();
+        let c = ecrire("collision", &reponse(), None, horo, None, &dir).unwrap();
 
         assert_ne!(a, b, "deux exports ne doivent pas viser le même fichier");
         assert_ne!(b, c);

@@ -273,7 +273,28 @@ pub fn calculer_depassement<'a>(
         // mensonge d'un cran au-dessus de celui corrigé dans `eurotop.rs`.
         gamma_beta: match e.incidence_rad {
             None => 1.0,
-            Some(b) => eurotop::gamma_beta(b.to_degrees()),
+            Some(b) => {
+                // ⚠️ CONSTAT G-14 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+                //
+                // `eurotop::gamma_beta` rend désormais `NaN` hors de son domaine
+                // (`|β| > 90°`). Sans ce contrôle, le `NaN` descendait dans
+                // `Talus`, puis dans `surverse_moyenne`, et le message final
+                // était « une valeur non finie n'est pas un résultat » — qui
+                // **accuse le calcul** alors que la faute est dans l'entrée.
+                //
+                // Une erreur qui désigne la mauvaise cause fait chercher au
+                // mauvais endroit. On nomme l'angle, sa valeur, et le domaine.
+                let degres = b.to_degrees();
+                let g = eurotop::gamma_beta(degres);
+                if !g.is_finite() {
+                    return Err(CalculImpossible::nouveau(vec![format!(
+                        "incidence de {degres:.1}° hors domaine : |β| ≤ 90° — au-delà, \
+                         l'angle d'incidence de la houle n'a pas de sens (la houle \
+                         viendrait de derrière l'ouvrage)"
+                    )]));
+                }
+                g
+            }
         },
     };
 
@@ -819,6 +840,38 @@ mod tests {
         );
     }
 
+    /// **G-14 — une incidence impossible est REFUSÉE, avec un message qui la nomme.**
+    ///
+    /// ⚠️ Constat de l'audit du 12/11/2026. Avant la correction, `gamma_beta(200°)`
+    /// rendait **0,72** — une valeur parfaitement plausible. L'écran affichait
+    /// *« incidence 200,0° appliquée : γβ = 0,720 »* : une incidence impossible,
+    /// présentée comme appliquée.
+    ///
+    /// C'est pire qu'une erreur : **une valeur crédible pour une entrée absurde.**
+    #[test]
+    fn g14_une_incidence_impossible_est_refusee() {
+        let mut e = entrees_completes();
+        e.hm0 = Some(3.0);
+        e.tm_minus_1_0 = Some(9.0);
+
+        for deg in [91.0_f64, 180.0, 200.0, -91.0, -200.0] {
+            e.incidence_rad = Some(deg.to_radians());
+            let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne);
+            assert!(r.is_err(), "{deg}° doit être REFUSÉ");
+            let msg = format!("{}", r.unwrap_err().manques[0]);
+            assert!(
+                msg.contains("incidence") && msg.contains("90"),
+                "{deg}° : le message doit nommer l'angle ET le domaine : {msg}"
+            );
+        }
+
+        // Et 90° exactement reste valide (plafond d'EurOtop).
+        e.incidence_rad = Some(90.0_f64.to_radians());
+        assert!(
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).is_ok(),
+            "90° est la limite du domaine, elle doit passer"
+        );
+    }
     /// **G-15 — un IC95 incohérent est REFUSÉ, pas absorbé en silence.**
     ///
     /// ⚠️ Constat majeur de l'audit du 12/11/2026. Avant la correction :

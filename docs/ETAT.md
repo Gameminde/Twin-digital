@@ -2608,3 +2608,57 @@ tests    258 verts · 0 warning
 audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 9/16 MINEURS ✅
 RESTE : 7 MINEURS (G-08, G-14, G-16, G-19, G-25, + mineurs transverses)
 ```
+## 99. G-14 — UNE INCIDENCE IMPOSSIBLE DONNAIT UN γβ CRÉDIBLE
+
+`gamma_beta(200°)` rendait **0,72** — une valeur parfaitement plausible.
+L''écran affichait *« incidence 200,0° appliquée : γβ = 0,720 »*.
+
+**C''est pire qu''une erreur : une valeur crédible pour une entrée absurde.**
+Rien dans le chiffre ne permet de s''en apercevoir.
+
+### Corrigé à la source
+
+`gamma_beta` rend **`NaN`** hors de `|β| ≤ 90°`. Un `NaN` se propage et se voit ;
+un `0,72` se cache.
+
+Et le message d''erreur a été réécrit : il disait *« une valeur non finie n''est
+pas un résultat »* — qui **accuse le calcul** alors que la faute est dans
+l''entrée. Il dit maintenant :
+
+```text
+incidence de 200.0° hors domaine : |β| ≤ 90° — au-delà, l''angle d''incidence
+de la houle n''a pas de sens (la houle viendrait de derrière l''ouvrage)
+```
+
+Vérifié : `30°` et `90°` passent, `91°` / `200°` / `−200°` sont refusés avec ce
+message.
+
+## 100. G-19 — LE SEUIL `[NV]` N''ÉTAIT PAS DOCUMENTÉ DANS LE RAPPORT
+
+Les trois seuils proposés (`piéton` 0,1 · `véhicule` 10 · `structure`
+50 l/s/m) sont des valeurs de **pratique**, marquées `[NV]`. Un clic les posait
+sans que leur statut suive.
+
+Le rapport imprimait `verdict : NE TIENT PAS` **sans dire que le seuil était non
+vérifié** : le lecteur croyait que le verdict venait d''une norme.
+
+### Corrigé
+
+`OrigineSeuil { libelle, statut }` est mémorisé au clic et **imprimé sous le
+verdict** :
+
+```text
+  verdict    : NE TIENT PAS
+  seuil      : structure (50 l/s/m)  [NV] valeur de pratique
+```
+
+Et pour un seuil saisi à la main : *« saisi à la main — sa provenance n''est pas
+enregistrée »*.
+
+## 101. ÉTAT AU 12/11/2026 — fin de round 66
+
+```text
+tests    260 verts · 0 warning
+audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 11/16 MINEURS ✅
+RESTE : 5 MINEURS (G-08, G-16, G-25, + transverses)
+```
