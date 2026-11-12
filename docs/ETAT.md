@@ -3025,3 +3025,53 @@ tests    260 verts · 0 warning VÉRIFIÉ
 audit final : 2 BLOQUANTS ✅ · 3 MAJEURS ✅ (F-02, F-03, F-04)
 MAJEURS restants : F-08, F-09, F-10, F-14, F-16, F-17
 ```
+## 117. F-08 ET F-09 — LA CLASSE DU DÉFAUT, PAS SES INSTANCES
+
+Le projet avait corrigé **G-12** (provenance de donnée périmée) et **G-13**
+(verdict dupliqué) sur **les trois champs nommés** — jamais sur la **classe**.
+
+Deux copies subsistaient :
+
+- **F-08** : changer de QUESTION n''invalidait pas `origine_seuil`. Le rapport
+  imprimait « seuil : piéton (0.1 l/s/m) [NV] » sous un verdict de **stabilité**
+  qui compare `Hs` admissible à `Hm0` — ce seuil n''y a rien à faire.
+- **F-09** : changer de STRUCTURE n''invalidait rien. Le résultat d''une digue
+  restait affiché sous « Barrage ».
+
+**Corrigé par une méthode unique** `invalider_resultat()`, appelée par **tout**
+changement de nature. Un troisième état n''aura qu''à passer par là.
+
+## 118. F-17 — LE LIVRABLE NE CITAIT PAS SES HYPOTHÈSES
+
+Aucun rapport ne citait les valeurs `[NV]` qui ont POURTANT produit le chiffre :
+`Rc`, `cot α`, `Dn50`, `Δ`, `N`, `P`, `Sd`, `Tm`, le revêtement, l''incidence.
+
+> Un rapport qui donne un verdict sans dire sur quoi il repose ne permet pas de
+> le **contester** — seulement de le croire.
+
+### Corrigé
+
+`export::construire_complet(…, hypotheses)` — nouvelle section
+**HYPOTHÈSES DE SAISIE**, imprimée avec un **statut** par ligne :
+
+```text
+── HYPOTHÈSES DE SAISIE ──────────────────────────────────────────
+
+  Hm0             : 6.269  [NV] saisie
+  Tm              : 6.6    [NV] saisie — période TEMPORELLE
+  Dn50            : 1.5    [NV] à mesurer sur le matériau
+
+  ⚠️ Ces valeurs sont des ENTRÉES, pas des résultats. Si l'une est fausse,
+     le verdict l'est aussi — quelle que soit la qualité de la formule.
+```
+
+Les hypothèses sont **choisies selon la question** : la stabilité cite `Tm`,
+`Dn50`, `Δ`, `N`, `Sd`, `P` ; le dépassement cite `Rc` et l''incidence.
+
+## 119. ÉTAT AU 12/11/2026 — fin de round 75
+
+```text
+tests    260 verts · 0 warning VÉRIFIÉ
+audit final : 2 BLOQUANTS ✅ · 5 MAJEURS ✅ (F-02, F-03, F-04, F-08, F-09, F-17)
+MAJEURS restants : F-10, F-14, F-16
+```

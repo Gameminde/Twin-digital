@@ -1,4 +1,4 @@
-﻿//! Les vues de l'interface — **banc de réponse**, pas tableau de bord.
+//! Les vues de l'interface — **banc de réponse**, pas tableau de bord.
 //!
 //! # Ce que l'audit du 12/11/2026 a corrigé ici
 //!
@@ -309,6 +309,26 @@ impl Choix {
     /// `cas::StructureType::est_calculable()` répond maintenant : seul
     /// `Protection` a une question couverte par les modules existants. Tout autre
     /// type est refusé **avec la raison du domaine**, pas avec un message générique.
+    /// **Invalide tout ce qui se rapporte au résultat courant.**
+    ///
+    /// ⚠️⚠️ **Constats F-08 ET F-09 de l'audit final du 12/11/2026.**
+    ///
+    /// Le projet avait corrigé G-12 (provenance de donnée périmée) et G-13
+    /// (verdict dupliqué) sur **les trois champs qu'on avait nommés** — jamais
+    /// sur la **classe** du défaut. Deux copies subsistaient :
+    ///
+    /// - **F-08** : changer de QUESTION n'invalidait pas `origine_seuil`. Le
+    ///   rapport imprimait « seuil : piéton (0.1 l/s/m) [NV] » sous un verdict de
+    ///   **stabilité** qui n'utilise pas ce seuil ;
+    /// - **F-09** : changer de STRUCTURE n'invalidait rien. Le résultat d'une
+    ///   digue restait affiché sous « Barrage ».
+    ///
+    /// Une seule méthode, appelée par **tout** changement de nature. Si un jour
+    /// un troisième état apparaît, il n'aura qu'à passer par ici.
+    pub fn invalider_resultat(&mut self) {
+        self.dernier = None;
+    }
+
     pub fn calculer(&mut self) {
         if !self.type_structure.est_calculable() {
             let raison = self
@@ -401,6 +421,60 @@ impl Choix {
         av
     }
 
+    /// **Les hypothèses de saisie qui ont produit le chiffre** (constat F-17).
+    ///
+    /// ⚠️ Aucun livrable ne les citait. Un rapport qui donne un verdict sans
+    /// dire sur quoi il repose ne permet pas de le **contester** — seulement de
+    /// le croire.
+    ///
+    /// Chaque ligne porte un **statut** : `[NV]` quand la valeur ne vient pas
+    /// d'une mesure du dépôt (c'est-à-dire presque toutes), `[C]` quand elle est
+    /// déduite d'une formule documentée, `[L]` quand elle sort d'un livre.
+    fn hypotheses_de_saisie(&self) -> Vec<(&'static str, String, &'static str)> {
+        let e = &self.entrees;
+        let f = |x: Option<f64>| match x {
+            Some(v) => format!("{v}"),
+            None => "non renseigné".to_string(),
+        };
+        let mut h: Vec<(&'static str, String, &'static str)> = Vec::new();
+        h.push(("Hm0", f(e.hm0), "[NV] saisie ou mesure du site"));
+        h.push(("Tm-1,0", f(e.tm_minus_1_0), "[NV] saisie"));
+        if self.question == QuestionUi::Stabilite {
+            h.push(("Tm", f(e.tm), "[NV] saisie — période TEMPORELLE"));
+            h.push(("Dn50", f(e.dn50), "[NV] à mesurer sur le matériau"));
+            h.push(("Δ", f(e.delta), "[NV] à mesurer sur les agrégats"));
+            h.push(("N vagues", f(e.n_vagues), "[NV] durée de l'essai"));
+            h.push(("Sd", f(e.sd), "[NV] dommage admissible"));
+            h.push(("P", f(e.permeabilite), "[NV] perméabilité notionnelle"));
+            h.push((
+                "revêtement",
+                e.revetement
+                    .map_or("non renseigné".to_string(), |r| {
+                        format!("{} γf={:.2}", r.libelle_court(), r.gamma_f())
+                    }),
+                "[L] EurOtop 2018 table 5.2",
+            ));
+        } else {
+            h.push(("Rc", f(e.rc), "[NV] saisie — revanche"));
+            h.push((
+                "revêtement",
+                e.revetement.map_or("non renseigné".to_string(), |r| {
+                    format!("{} γf={:.2}", r.libelle_court(), r.gamma_f())
+                }),
+                "[L] EurOtop 2018 table 5.2",
+            ));
+        }
+        h.push(("cot α", f(e.cot_alpha), "[NV] saisie — pente du talus"));
+        if let Some(deg) = self.incidence_deg {
+            h.push((
+                "incidence β",
+                format!("{deg:.1}°"),
+                "[NV] saisie — γβ EurOtop §7",
+            ));
+        }
+        h
+    }
+
     /// Écrit le dernier résultat dans un fichier.
     ///
     /// ⚠️ **R2 de la clôture vague 4** : l'outil n'avait aucune sortie fichier.
@@ -428,6 +502,9 @@ impl Choix {
             self.surete_nom()
         );
 
+        // ⚠️ F-17 : les hypothèses de saisie entrent dans le rapport.
+        let hypotheses = self.hypotheses_de_saisie();
+
         match lem_domain::export::ecrire(
             &titre,
             reponse,
@@ -436,6 +513,7 @@ impl Choix {
             self.origine_seuil
                 .as_ref()
                 .map(|o| (o.libelle.as_str(), o.statut.as_str())),
+            Some(&hypotheses),
             &dir,
         ) {
             Ok(chemin) => {
@@ -586,6 +664,9 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
             });
             if ui.selectable_label(selectionne, texte).clicked() {
                 choix.type_structure = t;
+                // ⚠️ F-09 : changer de structure invalide le résultat. Sinon le
+                // chiffre d'une digue reste affiché sous « Barrage ».
+                choix.invalider_resultat();
             }
         });
 
@@ -619,7 +700,13 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                 choix.question = q;
                 // Un résultat de l'ancienne question ne doit pas rester affiché
                 // sous la nouvelle : ce serait un chiffre sans rapport.
-                choix.dernier = None;
+                choix.invalider_resultat();
+                // ⚠️⚠️ F-08 : `origine_seuil` survivait au changement de question.
+                // Le rapport imprimait « seuil : piéton (0.1 l/s/m) [NV] » sous un
+                // verdict de **stabilité**, qui n'utilise pas ce seuil — il
+                // compare `Hs` admissible à `Hm0`. Le seuil de dépassement n'a
+                // rien à y faire.
+                choix.origine_seuil = None;
             }
         }
     });

@@ -67,7 +67,7 @@ pub fn construire(
     donnee: Option<&str>,
     horodatage: &str,
 ) -> Rapport {
-    construire_avec_seuil(titre, reponse, donnee, horodatage, None)
+    construire_complet(titre, reponse, donnee, horodatage, None, None)
 }
 
 /// Construit le rapport **en documentant le seuil utilisé** quand il vient d'un
@@ -88,6 +88,23 @@ pub fn construire_avec_seuil(
     donnee: Option<&str>,
     horodatage: &str,
     origine_seuil: Option<(&str, &str)>,
+) -> Rapport {
+    construire_complet(titre, reponse, donnee, horodatage, origine_seuil, None)
+}
+
+/// Le rapport complet, **avec les hypothèses de saisie** (F-17).
+///
+/// hypotheses = liste (nom, valeur formatée, statut) des entrées qui ont
+/// produit le chiffre. None = non fournies (le rapport le dit).
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn construire_complet(
+    titre: &str,
+    reponse: &ReponseCalcul<'_>,
+    donnee: Option<&str>,
+    horodatage: &str,
+    origine_seuil: Option<(&str, &str)>,
+    hypotheses: Option<&[(&str, String, &str)]>,
 ) -> Rapport {
     let r = &reponse.resultat;
     let plage = r.plage();
@@ -233,6 +250,32 @@ pub fn construire_avec_seuil(
     }
 
     // ---------------------------------------------------------------- biais
+    // ⚠️ F-17 DE L'AUDIT FINAL DU 12/11/2026 — LES HYPOTHÈSES DE SAISIE.
+    //
+    // Aucun livrable ne citait les valeurs `[NV]` qui ont POURTANT produit le
+    // chiffre : `Rc`, `cot α`, `Dn50`, `Δ`, `N`, `P`, `Sd`, `Tm`, le revêtement.
+    // Un rapport qui donne un verdict sans dire sur quoi il repose ne permet pas
+    // de le contester — seulement de le croire.
+    //
+    // On les imprime, **avant** les biais : ce sont les données d'entrée, elles
+    // précèdent l'interprétation.
+    if let Some(h) = hypotheses {
+        t.push_str("── HYPOTHÈSES DE SAISIE ──────────────────────────────────────────\n\n");
+        if h.is_empty() {
+            t.push_str("  Aucune hypothèse enregistrée.\n\n");
+        } else {
+            for (nom, valeur, statut) in h {
+                t.push_str(&format!("  {nom:<16}: {valeur}  {statut}\n"));
+            }
+            t.push_str(
+                "\n  ⚠️ Ces valeurs sont des ENTRÉES, pas des résultats. Si l'une est \n  \
+                 fausse, le verdict l'est aussi — quelle que soit la qualité de la \n  \
+                 formule. Les valeurs marquées [NV] ne viennent pas d'une mesure de \n  \
+                 ce dépôt.\n\n",
+            );
+        }
+    }
+
     t.push_str("── BIAIS CONNUS ──────────────────────────────────────────────────\n\n");
     if r.biais().is_empty() {
         t.push_str("  Aucun biais déclaré. Ce n'est PAS une garantie d'exactitude :\n  \
@@ -305,9 +348,17 @@ pub fn ecrire(
     donnee: Option<&str>,
     horodatage: &str,
     origine_seuil: Option<(&str, &str)>,
+    hypotheses: Option<&[(&str, String, &str)]>,
     repertoire: &std::path::Path,
 ) -> std::io::Result<std::path::PathBuf> {
-    let rapport = construire_avec_seuil(titre, reponse, donnee, horodatage, origine_seuil);
+    let rapport = construire_complet(
+        titre,
+        reponse,
+        donnee,
+        horodatage,
+        origine_seuil,
+        hypotheses,
+    );
 
     // ⚠️ CONSTAT G-07 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
     //
@@ -588,7 +639,7 @@ mod tests {
     fn le_fichier_s_ecrit_et_se_relit() {
         let dir = std::env::temp_dir().join("lem-test-export");
         std::fs::create_dir_all(&dir).unwrap();
-        let chemin = ecrire("essai", &reponse(), None, "2026-11-12T04:00", None, &dir).unwrap();
+        let chemin = ecrire("essai", &reponse(), None, "2026-11-12T04:00", None, None, &dir).unwrap();
         let relu = std::fs::read_to_string(&chemin).unwrap();
         assert!(relu.contains("RÉSULTAT"));
         assert!(relu.contains("AVERTISSEMENT"));
@@ -660,9 +711,9 @@ mod tests {
         }
 
         let horo = "2026-11-12T05:00:00";
-        let a = ecrire("collision", &reponse(), None, horo, None, &dir).unwrap();
-        let b = ecrire("collision", &reponse(), None, horo, None, &dir).unwrap();
-        let c = ecrire("collision", &reponse(), None, horo, None, &dir).unwrap();
+        let a = ecrire("collision", &reponse(), None, horo, None, None, &dir).unwrap();
+        let b = ecrire("collision", &reponse(), None, horo, None, None, &dir).unwrap();
+        let c = ecrire("collision", &reponse(), None, horo, None, None, &dir).unwrap();
 
         assert_ne!(a, b, "deux exports ne doivent pas viser le même fichier");
         assert_ne!(b, c);
