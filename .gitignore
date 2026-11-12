@@ -100,3 +100,4 @@ target/
 Cargo.lock
 .temp/
 
+data/houle/tmp/

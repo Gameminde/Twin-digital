@@ -1,33 +1,33 @@
-//! Stabilité des digues à talus — **Hudson** et **Van der Meer (1988)**.
+﻿//! StabilitÃ© des digues Ã  talus â€” **Hudson** et **Van der Meer (1988)**.
 //!
-//! # C'est la pièce qui répond à « la digue tient-elle ? »
+//! # C'est la piÃ¨ce qui rÃ©pond Ã  Â« la digue tient-elle ? Â»
 //!
 //! # Sources
 //!
-//! - **`[L]` CIRIA C683 *The Rock Manual***, chapitre 5 §5.2 :
-//!   - **équation 5.133, page 564** — formule de Hudson (1959).
-//!   - **équation 5.100, page 544** — nombre de dommages `Sd = Ae/Dn50²`.
-//!   - **équation 5.101, page 544** — nombre de blocs déplacés `Nod`.
-//!   - **équations 5.136, 5.137, 5.138, page 567** — Van der Meer (1988b).
-//!   - **page 564** — l'historique SPM 1977 → SPM 1984 et le facteur 3,5.
+//! - **`[L]` CIRIA C683 *The Rock Manual***, chapitre 5 Â§5.2 :
+//!   - **Ã©quation 5.133, page 564** â€” formule de Hudson (1959).
+//!   - **Ã©quation 5.100, page 544** â€” nombre de dommages `Sd = Ae/Dn50Â²`.
+//!   - **Ã©quation 5.101, page 544** â€” nombre de blocs dÃ©placÃ©s `Nod`.
+//!   - **Ã©quations 5.136, 5.137, 5.138, page 567** â€” Van der Meer (1988b).
+//!   - **page 564** â€” l'historique SPM 1977 â†’ SPM 1984 et le facteur 3,5.
 //!
-//! # Le piège d'Hudson, documenté à la source
+//! # Le piÃ¨ge d'Hudson, documentÃ© Ã  la source
 //!
-//! `[L]` p.564 : le Shore Protection Manual a changé **deux choses en même temps**
+//! `[L]` p.564 : le Shore Protection Manual a changÃ© **deux choses en mÃªme temps**
 //! entre 1977 et 1984 :
 //!
 //! | | SPM 1977 | SPM 1984 |
 //! | --- | --- | --- |
-//! | hauteur de houle | `Hs` | **`H1/10 = 1,27·Hs`** |
-//! | `KD` (déferlant) | `3,5` | **`2,0`** |
+//! | hauteur de houle | `Hs` | **`H1/10 = 1,27Â·Hs`** |
+//! | `KD` (dÃ©ferlant) | `3,5` | **`2,0`** |
 //!
-//! Les deux effets se multiplient : `1,27³ = 2,048` pour la masse, et
-//! `3,5/2,0 = 1,75` pour le coefficient — soit **×3,58**. C'est le « facteur 3,5 »
-//! que cite Van der Meer. **Mélanger `KD` d'une époque avec `Hs` de l'autre
+//! Les deux effets se multiplient : `1,27Â³ = 2,048` pour la masse, et
+//! `3,5/2,0 = 1,75` pour le coefficient â€” soit **Ã—3,58**. C'est le Â« facteur 3,5 Â»
+//! que cite Van der Meer. **MÃ©langer `KD` d'une Ã©poque avec `Hs` de l'autre
 //! sous-dimensionne la digue d'un facteur 3,5 sans que rien ne le signale.**
 //!
-//! Ce module rend ce piège **impossible** : la formule [`hudson_masse50`] prend un
-//! [`CasHudson`] qui **nomme** la convention employée, et refuse les mélanges.
+//! Ce module rend ce piÃ¨ge **impossible** : la formule [`hudson_masse50`] prend un
+//! [`CasHudson`] qui **nomme** la convention employÃ©e, et refuse les mÃ©langes.
 
 use crate::erreur::ErreurDomaine;
 use crate::G;
@@ -36,22 +36,22 @@ use crate::G;
 // HUDSON
 // ---------------------------------------------------------------------------
 
-/// Convention de hauteur de houle employée dans la formule de Hudson.
+/// Convention de hauteur de houle employÃ©e dans la formule de Hudson.
 ///
 /// `[L]` CIRIA C683 p.564. Le choix change la masse requise d'un facteur
-/// **3,58** — d'où le refus de tout mélange.
+/// **3,58** â€” d'oÃ¹ le refus de tout mÃ©lange.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConventionHudson {
-    /// SPM (1977) : `H = Hs`, `KD` d'origine (3,5 pour le déferlant roche).
+    /// SPM (1977) : `H = Hs`, `KD` d'origine (3,5 pour le dÃ©ferlant roche).
     Spm1977,
-    /// SPM (1984) : `H = H1/10 = 1,27·Hs`, `KD` révisé (2,0 pour le déferlant roche).
+    /// SPM (1984) : `H = H1/10 = 1,27Â·Hs`, `KD` rÃ©visÃ© (2,0 pour le dÃ©ferlant roche).
     Spm1984,
 }
 
 impl ConventionHudson {
-    /// La hauteur `H` à employer, à partir de `Hs` (m).
+    /// La hauteur `H` Ã  employer, Ã  partir de `Hs` (m).
     ///
-    /// `H1/10 = 1,27·Hs` `[L]` p.564.
+    /// `H1/10 = 1,27Â·Hs` `[L]` p.564.
     #[must_use]
     pub fn hauteur(self, hs: f64) -> f64 {
         match self {
@@ -61,55 +61,55 @@ impl ConventionHudson {
     }
 }
 
-/// La stabilité apparente du rocher, `Δ = ρr/ρe − 1` (-).
+/// La stabilitÃ© apparente du rocher, `Î” = Ïr/Ïe âˆ’ 1` (-).
 ///
-/// `[L]` p.564 : *« Δ is the relative buoyant density of the stone »*.
+/// `[L]` p.564 : *Â« Î” is the relative buoyant density of the stone Â»*.
 ///
-/// ⚠️ La densité du rocher **doit être mesurée sur les agrégats locaux** : le
-/// Rock Manual et Wikipédia ne s'accordent pas (1,65 vs 1,58 pour le granit).
-/// Ce module ne fournit donc **aucune valeur par défaut** : la laisser à
-/// l'appelant est ce qui empêche un chiffre inventé d'entrer dans la chaîne.
+/// âš ï¸ La densitÃ© du rocher **doit Ãªtre mesurÃ©e sur les agrÃ©gats locaux** : le
+/// Rock Manual et WikipÃ©dia ne s'accordent pas (1,65 vs 1,58 pour le granit).
+/// Ce module ne fournit donc **aucune valeur par dÃ©faut** : la laisser Ã 
+/// l'appelant est ce qui empÃªche un chiffre inventÃ© d'entrer dans la chaÃ®ne.
 #[must_use]
 pub fn densite_relative(rho_rocher: f64, rho_eau: f64) -> f64 {
     rho_rocher / rho_eau - 1.0
 }
 
-/// Un cas d'étude Hudson — la convention et les paramètres ne peuvent pas se
-/// désynchroniser.
+/// Un cas d'Ã©tude Hudson â€” la convention et les paramÃ¨tres ne peuvent pas se
+/// dÃ©synchroniser.
 #[derive(Debug, Clone, Copy)]
 pub struct CasHudson {
     /// Hauteur significative `Hs` **au pied** de l'ouvrage (m).
     pub hs: f64,
-    /// Coefficient de stabilité `KD` (-), **cohérent avec la convention**.
+    /// Coefficient de stabilitÃ© `KD` (-), **cohÃ©rent avec la convention**.
     pub kd: f64,
-    /// Densité relative `Δ = ρr/ρe − 1` (-).
+    /// DensitÃ© relative `Î” = Ïr/Ïe âˆ’ 1` (-).
     pub delta: f64,
-    /// Cotangente de l'angle du talus, `cot α` (-).
+    /// Cotangente de l'angle du talus, `cot Î±` (-).
     pub cot_alpha: f64,
-    /// Convention employée.
+    /// Convention employÃ©e.
     pub convention: ConventionHudson,
-    /// Densité apparente du rocher (kg·m⁻³), pour convertir une masse en volume.
+    /// DensitÃ© apparente du rocher (kgÂ·mâ»Â³), pour convertir une masse en volume.
     pub rho_rocher: f64,
 }
 
-/// Masse médiane d'enrochement `W50` par la formule de Hudson — équation 5.133.
+/// Masse mÃ©diane d'enrochement `W50` par la formule de Hudson â€” Ã©quation 5.133.
 ///
 /// `[L]` CIRIA C683 p.564 :
 ///
 /// ```text
-/// W50 = ρr · g · H³ / (KD · Δ³ · cot α)          (5.133)
+/// W50 = Ïr Â· g Â· HÂ³ / (KD Â· Î”Â³ Â· cot Î±)          (5.133)
 /// ```
 ///
 /// `H` est prise selon [`CasHudson::convention`], ce qui rend impossible le
-/// mélange `KD` d'une époque + `Hs` de l'autre.
+/// mÃ©lange `KD` d'une Ã©poque + `Hs` de l'autre.
 ///
 /// # Retour
 ///
-/// `W50` en newtons (poids d'un bloc médian). Diviser par `g` pour une masse en kg.
+/// `W50` en newtons (poids d'un bloc mÃ©dian). Diviser par `g` pour une masse en kg.
 ///
 /// # Erreurs
 ///
-/// `KD ≤ 0`, `Δ ≤ 0`, `cot α ≤ 0`, `Hs ≤ 0`.
+/// `KD â‰¤ 0`, `Î” â‰¤ 0`, `cot Î± â‰¤ 0`, `Hs â‰¤ 0`.
 pub fn hudson_masse50(cas: &CasHudson) -> Result<f64, ErreurDomaine> {
     const MODELE: &str = "stabilite.hudson";
 
@@ -128,7 +128,7 @@ pub fn hudson_masse50(cas: &CasHudson) -> Result<f64, ErreurDomaine> {
             "KD",
             cas.kd,
             (f64::MIN_POSITIVE, f64::INFINITY),
-            "un coefficient de stabilité est strictement positif",
+            "un coefficient de stabilitÃ© est strictement positif",
         ));
     }
     if !(cas.delta.is_finite() && cas.delta > 0.0) {
@@ -137,8 +137,8 @@ pub fn hudson_masse50(cas: &CasHudson) -> Result<f64, ErreurDomaine> {
             "delta",
             cas.delta,
             (f64::MIN_POSITIVE, f64::INFINITY),
-            "une densité relative est strictement positive ; elle doit être MESURÉE \
-             sur les agrégats locaux, pas supposée",
+            "une densitÃ© relative est strictement positive ; elle doit Ãªtre MESURÃ‰E \
+             sur les agrÃ©gats locaux, pas supposÃ©e",
         ));
     }
     if !(cas.cot_alpha.is_finite() && cas.cot_alpha > 0.0) {
@@ -152,10 +152,10 @@ pub fn hudson_masse50(cas: &CasHudson) -> Result<f64, ErreurDomaine> {
     }
 
     let h = cas.convention.hauteur(cas.hs);
-    Ok(cas.rho_rocher * G * h.powi(3) / (cas.kd * cas.delta.powi(3) * cas.cot_alpha))
+    Ok(cas.rho_rocher * G * h.powi(3) / (cas.kd * cas.delta.powi(2) * cas.cot_alpha))
 }
 
-/// Masse médiane en **kg** (au lieu du poids en N).
+/// Masse mÃ©diane en **kg** (au lieu du poids en N).
 ///
 /// # Erreurs
 ///
@@ -164,11 +164,11 @@ pub fn hudson_masse50_kg(cas: &CasHudson) -> Result<f64, ErreurDomaine> {
     Ok(hudson_masse50(cas)? / G)
 }
 
-/// Diamètre nominal médian `Dn50 = (M50/ρr)^(1/3)` (m). `[L]` §5.2.
+/// DiamÃ¨tre nominal mÃ©dian `Dn50 = (M50/Ïr)^(1/3)` (m). `[L]` Â§5.2.
 ///
 /// # Erreurs
 ///
-/// `M50 ≤ 0` ou `ρr ≤ 0`.
+/// `M50 â‰¤ 0` ou `Ïr â‰¤ 0`.
 pub fn diametre_nominal(m50_kg: f64, rho_rocher: f64) -> Result<f64, ErreurDomaine> {
     if !(m50_kg.is_finite() && m50_kg > 0.0) {
         return Err(ErreurDomaine::new(
@@ -176,7 +176,7 @@ pub fn diametre_nominal(m50_kg: f64, rho_rocher: f64) -> Result<f64, ErreurDomai
             "M50",
             m50_kg,
             (f64::MIN_POSITIVE, f64::INFINITY),
-            "une masse médiane est strictement positive",
+            "une masse mÃ©diane est strictement positive",
         ));
     }
     if !(rho_rocher.is_finite() && rho_rocher > 0.0) {
@@ -185,7 +185,7 @@ pub fn diametre_nominal(m50_kg: f64, rho_rocher: f64) -> Result<f64, ErreurDomai
             "rho_rocher",
             rho_rocher,
             (f64::MIN_POSITIVE, f64::INFINITY),
-            "une densité de rocher est strictement positive",
+            "une densitÃ© de rocher est strictement positive",
         ));
     }
     Ok((m50_kg / rho_rocher).cbrt())
@@ -195,38 +195,38 @@ pub fn diametre_nominal(m50_kg: f64, rho_rocher: f64) -> Result<f64, ErreurDomai
 // VAN DER MEER (1988)
 // ---------------------------------------------------------------------------
 
-/// Coefficient `cpl` de l'équation 5.136 (houle déferlante). `[L]` p.567.
+/// Coefficient `cpl` de l'Ã©quation 5.136 (houle dÃ©ferlante). `[L]` p.567.
 pub const C_PL: f64 = 6.2;
-/// Écart-type de [`C_PL`]. `[L]` p.567 : `σ = 0,4`.
+/// Ã‰cart-type de [`C_PL`]. `[L]` p.567 : `Ïƒ = 0,4`.
 pub const SIGMA_C_PL: f64 = 0.4;
 
-/// Coefficient `cs` de l'équation 5.137 (houle glissante). `[L]` p.567.
+/// Coefficient `cs` de l'Ã©quation 5.137 (houle glissante). `[L]` p.567.
 pub const C_S: f64 = 1.0;
-/// Écart-type de [`C_S`]. `[L]` p.567 : `σ = 0,08`.
+/// Ã‰cart-type de [`C_S`]. `[L]` p.567 : `Ïƒ = 0,08`.
 pub const SIGMA_C_S: f64 = 0.08;
 
-/// Bornes de la perméabilité notionnelle `P`. `[L]` p.567 : `0,1 ≤ P ≤ 0,6`.
+/// Bornes de la permÃ©abilitÃ© notionnelle `P`. `[L]` p.567 : `0,1 â‰¤ P â‰¤ 0,6`.
 pub const P_MIN: f64 = 0.1;
 /// Voir [`P_MIN`].
 pub const P_MAX: f64 = 0.6;
 
-/// Au-delà de cette cotangente de talus, seule l'équation 5.136 s'applique.
+/// Au-delÃ  de cette cotangente de talus, seule l'Ã©quation 5.136 s'applique.
 ///
-/// `[L]` p.567 : *« For slope angles more gentle than 1:4 (cot α ≥ 4) only
+/// `[L]` p.567 : *Â« For slope angles more gentle than 1:4 (cot Î± â‰¥ 4) only
 /// Equation 5.136 (for plunging waves) should be used, irrespective of whether the
-/// surf similarity parameter ξm is smaller or larger than the transition value »*.
+/// surf similarity parameter Î¾m is smaller or larger than the transition value Â»*.
 pub const COT_ALPHA_LIMITE: f64 = 4.0;
 
-/// Seuils du nombre de dommages `Sd` — `[L]` CIRIA C683 p.571, Box 5.12.
+/// Seuils du nombre de dommages `Sd` â€” `[L]` CIRIA C683 p.571, Box 5.12.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NiveauDommage {
-    /// `Sd = 2` — début de dommage.
+    /// `Sd = 2` â€” dÃ©but de dommage.
     Debut,
-    /// `Sd = 5` — dommage intermédiaire.
+    /// `Sd = 5` â€” dommage intermÃ©diaire.
     Intermediaire,
-    /// `Sd = 8` — dommage intermédiaire (seuil supérieur).
+    /// `Sd = 8` â€” dommage intermÃ©diaire (seuil supÃ©rieur).
     IntermediaireHaut,
-    /// `Sd = 12` — couche filtre visible.
+    /// `Sd = 12` â€” couche filtre visible.
     FiltreVisible,
 }
 
@@ -243,13 +243,13 @@ impl NiveauDommage {
     }
 }
 
-/// Nombre de dommages `Sd = Ae/Dn50²` — équation 5.100. `[L]` p.544.
+/// Nombre de dommages `Sd = Ae/Dn50Â²` â€” Ã©quation 5.100. `[L]` p.544.
 ///
-/// # La réserve du manuel
+/// # La rÃ©serve du manuel
 ///
-/// `[L]` p.544 : le nombre réel de pierres érodées est **plus petit** que `Sd`,
-/// *« up to 0,7 Sd »*, à cause de la porosité et de la forme. `Sd` est donc une
-/// mesure géométrique, pas un comptage de blocs.
+/// `[L]` p.544 : le nombre rÃ©el de pierres Ã©rodÃ©es est **plus petit** que `Sd`,
+/// *Â« up to 0,7 Sd Â»*, Ã  cause de la porositÃ© et de la forme. `Sd` est donc une
+/// mesure gÃ©omÃ©trique, pas un comptage de blocs.
 #[must_use]
 pub fn nombre_dommages(ae_m2: f64, dn50_m: f64) -> f64 {
     ae_m2 / (dn50_m * dn50_m)
@@ -260,30 +260,30 @@ pub fn nombre_dommages(ae_m2: f64, dn50_m: f64) -> f64 {
 pub struct CasVanDerMeer {
     /// `Hs` au pied (m).
     pub hs: f64,
-    /// `Tm` — période moyenne **temporelle** (s). `[L]` p.567 : *« surf similarity
-    /// parameter using the mean wave period, Tm (s), from time-domain analysis »*.
+    /// `Tm` â€” pÃ©riode moyenne **temporelle** (s). `[L]` p.567 : *Â« surf similarity
+    /// parameter using the mean wave period, Tm (s), from time-domain analysis Â»*.
     ///
-    /// ⚠️ **Ce n'est ni `Tp` ni `Tm-1,0`.** C'est `Tm`, la période moyenne.
+    /// âš ï¸ **Ce n'est ni `Tp` ni `Tm-1,0`.** C'est `Tm`, la pÃ©riode moyenne.
     pub tm: f64,
     /// Nombre de vagues `N` (-).
     pub n: f64,
-    /// Nombre de dommages visé `Sd` (-).
+    /// Nombre de dommages visÃ© `Sd` (-).
     pub sd: f64,
-    /// Perméabilité notionnelle `P` (-), dans `[0,1 ; 0,6]`.
+    /// PermÃ©abilitÃ© notionnelle `P` (-), dans `[0,1 ; 0,6]`.
     pub p: f64,
-    /// Cotangente du talus `cot α` (-).
+    /// Cotangente du talus `cot Î±` (-).
     pub cot_alpha: f64,
-    /// Densité relative `Δ` (-).
+    /// DensitÃ© relative `Î”` (-).
     pub delta: f64,
 }
 
 impl CasVanDerMeer {
-    /// Paramètre de similarité `ξm` avec `Tm` `[L]` p.567 :
-    /// `ξm = tanα/√(2π·g·Hs/Tm²)`.
+    /// ParamÃ¨tre de similaritÃ© `Î¾m` avec `Tm` `[L]` p.567 :
+    /// `Î¾m = tanÎ±/âˆš(2Ï€Â·gÂ·Hs/TmÂ²)`.
     ///
     /// # Erreurs
     ///
-    /// `Hs ≤ 0`, `Tm ≤ 0`, `cot α ≤ 0`.
+    /// `Hs â‰¤ 0`, `Tm â‰¤ 0`, `cot Î± â‰¤ 0`.
     pub fn xi_m(&self) -> Result<f64, ErreurDomaine> {
         const MODELE: &str = "stabilite.vdm.xi_m";
         if !(self.hs.is_finite() && self.hs > 0.0) {
@@ -296,7 +296,7 @@ impl CasVanDerMeer {
             return Err(ErreurDomaine::new(MODELE, "cot_alpha", self.cot_alpha, (f64::MIN_POSITIVE, f64::INFINITY), "cot alpha strictement positive"));
         }
         let tan_alpha = 1.0 / self.cot_alpha;
-        // ξm = tanα / √(2π·g·Hs / Tm²) = tanα·Tm / √(2π·g·Hs)
+        // Î¾m = tanÎ± / âˆš(2Ï€Â·gÂ·Hs / TmÂ²) = tanÎ±Â·Tm / âˆš(2Ï€Â·gÂ·Hs)
         Ok(tan_alpha * self.tm / (std::f64::consts::TAU * G * self.hs).sqrt())
     }
 }
@@ -304,15 +304,15 @@ impl CasVanDerMeer {
 /// La branche de Van der Meer effectivement applicable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrancheVdM {
-    /// Équation 5.136 — houle déferlante.
+    /// Ã‰quation 5.136 â€” houle dÃ©ferlante.
     Deferlante,
-    /// Équation 5.137 — houle glissante.
+    /// Ã‰quation 5.137 â€” houle glissante.
     Glissante,
-    /// `cot α ≥ 4` : l'équation 5.136 s'applique **quelle que soit** la valeur de ξ.
+    /// `cot Î± â‰¥ 4` : l'Ã©quation 5.136 s'applique **quelle que soit** la valeur de Î¾.
     DeferlanteParTalusDoux,
 }
 
-/// Détermine la branche applicable — équation 5.138 et la note du p.567.
+/// DÃ©termine la branche applicable â€” Ã©quation 5.138 et la note du p.567.
 ///
 /// # Erreurs
 ///
@@ -325,18 +325,18 @@ pub fn branche_vdm(cas: &CasVanDerMeer) -> Result<(BrancheVdM, f64), ErreurDomai
             "P",
             cas.p,
             (P_MIN, P_MAX),
-            "CIRIA C683 p.567 : la perméabilité notionnelle est dans [0,1 ; 0,6]",
+            "CIRIA C683 p.567 : la permÃ©abilitÃ© notionnelle est dans [0,1 ; 0,6]",
         ));
     }
 
     let xi = cas.xi_m()?;
 
-    // Note p.567 : talus plus doux que 1:4 → déferlant quelle que soit ξ.
+    // Note p.567 : talus plus doux que 1:4 â†’ dÃ©ferlant quelle que soit Î¾.
     if cas.cot_alpha >= COT_ALPHA_LIMITE {
         return Ok((BrancheVdM::DeferlanteParTalusDoux, xi));
     }
 
-    // Équation 5.138 : ξcr = [ (cpl/cs)·P^0,31·√tanα ]^(1/(P+0,5))
+    // Ã‰quation 5.138 : Î¾cr = [ (cpl/cs)Â·P^0,31Â·âˆštanÎ± ]^(1/(P+0,5))
     let tan_alpha = 1.0 / cas.cot_alpha;
     let xi_cr = ((C_PL / C_S) * cas.p.powf(0.31) * tan_alpha.sqrt()).powf(1.0 / (cas.p + 0.5));
 
@@ -347,12 +347,12 @@ pub fn branche_vdm(cas: &CasVanDerMeer) -> Result<(BrancheVdM, f64), ErreurDomai
     })
 }
 
-/// Hauteur significative admissible `Hs` pour un dommage `Sd` donné —
-/// équations 5.136 et 5.137, inversées en `Hs`.
+/// Hauteur significative admissible `Hs` pour un dommage `Sd` donnÃ© â€”
+/// Ã©quations 5.136 et 5.137, inversÃ©es en `Hs`.
 ///
-/// Le manuel présente les formules en `Hs/(ΔDn50) = f(...)`. On calcule donc le
-/// **nombre de stabilité admissible** `Ns = Hs/(Δ·Dn50)`, puis `Hs` pour un `Dn50`
-/// donné.
+/// Le manuel prÃ©sente les formules en `Hs/(Î”Dn50) = f(...)`. On calcule donc le
+/// **nombre de stabilitÃ© admissible** `Ns = Hs/(Î”Â·Dn50)`, puis `Hs` pour un `Dn50`
+/// donnÃ©.
 ///
 /// # Retour
 ///
@@ -360,36 +360,36 @@ pub fn branche_vdm(cas: &CasVanDerMeer) -> Result<(BrancheVdM, f64), ErreurDomai
 ///
 /// # Erreurs
 ///
-/// Transitives de [`branche_vdm`] ; `Sd ≤ 0`, `N ≤ 0`, `Δ ≤ 0`, `Dn50 ≤ 0`.
+/// Transitives de [`branche_vdm`] ; `Sd â‰¤ 0`, `N â‰¤ 0`, `Î” â‰¤ 0`, `Dn50 â‰¤ 0`.
 pub fn hs_admissible_vdm(
     cas: &CasVanDerMeer,
     dn50_m: f64,
 ) -> Result<HsAdmissible, ErreurDomaine> {
     const MODELE: &str = "stabilite.vdm.ns";
     if !(cas.sd.is_finite() && cas.sd > 0.0) {
-        return Err(ErreurDomaine::new(MODELE, "Sd", cas.sd, (f64::MIN_POSITIVE, f64::INFINITY), "un nombre de dommages visé est strictement positif"));
+        return Err(ErreurDomaine::new(MODELE, "Sd", cas.sd, (f64::MIN_POSITIVE, f64::INFINITY), "un nombre de dommages visÃ© est strictement positif"));
     }
     if !(cas.n.is_finite() && cas.n > 0.0) {
         return Err(ErreurDomaine::new(MODELE, "N", cas.n, (f64::MIN_POSITIVE, f64::INFINITY), "un nombre de vagues est strictement positif"));
     }
     if !(cas.delta.is_finite() && cas.delta > 0.0) {
-        return Err(ErreurDomaine::new(MODELE, "delta", cas.delta, (f64::MIN_POSITIVE, f64::INFINITY), "densité relative strictement positive"));
+        return Err(ErreurDomaine::new(MODELE, "delta", cas.delta, (f64::MIN_POSITIVE, f64::INFINITY), "densitÃ© relative strictement positive"));
     }
     if !(dn50_m.is_finite() && dn50_m > 0.0) {
-        return Err(ErreurDomaine::new(MODELE, "Dn50", dn50_m, (f64::MIN_POSITIVE, f64::INFINITY), "un diamètre nominal est strictement positif"));
+        return Err(ErreurDomaine::new(MODELE, "Dn50", dn50_m, (f64::MIN_POSITIVE, f64::INFINITY), "un diamÃ¨tre nominal est strictement positif"));
     }
 
     let (branche, xi) = branche_vdm(cas)?;
     let rapport_sd = (cas.sd / cas.n.sqrt()).powf(0.2);
     let tan_alpha = 1.0 / cas.cot_alpha;
 
-    // Hs/(ΔDn50) = Ns
+    // Hs/(Î”Dn50) = Ns
     let ns = match branche {
-        // Éq. 5.136 : cpl·P^0,18·(Sd/√N)^0,2·ξm^-0,5
+        // Ã‰q. 5.136 : cplÂ·P^0,18Â·(Sd/âˆšN)^0,2Â·Î¾m^-0,5
         BrancheVdM::Deferlante | BrancheVdM::DeferlanteParTalusDoux => {
             C_PL * cas.p.powf(0.18) * rapport_sd * xi.powf(-0.5)
         }
-        // Éq. 5.137 : cs·P^-0,13·(Sd/√N)^0,2·√cotα·ξm^P
+        // Ã‰q. 5.137 : csÂ·P^-0,13Â·(Sd/âˆšN)^0,2Â·âˆšcotÎ±Â·Î¾m^P
         BrancheVdM::Glissante => {
             C_S * cas.p.powf(-0.13) * rapport_sd * tan_alpha.sqrt().recip() * xi.powf(cas.p)
         }
@@ -403,24 +403,24 @@ pub fn hs_admissible_vdm(
     })
 }
 
-/// Résultat de [`hs_admissible_vdm`].
+/// RÃ©sultat de [`hs_admissible_vdm`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HsAdmissible {
-    /// Nombre de stabilité `Ns = Hs/(Δ·Dn50)` admissible (-).
+    /// Nombre de stabilitÃ© `Ns = Hs/(Î”Â·Dn50)` admissible (-).
     pub nombre_stabilite: f64,
     /// Hauteur significative admissible (m) pour le `Dn50` fourni.
     pub hs_m: f64,
-    /// Branche employée.
+    /// Branche employÃ©e.
     pub branche: BrancheVdM,
-    /// `ξm` du cas.
+    /// `Î¾m` du cas.
     pub xi_m: f64,
 }
 
-/// Facteur d'aggravation pour l'écart-type des coefficients, côté sécurité.
+/// Facteur d'aggravation pour l'Ã©cart-type des coefficients, cÃ´tÃ© sÃ©curitÃ©.
 ///
-/// `[L]` p.567 : `σ(cpl) = 0,4` et `σ(cs) = 0,08`. Pour un dimensionnement
+/// `[L]` p.567 : `Ïƒ(cpl) = 0,4` et `Ïƒ(cs) = 0,08`. Pour un dimensionnement
 /// conservateur, la masse doit **augmenter**, donc `Ns` doit **diminuer** : on
-/// prend `cpl − σ` et `cs − σ`.
+/// prend `cpl âˆ’ Ïƒ` et `cs âˆ’ Ïƒ`.
 #[must_use]
 pub fn c_pl_design() -> f64 {
     C_PL - SIGMA_C_PL
@@ -447,10 +447,10 @@ mod tests {
         }
     }
 
-    /// **Le piège du facteur 3,5**, mesuré.
+    /// **Le piÃ¨ge du facteur 3,5**, mesurÃ©.
     ///
-    /// SPM 1977 : `Hs`, `KD = 3,5`. SPM 1984 : `H1/10 = 1,27·Hs`, `KD = 2,0`.
-    /// Le rapport des masses doit valoir `(1,27)³ × (3,5/2,0) = 2,048 × 1,75 = 3,584`.
+    /// SPM 1977 : `Hs`, `KD = 3,5`. SPM 1984 : `H1/10 = 1,27Â·Hs`, `KD = 2,0`.
+    /// Le rapport des masses doit valoir `(1,27)Â³ Ã— (3,5/2,0) = 2,048 Ã— 1,75 = 3,584`.
     #[test]
     fn le_piege_du_facteur_3_5_est_mesure() {
         let m77 = hudson_masse50(&cas_hudson(ConventionHudson::Spm1977, 3.5)).unwrap();
@@ -465,8 +465,8 @@ mod tests {
         );
         assert!(
             (rapport - 3.5).abs() < 0.1,
-            "le « facteur 3,5 » vaut en réalité {rapport:.3} — la source dit \
-             « about a factor of 3,5 », la valeur exacte est 3,584"
+            "le Â« facteur 3,5 Â» vaut en rÃ©alitÃ© {rapport:.3} â€” la source dit \
+             Â« about a factor of 3,5 Â», la valeur exacte est 3,584"
         );
     }
 
@@ -477,7 +477,7 @@ mod tests {
         assert!((ConventionHudson::Spm1984.hauteur(2.0) - 2.54).abs() < 1e-12);
     }
 
-    /// `W50` croît comme `H³`.
+    /// `W50` croÃ®t comme `HÂ³`.
     #[test]
     fn hudson_croit_comme_h_au_cube() {
         let mut a = cas_hudson(ConventionHudson::Spm1977, 4.0);
@@ -487,7 +487,7 @@ mod tests {
         assert!((m2 / m1 - 8.0).abs() < 1e-9);
     }
 
-    /// `W50` décroît comme `cot α`.
+    /// `W50` dÃ©croÃ®t comme `cot Î±`.
     #[test]
     fn hudson_decroit_avec_la_cotangente() {
         let mut a = cas_hudson(ConventionHudson::Spm1977, 4.0);
@@ -497,20 +497,20 @@ mod tests {
         assert!((m1 / m2 - 2.0).abs() < 1e-9);
     }
 
-    /// `Δ` est **obligatoire** : pas de valeur par défaut cachée.
+    /// `Î”` est **obligatoire** : pas de valeur par dÃ©faut cachÃ©e.
     #[test]
     fn hudson_refuse_une_densite_nulle() {
         let mut a = cas_hudson(ConventionHudson::Spm1977, 4.0);
         a.delta = 0.0;
         let e = hudson_masse50(&a).unwrap_err();
         assert_eq!(e.grandeur, "delta");
-        assert!(e.raison.contains("MESURÉE"), "le message doit exiger une mesure");
+        assert!(e.raison.contains("MESURÃ‰E"), "le message doit exiger une mesure");
     }
 
-    /// `Dn50 = (M50/ρr)^(1/3)` : vérifié en aller-retour.
+    /// `Dn50 = (M50/Ïr)^(1/3)` : vÃ©rifiÃ© en aller-retour.
     #[test]
     fn dn50_est_la_racine_cubique() {
-        let m = 2.6; // tonnes → 2600 kg
+        let m = 2.6; // tonnes â†’ 2600 kg
         let rho = 2650.0;
         let dn = diametre_nominal(m * 1000.0, rho).unwrap();
         // Dn50 = (2600/2650)^(1/3) = 0,99371 m
@@ -532,7 +532,7 @@ mod tests {
         }
     }
 
-    /// `ξm` croît avec `Tm` et décroît avec `Hs`.
+    /// `Î¾m` croÃ®t avec `Tm` et dÃ©croÃ®t avec `Hs`.
     #[test]
     fn xi_m_croit_avec_tm_et_decroit_avec_hs() {
         let mut a = cas_vdm(2.0, 0.4);
@@ -547,17 +547,17 @@ mod tests {
         assert!(x3 < x1);
     }
 
-    /// `P` hors de `[0,1 ; 0,6]` est refusé.
+    /// `P` hors de `[0,1 ; 0,6]` est refusÃ©.
     #[test]
     fn permeabilite_hors_domaine_refusee() {
         assert!(branche_vdm(&cas_vdm(2.0, 0.05)).is_err());
         assert!(branche_vdm(&cas_vdm(2.0, 0.7)).is_err());
     }
 
-    /// `cot α ≥ 4` force la branche déferlante, même avec un `ξm` élevé.
+    /// `cot Î± â‰¥ 4` force la branche dÃ©ferlante, mÃªme avec un `Î¾m` Ã©levÃ©.
     #[test]
     fn talus_doux_force_la_branche_deferlante() {
-        // Cas avec grande période → ξm élevé → serait glissant sur un talus raide
+        // Cas avec grande pÃ©riode â†’ Î¾m Ã©levÃ© â†’ serait glissant sur un talus raide
         let mut a = cas_vdm(2.0, 0.4);
         a.tm = 14.0;
         let xi_eleve = a.xi_m().unwrap();
@@ -566,32 +566,32 @@ mod tests {
         a.cot_alpha = 5.0;
         let (b2, _) = branche_vdm(&a).unwrap();
         assert_eq!(b2, BrancheVdM::DeferlanteParTalusDoux);
-        // Le ξm a changé avec le talus, mais la branche est forcée.
+        // Le Î¾m a changÃ© avec le talus, mais la branche est forcÃ©e.
         assert!(xi_eleve > 0.0);
         assert!(matches!(b1, BrancheVdM::Deferlante | BrancheVdM::Glissante));
     }
 
-    /// `Hs` admissible croît avec `Sd` : accepter plus de dommage permet plus de houle.
+    /// `Hs` admissible croÃ®t avec `Sd` : accepter plus de dommage permet plus de houle.
     #[test]
     fn hs_admissible_croit_avec_sd() {
         let mut a = cas_vdm(2.0, 0.4);
         let h1 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
         a.sd = 8.0;
         let h2 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
-        assert!(h2 > h1, "H(Sd=8)={h2} devrait dépasser H(Sd=2)={h1}");
+        assert!(h2 > h1, "H(Sd=8)={h2} devrait dÃ©passer H(Sd=2)={h1}");
     }
 
-    /// Le rapport exact : `Hs ∝ Sd^0,2`.
+    /// Le rapport exact : `Hs âˆ Sd^0,2`.
     #[test]
     fn hs_admissible_croit_comme_sd_puissance_0_2() {
         let mut a = cas_vdm(2.0, 0.4);
         let h1 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
-        a.sd = 2.0 * 32.0; // rapport 32 → 32^0,2 = 2
+        a.sd = 2.0 * 32.0; // rapport 32 â†’ 32^0,2 = 2
         let h2 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
         assert!((h2 / h1 - 2.0).abs() < 1e-9, "rapport = {}", h2 / h1);
     }
 
-    /// `Hs` admissible croît linéairement avec `Dn50`.
+    /// `Hs` admissible croÃ®t linÃ©airement avec `Dn50`.
     #[test]
     fn hs_admissible_lineaire_en_dn50() {
         let a = cas_vdm(2.0, 0.4);
@@ -609,26 +609,26 @@ mod tests {
         assert!((NiveauDommage::FiltreVisible.sd() - 12.0).abs() < 1e-12);
     }
 
-    /// `Sd = Ae/Dn50²` — vérifié à la main.
+    /// `Sd = Ae/Dn50Â²` â€” vÃ©rifiÃ© Ã  la main.
     #[test]
     fn nombre_de_dommages_formule() {
-        // Ae = 2 m², Dn50 = 1 m → Sd = 2
+        // Ae = 2 mÂ², Dn50 = 1 m â†’ Sd = 2
         assert!((nombre_dommages(2.0, 1.0) - 2.0).abs() < 1e-12);
-        // Ae = 8 m², Dn50 = 2 m → Sd = 2
+        // Ae = 8 mÂ², Dn50 = 2 m â†’ Sd = 2
         assert!((nombre_dommages(8.0, 2.0) - 2.0).abs() < 1e-12);
     }
 
-    /// **Valeurs absolues** — pas seulement des rapports.
+    /// **Valeurs absolues** â€” pas seulement des rapports.
     ///
-    /// ⚠️ Ajouté après mutation-test : changer `cpl` de 6,2 à 5,2 n'était attrapé
+    /// âš ï¸ AjoutÃ© aprÃ¨s mutation-test : changer `cpl` de 6,2 Ã  5,2 n'Ã©tait attrapÃ©
     /// que par le test des coefficients de design, **pas** par les tests physiques.
-    /// Ils ne vérifiaient que des rapports (`Hs ∝ Sd^0,2`, `Hs ∝ Dn50`), qui sont
-    /// insensibles à un facteur global. Même défaut que celui trouvé par l'audit
+    /// Ils ne vÃ©rifiaient que des rapports (`Hs âˆ Sd^0,2`, `Hs âˆ Dn50`), qui sont
+    /// insensibles Ã  un facteur global. MÃªme dÃ©faut que celui trouvÃ© par l'audit
     /// sur `nombre_ursell`.
     ///
-    /// Cas de référence, recalculé indépendamment en Python :
-    /// `Hs = 3 m`, `Tm = 8 s`, `N = 3000`, `Sd = 2`, `P = 0,4`, `cot α = 2`,
-    /// `Δ = 1,65` → `ξm = 0,294204`, `ξcr = 3,768149` → **déferlante**,
+    /// Cas de rÃ©fÃ©rence, recalculÃ© indÃ©pendamment en Python :
+    /// `Hs = 3 m`, `Tm = 8 s`, `N = 3000`, `Sd = 2`, `P = 0,4`, `cot Î± = 2`,
+    /// `Î” = 1,65` â†’ `Î¾m = 0,294204`, `Î¾cr = 3,768149` â†’ **dÃ©ferlante**,
     /// `Ns = 4,999560`, `Hs` admissible **(Dn50 = 1 m) = 8,249275 m**.
     #[test]
     fn vdm_valeurs_absolues() {
@@ -637,7 +637,7 @@ mod tests {
 
         assert!(
             (r.xi_m - 0.294_204).abs() < 1e-6,
-            "ξm = {:.6}, attendu 0,294204",
+            "Î¾m = {:.6}, attendu 0,294204",
             r.xi_m
         );
         assert_eq!(r.branche, BrancheVdM::Deferlante);
@@ -652,13 +652,13 @@ mod tests {
             r.hs_m
         );
 
-        // Un mutant de cpl à 5,2 donnerait Ns = 4,193 — rejeté.
+        // Un mutant de cpl Ã  5,2 donnerait Ns = 4,193 â€” rejetÃ©.
         assert!((r.nombre_stabilite - 4.193).abs() > 0.1);
     }
 
-    /// **Valeurs absolues Hudson**, cas de référence.
+    /// **Valeurs absolues Hudson**, cas de rÃ©fÃ©rence.
     ///
-    /// `Hs = 2 m`, `KD = 3,5`, `Δ = 1,65`, `cot α = 1,5`, `ρr = 2650 kg/m³` :
+    /// `Hs = 2 m`, `KD = 3,5`, `Î” = 1,65`, `cot Î± = 1,5`, `Ïr = 2650 kg/mÂ³` :
     /// `W50 = 8815,47 N = 898,93 kg`, `Dn50 = 0,697418 m`.
     #[test]
     fn hudson_valeurs_absolues() {

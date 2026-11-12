@@ -1,0 +1,260 @@
+//! Le rendu d'un [`Resultat`] — **la fonction la plus importante de l'interface**.
+//!
+//! # Ce que cette fonction doit rendre impossible
+//!
+//! Trois mensonges visuels, que `PRODUCT.md` interdit :
+//!
+//! 1. **Un chiffre nu.** Une valeur s'affiche toujours avec sa plage.
+//! 2. **Un `[NV]` qui a l'air d'un résultat.** Il est rendu dans la couleur la
+//!    plus terne de la palette, et **précédé** de son marqueur.
+//! 3. **Un manque qui disparaît.** Les biais et les manques sont **sous** le
+//!    chiffre, pas dans un panneau replié.
+//!
+//! # La hiérarchie d'un écran de réponse
+//!
+//! ```text
+//! ┌──────────────────────────────────────────┐
+//! │  LA VALEUR                    (40 pt)    │  ← le plus grand élément
+//! │  [plage] · unité                         │
+//! │  [L] CIRIA C683 ch.5 p.567               │  ← d'où ça vient
+//! ├──────────────────────────────────────────┤
+//! │  3 biais connus                          │  ← ambre
+//! │  2 manques                               │  ← ambre
+//! └──────────────────────────────────────────┘
+//! ```
+
+use crate::theme;
+use eframe::egui::{self, RichText, Ui};
+use lem_domain::Resultat;
+
+/// Affiche un résultat complet.
+///
+/// ⚠️ Cette fonction **ne décide pas** si le résultat est présentable : le type
+/// [`Resultat`] le sait déjà, et `est_presentable()` le dit. Elle **rend
+/// visible** ce que le type garantit.
+pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
+    let presentable = resultat.est_presentable();
+
+    // ------------------------------------------------------------------
+    // 1. LA VALEUR — le plus grand élément de l'écran
+    // ------------------------------------------------------------------
+    //
+    // Un `[NV]` n'a JAMAIS la couleur d'accent : il est terne, exprès.
+    let couleur_valeur = if presentable {
+        theme::TEXTE
+    } else {
+        theme::TEXTE_NON_VERIFIE
+    };
+
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(format!("{:.3}", resultat.valeur()))
+                .font(theme::police_mesure())
+                .color(couleur_valeur),
+        );
+        ui.add_space(6.0);
+        ui.vertical(|ui| {
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new(resultat.unite())
+                    .size(18.0)
+                    .color(theme::TEXTE_SECONDAIRE),
+            );
+        });
+    });
+
+    // ------------------------------------------------------------------
+    // 2. LA PLAGE — jamais optionnelle, jamais discrète
+    // ------------------------------------------------------------------
+    let plage = resultat.plage();
+    ui.label(
+        RichText::new(format!(
+            "plage {} à {:.0} %",
+            plage,
+            plage.niveau * 100.0
+        ))
+        .font(theme::police_secondaire())
+        .color(theme::TEXTE_SECONDAIRE),
+    );
+
+    // ------------------------------------------------------------------
+    // 3. LA PROVENANCE — d'où vient le chiffre
+    // ------------------------------------------------------------------
+    let prov = resultat.provenance();
+    let couleur_prov = if prov.est_presentable() {
+        theme::ACCENT
+    } else {
+        theme::TEXTE_NON_VERIFIE
+    };
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(format!("{}", prov))
+            .small()
+            .color(couleur_prov),
+    );
+
+    // Un résultat non vérifié le DIT en toutes lettres, au-dessus du chiffre.
+    if !presentable {
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new(
+                "⚠ VALEUR NON VÉRIFIÉE — ne peut pas être présentée comme un résultat",
+            )
+            .size(14.0)
+            .color(theme::AVERTISSEMENT),
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // 4. LES BIAIS — sous le chiffre, jamais dans un panneau replié
+    // ------------------------------------------------------------------
+    if !resultat.biais().is_empty() {
+        ui.add_space(12.0);
+        ui.separator();
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new(format!("{} biais connu(s)", resultat.biais().len()))
+                .color(theme::TEXTE_SECONDAIRE),
+        );
+        for b in resultat.biais() {
+            ui.label(
+                RichText::new(format!("  · {}", b.description()))
+                    .small()
+                    .color(theme::AVERTISSEMENT),
+            );
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 5. LES MANQUES — ce qui empêcherait de répondre mieux
+    // ------------------------------------------------------------------
+    if !resultat.manques().is_empty() {
+        ui.add_space(10.0);
+        ui.label(
+            RichText::new(format!("{} manque(s)", resultat.manques().len()))
+                .color(theme::TEXTE_SECONDAIRE),
+        );
+        for m in resultat.manques() {
+            ui.label(
+                RichText::new(format!("  · {m}"))
+                    .small()
+                    .color(theme::AVERTISSEMENT),
+            );
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 6. L'INCOHÉRENCE INTERNE — une valeur hors de sa propre plage
+    // ------------------------------------------------------------------
+    //
+    // Si elle survient, c'est un défaut du calcul, pas du résultat : on le
+    // montre en rouge plutôt que de le masquer.
+    if resultat.incoherence_interne() {
+        ui.add_space(8.0);
+        ui.label(
+            RichText::new(format!(
+                "✖ INCOHÉRENCE : la valeur {:.4} sort de sa propre plage {} — \
+                 la plage a été calculée sur autre chose que la valeur",
+                resultat.valeur(),
+                plage
+            ))
+            .size(13.0)
+            .color(theme::ERREUR),
+        );
+    }
+}
+
+/// Affiche l'**absence** de résultat — et dit pourquoi.
+///
+/// ⚠️ C'est la fonction qui empêche le `--` déguisé en zéro. Un cas non résolu
+/// n'affiche **aucun chiffre** : il affiche les manques.
+pub fn absence(ui: &mut Ui, manques: &[String]) {
+    ui.label(
+        RichText::new("Aucun résultat")
+            .size(24.0)
+            .color(theme::TEXTE_NON_VERIFIE),
+    );
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new("Un cas sans calcul n'a pas de valeur — il n'affiche pas 0.")
+            .small()
+            .color(theme::TEXTE_SECONDAIRE),
+    );
+
+    if !manques.is_empty() {
+        ui.add_space(10.0);
+        ui.label(RichText::new("Ce qui manque :").color(theme::TEXTE_SECONDAIRE));
+        for m in manques {
+            ui.label(
+                RichText::new(format!("  · {m}"))
+                    .small()
+                    .color(theme::AVERTISSEMENT),
+            );
+        }
+    }
+}
+
+/// Le cadre d'un module de l'écran.
+pub fn cadre<R>(ui: &mut Ui, titre: &str, contenu: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::Frame::new()
+        .fill(theme::MODULE)
+        .stroke(egui::Stroke::new(1.0, theme::BORDURE))
+        .inner_margin(12)
+        .outer_margin(4)
+        .show(ui, |ui| {
+            ui.label(RichText::new(titre).color(theme::TEXTE_SECONDAIRE));
+            ui.add_space(6.0);
+            contenu(ui)
+        })
+        .inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lem_domain::{Plage, Provenance};
+
+    fn plage() -> Plage {
+        Plage::new(9.0, 11.0, 0.90).unwrap()
+    }
+
+    /// Un résultat vérifié est **présentable**, et sa provenance porte `[L]`.
+    #[test]
+    fn un_resultat_verifie_est_presentable() {
+        let r = Resultat::new(
+            10.0,
+            "m",
+            plage(),
+            Provenance::livre("CIRIA C683 ch.5 p.564"),
+        )
+        .unwrap();
+        assert!(r.est_presentable());
+        assert!(r.provenance().to_string().starts_with("[L]"));
+    }
+
+    /// Un résultat `[NV]` n'est **pas** présentable : la vue le signalera.
+    #[test]
+    fn un_resultat_non_verifie_n_est_pas_presentable() {
+        let r = Resultat::non_verifie(
+            10.0,
+            "m",
+            plage(),
+            Provenance::new(lem_physics::Provenance::NonVerifie, "supposé"),
+        )
+        .unwrap();
+        assert!(!r.est_presentable());
+    }
+
+    /// Une valeur hors de sa plage est détectée par l'écran.
+    #[test]
+    fn une_valeur_hors_plage_est_signalee() {
+        let r = Resultat::new(
+            25.0,
+            "m",
+            plage(),
+            Provenance::livre("x"),
+        )
+        .unwrap();
+        assert!(r.incoherence_interne(), "25 n'est pas dans [9 ; 11]");
+    }
+}

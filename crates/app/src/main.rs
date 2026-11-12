@@ -24,6 +24,7 @@
 //! donné `update(ctx, frame)` et ne compilerait pas. Vérifié dans
 //! `~/.cargo/registry/.../eframe-0.37.0/src/epi.rs` et `.../egui-0.37.0/src/containers/panel.rs`.
 
+mod rendu;
 mod theme;
 mod vues;
 

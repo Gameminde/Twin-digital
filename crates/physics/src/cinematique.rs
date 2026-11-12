@@ -41,7 +41,6 @@ use crate::G;
 
 /// Identifiant de la formule, pour les messages d'erreur.
 const MODELE_VIT: &str = "houle.cinematique.vitesse";
-const MODELE_ACC: &str = "houle.cinematique.acceleration";
 
 /// Champ cinématique de la houle linéaire en un point `(x, z)` et un instant `t`.
 ///

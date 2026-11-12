@@ -133,48 +133,37 @@ fn choix_du_cas(ui: &mut Ui) {
 
 /// La colonne de droite : la réponse, dans l'ordre d'importance.
 fn resultat(ui: &mut Ui) {
-    ui.heading("Résultat");
-    ui.add_space(8.0);
+    crate::rendu::cadre(ui, "RÉSULTAT", |ui| {
+        // ⚠️ AUCUN CAS N'EST ENCORE BRANCHÉ sur le calcul.
+        //
+        // Afficher un chiffre ici serait exactement ce que le projet interdit :
+        // un nombre sans formule qui le produit. On affiche donc l'ABSENCE, en
+        // nommant ce qui manque — c'est `rendu::absence`, la fonction qui
+        // empêche le `--` déguisé en zéro.
+        let manques: Vec<String> = vec![
+            "la profondeur au droit du site (bathymétrie)".to_string(),
+            "la densité relative Δ des agrégats — à mesurer (1,65 vs 1,58 selon la source)"
+                .to_string(),
+            "la cotangente de pente et le Dn50 de l'ouvrage".to_string(),
+            "le branchement du calcul : le domaine sait porter un cas, l'écran ne l'appelle pas encore"
+                .to_string(),
+        ];
+        crate::rendu::absence(ui, &manques);
+    });
 
-    // ⚠️ AUCUN RÉSULTAT N'EST ENCORE BRANCHÉ.
-    //
-    // Afficher un chiffre ici serait exactement ce que le projet interdit. On
-    // affiche donc l'absence, en nommant ce qui manque pour l'obtenir.
-    ui.label(
-        RichText::new("Aucun cas n'est encore calculé.")
-            .size(15.0)
-            .color(theme::TEXTE_SECONDAIRE),
-    );
-    ui.add_space(8.0);
+    ui.add_space(10.0);
 
-    ui.label(RichText::new("Ce qui manque pour produire une réponse :").color(theme::TEXTE_SECONDAIRE));
-    for manque in [
-        "la profondeur au droit du site (bathymétrie)",
-        "la densité relative Δ des agrégats — à mesurer, le Rock Manual et Wikipédia divergent (1,65 vs 1,58)",
-        "la cotangente de pente et le Dn50 de l'ouvrage",
-        "le branchement du calcul : le domaine sait porter un cas, l'écran ne l'appelle pas encore",
-    ] {
-        ui.label(
-            RichText::new(format!("  · {manque}"))
-                .small()
-                .color(theme::AVERTISSEMENT),
-        );
-    }
-
-    ui.add_space(14.0);
-    ui.separator();
-    ui.add_space(8.0);
-
-    // Les trois biais du bassin, affichés AVANT tout futur résultat.
-    ui.label(RichText::new("Biais connus du bassin — affichés avec tout résultat").color(theme::TEXTE_SECONDAIRE));
-    ui.add_space(4.0);
-    for b in lem_domain::BiaisConnu::systematiques() {
-        ui.label(
-            RichText::new(format!("  · {}", b.description()))
-                .small()
-                .color(theme::AVERTISSEMENT),
-        );
-    }
+    // Les trois biais du bassin, affichés AVANT tout futur résultat : ils ne
+    // doivent jamais surgir après coup, en note de bas de page.
+    crate::rendu::cadre(ui, "BIAIS CONNUS DU BASSIN — affichés avec tout résultat", |ui| {
+        for b in lem_domain::BiaisConnu::systematiques() {
+            ui.label(
+                RichText::new(format!("  · {}", b.description()))
+                    .small()
+                    .color(theme::AVERTISSEMENT),
+            );
+        }
+    });
 }
 
 /// Le nom français d'un type de structure.

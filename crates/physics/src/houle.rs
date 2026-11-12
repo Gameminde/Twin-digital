@@ -150,11 +150,15 @@ pub fn resoudre_k(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
     facteur = 2.0;
 
     // Régula falsi. `g` est monotone, le bracket ne s'inverse jamais.
+    //
+    // ⚠️ `f_hi` portait un underscore (`_f_hi`) alors qu'il est LU ligne
+    // suivante ET réassigné. L'underscore était un vestige de remaniement qui
+    // faisait croire à une variable morte. Corrigé le 2026-11-12 après revue.
     let mut f_lo = g_de_k(lo);
-    let mut _f_hi = g_de_k(hi);
+    let mut f_hi = g_de_k(hi);
     for _ in 0..MAX_ITERATIONS {
         // Interpolation linéaire entre les deux bornes.
-        let k = lo - f_lo * (hi - lo) / (_f_hi - f_lo);
+        let k = lo - f_lo * (hi - lo) / (f_hi - f_lo);
         let f_k = g_de_k(k);
 
         if f_k.abs() <= TOLERANCE_KD * cible.get_max(1.0) || (hi - lo).abs() <= TOLERANCE_KD * k.max(1.0) {
@@ -166,7 +170,7 @@ pub fn resoudre_k(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
             f_lo = f_k;
         } else {
             hi = k;
-            _f_hi = f_k;
+            f_hi = f_k;
         }
     }
 

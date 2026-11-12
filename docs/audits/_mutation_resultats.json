@@ -1,0 +1,107 @@
+[
+  {
+    "mutant": "E1",
+    "fichier": "eurotop.rs",
+    "desc": "C_QM_MEAN 0.023 -> 0.032 (EurOtop 2007 au lieu de 2018)",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\nfailures:\nthread 'eurotop::tests::rc_nul_redonne_le_plafond_009' (7448) panicked at crates\\physics\\src\\eurotop.rs:459:9:\nfailures:\ntest result: FAILED. 74 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "E2",
+    "fichier": "eurotop.rs",
+    "desc": "EXPOSANT_OVERTOPPING 1.3 -> 1.0 (retour a TAW 2002)",
+    "statut": "SURVIT",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 75 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\ntest result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  },
+  {
+    "mutant": "E3",
+    "fichier": "eurotop.rs",
+    "desc": "signe du sigma exponentiel : Design prend mu+sigma au lieu de mu-sigma",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s\nfailures:\nthread 'eurotop::tests::le_design_depasse_la_moyenne' (14908) panicked at crates\\physics\\src\\eurotop.rs:423:9:\nthread 'eurotop::tests::sigma_exponentiel_est_soustrait_pas_ajoute' (8004) panicked at crates\\physics\\src\\eurotop.rs:446:9:\nfailures:\ntest result: FAILED. 73 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "E5",
+    "fichier": "eurotop.rs",
+    "desc": "gamma_f Tetrapodes 0.38 -> 0.43 (valeur Dolos)",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\nfailures:\nthread 'eurotop::tests::les_gamma_f_correspondent_au_rock_manual' (15892) panicked at crates\\physics\\src\\eurotop.rs:492:9:\nfailures:\ntest result: FAILED. 74 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "E6",
+    "fichier": "eurotop.rs",
+    "desc": "xi : Lm-1,0 = g*T^2/(2pi) -> g*T^2/pi (facteur 2 sur la longueur)",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s\nfailures:\nthread 'eurotop::tests::xi_du_cas_de_reference' (12632) panicked at crates\\physics\\src\\eurotop.rs:410:9:\nthread 'eurotop::tests::rc_nul_redonne_le_plafond_009' (16916) panicked at crates\\physics\\src\\eurotop.rs:459:9:\nthread 'eurotop::tests::sigma_exponentiel_est_soustrait_pas_ajoute' (2204) panicked at crates\\physics\\src\\eurotop.rs:446:9:\nfailures:\ntest result: FAILED. 72 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "E7",
+    "fichier": "eurotop.rs",
+    "desc": "run-up : c1 = C_RU_RUNUP + SIGMA (design) -> C_RU_RUNUP SEUL",
+    "statut": "SURVIT",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s\ntest result: ok. 75 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s\ntest result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  },
+  {
+    "mutant": "M1",
+    "fichier": "morison.rs",
+    "desc": "CDS intermediaire : /20 -> /2 (facteur 10)",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\nfailures:\nthread 'morison::tests::cds_raccorde_continuement' (2288) panicked at crates\\physics\\src\\morison.rs:346:9:\nfailures:\ntest result: FAILED. 74 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "M2",
+    "fichier": "morison.rs",
+    "desc": "CDS : 29.0 + 4.0*log10 -> 29.0 - 4.0*log10",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\nfailures:\nthread 'morison::tests::cds_raccorde_continuement' (9028) panicked at crates\\physics\\src\\morison.rs:346:9:\nfailures:\ntest result: FAILED. 74 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "M3",
+    "fichier": "morison.rs",
+    "desc": "CM plancher 1.6 -> 1.0",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\nfailures:\nthread 'morison::tests::cm_decroit_apres_kc_trois' (11492) panicked at crates\\physics\\src\\morison.rs:372:9:\nfailures:\ntest result: FAILED. 74 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "M6",
+    "fichier": "morison.rs",
+    "desc": "traînée : 0.5*rho*D -> rho*D (facteur 2 manquant)",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\nfailures:\nthread 'morison::tests::en_regime_d_inertie_le_maximum_est_au_max_de_du_dt' (8908) panicked at crates\\physics\\src\\morison.rs:526:9:\nfailures:\ntest result: FAILED. 74 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "M7",
+    "fichier": "morison.rs",
+    "desc": "inertie : pi*D^2/4 -> pi*D^2 (facteur 4)",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s\nfailures:\nthread 'morison::tests::le_maximum_depasse_les_extrema_quand_trainee_et_inertie_sont_comparables' (14652) panicked at crates\\physics\\src\\morison.rs:497:9:\nfailures:\ntest result: FAILED. 74 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "S1",
+    "fichier": "stabilite.rs",
+    "desc": "Hudson : H^3 -> H^2 dans le numerateur",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\nfailures:\nthread 'stabilite::tests::hudson_croit_comme_h_au_cube' (13608) panicked at crates\\physics\\src\\stabilite.rs:487:9:\nthread 'stabilite::tests::hudson_valeurs_absolues' (12028) panicked at crates\\physics\\src\\stabilite.rs:670:9:\nthread 'stabilite::tests::le_piege_du_facteur_3_5_est_mesure' (14824) panicked at crates\\physics\\src\\stabilite.rs:462:9:\nfailures:\ntest result: FAILED. 72 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "S2",
+    "fichier": "stabilite.rs",
+    "desc": "Hudson : Delta^3 -> Delta^2 au denominateur",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "S3",
+    "fichier": "stabilite.rs",
+    "desc": "SPM1984 : H1/10 = 1.27*Hs -> 1.00*Hs (confusion des epoques)",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\nfailures:\nthread 'stabilite::tests::la_convention_change_la_hauteur' (6184) panicked at crates\\physics\\src\\stabilite.rs:477:9:\nthread 'stabilite::tests::le_piege_du_facteur_3_5_est_mesure' (9612) panicked at crates\\physics\\src\\stabilite.rs:462:9:\nfailures:\ntest result: FAILED. 73 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  },
+  {
+    "mutant": "S4",
+    "fichier": "stabilite.rs",
+    "desc": "VdM plunging : P^0.18 -> P^0.81",
+    "statut": "COMPILE",
+    "detail": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\ntest result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\nfailures:\nthread 'stabilite::tests::vdm_valeurs_absolues' (1628) panicked at crates\\physics\\src\\stabilite.rs:644:9:\nfailures:\ntest result: FAILED. 74 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\nerror: test failed, to rerun pass `-p lem-physics --lib`"
+  }
+]
