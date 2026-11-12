@@ -74,7 +74,10 @@ pub struct Choix {
     ///
     /// Distincte de la provenance du résultat (qui dit la FORMULE). C'est ce
     /// texte qui permet de remonter du chiffre à l'enregistrement.
-    pub provenance_donnee: Option<String>,
+    ///
+    /// ⚠️ **Ne pas lire directement** : passer par [`Choix::provenance_donnee`],
+    /// qui vérifie que l'état courant correspond encore aux valeurs posées.
+    pub origine_donnee: Option<OrigineDonnee>,
     /// Le dernier message d'export (succès ou échec), affiché sous le bouton.
     pub message_export: Option<String>,
 }
@@ -108,6 +111,63 @@ pub enum ResultatAffiche {
     Refus(CalculImpossible),
 }
 
+/// La provenance d'une donnée **mesurée**, avec les valeurs qu'elle a posées.
+///
+/// ⚠️ **Constat G-12 de l'audit du 12/11/2026.** Avant ce type, l'écran gardait
+/// un `Option<String>` de provenance qui n'était **jamais invalidé**. Séquence
+/// réelle :
+///
+/// 1. clic « Bou-Ismail » → `Hm0 = 6,269`, provenance « Bou-Ismail, POT 41,73 ans »
+/// 2. l'utilisateur tape `Hm0 = 7,0`
+/// 3. export → le rapport affiche « Bou-Ismail, POT 41,73 ans, 542 pics »
+///    pour un `q` calculé avec **7,0**
+///
+/// **Le livrable certifiait une provenance que le chiffre n'avait pas.**
+///
+/// La correction : la provenance porte les valeurs posées, et
+/// [`Choix::provenance_donnee`] ne la rend que si l'état courant y correspond
+/// **encore**.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrigineDonnee {
+    /// Le texte à afficher quand la correspondance tient.
+    pub provenance: String,
+    /// `Hm0` posé par le bouton.
+    pub hm0_pose: Option<f64>,
+    /// `Tm-1,0` posé (ou déduit) par le bouton.
+    pub tm_pose: Option<f64>,
+    /// IC95 posé par le bouton.
+    pub ic95_pose: Option<(f64, f64)>,
+}
+
+impl OrigineDonnee {
+    /// L'état actuel correspond-il encore aux valeurs posées ?
+    ///
+    /// Comparaison **stricte** : le moindre changement invalide la provenance.
+    /// On ne tolère pas d'écart, parce que le but est de certifier qu'on n'a pas
+    /// touché au chiffre.
+    #[must_use]
+    pub fn correspond(&self, entrees: &EntreesTalus) -> bool {
+        self.hm0_pose == entrees.hm0
+            && self.tm_pose == entrees.tm_minus_1_0
+            && self.ic95_pose == entrees.hm0_ic95
+    }
+}
+
+impl Choix {
+    /// La provenance de la donnée, **si elle est encore valide**.
+    ///
+    /// Rend `None` dès que l'utilisateur a modifié une valeur posée par un
+    /// bouton de site. C'est ce qui alimente la section « saisie manuelle » du
+    /// rapport exporté.
+    #[must_use]
+    pub fn provenance_donnee(&self) -> Option<&str> {
+        self.origine_donnee
+            .as_ref()
+            .filter(|o| o.correspond(&self.entrees))
+            .map(|o| o.provenance.as_str())
+    }
+}
+
 impl Default for Choix {
     fn default() -> Self {
         Self {
@@ -121,7 +181,7 @@ impl Default for Choix {
             camera: crate::scene::Camera::default(),
             triangles_scene: 0,
             extremes: None,
-            provenance_donnee: None,
+            origine_donnee: None,
             message_export: None,
         }
     }
@@ -252,7 +312,7 @@ impl Choix {
         match lem_domain::export::ecrire(
             &titre,
             reponse,
-            self.provenance_donnee.as_deref(),
+            self.provenance_donnee(),
             &horodatage_iso(),
             &dir,
         ) {
@@ -467,11 +527,33 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                             });
                             // L'IC95 entre aussi (niveau VVUQ 6).
                             choix.entrees.hm0_ic95 = site.hs_ic95.get(&100).copied();
-                            choix.provenance_donnee = Some(format!(
-                                "{} · Tm-1,0 déduite de Tp={:.2} s (rapport JONSWAP γ=3,3)",
-                                site.provenance(100),
-                                site.tp.get(&100).copied().unwrap_or(f64::NAN)
-                            ));
+
+                            // ⚠️ CONSTATS G-11 ET G-12 DE L'AUDIT DU 12/11/2026.
+                            //
+                            // **G-11** : la provenance était écrite AVANT validation.
+                            // Si `tp` manquait, elle affichait « Tm-1,0 déduite de
+                            // Tp=NaN s ». On ne l'écrit que si `Tp` existe.
+                            //
+                            // **G-12** : elle n'était JAMAIS remise à `None` ensuite.
+                            // Clic « Bou-Ismail » → taper `Hm0 = 7,0` → export : le
+                            // rapport certifiait « Bou-Ismail, POT 41,73 ans » pour un
+                            // calcul fait avec 7,0. **Le livrable mentait.**
+                            //
+                            // `OrigineDonnee` porte maintenant les valeurs POSÉES ;
+                            // `provenance_donnee()` ne rend la provenance que si l'état
+                            // courant y correspond encore.
+                            choix.origine_donnee = site.tp.get(&100).copied().map(|tp| {
+                                OrigineDonnee {
+                                    provenance: format!(
+                                        "{} · Tm-1,0 déduite de Tp={tp:.2} s \
+                                         (rapport JONSWAP γ=3,3)",
+                                        site.provenance(100)
+                                    ),
+                                    hm0_pose: choix.entrees.hm0,
+                                    tm_pose: choix.entrees.tm_minus_1_0,
+                                    ic95_pose: choix.entrees.hm0_ic95,
+                                }
+                            });
                         }
                     }
                 }
@@ -483,7 +565,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     champ(ui, "Tm-1,0 (s)", &mut choix.entrees.tm_minus_1_0);
 
     // La provenance de la DONNÉE, distincte de celle de la FORMULE.
-    if let Some(prov) = &choix.provenance_donnee {
+    if let Some(prov) = choix.provenance_donnee() {
         ui.label(
             RichText::new(format!("  ← {prov}"))
                 .small()
@@ -954,6 +1036,101 @@ fn nom_du_type(t: StructureType) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **G-12 — la provenance de la donnée est INVALIDÉE dès qu'on touche une valeur.**
+    ///
+    /// ⚠️ Constat bloquant de l'audit du 12/11/2026. Avant la correction :
+    ///
+    /// 1. clic « Bou-Ismail » → `Hm0 = 6,269`, provenance écrite ;
+    /// 2. l'utilisateur tape `Hm0 = 7,0` ;
+    /// 3. export → le rapport affiche « Bou-Ismail, POT 41,73 ans » pour un `q`
+    ///    calculé avec **7,0**.
+    ///
+    /// **Le livrable certifiait une provenance que le chiffre n'avait pas.**
+    ///
+    /// Ce test reproduit la séquence complète.
+    #[test]
+    fn g12_la_provenance_est_invalidee_des_qu_on_modifie() {
+        let mut c = Choix::default();
+
+        // 1. Le bouton pose les valeurs ET la provenance.
+        c.entrees.hm0 = Some(6.269);
+        c.entrees.tm_minus_1_0 = Some(10.014);
+        c.entrees.hm0_ic95 = Some((5.50, 6.91));
+        c.origine_donnee = Some(OrigineDonnee {
+            provenance: "Bou-Ismail, POT 41.73 ans".to_string(),
+            hm0_pose: Some(6.269),
+            tm_pose: Some(10.014),
+            ic95_pose: Some((5.50, 6.91)),
+        });
+
+        // Tant que rien ne change : la provenance tient.
+        assert_eq!(
+            c.provenance_donnee(),
+            Some("Bou-Ismail, POT 41.73 ans"),
+            "la provenance doit tenir juste après le clic"
+        );
+
+        // 2. L'utilisateur tape Hm0 = 7,0.
+        c.entrees.hm0 = Some(7.0);
+
+        // 3. La provenance doit être INVALIDÉE — c'est le cœur de G-12.
+        assert_eq!(
+            c.provenance_donnee(),
+            None,
+            "après modification de Hm0, la provenance de Bou-Ismail ne doit plus \
+             être rattachée au calcul"
+        );
+
+        // Et l'export le dira : « saisie manuelle ».
+        // `cot_alpha` et `rc` sont nécessaires au calcul — le `Default` les laisse
+        // à `None`, et le calcul les REFUSE (c'est la règle). On les pose.
+        c.entrees.cot_alpha = Some(3.0);
+        c.entrees.rc = Some(3.0);
+        let rap = lem_domain::export::construire(
+            "test",
+            &calculer_depassement(&c.entrees, NiveauSurete::Moyenne).unwrap(),
+            c.provenance_donnee(),
+            "2026-11-12T04:30:00",
+        );
+        assert!(
+            rap.texte.contains("Saisie manuelle"),
+            "le rapport doit avouer la saisie manuelle : {}",
+            rap.texte
+        );
+        assert!(
+            !rap.texte.contains("Bou-Ismail"),
+            "le rapport ne doit PLUS citer Bou-Ismail : {}",
+            rap.texte
+        );
+    }
+
+    /// **Une modification de `Tm-1,0` seule suffit à invalider.**
+    #[test]
+    fn g12_toute_modification_invalide() {
+        let base = |modif: fn(&mut EntreesTalus)| {
+            let mut c = Choix::default();
+            c.entrees.hm0 = Some(6.269);
+            c.entrees.tm_minus_1_0 = Some(10.014);
+            c.entrees.hm0_ic95 = Some((5.50, 6.91));
+            c.origine_donnee = Some(OrigineDonnee {
+                provenance: "mesure".to_string(),
+                hm0_pose: Some(6.269),
+                tm_pose: Some(10.014),
+                ic95_pose: Some((5.50, 6.91)),
+            });
+            modif(&mut c.entrees);
+            c.provenance_donnee().is_none()
+        };
+
+        assert!(base(|e| e.hm0 = Some(6.270)), "Hm0 modifié");
+        assert!(base(|e| e.tm_minus_1_0 = Some(10.0)), "Tm modifié");
+        assert!(base(|e| e.hm0_ic95 = Some((5.4, 6.9))), "IC95 modifié");
+        assert!(base(|e| e.hm0_ic95 = None), "IC95 effacé");
+        // Et sans modification, elle tient.
+        assert!(!base(|_| {}), "sans modification, la provenance doit tenir");
+    }
+
 
     const TOUS: [StructureType; 6] = [
         StructureType::Port,

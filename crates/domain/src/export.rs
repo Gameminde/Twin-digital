@@ -107,15 +107,32 @@ pub fn construire(
     ));
 
     // L'autre bord, comme à l'écran : c'est lui qui informe.
+    //
+    // ⚠️ CONSTAT G-04 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+    //
+    // On LISAIT l'origine de la position de la valeur dans la plage :
+    //
+    // ```text
+    // let vers_min = (valeur - min).abs() < (valeur - max).abs();
+    // let (autre, role) = if vers_min { (max, "cas de design") } else { (min, "cas moyen") };
+    // ```
+    //
+    // Exact tant que la plage ne contenait que deux évaluations d'EurOtop.
+    // **Faux depuis l'UQ** : la plage est l'enveloppe de quatre évaluations, et
+    // la borne haute peut être `q(hm0_bas)` — une évaluation **moyenne**. Le
+    // rapport imprimait alors « cas de design » sur un chiffre qui ne l'était pas.
+    //
+    // La position ne dit plus rien : seule [`OrigineBorne`] le dit.
     let vers_min = (r.valeur() - plage.min).abs() < (r.valeur() - plage.max).abs();
-    let (autre, role) = if vers_min {
-        (plage.max, "cas de design")
+    let (autre, origine) = if vers_min {
+        (plage.max, plage.origine_max)
     } else {
-        (plage.min, "cas moyen")
+        (plage.min, plage.origine_min)
     };
     t.push_str(&format!(
         "  autre bord : {autre:.4} {unite}  ({role})\n\n",
-        unite = r.unite()
+        unite = r.unite(),
+        role = origine.libelle()
     ));
 
     // ---------------------------------------------------------------- verdict

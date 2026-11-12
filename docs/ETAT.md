@@ -2182,3 +2182,68 @@ warnings 0
 BLOQUANT parseur JSON -> CORRIGE + 2 tests de non-regression
 audit    subagent en cours sur les 9 fichiers non audites
 ```
+## 79. AUDIT GLOBAL — 25 CONSTATS, VERDICT « NON »
+
+Rapport : **`docs/audits/AUDIT_GLOBAL_12_NOV.md`** (828 lignes, 25 constats).
+**2 BLOQUANT · 7 MAJEUR · 16 MINEUR.** Verdict de l''auditeur : **le code ne peut
+pas être déclaré propre.**
+
+⚠️ L''auditeur a travaillé pendant que je modifiais `donnees.rs` et m''a signalé
+que *« l''arbre bouge »*. C''est ma faute, et c''est la leçon du §65 : un binaire
+ou un arbre périmé produit les symptômes d''un bug.
+
+### Les deux bloquants — tous deux dans le LIVRABLE
+
+**G-04 — « cas de design » déduit de la POSITION de la valeur.**
+
+Exact tant que la plage ne contenait que deux évaluations d''EurOtop. **Faux
+depuis l''UQ (round 54)** : la plage est l''enveloppe de quatre évaluations, et la
+borne haute peut être `q(hm0_bas)` — une évaluation **moyenne**.
+
+Preuve mesurée (`Hm0 = 1,0`, `IC95 [0,3 ; 3,0]`) :
+
+```text
+plage    [0,026585 ; 0,393638]
+origines  bas = « Hm0 bas de son IC95 » · haut = « Hm0 haut de son IC95 »
+ancienne  « cas de design »        <- MENSONGE
+nouvelle  « Hm0 haut de son IC95 » <- vrai
+```
+
+**Corrigé** : `Plage` porte `origine_min` / `origine_max` (`OrigineBorne` :
+`CasMoyen`, `CasDesign`, `DonneeBasse`, `DonneeHaute`). L''heuristique de position
+est supprimée de `rendu.rs` **et** de `export.rs`. Le libellé affiché est
+maintenant `origine.libelle()`, jamais une déduction.
+
+**G-12 — la provenance de la donnée n''était JAMAIS invalidée.**
+
+Séquence réelle : clic « Bou-Ismail » → taper `Hm0 = 7,0` → export. Le rapport
+affichait « Bou-Ismail, POT 41,73 ans, 542 pics » pour un `q` calculé avec **7,0**.
+La section « saisie manuelle » d''`export.rs`, écrite exprès, **n''était jamais
+atteinte**.
+
+**Corrigé** : `OrigineDonnee` porte les valeurs **posées** ; `Choix::provenance_donnee()`
+ne rend la provenance que si l''état courant y correspond encore. Test reproduisant
+la séquence complète + test vérifiant que **toute** modification invalide
+(`Hm0`, `Tm-1,0`, IC95 modifié ou effacé).
+
+### G-11 — corrigé aussi (majeur)
+
+La provenance était écrite **avant validation** : elle affichait
+« Tm-1,0 déduite de Tp=NaN s ».
+
+### Ce qui reste des 25 constats
+
+| Sévérité | Traités | Restants |
+| --- | --- | --- |
+| BLOQUANT | 2/2 | **0** |
+| MAJEUR | 1/7 | G-02 (`1e400`→`inf`) · G-03 (UTF-8 octet par octet) · G-05 · G-09 · G-10 · G-15 |
+| MINEUR | 0/16 | à traiter |
+
+## 80. ÉTAT AU 12/11/2026 — fin de round 58
+
+```text
+tests    250 verts (app 68 · domain 70 · physics 84 · croisés 7 · vérif 14+7)
+warnings 0
+BLOQUANTS de l'audit global : 2/2 CORRIGES ET TESTES
+MAJEURS restants : G-02 · G-03 · G-05 · G-09 · G-10 · G-15
+```

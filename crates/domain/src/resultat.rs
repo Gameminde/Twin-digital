@@ -1,4 +1,4 @@
-//! Le résultat d'un cas — **le type le plus important du domaine**.
+﻿//! Le résultat d'un cas — **le type le plus important du domaine**.
 //!
 //! # La règle que ce type rend impossible à violer
 //!
@@ -35,15 +35,85 @@ pub struct Plage {
     pub max: f64,
     /// Niveau de confiance (p. ex. `0.90` pour 90 %).
     pub niveau: f64,
+    /// D'où vient la borne **basse**.
+    ///
+    /// ⚠️ **Constat G-04 de l'audit du 12/11/2026.** Avant ce champ, l'écran et
+    /// le rapport **déduisaient** l'origine d'une borne de sa POSITION relative
+    /// à la valeur :
+    ///
+    /// ```text
+    /// if (valeur - min).abs() < (valeur - max).abs() { max est le « cas de design » }
+    /// ```
+    ///
+    /// C'était exact tant que la plage ne contenait que deux évaluations
+    /// d'EurOtop (moyenne et design). **Faux depuis l'UQ** : la plage est
+    /// l'enveloppe de quatre évaluations (`q_moyenne`, `q_design`,
+    /// `q(hm0_bas)`, `q(hm0_haut)`), et la borne haute peut très bien être
+    /// `q(hm0_bas)` — une évaluation **moyenne**.
+    ///
+    /// Le rapport imprimait alors « autre bord : X (cas de design) » sur un
+    /// chiffre qui ne l'était pas.
+    ///
+    /// La position ne dit plus rien : seule l'origine le dit.
+    pub origine_min: OrigineBorne,
+    /// D'où vient la borne **haute**. Voir [`Plage::origine_min`].
+    pub origine_max: OrigineBorne,
+}
+
+/// D'où vient une borne de [`Plage`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrigineBorne {
+    /// Évaluation au niveau de sûreté **moyen** (coefficients nominaux).
+    CasMoyen,
+    /// Évaluation au niveau de sûreté **de design** (+1σ sur `C_qm`).
+    CasDesign,
+    /// Évaluation à la borne **basse** de l'IC95 sur `Hm0`.
+    DonneeBasse,
+    /// Évaluation à la borne **haute** de l'IC95 sur `Hm0`.
+    DonneeHaute,
+}
+
+impl OrigineBorne {
+    /// Libellé à afficher, en français.
+    #[must_use]
+    pub fn libelle(self) -> &'static str {
+        match self {
+            Self::CasMoyen => "cas moyen",
+            Self::CasDesign => "cas de design",
+            Self::DonneeBasse => "Hm0 bas de son IC95",
+            Self::DonneeHaute => "Hm0 haut de son IC95",
+        }
+    }
 }
 
 impl Plage {
-    /// Construit une plage.
+    /// Construit une plage **sans origine connue**.
+    ///
+    /// Les deux bornes sont marquées [`OrigineBorne::CasMoyen`] — ce qui est faux
+    /// dès qu'on ne sait pas. Préférer [`Plage::avec_origines`].
     ///
     /// # Erreurs
     ///
     /// `min > max`, borne non finie, niveau hors de `]0 ; 1[`.
     pub fn new(min: f64, max: f64, niveau: f64) -> Result<Self, ErreurDeResultat> {
+        Self::avec_origines(min, max, niveau, OrigineBorne::CasMoyen, OrigineBorne::CasDesign)
+    }
+
+    /// Construit une plage **avec l'origine de chaque borne**.
+    ///
+    /// C'est le constructeur à employer quand on sait d'où viennent les bornes —
+    /// c'est-à-dire toujours, dans `calcul::calculer_depassement`.
+    ///
+    /// # Erreurs
+    ///
+    /// `min > max`, borne non finie, niveau hors de `]0 ; 1[`.
+    pub fn avec_origines(
+        min: f64,
+        max: f64,
+        niveau: f64,
+        origine_min: OrigineBorne,
+        origine_max: OrigineBorne,
+    ) -> Result<Self, ErreurDeResultat> {
         if !(min.is_finite() && max.is_finite()) {
             return Err(ErreurDeResultat::NonFini);
         }
@@ -53,7 +123,13 @@ impl Plage {
         if !(niveau.is_finite() && niveau > 0.0 && niveau < 1.0) {
             return Err(ErreurDeResultat::NiveauInvalide(niveau));
         }
-        Ok(Self { min, max, niveau })
+        Ok(Self {
+            min,
+            max,
+            niveau,
+            origine_min,
+            origine_max,
+        })
     }
 
     /// Plage nulle — une valeur exacte. À n'employer que pour une identité
@@ -409,5 +485,82 @@ mod tests {
 
         let sain = Resultat::new(5.0, "m", plage(), prov()).unwrap();
         assert!(!sain.incoherence_interne());
+    }
+    /// **G-04 — l'origine d'une borne ne se déduit PAS de sa position.**
+    ///
+    /// ⚠️ Constat bloquant de l'audit du 12/11/2026. Avant `OrigineBorne`,
+    /// l'écran et le rapport faisaient :
+    ///
+    /// ```text
+    /// if (valeur - min).abs() < (valeur - max).abs() { « max est le cas de design » }
+    /// ```
+    ///
+    /// Exact tant que la plage ne contenait que deux évaluations d'EurOtop.
+    /// **Faux depuis l'UQ** : la plage est l'enveloppe de quatre évaluations.
+    ///
+    /// Mesuré sur un cas réel (`Hm0 = 1,0`, `IC95 [0,3 ; 3,0]`) :
+    ///
+    /// ```text
+    /// plage    [0,026585 ; 0,393638]
+    /// origines  bas = Hm0 bas de son IC95 · haut = Hm0 haut de son IC95
+    /// ancienne  « cas de design »        <- MENSONGE
+    /// nouvelle  « Hm0 haut de son IC95 » <- vrai
+    /// ```
+    #[test]
+    fn g04_l_origine_ne_se_deduit_pas_de_la_position() {
+        // Deux plages de MÊME position relative de la valeur, mais d'origines
+        // différentes : la position ne peut pas les distinguer.
+        let a = Plage::avec_origines(
+            1.0,
+            3.0,
+            0.68,
+            OrigineBorne::CasMoyen,
+            OrigineBorne::CasDesign,
+        )
+        .unwrap();
+        let b = Plage::avec_origines(
+            1.0,
+            3.0,
+            0.68,
+            OrigineBorne::DonneeBasse,
+            OrigineBorne::DonneeHaute,
+        )
+        .unwrap();
+
+        // Même min, même max, même valeur → la position est identique.
+        assert_eq!(a.min, b.min);
+        assert_eq!(a.max, b.max);
+
+        // Et pourtant les origines diffèrent.
+        assert_ne!(a.origine_max, b.origine_max);
+        assert_eq!(a.origine_max.libelle(), "cas de design");
+        assert_eq!(b.origine_max.libelle(), "Hm0 haut de son IC95");
+    }
+
+    /// Les quatre origines ont des libellés distincts et non vides.
+    #[test]
+    fn chaque_origine_a_un_libelle() {
+        let origines = [
+            OrigineBorne::CasMoyen,
+            OrigineBorne::CasDesign,
+            OrigineBorne::DonneeBasse,
+            OrigineBorne::DonneeHaute,
+        ];
+        let mut vus = Vec::new();
+        for o in origines {
+            let l = o.libelle();
+            assert!(!l.is_empty(), "libellé vide pour {o:?}");
+            assert!(!vus.contains(&l), "libellé « {l} » en double");
+            vus.push(l);
+        }
+    }
+
+    /// `Plage::new` reste utilisable : les origines sont alors « cas moyen » /
+    /// « cas de design » — le défaut historique, documenté comme tel.
+    #[test]
+    fn plage_new_a_des_origines_par_defaut() {
+        let p = Plage::new(1.0, 2.0, 0.68).unwrap();
+        assert_eq!(p.origine_min, OrigineBorne::CasMoyen);
+        assert_eq!(p.origine_max, OrigineBorne::CasDesign);
     }
 }

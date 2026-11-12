@@ -27,7 +27,7 @@
 
 use crate::biais::BiaisConnu;
 use crate::provenance::Provenance;
-use crate::resultat::{Plage, Resultat};
+use crate::resultat::{OrigineBorne, Plage, Resultat};
 use lem_physics::eurotop;
 use lem_physics::stabilite;
 
@@ -322,10 +322,20 @@ pub fn calculer_depassement<'a>(
     //
     // La plage est donc `[q_moyenne ; q_design]`, les deux bornes étant des
     // évaluations RÉELLES d'EurOtop, et `q` est l'une des deux (`surete`).
-    let (q_bas, q_haut) = if q_moyenne <= q_design {
-        (q_moyenne, q_design)
+    let (q_bas, q_haut, origine_bas, origine_haut) = if q_moyenne <= q_design {
+        (
+            q_moyenne,
+            q_design,
+            OrigineBorne::CasMoyen,
+            OrigineBorne::CasDesign,
+        )
     } else {
-        (q_design, q_moyenne)
+        (
+            q_design,
+            q_moyenne,
+            OrigineBorne::CasDesign,
+            OrigineBorne::CasMoyen,
+        )
     };
     // -------------------------------------------------------------------
     // UQ — PROPAGATION DE L'IC95 SUR `Hm0` (niveau VVUQ 6)
@@ -348,8 +358,14 @@ pub fn calculer_depassement<'a>(
     // `q` dépend de `Hm0` par l'exposant ET par le préfacteur. Un `Hm0` plus
     // grand augmente `q` par les deux voies. La plage devient donc **asymétrique**,
     // ce qu'elle doit être.
-    let (q_bas, q_haut) = match e.hm0_ic95 {
-        None => (q_bas, q_haut),
+    // ⚠️ CONSTAT G-04 DE L'AUDIT DU 12/11/2026 — corrigé ici.
+    //
+    // On ne se contente plus de l'ENVELOPPE des valeurs : on retient **quelle
+    // évaluation** a produit chaque borne. Sans cela, l'écran et le rapport
+    // déduisaient l'origine de la POSITION de la valeur — exact avant l'UQ,
+    // faux depuis, puisque la borne haute peut être `q(hm0_bas)`.
+    let (q_bas, q_haut, origine_bas, origine_haut) = match e.hm0_ic95 {
+        None => (q_bas, q_haut, origine_bas, origine_haut),
         Some((hm0_bas, hm0_haut)) => {
             let q_a = |h: f64| -> Option<f64> {
                 let mut cas = cas;
@@ -358,18 +374,34 @@ pub fn calculer_depassement<'a>(
             };
             match (q_a(hm0_bas), q_a(hm0_haut)) {
                 (Some(qb), Some(qh)) => {
-                    // La plage finale est l'ENVELOPPE des deux sources
-                    // d'incertitude : coefficients ET donnée d'entrée.
-                    (q_bas.min(qb).min(qh), q_haut.max(qb).max(qh))
+                    // On empile les quatre candidates et on garde les extrêmes
+                    // AVEC leur origine.
+                    let candidates = [
+                        (q_bas, origine_bas),
+                        (q_haut, origine_haut),
+                        (qb, OrigineBorne::DonneeBasse),
+                        (qh, OrigineBorne::DonneeHaute),
+                    ];
+                    let mut bas = candidates[0];
+                    let mut haut = candidates[0];
+                    for &(v, o) in &candidates[1..] {
+                        if v < bas.0 {
+                            bas = (v, o);
+                        }
+                        if v > haut.0 {
+                            haut = (v, o);
+                        }
+                    }
+                    (bas.0, haut.0, bas.1, haut.1)
                 }
                 // Si l'évaluation aux bornes échoue (borne hors domaine), on
                 // garde la plage des coefficients : on ne fabrique pas de borne.
-                _ => (q_bas, q_haut),
+                _ => (q_bas, q_haut, origine_bas, origine_haut),
             }
         }
     };
 
-    let plage = Plage::new(q_bas, q_haut, 0.68)
+    let plage = Plage::avec_origines(q_bas, q_haut, 0.68, origine_bas, origine_haut)
         .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
 
     // ⚠️ `q` doit être DANS la plage, et non plus SUR un bord.

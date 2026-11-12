@@ -79,13 +79,18 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
     // à la stabilité (mètres). Une première version faisait `* 1000.0` en dur,
     // ce qui aurait affiché « 3032 m » pour une hauteur en mètres — exactement le
     // bug d'unité que ce round corrige par ailleurs.
+    // ⚠️ CONSTAT G-04 DE L'AUDIT DU 12/11/2026 — même correction qu'`export.rs`.
+    //
+    // L'origine d'une borne ne se déduit PAS de sa position : depuis l'UQ, la
+    // plage est l'enveloppe de quatre évaluations, et la borne haute peut être
+    // `q(hm0_bas)`. `Plage` porte désormais `origine_min` / `origine_max`.
     let plage = resultat.plage();
     let (borne_utile, nom_borne) = if (resultat.valeur() - plage.min).abs()
         < (resultat.valeur() - plage.max).abs()
     {
-        (plage.max, "cas de design")
+        (plage.max, plage.origine_max.libelle())
     } else {
-        (plage.min, "cas moyen")
+        (plage.min, plage.origine_min.libelle())
     };
 
     // `q` est calculé en m³/s/m mais l'utilisateur lit des l/s/m : la conversion
