@@ -582,4 +582,77 @@ mod tests {
         assert!(p.starts_with("[L]"), "provenance : {p}");
         assert!(p.contains("p.115"), "la page doit être citée : {p}");
     }
+
+    // -----------------------------------------------------------------------
+    // MONOTONIE — garde-fou exigé par le goal
+    // -----------------------------------------------------------------------
+
+    /// **Le dépassement répond dans le SENS PHYSIQUE.**
+    ///
+    /// ⚠️ Le goal l'exige explicitement :
+    ///
+    /// > *« den Bieman et al. 2020 — le XGB prédit que q AUGMENTE quand Rc
+    /// > augmente… physiquement absurde, INVISIBLE en RMSE. → TEST DE MONOTONIE
+    /// > OBLIGATOIRE si un surrogate est un jour embarqué. »*
+    ///
+    /// Ce test n'est donc pas décoratif : il définit ce qu'un prédicteur doit
+    /// respecter pour avoir le droit d'être embarqué, **formule ou surrogate**.
+    /// Il est posé maintenant, avant tout surrogate, pour que la barre soit
+    /// fixée d'avance.
+    #[test]
+    fn le_depassement_est_monotone_dans_le_sens_physique() {
+        let q = |f: fn(&mut EntreesTalus)| -> f64 {
+            let mut e = entrees_completes();
+            f(&mut e);
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne)
+                .map(|r| r.resultat.valeur())
+                .unwrap_or(f64::NAN)
+        };
+
+        // 1. `q` croît avec `Hm0` — houle plus forte, plus de débordement.
+        let (a, b, c) = (
+            q(|e| e.hm0 = Some(1.0)),
+            q(|e| e.hm0 = Some(3.0)),
+            q(|e| e.hm0 = Some(6.0)),
+        );
+        assert!(
+            a < b && b < c,
+            "q doit croître avec Hm0 : {a:.4e} -> {b:.4e} -> {c:.4e}"
+        );
+
+        // 2. `q` décroît avec `Rc` — crête plus haute, moins de débordement.
+        let (a, b, c) = (
+            q(|e| e.rc = Some(0.5)),
+            q(|e| e.rc = Some(2.0)),
+            q(|e| e.rc = Some(5.0)),
+        );
+        assert!(
+            a > b && b > c,
+            "q doit décroître avec Rc : {a:.4e} -> {b:.4e} -> {c:.4e}"
+        );
+
+        // 3. `q` décroît quand la pente s'adoucit (`cot α` croît).
+        let (a, b, c) = (
+            q(|e| e.cot_alpha = Some(1.5)),
+            q(|e| e.cot_alpha = Some(3.0)),
+            q(|e| e.cot_alpha = Some(6.0)),
+        );
+        assert!(
+            a > b && b > c,
+            "q doit décroître quand cot α croît : {a:.4e} -> {b:.4e} -> {c:.4e}"
+        );
+
+        // 4. `q` décroît avec l'obliquité — et **plafonne** au-delà de 45°
+        //    (`γβ = 0,72` constant), donc on teste ≥ et non >.
+        let (a, b, c) = (
+            q(|e| e.incidence_rad = None),
+            q(|e| e.incidence_rad = Some(30.0_f64.to_radians())),
+            q(|e| e.incidence_rad = Some(60.0_f64.to_radians())),
+        );
+        assert!(
+            a > b && b >= c,
+            "q doit décroître avec l'incidence et plafonner à 45° : \
+             {a:.4e} -> {b:.4e} -> {c:.4e}"
+        );
+    }
 }

@@ -1834,3 +1834,67 @@ warnings 0
 biais    4 affichés à l''écran, dont le biais de plage MESURÉ
 VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ⏳ première mesure · 6 ❌
 ```
+## 67. VVUQ 3 — LA SOLUTION RÉPOND-ELLE DANS LE BON SENS ?
+
+Point d''étape complet : **`docs/POINT_ETAPE_12_NOV.md`**.
+
+### Refus des entrées absurdes (vérifié par exécution)
+
+6 cas testés, **6 refusés avec un message juste** :
+
+```text
+hm0 = 0            -> refuse  « une hauteur significative est strictement positive »
+hm0 = −1           -> refuse  idem
+tm = 0             -> refuse  « une période d''énergie est strictement positive »
+cot_alpha = 0      -> refuse  « tan_alpha = inf hors du domaine »
+cot_alpha = −2     -> refuse  idem
+rc = −1            -> refuse  « une revanche négative signifie que la crête est
+                               sous le niveau d''eau : ce n''est plus du dépassement
+                               mais de la submersion »
+```
+
+⚠️ Ce dernier traite une réserve notée il y a vingt rounds : `Rc < 0` n'était pas
+géré. Le message explique **pourquoi** c'est refusé.
+
+### Monotonie — le test qu''exige le goal
+
+Le goal impose : *« den Bieman et al. 2020 — le XGB prédit que q AUGMENTE quand Rc
+augmente… TEST DE MONOTONIE OBLIGATOIRE si un surrogate est un jour embarqué »*.
+
+Test inscrit : **`le_depassement_est_monotone_dans_le_sens_physique`**.
+
+| Grandeur | Attendu | Mesuré |
+| --- | --- | --- |
+| `Hm0` ↑ | `q` ↑ | 4,35e-3 → 0,498 → 1,39 ✅ |
+| `Rc` ↑ | `q` ↓ | 1,072 → 0,498 → 0,0545 ✅ |
+| `cot α` ↑ | `q` ↓ | 0,539 → 0,498 → 0,0921 ✅ |
+| incidence β ↑ | `q` ↓, plafond 45° | 0,498 → 0,376 → 0,306 ✅ |
+
+**Le test est posé AVANT tout surrogate**, pour que la barre soit fixée d''avance :
+formule ou modèle ML, même exigence.
+
+⚠️ **Erreur de manipulation** : l''insertion a d''abord atterri **hors de
+`mod tests`** (un `}` fermait le module juste avant). Corrigé — mais c''est la
+deuxième fois dans ce projet qu''un ajout par script casse des accolades.
+
+## 68. ÉTAT AU 12/11/2026 — fin de round 53
+
+```text
+tests    231 verts (app 66 · domain 53 · physics 84 · croisés 7 · vérif code 14 · vérif doc 7)
+warnings 0
+VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ partiel (refus + monotonie faits ; mutation à faire)
+         4 s.o. (EurOtop empirique, rien à calibrer) · 5 ⏳ 1 source · 6 ❌
+```
+
+### Ce qui reste faisable sans LO
+
+1. **UQ** — propager `Hm0 ∈ [5,50 ; 6,91]` à travers EurOtop. **Calcul pur.**
+2. **Stratification CLASH** — séparer les 6 057 essais par type d''ouvrage.
+3. **Vague 7** — barrages, dessalement (sources à chercher).
+4. **Sortie fichier** (R2 vague 4).
+
+### Ce qui attend LO
+
+**B1** (essais du LEM existent-ils ?) · **B2** (tenue de navire dans le périmètre ?)
+· **B3** (matériel cible) · **B4** (échéance/budget) · et la question qui les
+englobe : **à qui sert l''outil en premier** — dimensionner, ou prouver ?
