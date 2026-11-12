@@ -2356,3 +2356,49 @@ warnings 0
 audit global : 2 BLOQUANTS ✅ · 6 MAJEURS ✅ (G-02,G-03,G-04,G-10,G-11,G-12)
 MAJEURS restants : G-05 · G-09 · G-15
 ```
+## 85. G-05 — LE BIAIS EURTOP FUYAIT SUR UN RÉSULTAT VAN DER MEER
+
+**Constat de l''audit** : `avec_biais_bassin()` posait `systematiques()`, qui
+mélange **deux natures** de biais :
+
+1. trois biais du **bassin réduit** (Coastal Wiki, BS 6349-7, EurOtop §4.9.1) ;
+2. `PlageNeCouvrePasLaVariabiliteInterOuvrages`, qui parle de la **formule EurOtop
+   de dépassement**, mesurée sur 6 057 essais CLASH.
+
+`calculer_stabilite` appelait aussi `avec_biais_bassin()`. Un résultat **Van der
+Meer** recevait donc *« la plage ne couvre que les coefficients EurOtop »* —
+**faux deux fois** : la stabilité n''utilise pas EurOtop, et sa plage n''a pas
+été mesurée.
+
+⚠️ **Et depuis le round 60, ce cas est ATTEIGNABLE** : j''ai branché la stabilité
+dans l''interface. Le défaut était latent, il est maintenant visible.
+
+### La correction — séparer par NATURE
+
+| Méthode | Contenu | Posée où |
+| --- | --- | --- |
+| `BiaisConnu::du_bassin()` | 3 biais du modèle réduit | `avec_biais_bassin()` |
+| `BiaisConnu::de_la_formule_eurotop()` | le biais de plage | **explicitement** dans `calculer_depassement` |
+
+`systematiques()` reste comme registre complet (pour l''écran), mais n''est plus
+la source de `avec_biais_bassin()`.
+
+### Vérifié par exécution
+
+```text
+DÉPASSEMENT  4 biais  ·  biais EurOtop = true   ·  source EurOtop p.115
+STABILITÉ    4 biais  ·  biais EurOtop = false  ·  source CIRIA C683 p.567
+```
+
+Le biais EurOtop **ne fuit plus** sur Van der Meer ; la stabilité garde ses 4
+biais légitimes (3 du bassin + `SeuilsDommageVariables`).
+
+## 86. ÉTAT AU 12/11/2026 — fin de round 61
+
+```text
+tests    256 verts (app 70 · domain 74 · physics 84 · croisés 7 · vérif 14+7)
+warnings 0
+audit global : 2 BLOQUANTS ✅ · 7 MAJEURS ✅ (G-02,G-03,G-04,G-05,G-10,G-11,G-12)
+MAJEURS restants : G-09 · G-15
+MINEURS restants : 16
+```

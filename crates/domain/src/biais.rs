@@ -129,11 +129,39 @@ impl BiaisConnu {
             Self::ResistanceBetonOptimiste,
             Self::DepassementRugueuxSousEstime,
             Self::PressionImpactSurEstimee,
-            // ⚠️ Celui-ci n'est PAS propre au bassin : il vaut pour TOUT résultat
-            // de dépassement, y compris en nature. Il est listé ici parce que c'est
-            // le seul endroit où le projet déclare ses biais connus.
             Self::PlageNeCouvrePasLaVariabiliteInterOuvrages,
         ]
+    }
+
+    /// Les biais du **bassin réduit** — ils ne valent que pour un essai en modèle.
+    ///
+    /// ⚠️ **Constat G-05 de l'audit du 12/11/2026.** `systematiques()` mélangeait
+    /// deux natures de biais, et `avec_biais_bassin()` les posait tous :
+    ///
+    /// 1. ces trois-ci parlent du **modèle réduit** (Coastal Wiki, BS 6349-7,
+    ///    EurOtop §4.9.1 sur l'aération) ;
+    /// 2. `PlageNeCouvrePasLaVariabiliteInterOuvrages` parle de la **formule
+    ///    EurOtop** de dépassement, mesurée sur 6 057 essais CLASH.
+    ///
+    /// Poser le second sur un résultat **Van der Meer** (stabilité) est faux
+    /// deux fois : la stabilité n'utilise pas EurOtop, et sa plage n'a pas été
+    /// mesurée. Le biais citait une source qui ne concerne pas le calcul.
+    #[must_use]
+    pub fn du_bassin() -> &'static [Self] {
+        &[
+            Self::ResistanceBetonOptimiste,
+            Self::DepassementRugueuxSousEstime,
+            Self::PressionImpactSurEstimee,
+        ]
+    }
+
+    /// Les biais propres à la **formule de dépassement EurOtop**.
+    ///
+    /// À poser UNIQUEMENT sur un résultat de `eurotop::surverse_moyenne`, jamais
+    /// sur Van der Meer, Hudson ou Morison.
+    #[must_use]
+    pub fn de_la_formule_eurotop() -> &'static [Self] {
+        &[Self::PlageNeCouvrePasLaVariabiliteInterOuvrages]
     }
 }
 

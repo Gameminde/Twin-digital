@@ -1,4 +1,4 @@
-﻿//! Le résultat d'un cas — **le type le plus important du domaine**.
+//! Le résultat d'un cas — **le type le plus important du domaine**.
 //!
 //! # La règle que ce type rend impossible à violer
 //!
@@ -282,9 +282,19 @@ impl<'a> Resultat<'a> {
     ///
     /// À appeler sur **tout** résultat issu d'un modèle réduit : les omettre est
     /// un mensonge par omission (`docs/REFERENCE.md` Partie II).
+    ///
+    /// ⚠️ **Constat G-05 de l'audit du 12/11/2026.** Cette fonction posait
+    /// `systematiques()`, qui mélangeait les biais du **bassin** et le biais de
+    /// la **formule EurOtop**. Un résultat Van der Meer (stabilité) recevait
+    /// donc « la plage ne couvre que les coefficients EurOtop » — faux deux
+    /// fois : la stabilité n'utilise pas EurOtop, et sa plage n'a pas été
+    /// mesurée.
+    ///
+    /// Elle ne pose plus que [`BiaisConnu::du_bassin`]. Le biais de la formule
+    /// EurOtop se pose **explicitement**, dans `calculer_depassement`.
     #[must_use]
     pub fn avec_biais_bassin(mut self) -> Self {
-        for b in BiaisConnu::systematiques() {
+        for b in BiaisConnu::du_bassin() {
             if !self.biais.contains(b) {
                 self.biais.push(*b);
             }
@@ -455,10 +465,13 @@ mod tests {
             .unwrap()
             .avec_biais_bassin()
             .avec_biais_bassin();
-        // 4 depuis le round 52 : les 3 biais du bassin réduit + celui de la plage
-        // (mesuré sur 6 057 essais CLASH). Appeler `avec_biais_bassin()` deux fois
-        // ne doit PAS dupliquer.
-        assert_eq!(r.biais().len(), 4);
+        // 3 depuis le round 61 (constat G-05) : `avec_biais_bassin()` ne pose plus
+        // que les biais du BASSIN. Celui de la formule EurOtop est posé
+        // séparément par `calculer_depassement`, où il est vrai — le poser ici
+        // le ferait atterrir sur un résultat Van der Meer.
+        //
+        // Appeler `avec_biais_bassin()` deux fois ne doit PAS dupliquer.
+        assert_eq!(r.biais().len(), 3);
         // Et chaque biais doit être unique.
         let mut vus: Vec<crate::biais::BiaisConnu> = Vec::new();
         for b in r.biais() {

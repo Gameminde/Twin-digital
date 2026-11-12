@@ -1,4 +1,4 @@
-//! Le cas d'étude — l'objet central du domaine.
+﻿//! Le cas d'étude — l'objet central du domaine.
 //!
 //! # La formule
 //!
@@ -521,10 +521,12 @@ mod tests {
 
         assert!(c.est_resolu());
         assert!(c.est_defendable(), "manques : {:?}", c.manques());
-        // 4 depuis le round 52 (voir calcul::tests).
-    assert_eq!(c.resultat.as_ref().unwrap().biais().len(), 4);
+        // 3 depuis le round 61 (constat G-05) : ce Resultat est construit
+        // a la main avec avec_biais_bassin() seul, donc il ne porte que les
+        // biais du BASSIN. Le biais de la formule EurOtop est pose par
+        // calculer_depassement, pas ici.
+        assert_eq!(c.resultat.as_ref().unwrap().biais().len(), 3);
     }
-
     /// Un résultat dont la valeur sort de sa plage rend le cas **non défendable**,
     /// et le manque le DIT.
     #[test]
