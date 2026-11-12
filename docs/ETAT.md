@@ -4209,3 +4209,78 @@ tests    271 verts · 0 warning VÉRIFIÉ
 MUTATION eurotop.rs : 46 % survivants -> 32 %  (23 mutants tues)
 AXE 3 du mandat d'audit : OUVERT, mesuré sur 1 module sur 8
 ```
+## 166. F-03 — LA CORRECTION DU ROUND 73 N''AVAIT PAS EU LIEU
+
+**Un auditeur a vérifié F-03 au round 99 et l''a trouvé VIVANT.** Je l''avais
+« corrigé » au round 73, avec un test, et le test passait.
+
+### Ce que le code faisait
+
+```rust
+// branche_vdm, stabilite.rs:598 (AVANT)
+let xi_cr = ((C_PL / C_S) * cas.p.powf(0.31) * tan_alpha.sqrt()).powf(..);
+             ^^^^^^^^^^
+             constantes MOYENNES, en dur
+```
+
+Alors que `hs_admissible_vdm_avec_coefficients` lui passe des **coefficients de
+design**. Résultat : `ξcr` calculé aux coefficients moyens, `Ns` calculé aux
+coefficients de design. **Le pire des deux mondes** — et exactement le défaut que
+le module documente depuis vingt rounds.
+
+### Trois commentaires mentaient
+
+- `stabilite.rs:661` : *« on laisse `branche_vdm` choisir [avec les coefficients de design] »*
+- `stabilite.rs:662` : idem
+- `calcul.rs:714` : idem
+
+> **Une correction décrite n''est pas une correction.** C''est la deuxième fois
+> ce soir pour F-03.
+
+### Pourquoi ça compte — mesuré
+
+`ξcr` augmente de **2,6 à 4,9 %** avec les coefficients de design :
+
+```text
+P = 0,4 · tanα = 1/3 :  ξcr moyens = 3,008  ·  ξcr design = 3,106
+```
+
+Un `ξm` entre les deux bascule **de branche**, donc **de formule** (5.136 contre
+5.137). Trouvé par balayage, quatre cas réels :
+
+```text
+p=0,5 cotα=3 Hs=1 m Tm=7 s  :  ξm = 2,915  Glissante -> Déferlante
+p=0,5 cotα=3 Hs=2 m Tm=7 s  :  ξm = 4,123  Glissante -> Déferlante
+p=0,5 cotα=1,5 Hs=1 m Tm=5 s:  ξm = 4,164  Glissante -> Déferlante
+p=0,2 cotα=1,5 Hs=4 m Tm=12 s: ξm = 4,997  Glissante -> Déferlante
+```
+
+### Corrigé
+
+`branche_vdm_avec_coefficients(cas, c_pl, c_s)` prend les coefficients.
+`branche_vdm(cas)` délègue avec `C_PL`/`C_S` (branche nominale, tests).
+`hs_admissible_vdm_avec_coefficients` appelle la première.
+
+### Vérifié par injection
+
+```text
+injection : remettre C_PL / C_S
+test      : FAILED « aux coefficients de DESIGN, il est déferlant — ... left: Glissante »
+restauré  : ok
+```
+
+**Cinquième test prouvé par injection ce soir.**
+
+### Et le cas de démonstration ?
+
+**Inchangé** : `Hs admissible 5,411 m`, marge −0,858 m, NE TIENT PAS.
+Ce cas ne tombe pas près de `ξcr` — la correction est réelle mais sans effet ici.
+Elle compte pour les autres cas, notamment ceux de Béni Haoua et Djen Djen.
+
+## 167. ÉTAT AU 13/11/2026 — fin de round 99
+
+```text
+tests    272 verts · 0 warning VÉRIFIÉ
+F-03 : CORRIGÉ RÉELLEMENT (2e tentative) · prouvé par injection
+Audit domaine partiel : 3 bloquants identifiés, 0 corrigé encore
+```

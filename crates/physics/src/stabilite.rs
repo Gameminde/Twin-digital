@@ -549,12 +549,47 @@ pub enum BrancheVdM {
     DeferlanteParTalusDoux,
 }
 
-/// Détermine la branche applicable — équation 5.138 et la note du p.567.
+
+/// Détermine la branche applicable avec les **coefficients moyens**.
+///
+/// Raccourci de [`branche_vdm_avec_coefficients`] avec `C_PL` et `C_S`.
+///
+/// ⚠️ À n'utiliser que pour vérifier la branche **nominale** (tests, diagnostic).
+/// Pour un dimensionnement, appeler [`branche_vdm_avec_coefficients`] avec les
+/// coefficients réellement employés pour `Ns` — voir le constat F-03.
 ///
 /// # Erreurs
 ///
-/// `P` hors de `[0,1 ; 0,6]`.
+/// Identiques à [`branche_vdm_avec_coefficients`].
 pub fn branche_vdm(cas: &CasVanDerMeer) -> Result<(BrancheVdM, f64), ErreurDomaine> {
+    branche_vdm_avec_coefficients(cas, C_PL, C_S)
+}
+/// Détermine la branche applicable — équation 5.138 et la note du p.567.
+///
+/// # ⚠️⚠️ Constat F-03, TOUJOURS VIVANT au round 99 — corrigé ici
+///
+/// Cette fonction calculait `ξcr` avec les constantes **moyennes** `C_PL`/`C_S`
+/// **en dur**, alors que son appelant
+/// [`hs_admissible_vdm_avec_coefficients`] lui passe les coefficients de design.
+/// Le choix de branche était donc fait aux coefficients moyens, et le `Ns`
+/// calculé aux coefficients de design : **le pire des deux mondes**, exactement
+/// le défaut que ce module documente depuis vingt rounds.
+///
+/// Trois commentaires du dépôt affirmaient le contraire (ici `:662`, `:661`,
+/// et `calcul.rs:714`). **Une correction décrite n'est pas une correction.**
+///
+/// Cette fonction prend maintenant les coefficients. [`branche_vdm`] reste
+/// disponible et délègue avec les constantes moyennes — pour les tests qui
+/// vérifient la branche nominale.
+///
+/// # Erreurs
+///
+/// `P` hors de `[0,1 ; 0,6]`, ou coefficients non finis / non positifs.
+pub fn branche_vdm_avec_coefficients(
+    cas: &CasVanDerMeer,
+    c_pl: f64,
+    c_s: f64,
+) -> Result<(BrancheVdM, f64), ErreurDomaine> {
     const MODELE: &str = "stabilite.vdm.branche";
     if !(cas.p.is_finite() && (P_MIN..=P_MAX).contains(&cas.p)) {
         return Err(ErreurDomaine::new(
@@ -574,8 +609,14 @@ pub fn branche_vdm(cas: &CasVanDerMeer) -> Result<(BrancheVdM, f64), ErreurDomai
     }
 
     // Équation 5.138 : ξcr = [ (cpl/cs)·P^0,31·√tanα ]^(1/(P+0,5))
+    //
+    // ⚠️⚠️ F-03 : `c_pl`/`c_s` viennent de l'appelant. Utiliser `C_PL`/`C_S`
+    // ici — ce que faisait la version précédente — ignorait les coefficients de
+    // design pour le CHOIX de branche, alors que `Ns` juste en dessous les
+    // utilisait. `ξcr` tombait donc entre deux valeurs et le rapport appliqué
+    // était celui de la mauvaise branche.
     let tan_alpha = 1.0 / cas.cot_alpha;
-    let xi_cr = ((C_PL / C_S) * cas.p.powf(0.31) * tan_alpha.sqrt()).powf(1.0 / (cas.p + 0.5));
+    let xi_cr = ((c_pl / c_s) * cas.p.powf(0.31) * tan_alpha.sqrt()).powf(1.0 / (cas.p + 0.5));
 
     Ok(if xi < xi_cr {
         (BrancheVdM::Deferlante, xi)
@@ -693,7 +734,9 @@ pub fn hs_admissible_vdm_avec_coefficients(
 
     verifier_domaine_vdm(cas)?;
 
-    let (branche, xi) = branche_vdm(cas)?;
+    // ⚠️ F-03 : la branche est choisie AVEC les coefficients passés, pas avec
+    // les constantes moyennes.
+    let (branche, xi) = branche_vdm_avec_coefficients(cas, c_pl, c_s)?;
     let rapport_sd = (cas.sd / cas.n.sqrt()).powf(0.2);
     let tan_alpha = 1.0 / cas.cot_alpha;
 
@@ -761,6 +804,78 @@ mod tests {
     }
 
     /// **Le piège du facteur 3,5**, mesuré.
+    /// **F-03 — le choix de branche doit utiliser les MÊMES coefficients que `Ns`.**
+    ///
+    /// ⚠️⚠️ Ce défaut a survécu à une première « correction » au round 73 : le
+    /// commentaire disait *« on réévalue réellement »*, le test mesurait le
+    /// résultat, et `branche_vdm` continuait de calculer `ξcr` avec `C_PL`/`C_S`
+    /// **en dur**. Corrigé au round 99, avec la preuve ci-dessous.
+    ///
+    /// # Pourquoi ça compte
+    ///
+    /// `ξcr` est le seuil qui choisit entre l'équation 5.136 (déferlante) et
+    /// 5.137 (glissante). Avec les coefficients de design
+    /// (`C_PL − 1,64σ`, `C_S − 1,64σ`), il **augmente de 2,6 à 4,9 %** :
+    ///
+    /// ```text
+    /// P = 0,4 · tanα = 1/3 :  ξcr moyens = 3,008  ·  ξcr design = 3,106
+    /// ```
+    ///
+    /// Un `ξm` qui tombe entre les deux bascule de branche — donc **de formule**.
+    #[test]
+    fn f03_le_choix_de_branche_utilise_les_coefficients_passes() {
+        let cpl_d = c_pl_design();
+        let cs_d = c_s_design();
+        assert!(
+            cs_d < C_S && cpl_d < C_PL,
+            "les coefficients de design doivent être plus petits que les moyens"
+        );
+
+        // Un cas RÉEL où la branche change (trouvé par balayage) :
+        // P = 0,5 · cotα = 3 · Hs = 1 m · Tm = 7 s → ξm = 2,915.
+        let cas = CasVanDerMeer {
+            hs: 1.0,
+            tm: 7.0,
+            n: 3000.0,
+            sd: 2.0,
+            p: 0.5,
+            cot_alpha: 3.0,
+            delta: 1.65,
+        };
+        let (moyennes, xi) = branche_vdm_avec_coefficients(&cas, C_PL, C_S).unwrap();
+        let (design, _) = branche_vdm_avec_coefficients(&cas, cpl_d, cs_d).unwrap();
+
+        assert!(
+            (xi - 2.915).abs() < 0.01,
+            "le cas de test doit être à ξm ≈ 2,915, mesuré {xi:.4}"
+        );
+        assert_eq!(
+            moyennes,
+            BrancheVdM::Glissante,
+            "aux coefficients MOYENS, ce cas est glissant"
+        );
+        assert_eq!(
+            design,
+            BrancheVdM::Deferlante,
+            "aux coefficients de DESIGN, il est déferlant — si les deux donnent \
+             la même branche, branch_vdm ignore encore les coefficients passés \
+             (défaut F-03)"
+        );
+
+        // Et `branche_vdm` (raccourci) doit donner la branche MOYENNE.
+        assert_eq!(branche_vdm(&cas).unwrap().0, BrancheVdM::Glissante);
+
+        // Conséquence sur le résultat : les deux branches ne donnent pas le même
+        // `Ns`, donc pas le même `Hs admissible`.
+        let hs_moyen = hs_admissible_vdm(&cas, 1.0).unwrap();
+        let hs_design = hs_admissible_vdm_avec_coefficients(&cas, 1.0, cpl_d, cs_d).unwrap();
+        assert!(
+            hs_moyen.hs_m > hs_design.hs_m,
+            "le design ({:.4}) doit être plus sévère que la moyenne ({:.4})",
+            hs_design.hs_m,
+            hs_moyen.hs_m
+        );
+    }
     #[test]
     fn le_piege_du_facteur_3_5_est_mesure() {
         let m77 = hudson_masse50(&cas_hudson(ConventionHudson::Spm1977, 3.5)).unwrap();
