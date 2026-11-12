@@ -1,4 +1,4 @@
-//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
+﻿//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
 //!
 //! # Le défaut que ce module corrige
 //!
@@ -519,6 +519,7 @@ mod tests {
         let r = ReponseCalcul {
             resultat,
             verdict: Verdict::SansSeuil,
+            sensibilite_hm0: None,
         };
         let rap = construire("test", &r, None, "2026-11-12T04:00");
         assert!(
@@ -597,6 +598,7 @@ mod tests {
         let r = ReponseCalcul {
             resultat,
             verdict: Verdict::SansSeuil,
+            sensibilite_hm0: None,
         };
         assert!(r.resultat.biais().is_empty(), "le cas de test doit être vide");
         assert!(r.resultat.manques().is_empty());

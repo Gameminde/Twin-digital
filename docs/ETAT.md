@@ -2873,3 +2873,57 @@ FE-13    CORRIGÉ — revêtement obligatoire, chiffre corrigé d'un facteur 10
 audit final : 2 BLOQUANTS — F-13 ✅ · F-01 (UQ « à 68 % ») à traiter
 MAJEURS restants : F-02, F-03, F-04, F-08, F-09, F-10, F-14, F-16, F-17
 ```
+## 110. ⚠️⚠️ F-01 — LE « À 68 % » NE CORRESPONDAIT À AUCUN CALCUL DE PROBABILITÉ
+
+**Second bloquant de l''audit final. Il était sur la ligne principale de l''écran.**
+
+Le code empilait QUATRE évaluations dans une seule `Plage` étiquetée « à 68 % » :
+`q(moyenne)`, `q(design)`, `q(hm0_bas)`, `q(hm0_haut)`. **Aucune probabilité
+n''était calculée.**
+
+Trois conséquences :
+
+1. **Le « 68 % » était un nombre affiché sans définition.** Pour la partie
+   donnée, l''intervalle d''entrée est à **95 %**, présenté à 68 %.
+2. **Le classement des bornes était un concours d''optimisme.** Quand l''IC95
+   est large, la borne HAUTE était produite par une évaluation **au cas moyen** :
+   l''ingénieur lisait en haut de sa plage un chiffre qui n''était **pas** une
+   évaluation de design.
+3. Quand l''évaluation aux bornes échouait, la ligne **gardait son « 68 % »** :
+   le lecteur ne pouvait pas distinguer les deux cas.
+
+### La correction : séparer ce qui n''a pas le même sens
+
+| Champ | Sens |
+| --- | --- |
+| `Resultat::plage` | encadrement **de design** `[q(moyenne) ; q(design)]` — écart d''un σ sur les coefficients |
+| `ReponseCalcul::sensibilite_hm0` | `SensibiliteHm0 { q_a_hm0_bas, q_a_hm0_haut, hm0_bas, hm0_haut }` — **sensibilité**, pas plage |
+
+### Vérifié sur le cas réel
+
+```text
+AVANT : 88,61 l/s/m  [57,79 ; 137,67] à 68 %   <- 57,79 = q(hm0_bas)
+APRÈS : 88,61 l/s/m  [88,61 ; 137,67] à 68 %   <- encadrement de design pur
+```
+
+La borne basse est maintenant `q(moyenne)` — une **vraie** évaluation.
+
+### ⚠️ Deux tests sont tombés avec la correction, et c''était juste
+
+- `uq_l_ic95_sur_hm0_elargit_la_plage_vers_le_bas` testait **exactement** le
+  comportement que F-01 supprime. Remplacé par
+  `f01_l_ic95_est_une_sensibilite_separee_de_la_plage` qui verrouille la
+  séparation.
+- `g15_un_ic95_incoherent_est_refuse` : la validation vivait DANS le bloc
+  supprimé. **Elle est partie avec.** Remontée avant toute évaluation.
+
+> Une correction peut emporter une garde voisine. C''est le test de la garde qui
+> le dit, et c''est pour ça qu''il existe.
+
+## 111. ÉTAT AU 12/11/2026 — fin de round 72
+
+```text
+tests    260 verts · 0 warning VÉRIFIÉ
+audit final : 2 BLOQUANTS ✅ TRAITÉS (F-13 revêtement · F-01 plage/sensibilité)
+MAJEURS restants : F-02, F-03, F-04, F-08, F-09, F-10, F-14, F-16, F-17
+```

@@ -1,4 +1,4 @@
-//! Le **calculateur de cas** — le pont entre le domaine et la physique.
+﻿//! Le **calculateur de cas** — le pont entre le domaine et la physique.
 //!
 //! # Le rôle de ce module
 //!
@@ -101,6 +101,34 @@ pub struct EntreesTalus {
     pub revetement: Option<lem_physics::eurotop::Revetement>,
 }
 
+/// La **sensibilité** du dépassement aux bornes de l'IC95 sur `Hm0`.
+///
+/// ⚠️⚠️ **Constat F-01 de l'audit final du 12/11/2026.** Ce n'est **PAS une
+/// plage** : aucune loi de probabilité n'est calculée ici. C'est la réponse à une
+/// question définie :
+///
+/// > *« si `Hm0` valait sa borne basse (resp. haute) de l'IC95, la même formule
+/// > donnerait quoi ? »*
+///
+/// Le code précédent empilait ces deux évaluations avec celles des coefficients
+/// dans une seule `Plage` étiquetée « à 68 % ». Le « 68 % » n'avait **aucune
+/// définition** : l'IC95 d'entrée est à 95 %, et il était présenté à 68 %.
+///
+/// Et quand l'IC95 était large, la borne **haute** de cette plage pouvait être
+/// produite par une évaluation **au cas moyen** : l'ingénieur lisait en haut de
+/// sa plage un chiffre qui n'était pas une évaluation de design.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SensibiliteHm0 {
+    /// `q` évalué à la borne **basse** de l'IC95 sur `Hm0`.
+    pub q_a_hm0_bas: f64,
+    /// `q` évalué à la borne **haute**.
+    pub q_a_hm0_haut: f64,
+    /// La borne basse de l'IC95 utilisée.
+    pub hm0_bas: f64,
+    /// La borne haute de l'IC95 utilisée.
+    pub hm0_haut: f64,
+}
+
 /// Le verdict d'un calcul.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
@@ -154,6 +182,21 @@ pub struct ReponseCalcul<'a> {
     //
     // Vérifié : **aucun code hors tests ne les lisait**. Les tests qui en
     // dépendaient utilisent maintenant `resultat.valeur()`.
+
+    /// La **sensibilité** du dépassement aux bornes de l'IC95 sur `Hm0`.
+    ///
+    /// ⚠️⚠️ **Constat F-01 de l'audit final du 12/11/2026.** Ce champ est
+    /// SEPARÉ de [`Resultat::plage`] parce que ce n'est pas la même chose :
+    ///
+    /// - `plage` = encadrement **de design** (coefficients moyenne → design) ;
+    /// - `sensibilite_hm0` = « si `Hm0` valait sa borne d'IC95, la même formule
+    ///   donnerait… ». **Aucune probabilité n'y est calculée.**
+    ///
+    /// Les confondre dans une seule plage « à 68 % » était le mensonge principal
+    /// du dépôt : il était sur la ligne principale de l'écran.
+    ///
+    /// `None` = pas d'IC95 fourni, ou une borne non évaluable.
+    pub sensibilite_hm0: Option<SensibiliteHm0>,
 }
 
 /// Erreur d'un calcul qui n'a pas pu être mené.
@@ -392,125 +435,87 @@ pub fn calculer_depassement<'a>(
             OrigineBorne::CasMoyen,
         )
     };
-    // -------------------------------------------------------------------
-    // UQ — PROPAGATION DE L'IC95 SUR `Hm0` (niveau VVUQ 6)
-    // -------------------------------------------------------------------
+    // ⚠️ VALIDATION DE L'IC95 — constats G-15 ET V-12 (12/11/2026).
     //
-    // ⚠️ Jusqu'ici la plage ne contenait que l'incertitude des COEFFICIENTS
-    // EurOtop. Elle ignorait que `Hm0` est lui-même estimé : pour Bou-Ismail,
-    // `Hs100 = 6,269 m` avec `IC95 [5,50 ; 6,91]` sur un ajustement POT de
-    // 41,73 ans et 542 pics.
+    // Elle vivait dans le bloc d'empilement supprimé par F-01 ; elle est
+    // remontée ici, AVANT toute évaluation, pour qu'elle s'applique toujours.
     //
-    // # Pourquoi une évaluation aux bornes, pas une dérivée
-    //
-    // EurOtop 5.10 est **fortement non linéaire** : `q ∝ exp[−(Rc/(ξ·Hm0·…))^1,3]`.
-    // Une propagation linéaire (dérivée partielle) sous-estimerait l'effet. On
-    // **évalue** `q` aux deux bornes de `Hm0` — deux appels de plus, pas
-    // d'approximation.
-    //
-    // # Ce que ça change
-    //
-    // `q` dépend de `Hm0` par l'exposant ET par le préfacteur. Un `Hm0` plus
-    // grand augmente `q` par les deux voies. La plage devient donc **asymétrique**,
-    // ce qu'elle doit être.
-    // ⚠️ CONSTAT G-04 DE L'AUDIT DU 12/11/2026 — corrigé ici.
-    //
-    // On ne se contente plus de l'ENVELOPPE des valeurs : on retient **quelle
-    // évaluation** a produit chaque borne. Sans cela, l'écran et le rapport
-    // déduisaient l'origine de la POSITION de la valeur — exact avant l'UQ,
-    // faux depuis, puisque la borne haute peut être `q(hm0_bas)`.
-    let (q_bas, q_haut, origine_bas, origine_haut) = match e.hm0_ic95 {
-        None => (q_bas, q_haut, origine_bas, origine_haut),
-        Some((hm0_bas, hm0_haut)) => {
-            // ⚠️ CONSTAT G-15 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
-            //
-            // Un intervalle INVERSÉ `(3.0, 1.0)` était accepté silencieusement :
-            // les deux bornes étaient évaluées, leurs valeurs empilées, et la
-            // plage s'élargissait d'un facteur 60 sans que rien ne le dise.
-            // Une borne NÉGATIVE était ignorée en silence (l'évaluation
-            // échouait, on gardait la plage des coefficients, sans prévenir).
-            //
-            // Un intervalle de confiance a une définition : `bas ≤ haut`, et les
-            // deux bornes sont dans le domaine physique (`Hm0 > 0`).
-            // **Une entrée qui ne respecte pas ça est une ERREUR, pas une
-            // variante.** L'ignorer serait fabriquer une plage.
-            let intervalle_valide = hm0_bas.is_finite()
-                && hm0_haut.is_finite()
-                && hm0_bas > 0.0
-                && hm0_haut > 0.0
-                && hm0_bas <= hm0_haut;
-
-            if !intervalle_valide {
-                return Err(CalculImpossible::nouveau(vec![format!(
-                    "IC95 sur Hm0 invalide : [{hm0_bas} ; {hm0_haut}] — il faut \
-                     des bornes finies, strictement positives, et croissantes \
-                     (bas ≤ haut). Une plage ne peut pas être fabriquée à partir \
-                     d'un intervalle incohérent."
-                )]));
-            }
-
-            // ⚠️ CONSTAT V-12 DE L'AUDIT DE VÉRIFICATION DU 12/11/2026 — CORRIGÉ.
-            //
-            // G-15 vérifiait `bas ≤ haut` mais **pas que l'intervalle contient
-            // `Hm0`**. `IC95 [1,0 ; 6,91]` sous `Hm0 = 6,269` était accepté : la
-            // valeur de travail sortait de son propre intervalle, et la plage
-            // résultante était 17× plus basse, en silence.
-            //
-            // Un intervalle de confiance qui ne contient pas la valeur estimée
-            // n'est pas un intervalle de confiance : c'est une incohérence de
-            // saisie. On la refuse en NOMMANT les trois nombres.
-            let hm0_central = e.hm0.unwrap();
-            if hm0_central < hm0_bas || hm0_central > hm0_haut {
-                return Err(CalculImpossible::nouveau(vec![format!(
-                    "IC95 sur Hm0 incohérent : [{hm0_bas} ; {hm0_haut}] ne contient \
-                     pas le Hm0 de travail ({hm0_central}). L'intervalle de \
-                     confiance doit encadrer la valeur qu'il qualifie."
-                )]));
-            }
-
-            let q_a = |h: f64| -> Option<f64> {
-                let mut cas = cas;
-                cas.hm0 = h;
-                eurotop::surverse_moyenne(&cas, surete).ok()
-            };
-            match (q_a(hm0_bas), q_a(hm0_haut)) {
-                (Some(qb), Some(qh)) => {
-                    // On empile les quatre candidates et on garde les extrêmes
-                    // AVEC leur origine.
-                    let candidates = [
-                        (q_bas, origine_bas),
-                        (q_haut, origine_haut),
-                        (qb, OrigineBorne::DonneeBasse),
-                        (qh, OrigineBorne::DonneeHaute),
-                    ];
-                    let mut bas = candidates[0];
-                    let mut haut = candidates[0];
-                    for &(v, o) in &candidates[1..] {
-                        if v < bas.0 {
-                            bas = (v, o);
-                        }
-                        if v > haut.0 {
-                            haut = (v, o);
-                        }
-                    }
-                    (bas.0, haut.0, bas.1, haut.1)
-                }
-                // ⚠️ CONSTAT V-12 (suite) — CORRIGÉ.
-                //
-                // Cette branche tourne quand l'évaluation à une borne de l'IC95
-                // échoue. Elle gardait les origines des coefficients, ce qui
-                // était juste — mais l'audit a relevé qu'elle pouvait, dans une
-                // version antérieure, conserver `DonneeBasse`/`DonneeHaute`
-                // alors qu'aucune évaluation n'avait eu lieu : une origine
-                // **affirmée sans calcul**, exactement le défaut G-04.
-                //
-                // On le rend explicite : les origines sont bien celles des
-                // COEFFICIENTS, pas celles de la donnée. Et on ne fabrique rien.
-                _ => (q_bas, q_haut, origine_bas, origine_haut),
-            }
+    // Un intervalle de confiance a une définition : bornes finies, strictement
+    // positives, `bas ≤ haut`, et il **contient la valeur qu'il qualifie**.
+    // Ce qui n'y répond pas est une erreur, pas une variante.
+    if let Some((hm0_bas, hm0_haut)) = e.hm0_ic95 {
+        let fini_positif = |x: f64| x.is_finite() && x > 0.0;
+        if !fini_positif(hm0_bas) || !fini_positif(hm0_haut) || hm0_bas > hm0_haut {
+            return Err(CalculImpossible::nouveau(vec![format!(
+                "IC95 sur Hm0 invalide : [{hm0_bas} ; {hm0_haut}] — il faut des \
+                 bornes finies, strictement positives, et croissantes (bas ≤ haut)."
+            )]));
         }
-    };
+        let hm0_central = e.hm0.unwrap();
+        if hm0_central < hm0_bas || hm0_central > hm0_haut {
+            return Err(CalculImpossible::nouveau(vec![format!(
+                "IC95 sur Hm0 incohérent : [{hm0_bas} ; {hm0_haut}] ne contient pas \
+                 le Hm0 de travail ({hm0_central}). L'intervalle de confiance doit \
+                 encadrer la valeur qu'il qualifie."
+            )]));
+        }
+    }
 
+    // -------------------------------------------------------------------
+    // SENSIBILITÉ À L'IC95 SUR `Hm0` — CHAMP SÉPARÉ, PAS UNE PLAGE
+    // -------------------------------------------------------------------
+    //
+    // ⚠️⚠️ CONSTAT F-01 DE L'AUDIT FINAL DU 12/11/2026 — CORRIGÉ.
+    //
+    // Le code empilait QUATRE évaluations dans une seule `Plage` étiquetée
+    // « à 68 % » : `q(moyenne)`, `q(design)`, `q(hm0_bas)`, `q(hm0_haut)`.
+    // **Aucun calcul de probabilité n'avait lieu.** Trois conséquences :
+    //
+    // 1. Le « 68 % » était un nombre AFFICHÉ SANS DÉFINITION. Pour la partie
+    //    donnée, l'intervalle d'entrée est à **95 %**, présenté à 68 %.
+    // 2. Le classement des bornes était un **concours d'optimisme** : quand
+    //    l'IC95 est large, la borne HAUTE était produite par une évaluation
+    //    **au cas moyen**. L'ingénieur lisait en haut de sa plage un chiffre
+    //    qui n'était PAS une évaluation de design.
+    // 3. Quand l'évaluation aux bornes échouait, la ligne gardait son
+    //    « 68 % » : le lecteur ne pouvait pas distinguer les deux cas.
+    //
+    // # La correction : séparer ce qui n'a pas le même sens
+    //
+    // - `Plage` redevient **l'encadrement de design** `[q(moyenne) ; q(design)]`
+    //   — c'est une information d'ingénierie réelle, avec un sens défini
+    //   (« à moyenne vs à design », pas une probabilité).
+    // - `sensibilite_hm0` porte les deux évaluations aux bornes de l'IC95,
+    //   **nommées comme une sensibilité**, pas comme une plage.
+    //
+    // Un ingénieur lit alors deux informations distinctes, chacune vraie :
+    //   · « la plage de design est [a ; b] » (coefficients)
+    //   · « au bas/haut de l'IC95 sur Hm0, la même formule donne [c ; d] »
+    //
+    // Ce qui n'est PLUS écrit : « q a 68 % de chances d'être là ». Le code
+    // ne le savait pas.
+    let sensibilite_hm0 = e.hm0_ic95.and_then(|(hm0_bas, hm0_haut)| {
+        let q_a = |h: f64| -> Option<f64> {
+            let mut cas = cas;
+            cas.hm0 = h;
+            eurotop::surverse_moyenne(&cas, surete).ok()
+        };
+        match (q_a(hm0_bas), q_a(hm0_haut)) {
+            (Some(qb), Some(qh)) => Some(SensibiliteHm0 {
+                q_a_hm0_bas: qb,
+                q_a_hm0_haut: qh,
+                hm0_bas,
+                hm0_haut,
+            }),
+            // Une seule borne évaluable : on ne fabrique pas l'autre.
+            _ => None,
+        }
+    });
+
+    // La plage reste l'encadrement DE DESIGN, avec son niveau déclaré.
+    // ⚠️ F-01 : elle ne contient PLUS les bornes de l'IC95. Le niveau
+    // `0.68` décrit la probabilité conjointe (moyenne, design) — c'est un
+    // écart d'un sigma sur les coefficients, pas un IC95 sur Hm0.
     let plage = Plage::avec_origines(q_bas, q_haut, 0.68, origine_bas, origine_haut)
         .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
 
@@ -518,9 +523,9 @@ pub fn calculer_depassement<'a>(
     //
     // Un `debug_assert!` du round 44 exigeait que `q` coïncide avec l'une des
     // bornes — vrai tant que la plage ne contenait que les deux évaluations
-    // d'EurOtop. **Faux depuis l'UQ du round 54** : quand l'IC95 sur `Hm0` est
-    // propagé, les bornes sont élargies et `q` (évalué au `Hm0` central) tombe
-    // à l'intérieur.
+    // d'EurOtop. **Faux depuis le round 71 (F-01)** : la plage reste l'encadrement
+    // moyenne/design, mais `q` est l'une des deux — l'invariant tient quand même
+    // grâce à `surete`. On garde donc la borne min/max.
     //
     // C'est le garde-fou qui avait raison de tomber : il signalait un changement
     // de nature de la plage. On le remplace par l'invariant qui tient maintenant.
@@ -536,8 +541,8 @@ pub fn calculer_depassement<'a>(
     //
     // Les debug_assert! sont donc une **double ceinture pour le développeur**
     // (elles tombent en cargo test), pas la garantie. La garantie est dans
-    // esultat.rs. C''est dit ici pour qu''on ne leur prête pas un rôle qu''ils
-    // n''ont pas en production.
+    // `resultat.rs`. C'est dit ici pour qu'on ne leur prête pas un rôle qu'ils
+    // n'ont pas en production.
     debug_assert!(
         q_bas <= q_haut,
         "plage inversée : bas = {q_bas} > haut = {q_haut}"
@@ -595,6 +600,7 @@ pub fn calculer_depassement<'a>(
     Ok(ReponseCalcul {
         resultat,
         verdict,
+        sensibilite_hm0,
     })
 }
 
@@ -708,6 +714,7 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     Ok(ReponseCalcul {
         resultat,
         verdict,
+        sensibilite_hm0: None,
     })
 }
 
@@ -1057,75 +1064,72 @@ mod tests {
         );
     }
 
-    /// **UQ — l'IC95 sur `Hm0` élargit RÉELLEMENT la plage, et seulement vers le bas.**
+    /// **F-01 — l'IC95 est une SENSIBILITÉ séparée, plus une plage élargie.**
     ///
-    /// ⚠️ Niveau VVUQ 6. Avant ce test, la plage ne contenait que l'incertitude
-    /// des **coefficients** EurOtop ; elle ignorait que `Hm0` est lui-même estimé
-    /// (`Hs100 = 6,269 m`, `IC95 [5,50 ; 6,91]`, POT 41,73 ans).
+    /// ⚠️⚠️ Constat bloquant de l'audit final du 12/11/2026. Le code empilait
+    /// `q(moyenne)`, `q(design)`, `q(hm0_bas)` et `q(hm0_haut)` dans UNE plage
+    /// étiquetée « à 68 % ». Aucun calcul de probabilité n'avait lieu, et la
+    /// borne haute pouvait être une évaluation **au cas moyen**.
     ///
-    /// # Ce que le test vérifie
+    /// Ce test verrouille la NOUVELLE séparation :
     ///
-    /// 1. sans IC95, `q` est **sur** la borne basse (la plage des coefficients) ;
-    /// 2. avec IC95, la borne basse **descend** (`q(5,50)` < `q(6,269)`) ;
-    /// 3. la borne haute **ne descend pas** (elle reste dominée par le design) ;
-    /// 4. la plage reste **valide** (bas ≤ valeur ≤ haut).
+    /// 1. la plage est **identique** avec et sans IC95 — elle ne contient plus
+    ///    que l'encadrement de design (coefficients) ;
+    /// 2. la sensibilité est un **champ distinct**, avec les quatre nombres
+    ///    qui l'ont produite — dont les bornes d'IC95 utilisées.
     ///
-    /// # Et ce qu'il ne prétend pas
-    ///
-    /// Il ne dit pas que la plage est « juste ». Il dit qu'elle **contient
-    /// maintenant l'incertitude de l'entrée**, ce qui est le minimum.
+    /// Ce qui n'est plus affirmé : « q a 68 % de chances d'être dans cette
+    /// plage ». Le code ne le savait pas.
     #[test]
-    fn uq_l_ic95_sur_hm0_elargit_la_plage_vers_le_bas() {
-        let sans = {
+    fn f01_l_ic95_est_une_sensibilite_separee_de_la_plage() {
+        let base = |ic: Option<(f64, f64)>| {
             let mut e = entrees_completes();
             e.hm0 = Some(6.269);
             e.tm_minus_1_0 = Some(7.68);
-            e.hm0_ic95 = None;
-            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap()
-        };
-        let avec = {
-            let mut e = entrees_completes();
-            e.hm0 = Some(6.269);
-            e.tm_minus_1_0 = Some(7.68);
-            e.hm0_ic95 = Some((5.50, 6.91));
+            e.hm0_ic95 = ic;
             calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap()
         };
 
-        let (ps, pa) = (sans.resultat.plage(), avec.resultat.plage());
+        let sans = base(None);
+        let avec = base(Some((5.50, 6.91)));
 
-        // 1. Sans IC95, la valeur EST la borne basse (plage = coefficients).
+        // 1. LA PLAGE EST IDENTIQUE : elle ne contient plus l'IC95.
+        assert_eq!(
+            sans.resultat.plage().min,
+            avec.resultat.plage().min,
+            "la plage ne doit PLUS être élargie par l'IC95 (F-01)"
+        );
+        assert_eq!(sans.resultat.plage().max, avec.resultat.plage().max);
+
+        // 2. Sans IC95, pas de sensibilité.
         assert!(
-            (sans.resultat.valeur() - ps.min).abs() < 1e-9 * ps.min.max(1.0),
-            "sans IC95, q doit être la borne basse : q = {}, min = {}",
-            sans.resultat.valeur(),
-            ps.min
+            sans.sensibilite_hm0.is_none(),
+            "sans IC95, il n'y a pas de sensibilité à calculer"
         );
 
-        // 2. Avec IC95, la borne basse DESCEND.
+        // 3. Avec IC95, la sensibilité porte SES nombres.
+        let s = avec.sensibilite_hm0.expect("une sensibilité doit être calculée");
+        assert!((s.hm0_bas - 5.50).abs() < 1e-12);
+        assert!((s.hm0_haut - 6.91).abs() < 1e-12);
+        assert!(s.q_a_hm0_bas.is_finite() && s.q_a_hm0_bas > 0.0);
+        assert!(s.q_a_hm0_haut.is_finite() && s.q_a_hm0_haut > 0.0);
+
+        // 4. Et le sens physique : un Hm0 plus grand déborde plus.
         assert!(
-            pa.min < ps.min,
-            "la borne basse doit descendre avec l'IC95 : {} vs {}",
-            pa.min,
-            ps.min
+            s.q_a_hm0_haut > s.q_a_hm0_bas,
+            "q(6.91) = {} doit dépasser q(5.50) = {}",
+            s.q_a_hm0_haut,
+            s.q_a_hm0_bas
         );
 
-        // 3. La borne haute ne descend pas.
+        // 5. La valeur de travail est ENCADRÉE par la sensibilité : c'est ce
+        //    qui la rend interprétable.
+        let q = avec.resultat.valeur();
         assert!(
-            pa.max >= ps.max * (1.0 - 1e-9),
-            "la borne haute ne doit pas descendre : {} vs {}",
-            pa.max,
-            ps.max
-        );
-
-        // 4. La plage reste valide.
-        assert!(!avec.resultat.incoherence_interne());
-
-        // 5. Et l'effet est CHIFFRÉ : la largeur relative croît sensiblement.
-        let l_sans = ps.max / ps.min;
-        let l_avec = pa.max / pa.min;
-        assert!(
-            l_avec > l_sans * 1.15,
-            "l'élargissement doit être visible : x{l_sans:.2} -> x{l_avec:.2}"
+            q >= s.q_a_hm0_bas && q <= s.q_a_hm0_haut,
+            "q = {q} doit être entre {} et {}",
+            s.q_a_hm0_bas,
+            s.q_a_hm0_haut
         );
     }
 }
