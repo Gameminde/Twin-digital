@@ -1700,3 +1700,71 @@ tests    229 verts (app 66 · domain 51 · physics 84 · croisés 7 · vérif co
 warnings 0
 défaut   le plus fondamental du projet : la donnée mesurée n''entrait pas dans le code → CORRIGÉ
 ```
+## 62. BANC DE VALIDATION CLASH — LA PREMIÈRE CONFRONTATION AU RÉEL
+
+Rapport : **`docs/audits/BANC_CLASH.md`**. Outil : `cargo run -p lem-domain --example validation_clash`.
+
+### Le question du round
+
+« Y a-t-il des données d''ouvrage qui dorment ? » — **OUI**, et le goal avait
+tort de les déclarer inutilisables.
+
+Le goal disait : *« CLASH est une base de DÉPASSEMENT, prédire `Sd` est
+IMPOSSIBLE »* — **vrai** (pas de `Sd`, pas de `Dn50`). Mais il en concluait que
+CLASH ne servait plus. **Mesure : les 8 864 lignes ont TOUTES `Hm0_toe`,
+`Tmm10_toe`, `cotad`, `Rc`, `gf` ET `q`** — exactement ce qu''EurOtop 5.10 demande.
+
+⚠️ **CLASH est au MODÈLE RÉDUIT** : `Hm0` médian 12,8 cm, `h` médian 64 cm,
+`Tp` médian 1,7 s. Ce n''est pas un obstacle — EurOtop est invariant d''échelle
+(Froude).
+
+### Le résultat, et il n''est pas bon
+
+```text
+lignes utilisées : 6 057
+biais      = −0,0205 décades  (×0,95)     ← EXCELLENT, aucun décalage
+dispersion =  1,2324 décades  (×17,1)     ← la littérature dit 0,52
+facteur 10 = 67,8 %                       ← la note J disait 90 %
+```
+
+**Le code n''est PAS biaisé.** C''est la **dispersion** qui est **2,4× plus grande
+que publiée**.
+
+Les biais par installation vont de **−2,53** (`ref 045`) à **+1,04** (`ref 705`) :
+facteur 340 dans un sens, facteur 11 dans l''autre. **Signature d''une formule hors
+domaine, pas d''un bug.**
+
+### Hypothèse testée et écartée
+
+`γf` arrondi au revêtement tabulé le plus proche. **Mesure : 7 296 lignes sur
+8 854 ont un `gf` exactement tabulé.** En ne gardant que celles-là, la dispersion
+passe de `1,2006` à `1,2324` — **elle ne bouge pas.** Ce n''était pas `γf`.
+
+### ⚠️ Conséquence importante pour la plage affichée
+
+`surverse_moyenne` affiche `[q_moyenne ; q_design]`, calculé sur l''écart-type
+**des coefficients** (`σ_C_qm = 0,003`, `σ_C_qe = 0,20`). La dispersion observée
+sur 6 057 essais est de **1,23 décade**.
+
+**Un intervalle qui ne couvre que l''incertitude des coefficients donne une fausse
+impression de précision.**
+
+→ Piste du prochain round : ajouter un `BiaisConnu` qui **dit** que la plage est
+partielle. **Pas** l''élargir sans source — ce serait fabriquer un chiffre.
+
+### Ce que le banc n''est PAS
+
+**Ce n''est pas une validation.** Le VVUQ 5 reste **OUVERT** : il manque (1) un
+domaine de validité par essai, (2) la certitude que `Hm0_toe` est mesuré et non
+dérivé, (3) une stratification par type d''ouvrage.
+
+Ce banc **mesure**. C''est la première fois que ce projet est confronté à autre
+chose que lui-même.
+
+## 63. ÉTAT AU 12/11/2026 — fin de round 51
+
+```text
+tests    229 verts · 0 warning
+VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ⏳ PREMIÈRE MESURE · 6 ❌
+outil    crates/domain/examples/validation_clash.rs
+```
