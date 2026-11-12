@@ -3496,3 +3496,51 @@ tests    263 verts · 0 warning VÉRIFIÉ
 MARQUAGE : [V] [L] [C] [F] [NV] — cinq niveaux, testés distincts
 audit données : 14/19 · reste D-02 (bloqué LO), D-08, D-11..D-19
 ```
+## 137. D-16 — LE PROTOCOLE DE BASSIN REPOSAIT SUR `7,03`, INTROUVABLE
+
+**Le constat qui aurait coûté cher.**
+
+`docs/PLAN_TEST_BASSIN.md` dimensionnait ses états de mer sur
+`4,74 · 6,06 · 6,56 · 7,03 m`, attribués à `REFERENCE.md §9 [LU]`.
+
+**Ces quatre valeurs n''existent dans aucun fichier du dépôt.** Et un essai de
+bassin **ne se rejoue pas** : le fixer sur `7,03` au lieu de `6,269` donne un état
+de mer **12 % trop fort**.
+
+### Ce que le dépôt contient : TROIS profils spatiaux
+
+`data/houle/bouismail_profiles.json` — versionné, jamais lu par la doc :
+
+```text
+cote_36.646_2.667   : 4,0792 · 5,3334 · 5,8141 · 6,2691   <- le point du code
+large_36.729_2.667  : 4,6749 · 6,0445 · 6,5665 · 7,0588
+large_36.729_2.625  : 4,6976 · 6,0748 · 6,6019 · 7,1003
+```
+
+⚠️ **Le `7,03` n''est AUCUN des trois.** Il est proche de `7,0588` mais ne l''égale
+pas : c''est un quatrième jeu, d''une publication externe.
+
+### Corrigé
+
+1. `PLAN_TEST_BASSIN.md` nomme **les trois jeux** avec leurs valeurs exactes et leur
+   point de grille, et déclare le protocole **non exécutable** tant que le LEM n''a
+   pas dit lequel reproduire.
+2. **Test `d16_les_trois_profils_spatiaux_sont_tracables`** : verrouille les 12
+   valeurs contre le fichier. Si la donnée change, le test dit *« mettre à jour
+   PLAN_TEST_BASSIN.md »*.
+
+### Vérifié par injection
+
+```text
+injection : large_36.729_2.667.rl[100] 7,0588 -> 7,0300
+test      : FAILED « le plan de bassin cite 7.0588. Si la donnée a changé, ... »
+restauré  : ok
+```
+
+## 138. ÉTAT AU 12/11/2026 — fin de round 84
+
+```text
+tests    264 verts · 0 warning VÉRIFIÉ
+audit données : 15/19 · reste D-02 (bloqué LO), D-08, D-11..D-15, D-17..D-19
+DEUX tests vérifiés par injection : exclusivité (fa0bc16) · profils spatiaux (ce round)
+```

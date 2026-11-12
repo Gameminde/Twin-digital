@@ -108,15 +108,62 @@ récupération à la sortie. C'est l'essai le plus simple qu'un bassin sache fai
 Le point de calcul est **Bou-Ismail**, parce que c'est le seul site algérien dont les
 hauteurs de retour sont sourcées numériquement dans le dépôt.
 
-`REFERENCE.md` §9 [LU] — POT 29 ans, 1992-2020, baie de Bou-Ismail (45 km à l'ouest
-d'Alger) :
+> ⚠️⚠️ **CORRIGÉ LE 12/11/2026 (constat D-16 de l'audit de données).**
+>
+> Ce tableau publiait `4,74 · 6,06 · 6,56 · 7,03 m` attribués à `REFERENCE.md §9 [LU]`.
+> **Aucune de ces valeurs n'est dans un fichier du dépôt.** Elles viennent d'une
+> publication externe (POT **29 ans, 1992-2020**), et l'audit a établi que `7,03`
+> **n'existe nulle part**.
+>
+> **Conséquence si le protocole avait été exécuté tel quel : un état de mer 12 % trop
+> fort, sur un essai de bassin qui ne se rejoue pas.**
+>
+> Il y a maintenant **deux jeux**, et il faut **nommer le point** qu'on teste :
+
+**Jeu A — point côtier `cote_36.646_2.667` (5,07 km du rivage)** — `[F]`
+`data/houle/extremes_results.json` et `data/houle/bouismail_profiles.json`,
+POT **41,73 ans (1985-2026)**, 542 pics > 2,17 m :
+
+| Période de retour | `Hs` [m] | IC95 [m] |
+| --- | --- | --- |
+| 1 an | 4,079 | — |
+| 10 ans | 5,333 | — |
+| 30 ans | 5,814 | — |
+| 100 ans | **6,269** | `[5,50 ; 6,91]` |
+
+⚠️ C'est le point **auquel le code se compare** (`cas_digue`).
+
+**Jeu B — point large `large_36.729_2.667`** — `[F]` `bouismail_profiles.json` :
 
 | Période de retour | `Hs` [m] |
 | --- | --- |
-| 1 an | 4,74 |
-| 10 ans | 6,06 |
-| 30 ans | 6,56 |
-| 100 ans | **7,03** |
+| 1 an | 4,675 |
+| 10 ans | 6,045 |
+| 30 ans | 6,567 |
+| 100 ans | **7,059** |
+
+⚠️ C'est le jeu le plus proche des valeurs « offshore » de `REFERENCE.md` (`7,03`) —
+sans les égaler.
+
+**Jeu C — point large `large_36.729_2.625`** — `[F]` `bouismail_profiles.json` :
+
+| Période de retour | `Hs` [m] |
+| --- | --- |
+| 1 an | 4,698 |
+| 10 ans | 6,075 |
+| 30 ans | 6,602 |
+| 100 ans | **7,100** |
+
+> ⛔ **Décision qui attend le LEM** : quel jeu le bassin doit-il reproduire ? Un essai
+> de bassin validé contre `6,269` ne valide **pas** la même chose qu'un essai contre
+> `7,059` — c'est **12 % de hauteur de houle** d'écart.
+>
+> ⚠️ Et le `7,03` de `REFERENCE.md` §9 n'est **aucun des trois** : il vient d'une
+> publication externe (POT 29 ans, 1992-2020) et n'existe dans aucun fichier du dépôt.
+>
+> **Tant que la réponse n'est pas donnée, ce protocole n'est pas exécutable.** Balayer
+> les trois jeux triplerait le coût ; en choisir un seul sans base serait fabriquer une
+> exigence.
 
 **Mais `Tp` n'est pas disponible** — c'est le trou explicitement documenté
 (`REFERENCE.md` §9, `C_formules_et_validation.md` §D.2) : *« le Tp associé à ces Hs de

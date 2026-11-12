@@ -768,6 +768,70 @@ mod tests {
             .join("extremes_results.json")
     }
 
+    /// **Les trois profils spatiaux sont traçables — et le plan de bassin aussi.**
+    ///
+    /// ⚠️⚠️ Constat D-16 de l''audit de données du 12/11/2026 : le protocole
+    /// d''essai de bassin (`docs/PLAN_TEST_BASSIN.md`) dimensionnait ses états de
+    /// mer sur `7,03 m`, une valeur **externe au dépôt**, alors que trois profils
+    /// spatiaux sont versionnés dans `data/houle/bouismail_profiles.json` :
+    ///
+    /// ```text
+    /// cote_36.646_2.667   : 4,0792 · 5,3334 · 5,8141 · 6,2691
+    /// large_36.729_2.667  : 4,6749 · 6,0445 · 6,5665 · 7,0588
+    /// large_36.729_2.625  : 4,6976 · 6,0748 · 6,6019 · 7,1003
+    /// ```
+    ///
+    /// Un essai de bassin **ne se rejoue pas** : le fixer sur `7,03` au lieu de
+    /// `6,269` donne un état de mer **12 % trop fort**. Ce test verrouille les
+    /// trois jeux — si le plan de bassin les cite, ils doivent rester ceux-là.
+    #[test]
+    fn d16_les_trois_profils_spatiaux_sont_tracables() {
+        let chemin = chemin_donnees()
+            .with_file_name("bouismail_profiles.json");
+        if !chemin.exists() {
+            eprintln!("profils absents : {}", chemin.display());
+            return;
+        }
+        let texte = std::fs::read_to_string(&chemin).unwrap();
+        let racine = Json::analyser(&texte).expect("profils parsables");
+        let profils = racine.comme_objet().expect("racine objet");
+
+        // Les valeurs attendues — recopiées du fichier, vérifiées par ce test.
+        let attendu: [(&str, [f64; 4]); 3] = [
+            ("cote_36.646_2.667", [4.0792, 5.3334, 5.8141, 6.2691]),
+            ("large_36.729_2.667", [4.6749, 6.0445, 6.5665, 7.0588]),
+            ("large_36.729_2.625", [4.6976, 6.0748, 6.6019, 7.1003]),
+        ];
+        for (nom, valeurs) in attendu {
+            let p = profils
+                .get(nom)
+                .unwrap_or_else(|| panic!("profil {nom} absent du fichier"));
+            let rl = p
+                .comme_objet()
+                .and_then(|o| o.get("rl"))
+                .and_then(Json::comme_objet)
+                .expect("un profil porte `rl`");
+            for (retour, v) in ["1", "10", "30", "100"].iter().zip(valeurs) {
+                let reel = rl
+                    .get(*retour)
+                    .and_then(Json::comme_nombre)
+                    .unwrap_or_else(|| panic!("{nom}.rl[{retour}] absent"));
+                assert!(
+                    (reel - v).abs() < 1e-3,
+                    "{nom}.rl[{retour}] = {reel:.4} — le plan de bassin cite {v:.4}. \
+                     Si la donnée a changé, mettre à jour PLAN_TEST_BASSIN.md."
+                );
+            }
+        }
+
+        // ⚠️ Et le `7,03` de REFERENCE.md n'est AUCUN des trois.
+        for (nom, valeurs) in attendu {
+            assert!(
+                valeurs.iter().all(|v| (v - 7.03).abs() > 0.01),
+                "{nom} contient 7,03 : la note D-02 doit être revue"
+            );
+        }
+    }
     /// **Les vraies données se chargent.**
     ///
     /// Si ce test échoue, le fichier a changé de schéma ou a disparu — et le
