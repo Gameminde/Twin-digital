@@ -101,3 +101,6 @@ Cargo.lock
 .temp/
 
 data/houle/tmp/
+# Sortie de cargo-mutants : 455 fichiers, jamais du code
+mutants.out*/
+.temp/
