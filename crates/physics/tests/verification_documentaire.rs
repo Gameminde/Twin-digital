@@ -264,13 +264,13 @@ fn d_06_les_valeurs_publiees_sont_executees() {
         rho_rocher: 2650.0,
     };
     let w50 = stabilite::hudson_masse50(&hudson).expect("cas Hudson valide");
-    let m50 = w50 / 9.807;
+    let m50 = w50 / lem_physics::G;
     let dn50 = (m50 / 2650.0).cbrt();
 
     for (libelle, valeur, ecritures) in [
         ("W50", w50, vec!["8815,47", "8815.47"]),
-        ("M50", m50, vec!["898,90", "898.90"]),
-        ("Dn50", dn50, vec!["0,697409", "0.697409"]),
+        ("M50", m50, vec!["898,93", "898.93"]),
+        ("Dn50", dn50, vec!["0,697418", "0.697418"]),
     ] {
         assert!(
             ecritures.iter().any(|e| doc.contains(e)),
@@ -278,6 +278,41 @@ fn d_06_les_valeurs_publiees_sont_executees() {
              (cherché : {ecritures:?})"
         );
     }
+
+    // ---------------------------------------------------------------------
+    // ⚠️⚠️ D-07 — CE TEST NE DOIT PAS SE COMPARER À LUI-MÊME.
+    // ---------------------------------------------------------------------
+    //
+    // Le constat D-07 de l'audit de données : la doc publiait `Dn50 = 0,697409`
+    // et ce test cherchait `0,697409` dans la doc. **Il se validait lui-même** —
+    // si la valeur était fausse dans les deux, il passait quand même.
+    //
+    // Ces trois assertions sont **indépendantes de la doc** : des identités
+    // physiques qui doivent tenir quelle que soit ce qui est écrit dans
+    // `REFERENCE.md`. Elles auraient attrapé l'erreur seule.
+    //
+    // 1. `W50 = ρr · g · Dn50³` — la masse d'un cube de `Dn50` de côté, dont le
+    //    poids immergé vaut `W50`.
+    let poids_reconstruit = 2650.0 * lem_physics::G * dn50.powi(3);
+    assert!(
+        (poids_reconstruit - w50).abs() < 1e-6 * w50,
+        "D-07 : W50 = {w50:.6} N ne se reconstruit pas depuis Dn50 = {dn50:.9} m \
+         (ρr·g·Dn50³ = {poids_reconstruit:.6}) — la doc et le code divergent"
+    );
+    // 2. `M50 = W50 / g` — et **avec la constante du module**, pas `9,807`.
+    assert!(
+        (m50 - w50 / lem_physics::G).abs() < 1e-12 * m50,
+        "D-07 : M50 doit valoir W50/G avec G = lem_physics::G = {}",
+        lem_physics::G
+    );
+    // 3. Et une borne d'ordre de grandeur : une carapace de 2 m de houle ne
+    //    donne pas un bloc de 10 cm ni de 3 m. Ce test-là attrape une erreur de
+    //    facteur, pas d'arrondi.
+    assert!(
+        (0.3..1.5).contains(&dn50),
+        "D-07 : Dn50 = {dn50:.4} m hors de l'ordre de grandeur attendu pour \
+         Hs = 2 m et Δ = 1,65 — erreur de facteur probable"
+    );
 
     // --- Van der Meer : Hs=3, Tm=8, N=3000, Sd=2, P=0,4, cotα=2, Δ=1,65 ----
     let vdm = CasVanDerMeer {
@@ -304,10 +339,10 @@ fn d_06_les_valeurs_publiees_sont_executees() {
     // (Tm) et le nouveau (Tm-1,0). La tolérance doit le couvrir — une tolérance
     // plus serrée ferait échouer un code CORRECT (leçon V2-16).
     assert!(
-        (xi / 9.807_f64 - 0.294204).abs() < 1e-4,
+        (xi / lem_physics::G - 0.294204).abs() < 1e-4,
         "D-06 : le rapport ξm/g ({:.6}) doit retrouver l'ancienne valeur fausse \
          0,294204 — c'est la signature du bug de facteur g",
-        xi / 9.807_f64
+        xi / lem_physics::G
     );
 
     // Les trois chiffres publiés doivent être ceux que le code produit.

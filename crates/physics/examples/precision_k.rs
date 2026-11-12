@@ -7,7 +7,8 @@
 use lem_physics::houle::resoudre_k;
 
 fn main() {
-    const G: f64 = 9.807;
+    /// Identique a lem_physics::G - une constante differente ne teste pas le code.
+const G: f64 = lem_physics::G;
     let mut pire_k: f64 = 0.0;
     
     let mut pire_cas = String::new();

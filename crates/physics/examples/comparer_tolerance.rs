@@ -5,7 +5,8 @@
 
 use lem_physics::houle::resoudre_k;
 
-const G: f64 = 9.807;
+/// Identique a lem_physics::G - une constante differente ne teste pas le code.
+const G: f64 = lem_physics::G;
 
 /// Ancien critère : `|f| <= TOL * cible.get_max(1.0) || (hi-lo) <= TOL * k.max(1.0)`
 /// Réimplémenté ici en local, avec la MÊME régula falsi, pour comparer.

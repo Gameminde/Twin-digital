@@ -394,7 +394,17 @@ géométrique, pas un comptage.
 > (Les valeurs fautives sont archivées dans `docs/audits/AUDIT_VVUQ2_LECTURE.md`.)
 
 - Hudson `Hs=2, KD=3,5, Δ=1,65, cotα=1,5, ρr=2650` → `W50 = 8815,47 N`,
-  `M50 = 898,90 kg`, `Dn50 = 0,697409 m`
+  `M50 = 898,93 kg`, `Dn50 = 0,697418 m`
+  > ⚠️ **Corrigé le 12/11/2026 (constat D-07 de l'audit de données).** `M50`
+  > était publié `898,90` et `Dn50` `0,697409`. Recalcul indépendant avec
+  > `g = 9,80665` (`lem_physics::G`, la constante du code) : `M50 = 898,928 kg`,
+  > `Dn50 = 0,697418 m`. L'écart venait des outils de vérification qui
+  > utilisaient `9,807` — **un test qui emploie une constante différente de
+  > celle du code ne teste pas le code**. Et le test se comparait à lui-même :
+  > la doc contenait la valeur qu'il cherchait.
+  >
+  > Vérifié par l'identité `ρr·g·Dn50³ = 2650 × 9,80665 × 0,697418³ =
+  > 8815,47 N = W50` — exactement.
 - Van der Meer `Hs=3, Tm=8, N=3000, Sd=2, P=0,4, cotα=2, Δ=1,65` →
   `ξm = 2,885159` (déferlante, `ξcr` non atteint), `Ns = 1,596509`,
   `Hs adm. = 2,634240 m` pour `Dn50 = 1,00 m`.

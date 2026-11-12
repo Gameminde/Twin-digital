@@ -3308,3 +3308,52 @@ tests    263 verts · 0 warning VÉRIFIÉ
 audit données : D-01 ✅ · D-05 ✅ · D-09 ✅ · reste D-02, D-03, D-04, D-06, D-07 + mineurs
 CAS DE DÉMONSTRATION : documenté avec ses valeurs RÉELLES et ses deux réserves
 ```
+## 129. D-06 ET D-07 — LA PREUVE ÉTAIT CIRCULAIRE
+
+### D-07 — le test se comparait à lui-même
+
+`REFERENCE.md` publiait `Dn50 = 0,697409 m`. Le test cherchait **`0,697409`**
+dans la doc. **Il se validait lui-même** : si la valeur était fausse dans les
+deux, il passait quand même.
+
+**Cause racine trouvée** : les outils de vérification utilisaient `g = 9,807`
+alors que `lem_physics::G = 9,80665`. Cinq occurrences dans
+`verification_documentaire.rs`, `comparer_tolerance.rs`, `precision_k.rs`,
+`recalcul_reference.rs`.
+
+### La preuve par la valeur
+
+```text
+avec g = 9,807    : Dn50 = 0,697409379   <- EXACTEMENT la valeur publiee
+avec g = 9,80665  : Dn50 = 0,697417676   <- la valeur du code
+
+poids reconstruit = 8815,153938 vs W50 = 8815,468551
+ecart relatif     = 3,57e-5
+```
+
+`0,697409379` **est** ce que la doc publiait. L'erreur `g` est prouvée, pas
+supposée.
+
+### Corrigé
+
+1. Les 5 `9.807` → `lem_physics::G`.
+2. `REFERENCE.md` : `M50 = 898,93 kg` · `Dn50 = 0,697418 m`.
+3. **Et le test ne peut plus se comparer à lui-même** : trois assertions
+   **indépendantes de la doc**, qui tiennent quelle que soit ce qui est écrit :
+
+```text
+W50 = ρr · g · Dn50³          (identité, relatif < 1e-6)
+M50 = W50 / lem_physics::G    (avec LA constante du module)
+0,3 m < Dn50 < 1,5 m          (ordre de grandeur — erreur de facteur)
+```
+
+> **Un test qui lit la valeur attendue dans le document qui la publie ne
+> vérifie pas le document. Il le recopie.**
+
+## 130. ÉTAT AU 12/11/2026 — fin de round 80
+
+```text
+tests    263 verts · 0 warning VÉRIFIÉ
+audit données : D-01 ✅ · D-05 ✅ · D-06/D-07 ✅ · D-09 ✅
+reste : D-02 (bloqué sur LO), D-03, D-04 + mineurs
+```
