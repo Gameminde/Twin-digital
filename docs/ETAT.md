@@ -3075,3 +3075,63 @@ tests    260 verts · 0 warning VÉRIFIÉ
 audit final : 2 BLOQUANTS ✅ · 5 MAJEURS ✅ (F-02, F-03, F-04, F-08, F-09, F-17)
 MAJEURS restants : F-10, F-14, F-16
 ```
+## 120. ⚠️⚠️⚠️ F-10 — LA PÉRIODE DU CAS DE DÉMONSTRATION ÉTAIT CELLE D''UN AUTRE SITE
+
+**C''est le défaut le plus grave trouvé dans tout ce projet, et ce n''est pas du code :
+c''est une DONNÉE.**
+
+`cas_digue.rs` portait :
+
+```text
+| `Tp`      | 8,5 s  | [C] mesure bouismail_2024_01.nc : Hs ≥ 2 m → Tp moyen 8,51 s |
+| `Tm-1,0`  | 7,68 s | [C] Tp/1,1071, rapport JONSWAP mesuré à γ = 3,3              |
+```
+
+### Ce que le fichier contient réellement pour Bou-Ismail
+
+```text
+return_levels.100      = 6,2691 m     ← confirmé
+tp_at_return_level.100 = 11,0864 s
+tp_conditional_peaks ">= 2 m" .tp_mean = 9,0782 s
+```
+
+### Et `8,51` ?
+
+C''est **`arzew.tp_peaks_mean = 8,5068`.** La valeur appartenait à **Arzew**.
+Elle a été composée avec `1,1071` pour donner `7,68`, puis marquée `[C]`
+« calculé et testé ».
+
+**Trois sites mélangés, une valeur `[C]` sur une donnée d''un autre port, et un
+verdict qui en dépendait entièrement.**
+
+### Ce que le verdict devient avec la VRAIE période
+
+```text
+AVANT (7,68 s, Arzew) :  88,6 l/s/m · Hs adm 6,406 m · marge +0,137 m · TIENT
+APRÈS (10,01 s, Bou-Ismail) : 306,2 l/s/m · Hs adm 5,608 m · marge −0,661 m · NE TIENT PAS
+```
+
+**Le verdict re-bascule — dans le sens de la sécurité cette fois.**
+
+### ⚠️ Et la période du fichier a elle-même une réserve
+
+`Tp = 11,09 s` avec `Hm0 = 6,269 m` donne une cambrure `Hm0·g/Tp² = 0,50` :
+**élevée**. Un état de mer réel serait probablement défilé avant d''atteindre le
+pied. **La propagation (shoaling + déferlement) n''est pas faite** — c''est un
+manque déclaré (F-16), pas une correction.
+
+### La leçon
+
+> **Aucun test ne peut voir qu''une valeur vient du mauvais site.**
+>
+> Les 260 tests passaient avec `7,68 s`. Le test vérifiait que `Hs100 = 6,269` —
+> il ne pouvait pas vérifier que `7,68` venait de Bou-Ismail.
+
+## 121. ÉTAT AU 12/11/2026 — fin de round 76
+
+```text
+tests    260 verts · 0 warning VÉRIFIÉ
+audit final : 2 BLOQUANTS ✅ · 7 MAJEURS ✅
+MAJEURS restants : F-14, F-16
+CAS DE DÉMONSTRATION : données RÉELLES (Tp = 11,09 s), verdict NE TIENT PAS sur les deux questions
+```

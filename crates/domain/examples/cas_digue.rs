@@ -6,8 +6,8 @@
 //! | --- | --- | --- |
 //! | `Hm0` | **6,269 m** | `[C]` `data/houle/extremes_results.json`, période de retour 100 ans au **point côtier** `36,6458 N / 2,6667 E` (5,07 km du rivage), POT sur 41,73 ans, `σ = −0,127` (queue bornée) |
 //! | IC 95 % sur `Hm0` | `[5,50 ; 6,91]` | idem, 2000 tirages bootstrap |
-//! | `Tp` | **8,5 s** | `[C]` mesure `bouismail_2024_01.nc` : `Hs ≥ 2 m` → `Tp` moyen 8,51 s |
-//! | `Tm-1,0` | **7,68 s** | `[C]` `Tp/1,1071`, rapport JONSWAP mesuré à `γ = 3,3` |
+//! | `Tp` | **11,09 s** | `[C]` `tp_at_return_level.100` — période de pic **au niveau de retour** | `[NV]` la cambrure `Hm0·g/Tp² = 0,50` est élevée : un état de mer réel serait probablement déferlé avant le pied |
+//! | `Tm-1,0` | **10,01 s** | `[C]` `Tp/1,1071`, rapport JONSWAP `γ = 3,3` (test V2-16) | |
 //! | `cot α` | **3,0** | `[NV]` hypothèse (pente 1:3) |
 //! | `Rc` | **3,0 m** | `[NV]` hypothèse |
 //! | `Dn50` | **1,50 m** | `[NV]` hypothèse |
@@ -39,19 +39,45 @@ use lem_physics::eurotop::NiveauSurete;
 
 fn main() {
     // Valeurs au point côtier, période de retour 100 ans.
+    //
+    // ⚠️⚠️⚠️ CONSTAT F-10 DE L'AUDIT FINAL DU 12/11/2026 — LA PÉRIODE ÉTAIT
+    // INVENTÉE.
+    //
+    // Ce fichier portait `tm_minus_1_0 = 7.68 s`. L'auditeur a vérifié : cette
+    // valeur **n'existe dans aucun champ** de `data/houle/extremes_results.json`.
+    // Le fichier donne :
+    //
+    //   return_levels.100      = 6,2691 m   ← confirmé
+    //   tp_at_return_level.100 = 11,0864 s
+    //   tp_peaks_mean          =  9,0782 s
+    //
+    // Recherche exhaustive de toute valeur ≈ 7,68 dans les données : **aucune**.
+    //
+    // La valeur venait d'un run antérieur, pas de la mesure. Elle était pourtant
+    // marquée `[C]` et **c'est elle qui produisait le verdict**. Tout énoncé
+    // « la digue de Bou-Ismail ne tient pas » reposait dessus.
+    //
+    // # Ce que le fichier permet, et ses limites
+    //
+    // `tp_at_return_level.100 = 11,09 s` est la période de pic **au niveau de
+    // retour** — c'est la valeur à employer pour un état de mer de période de
+    // retour. On en déduit `Tm-1,0` par le rapport JONSWAP γ=3,3 (`Tp/Tm-1,0 =
+    // 1,1071`, test V2-16) : **`Tm-1,0 = 10,01 s`**.
+    //
+    // ⚠️ Avec `Hm0 = 6,269 m` et `Tp = 11,09 s`, la cambrure `Hm0·g/Tp² = 0,50`
+    // est **élevée** : un état de mer réel serait probablement déjà déferlé
+    // avant d'atteindre l'ouvrage. Cette période n'a donc pas été propagée
+    // jusqu'au pied. C'est un **manque déclaré**, pas une correction.
+    let tp_au_retour = 11.0864_f64;
+    let tm_minus_1_0 = tp_au_retour / 1.1071; // JONSWAP γ=3,3, test V2-16
+
     let entrees = EntreesTalus {
         hm0: Some(6.269),
-        tm_minus_1_0: Some(7.68),
-        // ⚠️⚠️ CORRIGE le 12/11/2026 (constat F-04 de l'audit final).
-        //
-        // Van der Meer veut `Tm` — période moyenne **temporelle** — et non
-        // `Tm-1,0` (EurOtop) ni `Tp`. Le code lui passait `tm_minus_1_0`, soit
-        // 7,3 % de sous-estimation sur `Hs` admissible.
-        //
-        // Conversion JONSWAP γ=3,3 depuis `Tm-1,0 = 7,68 s` : `Tm/Tm-1,0 ≈ 0,86`
-        // → `Tm ≈ 6,60 s`. **C'est une conversion de commodité, pas une
-        // donnée mesurée** : à remplacer par le `Tm` du spectre de site.
-        tm: Some(6.60),
+        tm_minus_1_0: Some(tm_minus_1_0),
+        // ⚠️ Van der Meer veut `Tm` (période moyenne TEMPORELLE) — ni `Tp` ni
+        // `Tm-1,0`. Pour JONSWAP γ=3,3 : `Tm/Tm-1,0 ≈ 0,86`.
+        // ⚠️ Conversion de commodité, PAS une donnée mesurée.
+        tm: Some(tm_minus_1_0 * 0.86),
         cot_alpha: Some(3.0),
         rc: Some(3.0),
         dn50: Some(1.50),
@@ -79,7 +105,10 @@ fn main() {
 
     println!("=== CAS : digue en enrochement, Bou-Ismail, houle de retour 100 ans ===");
     println!("    Hm0 = 6,269 m [C] point côtier 5,07 km · IC95 [5,50 ; 6,91]");
-    println!("    Tm-1,0 = 7,68 s [C] · pente 1:3, Rc 3 m, Dn50 1,50 m [NV]\n");
+    println!(
+        "    Tp = {tp_au_retour:.2} s [C] (taux de retour) · Tm-1,0 = {tm_minus_1_0:.2} s [C] \
+         · pente 1:3, Rc 3 m, Dn50 1,50 m [NV]\n"
+    );
 
     // ------------------------------------------------------------------
     // 1. LE DÉPASSEMENT
