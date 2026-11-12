@@ -2111,3 +2111,74 @@ VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ · 6 ⚠️
 | --- | --- | --- |
 | R1 | saisie non retapée à la main au clavier | ⏳ attend LO |
 | **R2** | **aucune sortie fichier** | ✅ **FERMÉE** |
+## 76. ⚠️⚠️ BLOQUANT TROUVÉ À L''AUDIT — LE PARSEUR JSON FAISAIT PLANTER L''OUTIL
+
+**Round 57, trouvé en exécutant le parseur sur des entrées hostiles.**
+
+```text
+"[".repeat(10000)  ->  STATUS_STACK_OVERFLOW  (0xc00000fd)
+```
+
+`donnees::depuis_json` est appelé au **DÉMARRAGE** de l''application
+(`main::charger_extremes`). Un fichier JSON corrompu **tuait l''outil avant même
+l''ouverture de la fenêtre**, sans message.
+
+C''est exactement ce que le projet interdit : *« jamais de panique sur une machine
+de labo »*.
+
+### La correction
+
+`Parseur` porte maintenant une `profondeur`, bornée à **64** (le fichier de houle
+en utilise 3). Toute imbrication au-delà rend une **erreur propre**.
+
+### Vérifié
+
+```text
+imbrication_10000 -> refuse: « imbrication trop profonde (max 64) »
+imbrication_100   -> refuse: « imbrication trop profonde (max 64) »
+imbrication_10    -> refuse: « fin de flux inattendue »
+chaine_coupee     -> refuse: « chaîne non terminée »
+valeur_seule      -> refuse: « la racine doit être un objet »
+```
+
+**Plus aucun crash. Cinq refus propres.**
+
+### Les deux tests de non-régression
+
+- `une_imbrication_profonde_ne_fait_pas_planter` — teste **4 profondeurs**
+  jusqu''à 100 000. Vérifie le refus **propre** et le **message**, pas seulement
+  l''absence de crash (un `#[should_panic]` aurait masqué le défaut).
+- `les_donnees_reelles_respectent_la_profondeur_max` — sans lui, on pourrait fixer
+  la limite trop bas et casser la lecture des vraies données.
+
+### ⚠️ Comment le défaut a été trouvé
+
+**Ni par les tests, ni par la lecture : en EXÉCUTANT le parseur sur des entrées
+auxquelles personne n''avait pensé.**
+
+Les 65 tests de `donnees.rs` passaient tous. Aucun ne testait une imbrication
+profonde, parce que le fichier réel en utilise 3.
+
+> **Un parseur maison doit être attaqué, pas seulement exercé.**
+
+## 77. CODE MORT — 3 FONCTIONS PUB JAMAIS APPELÉES
+
+Mesure automatique sur 171 fonctions `pub` :
+
+```text
+densite_relative        (physics/src/stabilite.rs)
+incertitude_relative    (domain/src/donnees.rs)     <- ecrite par moi au round 50
+longueur_onde_locale    (physics/src/morison.rs)
+```
+
+`incertitude_relative` est le defaut de `rendu::afficher` au round 34, reproduit :
+ecrite, documentee, testee — **jamais branchee**.
+
+## 78. ÉTAT AU 12/11/2026 — fin de round 57
+
+```text
+tests    245 verts (app 66 · domain 67 · physics 84 · croisés 7 · vérif 14+7)
+warnings 0
+BLOQUANT parseur JSON -> CORRIGE + 2 tests de non-regression
+audit    subagent en cours sur les 9 fichiers non audites
+```

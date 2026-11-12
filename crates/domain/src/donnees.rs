@@ -342,6 +342,7 @@ impl Json {
         let mut p = Parseur {
             octets: texte.as_bytes(),
             pos: 0,
+            profondeur: 0,
         };
         p.espaces();
         let v = p.valeur()?;
@@ -372,9 +373,24 @@ impl Json {
 struct Parseur<'a> {
     octets: &'a [u8],
     pos: usize,
+    /// Profondeur d'imbrication courante.
+    ///
+    /// ⚠️ **BLOQUANT trouvé à l'audit du 12/11/2026.** Sans borne, un JSON comme
+    /// `"[".repeat(10000)` provoque une récursion infinie et **fait planter le
+    /// processus** (`STATUS_STACK_OVERFLOW`, `0xc00000fd`) — vérifié.
+    ///
+    /// `depuis_json` est appelé au **démarrage** de l'application
+    /// (`main::charger_extremes`) : un fichier corrompu tuait l'outil avant même
+    /// l'ouverture de la fenêtre, sans message.
+    ///
+    /// 64 niveaux suffisent très largement : le fichier de houle en utilise 3.
+    profondeur: u32,
 }
 
 impl Parseur<'_> {
+    /// Profondeur maximale d'imbrication acceptée.
+    const PROFONDEUR_MAX: u32 = 64;
+
     fn espaces(&mut self) {
         while self.pos < self.octets.len()
             && matches!(self.octets[self.pos], b' ' | b'\t' | b'\n' | b'\r')
@@ -384,6 +400,13 @@ impl Parseur<'_> {
     }
 
     fn valeur(&mut self) -> Result<Json, ErreurDonnees> {
+        if self.profondeur > Self::PROFONDEUR_MAX {
+            return Err(ErreurDonnees::Json(format!(
+                "imbrication trop profonde (max {}) : un fichier corrompu ne doit \
+                 pas faire planter le processus",
+                Self::PROFONDEUR_MAX
+            )));
+        }
         self.espaces();
         let Some(&c) = self.octets.get(self.pos) else {
             return Err(ErreurDonnees::Json("fin de flux inattendue".into()));
@@ -491,6 +514,13 @@ impl Parseur<'_> {
 
     fn tableau(&mut self) -> Result<Json, ErreurDonnees> {
         self.pos += 1;
+        self.profondeur += 1;
+        let r = self.tableau_corps();
+        self.profondeur -= 1;
+        r
+    }
+
+    fn tableau_corps(&mut self) -> Result<Json, ErreurDonnees> {
         let mut v = Vec::new();
         self.espaces();
         if self.octets.get(self.pos) == Some(&b']') {
@@ -513,6 +543,13 @@ impl Parseur<'_> {
 
     fn objet(&mut self) -> Result<Json, ErreurDonnees> {
         self.pos += 1;
+        self.profondeur += 1;
+        let r = self.objet_corps();
+        self.profondeur -= 1;
+        r
+    }
+
+    fn objet_corps(&mut self) -> Result<Json, ErreurDonnees> {
         let mut o = BTreeMap::new();
         self.espaces();
         if self.octets.get(self.pos) == Some(&b'}') {
@@ -711,5 +748,65 @@ mod tests {
             }
             autre => panic!("attendu ChampManquant, obtenu {autre:?}"),
         }
+    }
+
+    /// **BLOQUANT — une imbrication profonde ne doit PAS faire planter l'outil.**
+    ///
+    /// ⚠️ Constat de l'audit du 12/11/2026, trouvé en exécutant le parseur sur
+    /// des entrées hostiles. Avant la correction :
+    ///
+    /// ```text
+    /// STATUS_STACK_OVERFLOW  (0xc00000fd)
+    /// ```
+    ///
+    /// `depuis_json` est appelé au **démarrage** de l'application
+    /// (`main::charger_extremes`). Un fichier JSON corrompu **tuait l'outil avant
+    /// même l'ouverture de la fenêtre**, sans message.
+    ///
+    /// C'est exactement ce que le projet interdit : *« jamais de panique sur une
+    /// machine de labo »*. Le test vérifie le refus **propre**, pas seulement
+    /// l'absence de crash — un test `#[should_panic]` aurait masqué le défaut.
+    #[test]
+    fn une_imbrication_profonde_ne_fait_pas_planter() {
+        for n in [100_usize, 1_000, 10_000, 100_000] {
+            let json = "[".repeat(n);
+            let r = Extremes::depuis_json(&json);
+            assert!(
+                r.is_err(),
+                "une imbrication de {n} doit être REFUSÉE, pas acceptée"
+            );
+            // Et le message doit nommer la cause, pas « erreur inconnue ».
+            let msg = format!("{}", r.unwrap_err());
+            assert!(
+                msg.contains("imbrication") || msg.contains("fin de flux"),
+                "{n} niveaux : message peu clair : {msg}"
+            );
+        }
+    }
+
+    /// **Le fichier réel ne dépasse pas la profondeur autorisée.**
+    ///
+    /// Sans ce test, on pourrait fixer `PROFONDEUR_MAX` trop bas et casser la
+    /// lecture des vraies données.
+    #[test]
+    fn les_donnees_reelles_respectent_la_profondeur_max() {
+        let chemin = chemin_donnees();
+        if !chemin.exists() {
+            return;
+        }
+        let texte = std::fs::read_to_string(&chemin).unwrap();
+        let max = texte
+            .chars()
+            .fold((0i32, 0i32), |(d, m), c| match c {
+                '{' | '[' => (d + 1, m.max(d + 1)),
+                '}' | ']' => (d - 1, m),
+                _ => (d, m),
+            })
+            .1;
+        assert!(
+            max <= Parseur::PROFONDEUR_MAX as i32,
+            "le fichier atteint {max} niveaux, la limite est {}",
+            Parseur::PROFONDEUR_MAX
+        );
     }
 }
