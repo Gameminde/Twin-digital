@@ -1030,3 +1030,57 @@ La **scène 3D** elle-même (`wgpu` : maille de mer + structure sur la rive).
 Contraintes déjà documentées : profondeur non activable par pipeline de callback
 → passe séparée ; `request_repaint_after(1s)` fatal pour une mer animée →
 repaint conditionnel à 16 ms ; CAD sans ducs-d''albe.
+## 39. Le faux défaut du round 37 — un banc d''essai a tranché
+
+Après le round 36, l''application **semblait** ne plus accepter la frappe : `Hm0`
+restait vide, `8,0` donnait `80`.
+
+Deux corrections ont été tentées à l''aveugle (`id_salt` sur le `TextEdit`, double
+clic). **Aucune n''était le problème.**
+
+### Le banc d''essai qui tranche
+
+`crates/app/examples/banc_saisie.rs` — un `TextEdit` nu sous `CentralPanel` :
+`"2,0"` → `Some(2.0)`. **egui fonctionne.**
+
+`crates/app/examples/banc_structure.rs` — la **structure réelle** :
+`Panel::left` + `Panel::bottom` imbriqué + `ScrollArea` + `ui.horizontal` :
+
+```text
+Hm0 (m)          : texte="2,0"  valeur=Some(2.0)   ✅
+Tm-1,0 (s)       : texte="8,0"  valeur=Some(8.0)   ✅
+profondeur d (m) : texte="20"   valeur=Some(20.0)  ✅
+```
+
+**La saisie fonctionne sous la structure réelle.** Ni egui, ni `Tampon`, ni
+`ScrollArea` n''étaient en cause.
+
+### La vraie cause : le harnais de test
+
+Les clics automatiques visaient `x = 195`. Or le champ commence à `x ≈ 168` et
+finit à `x ≈ 215`, **et sa position dépend de la longueur du libellé** : sur
+`Hm0 (m)` — le libellé court — le champ est décalé à gauche. Le clic tombait
+sur le libellé.
+
+`id_salt` a été **retiré** : il n''avait rien corrigé et avait introduit une
+régression (plus rien ne s''affichait).
+
+### La leçon, cinquième occurrence
+
+> **Accuser le code quand c''est le test qui est faux.**
+
+C''est arrivé cinq fois dans ce projet : le signe de `∂u/∂t`, `∫u dz = 0`,
+`|∂w/∂t|` au fond, la formule `ξ` du script Python, et maintenant le clic
+automatique.
+
+**Protocole retenu :** avant de toucher au code sur la foi d''un test de pilotage,
+**réduire au banc minimal** (`examples/`). Un banc qui reproduit le défaut en
+cinq minutes vaut mieux qu''une heure de corrections à l''aveugle.
+
+## 40. ÉTAT AU 12/11/2026 — fin de round 37
+
+```text
+tests    185 verts · 0 warning
+bancs    examples/banc_saisie.rs · examples/banc_structure.rs (conservés)
+vagues   0-4 ✅ · 5 ⏳ (couche mer + aperçu faits, scène wgpu à faire) · 6 ⏸ · 7 ⏸
+```

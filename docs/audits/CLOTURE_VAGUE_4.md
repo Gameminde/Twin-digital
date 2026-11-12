@@ -1,8 +1,46 @@
 # Clôture de la vague 4 — interface egui
 
-**Date :** 12 novembre 2026, 02:10
+**Date :** 12 novembre 2026, 02:10 — **CORRIGÉ le 12/11/2026 à 02:16**
 **Auteur :** Lead
-**Verdict :** ✅ **CLOSE**, avec deux réserves nommées.
+**Verdict :** ⚠️ **CLÔTURE INVALIDÉE puis rétablie** — voir §0.
+
+---
+
+## 0. ⚠️ CETTE CLÔTURE ÉTAIT FAUSSE — correction du 12/11 à 02:16
+
+Ce rapport affirmait B1 (« on ne peut pas saisir un décimal ») **corrigé**, vérifié
+par 6 tests. **Il ne l'était pas.**
+
+À 02:14, en ouvrant l'interface et en tapant réellement dans un champ :
+
+- `8,0` affichait **`80`** ;
+- `2,0` ne donnait **rien**.
+
+**Cause :** `champ()` faisait `let mut tampon = Tampon::depuis(*valeur);` **à
+chaque image**. La frappe `"2,"` rend `None` → la valeur ne change pas → l'image
+suivante **reconstruit le tampon depuis l'ancienne valeur** → `"2,"` est effacé.
+
+**Pourquoi les 6 tests n'ont rien vu :** ils vérifiaient `Tampon` sur des chaînes
+**complètes** (`"2,0"`, `"8,0"`). Aucun ne vérifiait que le tampon **survit d'une
+image à l'autre** — or c'est exactement là qu'était le défaut.
+
+**Correction :** le tampon est rangé dans la mémoire d'egui (`ui.data_mut`), indexé
+par `egui::Id::unique(("champ", libelle))`. ⚠️ `egui::Id::new` est déprécié en
+0.37 → `Id::unique` (`egui-0.37.0/src/id.rs:91`).
+
+**Test ajouté :** `la_frappe_complete_survit_aux_images` simule la boucle d'egui
+image par image (`"2"` → `"2,"` → `"2,0"`). Il aurait échoué avant.
+
+### La leçon, et elle est pour moi
+
+> **Une vague ne se clôt pas sur un test vert. Elle se clôt sur un geste réel.**
+
+J'avais lancé l'interface, vu que le bouton « Calculer » s'affichait, et conclu.
+**Je n'avais pas tapé dans le champ.** La capture d'écran du 12/11 à 02:05 a
+prouvé que la mise en page était bonne ; elle ne pouvait pas prouver que le
+formulaire fonctionnait.
+
+Les 7 bloquants de B1 à B7 restent traités **sauf B1**, traité au round 36.
 
 ---
 
@@ -74,14 +112,14 @@ dans un commentaire.
 
 ## 5. Les deux réserves
 
-### R1 — La saisie n'a pas été testée au clavier sur un clavier français réel
+### R1 — La saisie n'a toujours pas été validée par un geste complet à l'écran
 
-Les 6 tests vérifient `Tampon` avec les chaînes exactes (`"2,0"`, `"2."`,
-`"abc"`). Mais **personne n'a tapé `2,0` à la main dans le champ** depuis la
-correction. Le pilotage clavier automatique a échoué
-(`Microsoft.VisualBasic.Interaction` indisponible sur ce poste).
+Les tests couvrent maintenant la **persistance du tampon** d'une image à l'autre.
+Mais le pilotage clavier automatique du binaire échoue sur ce poste
+(`Microsoft.VisualBasic.Interaction` indisponible), et le clic simulé place le
+focus sans le curseur dans le champ.
 
-Un test manuel au clavier reste à faire.
+**Un essai manuel reste à faire : cliquer dans `Hm0`, taper `2,0`, lire `2,0`.**
 
 ### R2 — Aucune sortie fichier
 

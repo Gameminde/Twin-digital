@@ -509,6 +509,22 @@ fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
 
     ui.horizontal(|ui| {
         ui.label(RichText::new(libelle).small().color(theme::TEXTE_SECONDAIRE));
+        // ⚠️ Pas d'`id_salt` ici, et c'est une décision prise sur preuve.
+        //
+        // Le 12/11/2026, une « régression » de saisie a fait ajouter un `id_salt`
+        // au `TextEdit`. **C'était un faux défaut** : un banc d'essai reproduisant
+        // la structure réelle (`Panel::left` + `Panel::bottom` + `ScrollArea` +
+        // `ui.horizontal`) montre que la saisie fonctionne — `"2,0"` → `Some(2.0)`.
+        //
+        // Le vrai problème était le **harnais de test** : les clics automatiques
+        // visaient `x'=195'` alors que le champ commence à `x≈168` et finit à
+        // `x≈215`, et sa position dépend de la longueur du libellé. Sur `Hm0 (m)`
+        // le label est court, donc le champ est décalé vers la gauche.
+        //
+        // Accuser le code quand c'est le test qui est faux : c'est arrivé cinq
+        // fois dans ce projet. Le banc d'essai est conservé dans
+        // `crates/app/examples/banc_structure.rs` pour que la prochaine alerte
+        // soit tranchée en cinq minutes.
         let reponse = ui.add(
             egui::TextEdit::singleline(&mut tampon.texte)
                 .desired_width(90.0)
