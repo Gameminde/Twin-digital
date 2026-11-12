@@ -4007,3 +4007,58 @@ audit clôture : C-01 ✅ réfuté · C-04 ✅ · C-08 ✅ · C-09 ✅ · C-15 �
 reste : C-10 (en-tête du test d'exclusivité), C-02 (réserve) + mineurs
 TROIS tests vérifiés par injection ce soir : exclusivité · profils spatiaux · mer/Tm
 ```
+## 158. C-10 — UN TEST QUI SE CONTREDIT LUI-MÊME, ET UNE TOLÉRANCE ILLUSOIRE
+
+### Le commentaire faux
+
+L''en-tête du test d''exclusivité affirmait :
+
+> *« Elle parcourt **tout scalaire**, à toute profondeur — y compris les champs
+> que `SiteExtremes` ne parse pas (`tp_peaks_mean`, `rho_hs_tp`, `hs_p50`…). Une
+> valeur partagée entre deux sites est signalée. »*
+
+**Faux.** `agrege` ne garde que **trois familles** : `return_levels`, `ci95`,
+`tp_at_return_level`. Et quarante lignes plus bas, le corps du test disait déjà le
+contraire. **Deux paragraphes du même test se contredisaient.**
+
+C''est le défaut « correction par commentaire » appliqué **à un commentaire
+intérieur à un test**.
+
+### La tolérance qui ne joue jamais
+
+Le commentaire justifiait `1e-12` en citant `bouismail T30 = 5,8141` contre
+`alger T30 = 5,8139` — *« ce n''est pas une collision »*.
+
+Or ces deux valeurs diffèrent de **`3,4e-5`** relatif, soit **34 milliards de fois**
+`1e-12`. La phrase décrit une situation que le code **n''aurait jamais rencontrée**.
+
+> La vraie question n''est pas « quelle tolérance ? » mais « quel écart est une
+> collision ? ». Réponse : **aucun**. Une collision est une égalité. `1e-12`
+> n''absorbe que les arrondis d''un même calcul.
+
+### Et une grandeur physique neutralisée à tort
+
+`PLANS_STRUCTURELLES` excluait `lam_annual` — **qui est une MESURE**, vérifié :
+
+```text
+lam_annual : 12,987 (bouismail) · 11,573 (alger) · 13,778 (arzew) · 12,460 (djendjen)
+```
+
+**Retiré de la liste.** `median_maximum` aussi (il vaut `None` partout).
+`threshold_q` reste exclu, à raison : `97,5` identique partout = protocole.
+
+### Corrigé pour de vrai
+
+1. L''en-tête dit maintenant **ce que le test couvre** et **ce qu''il ne couvre
+   pas**, avec la liste des 9 familles hors domaine.
+2. Le paragraphe de tolérance dit la vérité : `1e-12` est **strict en pratique**.
+3. Le test s''appelle `c10_aucune_valeur_de_retour_n_apparait_dans_un_autre_site`
+   — **son domaine est dans son nom.**
+
+## 159. ÉTAT AU 12/11/2026 — fin de round 94
+
+```text
+tests    268 verts · 0 warning VÉRIFIÉ
+audit clôture : C-01 ✅ réfuté · C-04 ✅ · C-08 ✅ · C-09 ✅ · C-10 ✅ · C-15 ✅
+reste : C-02 (réserve de conception) + mineurs
+```

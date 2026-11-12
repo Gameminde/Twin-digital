@@ -1175,17 +1175,57 @@ mod tests {
     /// # Ce que fait cette version
     ///
     /// Elle lit le **JSON brut** et parcourt **tout scalaire**, à toute
-    /// profondeur, pour chaque site — y compris les champs que `SiteExtremes`
-    /// ne parse pas (`tp_peaks_mean`, `rho_hs_tp`, `hs_p50`…). Une valeur
-    /// partagée entre deux sites est signalée.
+    /// profondeur, pour chaque site — puis **filtre** (voir `agrege` ci-dessous).
+    ///
+    /// # ⚠️⚠️ Ce que ce test NE couvre PAS — corrigé au round 94 (constat C-10)
+    ///
+    /// Une version précédente de cet en-tête affirmait :
+    ///
+    /// > *« … y compris les champs que `SiteExtremes` ne parse pas
+    /// > (`tp_peaks_mean`, `rho_hs_tp`, `hs_p50`…). Une valeur partagée entre deux
+    /// > sites est signalée. »*
+    ///
+    /// **C'était faux.** Le prédicat `agrege` ne garde que **trois familles** :
+    /// `return_levels`, `ci95`, `tp_at_return_level`. Quarante lignes plus bas, le
+    /// corps du test disait déjà l'inverse (« la faute historique `Tp = 8,51` …
+    /// n'est **pas** dans le domaine ci-dessus »). **Deux paragraphes du même test
+    /// se contredisaient.**
+    ///
+    /// # Ce que ce test couvre RÉELLEMENT
+    ///
+    /// Les **valeurs de retour** — celles qu'un rapport cite et qu'un
+    /// copier-coller entre sites rendrait fausses. Pour chaque site :
+    ///
+    /// - `return_levels.{1,10,30,100}`
+    /// - `ci95.{1,10,30,100}.{bas,haut}`
+    /// - `tp_at_return_level.{1,10,30,100}`
+    ///
+    /// ⚠️ Sont **hors** domaine, et vérifiés nulle part : `tp_peaks_mean`,
+    /// `rho_hs_tp`, `hs_p50/p90/p99`, `top_events[i].tp`, `sensitivity[i]`,
+    /// `tp_conditional*`, `xi`, `dir_pct`, `hs_by_dir`.
     ///
     /// # Tolérance
     ///
-    /// `1e-12` relatif : deux sites côtiers voisins peuvent tomber près l''un de
-    /// l''autre (`bouismail T30 = 5,8141` vs `alger T30 = 5,8139`) — ce n''est
-    /// pas une collision. Seule une **égalité stricte** signe un copier-coller.
+    /// `1e-12` relatif : seule une **égalité stricte** signe un copier-coller.
+    ///
+    /// ⚠️⚠️ **Cette tolérance ne « coexiste » avec rien — elle est stricte en
+    /// pratique, et le dire autrement était faux (constat C-10, round 94).**
+    ///
+    /// Une version précédente de ce paragraphe justifiait la tolérance en citant
+    /// *« `bouismail T30 = 5,8141` vs `alger T30 = 5,8139` — ce n'est pas une
+    /// collision »*. Or `5,8141` contre `5,8139` font un écart relatif de
+    /// **`3,4e-5`**, soit **34 milliards de fois** `1e-12`. La phrase décrivait
+    /// donc une situation que le code n'aurait **jamais** rencontrée : avec une
+    /// tolérance de `1e-12`, deux valeurs différentes **ne sont pas égales**,
+    /// point.
+    ///
+    /// La vraie question n'est donc pas « quelle tolérance ? » mais « quel écart
+    /// est une collision ? ». Réponse : **aucun** — une collision est une
+    /// égalité exacte à la représentation près. `1e-12` sert seulement à absorber
+    /// les différences d'arrondi d'un même calcul, pas à tolérer deux mesures
+    /// proches.
     #[test]
-    fn une_valeur_de_site_n_apparait_jamais_dans_un_autre() {
+    fn c10_aucune_valeur_de_retour_n_apparait_dans_un_autre_site() {
         let chemin = chemin_donnees();
         if !chemin.exists() {
             eprintln!("données absentes : {}", chemin.display());
@@ -1239,10 +1279,13 @@ mod tests {
         // écouté longtemps. Mieux vaut un domaine étroit **assumé** qu'un
         // domaine large qui sera désactivé.
         //
-        // ⚠️ Limite connue : la faute historique `Tp = 8,51` d'Arzew apparaît
-        // dans `tp_peaks_mean`, qui n'est **pas** dans le domaine ci-dessus.
-        // Elle aurait été attrapée par le test de provenance (`Tp DÉDUIT…`),
-        // pas par celui-ci.
+        // ⚠️ Limite ASSUMÉE (constat C-10) : la faute historique `Tp = 8,51`
+        // d'Arzew apparaît dans `tp_peaks_mean`, qui n'est **pas** dans le domaine
+        // ci-dessus. Elle aurait été attrapée par le test de provenance
+        // (`Tp DÉDUIT…`), pas par celui-ci.
+        //
+        // Cette limite est écrite AUSSI dans l'en-tête du test — les deux
+        // paragraphes disent maintenant la même chose.
         let agrege = |chemin: &str| {
             chemin.starts_with("return_levels")
                 || chemin.starts_with("ci95")
@@ -1264,10 +1307,24 @@ mod tests {
             "n_peaks",
             "n_sea",
             "n_land",
+            // `threshold_q` = quantile du seuil POT (97,5 %), **identique sur les
+            // quatre sites** : c'est le protocole d'essai, pas une mesure.
             "threshold_q",
-            "median_maximum",
-            "lam_annual",
         ];
+        // ⚠️⚠️ RETIRÉS de cette liste au round 94 (constat C-10) :
+        //
+        // - `median_maximum` : `None` sur les quatre sites — rien à comparer ;
+        // - `lam_annual` : **c'est une MESURE**, pas une constante. Vérifié :
+        //   `12,987` (bouismail) · `11,573` (alger) · `13,778` (arzew) ·
+        //   `12,460` (djendjen). L'exclure neutralisait une grandeur physique
+        //   qui, elle, pourrait légitimement diverger — et qu'un copier-coller
+        //   rendrait fausse sans être vu.
+        //
+        // Cependant `agrege` ne garde que trois familles de retour, donc
+        // `lam_annual` n'est de toute façon pas testé ici. Le retrait de
+        // `PLANS_STRUCTURELLES` est **correct mais sans effet** tant que le
+        // domaine n'est pas étendu — c'est écrit pour ne pas faire croire le
+        // contraire.
         /// Le plafond `Tp` du fichier — **même valeur sur les quatre sites**
         /// (relevé au round 30). Il apparaît dans `hs_max_tp`, `tp_max`,
         /// `tp_peaks_max` et `top_events[i].tp` : c'est le MÊME `Tp` d'un site
