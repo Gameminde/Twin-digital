@@ -262,13 +262,22 @@ pub struct Camera {
 
 impl Default for Camera {
     fn default() -> Self {
-        // Valeurs choisies pour voir une digue de 10 m de haut à 150 m : la
-        // caméra regarde depuis le large, légèrement en hauteur.
+        // ⚠️ CORRIGÉ le 12/11/2026 après une image vide à l'écran.
+        //
+        // La version précédente visait `(0, 0, 3)` à 180 m, azimut −0,6. L'œil
+        // tombait à `(144, −98, 47)` et pointait **le large vide** : la mer est
+        // une grille plate à `z ≈ 0`, donc **invisible vue par la tranche**, et
+        // les ouvrages (`y = 60…200`) étaient hors champ.
+        //
+        // La scène 3D n'était pas vide : elle était **cadrée à côté**.
+        //
+        // Nouvelle visée : le point milieu entre la mer et la rive, `y ≈ 45`,
+        // vu de biais et de haut pour que la mer ait une surface apparente.
         Self {
-            cible: Vec3::new(0.0, 0.0, 3.0),
-            distance: 180.0,
-            azimut: -0.6,
-            elevation: 0.25,
+            cible: Vec3::new(0.0, 45.0, 0.0),
+            distance: 320.0,
+            azimut: -1.15,
+            elevation: 0.42,
             fov_y: 45.0_f32.to_radians(),
             aspect: 16.0 / 9.0,
             proche: 0.5,

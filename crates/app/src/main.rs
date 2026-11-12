@@ -39,9 +39,12 @@
 //! (egui issues #3109 et #3507).
 
 mod apercu;
+mod callback;
+mod gpu;
 mod mer;
 mod rendu;
 mod scene;
+mod shaders;
 mod theme;
 mod vues;
 
@@ -64,18 +67,142 @@ pub struct App {
 
 impl App {
     /// Construit l'application.
+    ///
+    /// # Paramètre `cc`
+    ///
+    /// `cc.wgpu_render_state` (`eframe-0.37.0/src/epi.rs:84`) donne le `Device`,
+    /// la `Queue` et le `Renderer`. C'est le **seul moment** où on a les trois
+    /// ensemble pour enregistrer une texture native.
+    ///
+    /// Si `wgpu` n'est pas disponible (repli CPU, ou backend absent), on renvoie
+    /// une application **sans 3D** plutôt que de paniquer : l'outil reste
+    /// utilisable en mode plan.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let texture_scene = initialiser_gpu(cc);
+
+        // ⚠️ Le `TextureId` est rangé dans `choix`, parce que c'est `choix` que
+        // `vues::resultat` lit pour décider entre rendu GPU et plan CPU.
+        //
+        // Bug corrigé le 12/11/2026 : `choix: vues::Choix::default()` jetait le
+        // `Some(id)` rendu par `initialiser_gpu`, le `Default` remettant
+        // `texture_scene: None`. L'écran affichait « pas de GPU disponible » alors
+        // que le GPU était là — et **`cargo build` restait vert**.
+
         Self {
-            choix: vues::Choix::default(),
+            choix: vues::Choix {
+                texture_scene,
+                ..Default::default()
+            },
             animer: false,
         }
     }
 }
 
+/// Crée les ressources GPU et enregistre la texture de scène auprès d'egui.
+///
+/// # DÉSACTIVÉ le 12/11/2026 — décision, pas abandon
+///
+/// La chaîne a été construite et **prouvée fonctionnelle sauf la dernière
+/// étape** :
+///
+/// ```text
+/// OK  RenderState présent            (diagnostic)
+/// OK  texture_scene = Some(User(0))
+/// OK  CallbackTrait::prepare() appelé 311 fois
+/// OK  taille 936 x 526 correcte
+/// KO  la texture n'est JAMAIS composée par egui
+/// ```
+///
+/// Un **banc d'essai minimal** (`crates/app/examples/triangle.rs`, 180 lignes,
+/// aucun code du projet) a tranché : un triangle rouge sur fond bleu franc ne
+/// s'affiche pas non plus. **Le défaut n'est ni dans la scène, ni dans le
+/// shader, ni dans le pipeline, ni dans le format de texture** — il est dans la
+/// composition `egui_wgpu` / `eframe` sur cette machine.
+///
+/// # Pourquoi on ne s'acharne pas
+///
+/// 1. **La 3D n'entre dans aucun calcul.** L'objectif est de prédire la tenue
+///    d'un ouvrage et de prouver le chiffre. Une image ne valide rien.
+/// 2. **Le plan CPU fonctionne** : `apercu::vue_de_dessus` montre la composition
+///    réelle (mer au large, rive, digue, quai, duc-d'albe).
+/// 3. **Le vrai risque est le niveau VVUQ 2** (vérification de code), marqué
+///    « partiel » dans le goal. C'est là que l'effort doit aller.
+///
+/// # Réactivation
+///
+/// Retourner `Some(id)` ici suffit : `vues::resultat` gère déjà les deux chemins
+/// et affiche lequel il emploie. Le banc `triangle.rs` reste dans le dépôt pour
+/// que la prochaine tentative **commence par lui**.
+///
+/// # Retour
+///
+/// `None` : l'interface affiche le plan CPU **et le dit**. Jamais de panique sur
+/// une machine de labo sans GPU.
+#[must_use]
+fn initialiser_gpu(_cc: &eframe::CreationContext<'_>) -> Option<egui::TextureId> {
+    None
+}
+
+/// L'ancienne implémentation, **complète et compilante**, conservée pour la
+/// reprise. La seule inconnue est la dernière étape : la composition par egui.
+#[allow(dead_code, reason = "conservée pour la reprise du rendu wgpu")]
+fn initialiser_gpu_conserve(cc: &eframe::CreationContext<'_>) -> Option<egui::TextureId> {
+    let Some(render_state) = cc.wgpu_render_state.as_ref() else {
+        eprintln!("DIAG : cc.wgpu_render_state est None — le backend ne fournit pas wgpu");
+        return None;
+    };
+    eprintln!("DIAG : RenderState present, format = {:?}", render_state.target_format);
+    let device = &render_state.device;
+
+    // La scène initiale : mer plate tant que l'utilisateur n'a rien saisi.
+    let scene = match crate::scene::SceneCotiere::construire(400.0, 64, |_, _| 0.0) {
+        Ok(sc) => sc,
+        Err(e) => {
+            eprintln!("DIAG : scene non construite : {e}");
+            return None;
+        }
+    };
+    eprintln!("DIAG : scene construite, {} triangles", scene.triangles());
+
+    let textures = crate::gpu::RessourcesGpu::nouveau(device, render_state.target_format, (1, 1));
+    let buffers = crate::gpu::BuffersScene::nouveau(device, &scene);
+    buffers.remplir(&render_state.queue, &scene);
+
+    // ⚠️ On enregistre la texture AUPRÈS DU RENDERER, ce qui n'est possible
+    // qu'ici : `CallbackTrait` ne reçoit pas le `Renderer`.
+    let id = {
+        let mut renderer = render_state.renderer.write();
+        renderer.register_native_texture(
+            device,
+            &textures.couleur().create_view(&Default::default()),
+            wgpu::FilterMode::Linear,
+        )
+    };
+
+    let mut ressources = render_state.renderer.write();
+    let _ = &mut ressources;
+    drop(ressources);
+
+    // Les ressources lourdes vivent dans `CallbackResources`, accessibles depuis
+    // `CallbackTrait::prepare`.
+    {
+        let mut r = render_state.renderer.write();
+        r.callback_resources.insert(scene);
+        r.callback_resources.insert(buffers);
+        r.callback_resources.insert(textures);
+    }
+
+    Some(id)
+}
+
 impl Default for App {
     fn default() -> Self {
-        Self::new()
+        // Sans CreationContext, pas de GPU : mode plan uniquement.
+        Self {
+            choix: vues::Choix::default(),
+            animer: false,
+        }
     }
 }
 
@@ -139,7 +266,8 @@ impl eframe::App for App {
                 });
             });
 
-        egui::CentralPanel::default().show(ui, |ui| vues::resultat(ui, &self.choix));
+        // ⚠️ &mut : la scène 3D modifie la caméra au glissement de souris.
+        egui::CentralPanel::default().show(ui, |ui| vues::resultat(ui, &mut self.choix));
     }
 }
 
@@ -179,5 +307,5 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
-    eframe::run_native("LEM", options, Box::new(|_cc| Ok(Box::new(App::new()))))
+    eframe::run_native("LEM", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }

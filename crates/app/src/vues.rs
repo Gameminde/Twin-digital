@@ -57,6 +57,14 @@ pub struct Choix {
     /// animer la mer. En attendant, l'aperçu est statique : aucune animation,
     /// donc aucune repeinte forcée.
     pub instant: f64,
+    /// L'identifiant egui de la texture où le GPU dessine la scène.
+    ///
+    /// `None` : pas de GPU. L'écran retombe alors sur le plan CPU, **et le dit**.
+    pub texture_scene: Option<egui::TextureId>,
+    /// La caméra orbitale de la scène 3D.
+    pub camera: crate::scene::Camera,
+    /// Nombre de triangles de la scène courante, pour l'afficher.
+    pub triangles_scene: usize,
 }
 
 /// Le résultat d'un calcul, gardé pour l'affichage.
@@ -84,6 +92,9 @@ impl Default for Choix {
             incidence_deg: None,
             dernier: None,
             instant: 0.0,
+            texture_scene: None,
+            camera: crate::scene::Camera::default(),
+            triangles_scene: 0,
         }
     }
 }
@@ -553,7 +564,7 @@ fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
 }
 
 /// La colonne de droite : la réponse.
-pub fn resultat(ui: &mut Ui, choix: &Choix) {
+pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
     ui.heading("Résultat");
     ui.add_space(8.0);
 
@@ -613,34 +624,116 @@ pub fn resultat(ui: &mut Ui, choix: &Choix) {
         crate::apercu::panneau(ui, mer.as_ref(), choix.instant);
     });
 
-    // La scène côtière — vue de dessus, sans GPU.
+    // La scène côtière.
     //
-    // ⚠️ Ce panneau existe pour que `scene::SceneCotiere` ne soit pas du code
-    // mort. Le rendu `wgpu` viendra par-dessus ; d'ici là, la **composition** est
-    // vérifiable : mer au large, rive en haut, digue posée sur la rive, quai
-    // derrière, duc-d'albe devant. C'est exactement ce que l'ancienne scène avait
-    // faux — un quai au milieu du bassin.
-    if let Some(mer) = crate::apercu::mer_depuis_entrees(
-        choix.entrees.hm0,
-        choix.entrees.tm_minus_1_0,
-        choix.entrees.profondeur_m,
-    ) {
-        ui.add_space(12.0);
-        rendu::cadre(ui, "SCÈNE CÔTIÈRE — vue de dessus", |ui| {
-            if let Ok(scene) = crate::scene::SceneCotiere::construire(400.0, 40, |x, y| {
-                // `mer.elevation` prend `(x, y, t)` ; on ignore `t` pour un plan.
-                mer.elevation(f64::from(x), f64::from(y), choix.instant) as f32
-            }) {
-                crate::apercu::vue_de_dessus(ui, &scene);
-            } else {
+    // ⚠️ Deux chemins, et l'écran dit lequel il emploie :
+    //   - `texture_scene = Some(id)` → **rendu wgpu** de la scène 3D ;
+    //   - `texture_scene = None` → **plan CPU** en attendant, ou parce que la
+    //     machine n'a pas de GPU.
+    //
+    // Un outil de laboratoire sans GPU doit rester utilisable : on ne panique
+    // pas, on dégrade, **et on le dit**.
+    ui.add_space(12.0);
+    rendu::cadre(ui, "SCÈNE CÔTIÈRE — mer et ouvrages", |ui| {
+        let mer = crate::apercu::mer_depuis_entrees(
+            choix.entrees.hm0,
+            choix.entrees.tm_minus_1_0,
+            choix.entrees.profondeur_m,
+        );
+
+        match choix.texture_scene {
+            Some(id) => {
+                let largeur = ui.available_width();
+                let hauteur = largeur * 0.5625;
+
+                // ⚠️ **`ui.image()` seul ne déclenche pas le rendu.**
+                //
+                // Trouvé à l'écran le 12/11/2026 : le cadre s'affichait, vide. Le
+                // chemin GPU était pris (`Some(id)`), mais `CallbackTrait::prepare`
+                // n'était **jamais appelé** — parce qu'aucun `Callback` n'était
+                // attaché au widget. `ui.image` ne fait que lire une texture
+                // existante ; il ne produit rien.
+                //
+                // Il faut donc **les deux** :
+                //   1. un `Callback` pour que `prepare` dessine dans la texture ;
+                //   2. un `ui.image` pour qu'egui affiche la texture.
+                let (rect, reponse) = ui.allocate_exact_size(
+                    egui::vec2(largeur, hauteur),
+                    egui::Sense::click_and_drag(),
+                );
+
+                // L'orbite à la souris : c'est le seul moyen de vérifier que la
+                // caméra 3D répond. Sans interaction, une image fixe pourrait
+                // aussi bien être un dessin.
+                if reponse.dragged() {
+                    // `dragged()` reste vrai si on déplace ; on accumule.
+                    let d = reponse.drag_delta();
+                    choix.camera.orbiter(d.x * 0.01, -d.y * 0.01);
+                }
+                let molette = ui.input(|i| i.smooth_scroll_delta.y);
+                if molette != 0.0 && reponse.hovered() {
+                    choix.camera.zoomer((1.0 - molette * 0.001).clamp(0.5, 2.0));
+                }
+
+                // Le rendu, qui remplit la texture.
+                ui.painter().add(egui_wgpu::Callback::new_paint_callback(
+                    rect,
+                    crate::callback::CallbackScene {
+                        camera: choix.camera,
+                        taille: (
+                            (rect.width() * ui.ctx().pixels_per_point()) as u32,
+                            (rect.height() * ui.ctx().pixels_per_point()) as u32,
+                        ),
+                    },
+                ));
+
+                // L'affichage de la texture remplie par le callback.
+                ui.painter().image(
+                    id,
+                    rect,
+                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                    egui::Color32::WHITE,
+                );
+
+                // ⚠️ La 3D dépend d'une campagne de repeinte : le callback doit
+                // tourner. Sans cela, `prepare` n'est appelé qu'à l'interaction.
+                // Ce n'est **pas** `request_repaint_after(1 s)` (trop lent pour une
+                // mer : les crêtes sautent de 12 m par image) mais la cadence de
+                // l'écran, et seulement quand la scène est visible.
+                ui.ctx().request_repaint();
+
                 ui.label(
-                    RichText::new("scène non constructible avec ces entrées")
+                    RichText::new(format!(
+                        "rendu wgpu · {} triangles · glisser pour orbiter, molette pour zoomer · \
+                         cos φ 45° · mer tessellée depuis lem_physics",
+                        choix.triangles_scene
+                    ))
+                    .small()
+                    .color(theme::TEXTE_SECONDAIRE),
+                );
+            }
+            None => {
+                ui.label(
+                    RichText::new("pas de GPU disponible — affichage en plan")
                         .small()
                         .color(theme::AVERTISSEMENT),
                 );
+                if let Some(mer) = &mer {
+                    if let Ok(scene) = crate::scene::SceneCotiere::construire(400.0, 40, |x, y| {
+                        mer.elevation(f64::from(x), f64::from(y), choix.instant) as f32
+                    }) {
+                        crate::apercu::vue_de_dessus(ui, &scene);
+                        return;
+                    }
+                }
+                ui.label(
+                    RichText::new("Renseigner Hm0, Tm-1,0 et la profondeur pour voir la scène.")
+                        .small()
+                        .color(theme::TEXTE_SECONDAIRE),
+                );
             }
-        });
-    }
+        }
+    });
 
     ui.add_space(12.0);
     rendu::cadre(ui, "BIAIS CONNUS DU BASSIN", |ui| {

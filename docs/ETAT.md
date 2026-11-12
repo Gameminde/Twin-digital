@@ -1168,3 +1168,88 @@ warnings 0
 vagues   0-4 ✅ · 5 ⏳ (mathématique faite, rendu wgpu à faire) · 6 ⏸ · 7 ⏸
 dette    Camera non branchée (allow dead_code daté)
 ```
+## 44. DÉCISION — le rendu wgpu est DÉSACTIVÉ, la 3D passe en plan CPU
+
+**Date :** 12/11/2026, round 41. **Décision du Lead** (autorisé par LO).
+
+### Ce qui a été prouvé
+
+| Étape | État | Preuve |
+| --- | --- | --- |
+| `RenderState` disponible | OK | diagnostic stderr |
+| `texture_scene = Some(User(0))` | OK | diagnostic stderr |
+| `CallbackTrait::prepare()` | OK | **311 appels** |
+| taille de cible | OK | `936 × 526` |
+| **texture composée par egui** | **NON** | capture : cadre **noir**, pas même le `Clear` bleu |
+
+### Le banc d'essai qui a tranché
+
+`crates/app/examples/triangle.rs` — **180 lignes, aucun code du projet** :
+un pipeline, un triangle rouge, fond bleu franc, `register_native_texture`.
+
+**Résultat : écran noir.** Ni bleu, ni rouge.
+
+Donc le défaut n'est **ni** dans `SceneCotiere`, **ni** dans `Mer`, **ni** dans la caméra, **ni** dans le shader, **ni** dans le pipeline, **ni** dans le format de texture. Il est dans la **composition `egui_wgpu` / `eframe`** sur cette machine (`dx12`, cible `Bgra8Unorm`).
+
+### ⚠️ Et un test qui VALIDAIT un bug
+
+`le_format_couleur_est_srgb` assertait `Rgba8UnormSrgb` — alors que
+`egui-wgpu-0.37.0/src/renderer.rs:856` dit :
+
+> *The texture must have the format `wgpu::TextureFormat::Rgba8Unorm`.*
+
+**Le test contredisait la documentation.** Cinquième fois qu'un test du projet défend une croyance contre le comportement réel.
+
+### La décision
+
+**Désactiver le chemin GPU** (`initialiser_gpu` → `None`), et l'écrire.
+
+Trois raisons :
+
+1. **La 3D n'entre dans aucun calcul.** L'objectif est *« prédire si une structure côtière tient, et prouver qu'on ne fabrique pas le chiffre »*. Une image ne valide rien.
+2. **Le plan CPU fonctionne** : `apercu::vue_de_dessus` montre la composition réelle — mer au large, rive, digue posée dessus, quai derrière, duc-d''albe devant. C''est ce qui corrige le défaut historique (quai au milieu du bassin).
+3. **Le vrai risque est le niveau VVUQ 2** (vérification de code), marqué « partiel ». L''effort doit aller là.
+
+### Ce qui reste dans le dépôt
+
+- `scene.rs` — 15 tests : grille, normales par différences finies, bbox, caméra, projection `z ∈ [0,1]`.
+- `shaders.rs` — 8 tests, dont `uniforms_est_declare_une_seule_fois` (le bug qui plantait l''app).
+- `gpu.rs`, `callback.rs` — pipeline complet, compile.
+- `examples/triangle.rs` — **le banc à relancer en premier**.
+
+`initialiser_gpu` retourner `Some(id)` suffit à réactiver. `vues::resultat` gère déjà les deux chemins.
+
+### ⚠️ Les pièges wgpu 30 / glam 0.34 rencontrés (11 signatures)
+
+| Écrit | Réalité |
+| --- | --- |
+| `ShaderSource::Wgsl(String)` | `Cow<str>` |
+| `bind_group_layouts: &[&BGL]` | `&[Option<&BGL>]` |
+| `push_constant_ranges` | `immediate_size: u32` |
+| `multiview` | `multiview_mask` |
+| `depth_write_enabled: bool` | `Option<bool>` |
+| `depth_compare: CompareFunction` | `Option<CompareFunction>` |
+| `buffers: &[VertexBufferLayout]` | `&[Option<VertexBufferLayout>]` |
+| `egui_wgpu::PaintCallbackInfo` | `epaint::PaintCallbackInfo` |
+| `glam::Mat4::look_at_rh` | supprimé → `camera::rh::view::look_at_mat4` |
+| `glam` `vulkan::perspective` | **`directx`** (vulkan = Y-down) |
+| deux modules WGSL concaténés | **1 module** : `redefinition of Uniforms` |
+
+## 45. ÉTAT AU 12/11/2026 — fin de round 41
+
+```text
+tests    213 verts (app 64 · domain 42 · physics 83 · croisés 7 · vérif 12+5)
+warnings 0
+vagues   0-4 ✅ · 5 ⏳ (passée en plan CPU par décision) · 6 ⏸ · 7 ⏸
+```
+
+### Prochain round — la vraie priorité
+
+**Niveau VVUQ 2** (vérification de code, « partiel »). Les cicatrices du goal
+encore ouvertes :
+
+- `houle.rs` — `facteur = 2.0` réassigné sans relecture
+- `morison.rs` — `psi_KC` casse snake_case (`#[allow]` documenté)
+- `structure.rs` — `verifier()` rendait `ErreurSite::ProfondeurInvalide` pour une cotangente → **déjà corrigé** en `ErreurStructure`
+- `spectre::parametre_deferlement` ≡ `eurotop::xi_m_minus_1_0` — redondance à trancher
+- `provenance.rs` — `new()` ne panique plus, `livre/verifiee/...` infaillibles via `litterale()`
