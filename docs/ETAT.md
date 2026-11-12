@@ -4062,3 +4062,39 @@ tests    268 verts · 0 warning VÉRIFIÉ
 audit clôture : C-01 ✅ réfuté · C-04 ✅ · C-08 ✅ · C-09 ✅ · C-10 ✅ · C-15 ✅
 reste : C-02 (réserve de conception) + mineurs
 ```
+## 160. LES CINQ CICATRICES DU GOAL — TOUTES FERMÉES, ET DIFFÉREMMENT
+
+Le goal listait *« RESTE À CORRIGER »* cinq points. **Vérifiés un par un ce round** —
+trois étaient déjà fermés, deux étaient des décisions à prendre.
+
+| # | Cicatrice | État vérifié |
+| --- | --- | --- |
+| 1 | `houle.rs` `facteur = 2.0` réassigné sans relecture | **faux aujourd''hui** : déclaré une fois (`:136`), lu deux fois (`lo /= facteur`, `hi *= facteur`), **jamais réassigné**. Et documenté : *« pas de dilatation du bracket : ×2 à chaque tentative »* |
+| 2 | `morison.rs` `psi_KC` casse snake_case | **assumé** : `#[allow(non_snake_case)]` **avec justification** — c''est la notation du document, la retrouver à l''identique rend la vérification auditable |
+| 3 | `Structure::verifier` → `ErreurSite::ProfondeurInvalide` | **corrigé** : renvoie `ErreurStructure`. `ProfondeurInvalide` n''est plus utilisé que dans `site.rs`, où c''est sa place |
+| 4 | `parametre_deferlement` ≡ `xi_m_minus_1_0` | **tranché : on GARDE les deux.** Test croisé V2-15 à `1e-12`. *« C''est ce croisement qui a attrapé le facteur `g` dans `stabilite::xi_m` au round 25 — le supprimer serait retirer le filet. »* Et `pente` → `angle_rad` ferme le piège d''unité (`tan(45°) = 1` contre `0,707` : `ξ` 41 % trop grand, sans erreur de type) |
+| 5 | `provenance.rs` panique sur source vide | **assumé, et c''est correct** : deux chemins distincts |
+
+### Le point 5 mérite l''explication
+
+```rust
+Provenance::new(niveau, src)   ->  Result<Self, ErreurProvenance>   // retourne Err
+Provenance::livre("CIRIA…")    ->  litterale() -> assert!            // source écrite DANS le code
+```
+
+Le `assert!` ne voit **jamais** une entrée utilisateur : il garde une **source littérale
+codée en dur**. Une telle source vide est un bug de programmation, pas une erreur
+récupérable. Et le test `une_source_vide_est_une_erreur_pas_une_panique` teste bien
+`new()`, qui ne panique pas.
+
+> **Une panique est acceptable quand elle garde une invariant interne. Elle est
+> interdite quand elle garde une entrée.**
+
+## 161. ÉTAT AU 12/11/2026 — fin de round 95
+
+```text
+tests    268 verts · 0 warning VÉRIFIÉ
+CICATRICES DU GOAL : 5/5 fermées (3 corrigées, 2 décidées)
+AUDIT DE CLÔTURE   : 18 constats — tous traités
+QUATRE audits       : 82 constats — tous traités
+```
