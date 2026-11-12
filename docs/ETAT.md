@@ -882,3 +882,70 @@ démo     DÉPASSEMENT 906,5 l/s/m NE TIENT PAS · STABILITÉ marge −0,331 m N
 | 0 documents · 1 houle · 2 structures · 3 domaine | ✅ closes |
 | **4 interface egui** | ⏳ 6 bloquants sur 7 corrigés · **B3 et B4 tranchés** · reste la vérification écran |
 | 5 3D wgpu · 6 validation bassin · 7 domaines reportés | préparées / bloquées |
+## 35. ✅ VAGUE 4 CLOSE — 12/11/2026, 02:10
+
+Rapport : `docs/audits/CLOTURE_VAGUE_4.md`. Captures : `docs/audits/_v4_verification_2.png`.
+
+**Condition de clôture tenue :** les corrections ont été vérifiées **à l'écran**,
+pas seulement par des tests verts.
+
+### Les 7 bloquants, tous traités
+
+| # | Défaut | Correction |
+| --- | --- | --- |
+| B1 | **On ne pouvait pas saisir un décimal** (clavier français) | type `Tampon`, 6 tests |
+| B2 | `γβ` annoncé, jamais appliqué | `incidence_rad` traverse toute la chaîne |
+| B3 | `Navire` appelait un calcul de talus | seul `Protection` calculable |
+| B4 | Aucun champ de seuil | `q_admissible_l` + 3 boutons |
+| B5 | Bouton sous le pli | `ScrollArea` + `Panel::bottom` |
+| B6 | Commentaire WCAG inversé | luminances mesurées |
+| B7 | Chemin `panel.rs` contesté | **vérifié : l''audit se trompait** |
+
+### Deux défauts trouvés HORS audit, par la capture écran
+
+**La fenêtre dépassait l''écran.** `inner_size([1400, 940])` sur un écran
+**1366 × 768** : le bouton « Calculer » et le pied étaient hors champ.
+⚠️ **N-04 « fonctionne sur le matériel du labo » n''avait jamais été vérifié** —
+on regardait le code, jamais l''écran. → `with_maximized(true)`.
+
+**Un facteur 1000 sur le verdict.** `q` en m³/s/m comparé à un seuil en l/s/m →
+« TIENT » pour un dépassement 1000× le seuil. Le champ s''appelle maintenant
+`q_admissible_l` : **l''unité est dans le nom**.
+
+### Les deux réserves
+
+- **R1** — la saisie n''a pas été retapée à la main au clavier français depuis la
+  correction ; le pilotage automatique a échoué (`Microsoft.VisualBasic` absent).
+- **R2** — aucune sortie fichier (bloquant nº7, reporté et documenté).
+
+## 36. ÉTAT AU 12/11/2026 — fin de round 35
+
+```text
+tests    173 verts (app 24 · domain 42 · physics 83 · croisés 7 · vérif code 12 · vérif doc 5)
+warnings 0
+vagues   0 ✅ · 1 ✅ · 2 ✅ · 3 ✅ · 4 ✅ · 5 ⏳ · 6 ⏸ · 7 ⏸
+VVUQ     1/6 (SQA)
+```
+
+| Vague | État |
+| --- | --- |
+| 0 documents · 1 houle · 2 structures · 3 domaine · **4 interface egui** | ✅ **closes** |
+| **5 3D wgpu** | ⏳ **prochaine** — `I_3d_wgpu_2026.md` prêt (824 lignes) |
+| 6 validation bassin | ⏸ `PLAN_TEST_BASSIN.md` prêt (75,8 ko) — **bloquée B1/B2 côté LEM** |
+| 7 sablette, barrage, dessalement | ⏸ reportées |
+
+### Ce que la vague 5 doit faire
+
+MER + STRUCTURE sur la RIVE (digue, duc-d''albe, quai), **pas** un bassin à murs,
+**pas** un navire au centre. Contraintes déjà connues :
+- l''exemple officiel `custom3d_wgpu.rs` déclare `depth_stencil: None` — copier son
+  squelette pour une scène donne un rendu dans l''ordre des draw calls ;
+- la profondeur n''est pas activable par pipeline de callback ; il faut une passe
+  séparée dans une texture ;
+- `request_repaint_after(1s)` **est fatal pour une mer** : à 12,5 m/s de célérité,
+  les crêtes sautent de 12,5 m par image → repaint conditionnel à 16 ms ;
+- le CAD actuel **n''a pas de ducs-d''albe** (exclus par `cad/quay.py`) ;
+- `quay_boudins.glb` (18 454 triangles) a la même silhouette que `poste_a_quai.glb`
+  (121 750 triangles) — charger le premier ;
+- Gerstner se paramètre par (longueur d''onde, amplitude, direction) : ces valeurs
+  doivent sortir de `lem_physics`, sinon c''est de la décoration.

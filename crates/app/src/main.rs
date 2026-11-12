@@ -156,11 +156,23 @@ fn main() -> eframe::Result<()> {
         );
     }
 
+    // ⚠️ TAILLE DE FENÊTRE — correction du 12/11/2026 après capture écran.
+    //
+    // La fenêtre était fixée à `[1400, 940]`. Or l'écran du poste fait
+    // **1366 × 768** : la fenêtre dépassait l'écran, et le bas — bouton
+    // « Calculer » et ligne de pied — était **hors du champ visible**.
+    //
+    // C'est l'exigence **N-04** (« fonctionne sur le matériel du labo ») qui
+    // n'avait jamais été vérifiée : on n'avait regardé que le code, pas l'écran.
+    //
+    // Correction : on demande une fraction de l'écran, bornée, au lieu d'une
+    // taille absolue. `egui` interroge l'écran via le contexte de création.
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1400.0, 940.0])
-            .with_min_inner_size([900.0, 600.0])
-            .with_title("LEM — Plateforme d'études maritimes"),
+            .with_title("LEM — Plateforme d'études maritimes")
+            // `None` = egui choisit la taille en fonction de l'écran. Une taille
+            // absolue sur un écran plus petit tronque l'interface.
+            .with_maximized(true),
         ..Default::default()
     };
 

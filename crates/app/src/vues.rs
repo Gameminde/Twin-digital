@@ -27,7 +27,7 @@
 use crate::rendu;
 use crate::theme;
 use eframe::egui::{self, RichText, Ui};
-use lem_domain::calcul::{calculer_depassement, calculer_stabilite, CalculImpossible, EntreesTalus};
+use lem_domain::calcul::{calculer_depassement, CalculImpossible, EntreesTalus};
 use lem_domain::StructureType;
 use lem_physics::eurotop::NiveauSurete;
 
