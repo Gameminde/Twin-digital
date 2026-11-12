@@ -1,0 +1,25 @@
+--- crates/physics/src/eurotop.rs
++++ replace diagnostiquer_domaine -> DiagnosticDomaine with Default::default()
+@@ -562,21 +562,17 @@
+             ),
+         }
+     }
+ }
+ 
+ /// Évalue le diagnostic de domaine pour un `ξm-1,0` donné.
+ #[must_use]
+ pub fn diagnostiquer_domaine(xi: f64) -> DiagnosticDomaine {
+-    if xi < XI_PENTES_RAIDES {
+-        DiagnosticDomaine::PentesRaides
+-    } else {
+-        DiagnosticDomaine::Usuel
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Facteur de rugosité `γf` **corrigé du domaine d'essai** de la table 5.2.
+ ///
+ /// # ⚠️ Constat C-06 de l'audit VVUQ 2 — et pourquoi le premier correctif était faux
+ ///
+ /// `verifier_domaine_gammaf` existait, était testé au niveau unitaire, et
+ /// **n'était jamais appelé** par [`run_up_2pct`] ni [`surverse_moyenne`]. Un

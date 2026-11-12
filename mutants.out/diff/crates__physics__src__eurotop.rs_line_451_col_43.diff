@@ -1,0 +1,21 @@
+--- crates/physics/src/eurotop.rs
++++ replace >= with < in surverse_moyenne
+@@ -443,17 +443,17 @@
+ /// exponentielle simple. EurOtop 2018 a **remplacé** cette forme. Utiliser les
+ /// coefficients du Rock Manual surestime `q` d'un facteur qui dépend de `Rc/Hm0`.
+ ///
+ /// # Retour
+ ///
+ /// `q` en **m³/s par mètre linéaire**. Multiplier par 1000 pour des l/s/m.
+ pub fn surverse_moyenne(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDomaine> {
+     const MODELE: &str = "eurotop.depassement";
+-    if !(talus.rc.is_finite() && talus.rc >= 0.0) {
++    if !(talus.rc.is_finite() && talus.rc < /* ~ changed by cargo-mutants ~ */ 0.0) {
+         return Err(ErreurDomaine::new(
+             MODELE,
+             "Rc",
+             talus.rc,
+             (0.0, f64::INFINITY),
+             "une revanche négative signifie que la crête est sous le niveau d'eau : \
+              ce n'est plus du dépassement mais de la submersion",
+         ));

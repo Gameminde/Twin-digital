@@ -1,0 +1,21 @@
+--- crates/physics/src/eurotop.rs
++++ replace / with * in xi_m_minus_1_0
+@@ -372,17 +372,17 @@
+         return Err(ErreurDomaine::new(
+             MODELE,
+             "Tm-1,0",
+             tm_minus_1_0,
+             (f64::MIN_POSITIVE, f64::INFINITY),
+             "une période d'énergie est strictement positive",
+         ));
+     }
+-    let l_m_minus_1_0 = G * tm_minus_1_0 * tm_minus_1_0 / std::f64::consts::TAU;
++    let l_m_minus_1_0 = G * tm_minus_1_0 * tm_minus_1_0 * /* ~ changed by cargo-mutants ~ */ std::f64::consts::TAU;
+     Ok(tan_alpha / (hm0 / l_m_minus_1_0).sqrt())
+ }
+ 
+ /// Run-up 2 % sur un talus — EurOtop 2018 équations **5.1 et 5.2**.
+ ///
+ /// ```text
+ /// Ru2%/Hm0 = 1,65 · γb · γf · γβ · ξm-1,0                       (5.1)
+ /// max      = 1,0 · γf · γβ · (4 − 1,5/√(γb·ξm-1,0))             (5.2)

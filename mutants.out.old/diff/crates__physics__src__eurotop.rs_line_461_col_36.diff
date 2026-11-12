@@ -1,0 +1,21 @@
+--- crates/physics/src/eurotop.rs
++++ replace && with || in surverse_moyenne
+@@ -453,17 +453,17 @@
+             MODELE,
+             "Rc",
+             talus.rc,
+             (0.0, f64::INFINITY),
+             "une revanche négative signifie que la crête est sous le niveau d'eau : \
+              ce n'est plus du dépassement mais de la submersion",
+         ));
+     }
+-    if !(talus.gamma_b.is_finite() && talus.gamma_b > 0.0) {
++    if !(talus.gamma_b.is_finite() || /* ~ changed by cargo-mutants ~ */ talus.gamma_b > 0.0) {
+         return Err(ErreurDomaine::new(
+             MODELE,
+             "gamma_b",
+             talus.gamma_b,
+             (f64::MIN_POSITIVE, 1.0),
+             "un facteur de berme est dans ]0 ; 1] ; 1,0 signifie pas de berme",
+         ));
+     }

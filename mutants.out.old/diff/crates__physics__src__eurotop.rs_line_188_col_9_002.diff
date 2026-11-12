@@ -1,0 +1,31 @@
+--- crates/physics/src/eurotop.rs
++++ replace Revetement::gamma_f -> f64 with -1.0
+@@ -180,27 +180,17 @@
+     /// qui retournent `Err` hors de `[2,8 ; 4,5]`. Et pour un `ξ` hors domaine,
+     /// [`Self::gamma_f_modifie`] applique la correction d'EurOtop §6.4.
+     ///
+     /// ⚠️ Pourquoi `Sigm` (lisse, `γf = 1`) échappe à la vérification : une carapace
+     /// lisse n'utilise pas la table 5.2, donc la borne `ξ ∈ [2,8 ; 4,5]` ne
+     /// s'applique pas. Le garde-fou porte sur les revêtements **enrochés**.
+     #[must_use]
+     pub fn gamma_f(self) -> f64 {
+-        match self {
+-            Self::Lisse => 1.00,
+-            Self::RochesUneCoucheImperm => 0.60,
+-            Self::RochesUneCouchePerm => 0.45,
+-            Self::RochesDeuxCouchesImperm => 0.55,
+-            Self::RochesDeuxCouchesPerm => 0.40,
+-            Self::Cubes => 0.47,
+-            Self::Tetrapodes => 0.38,
+-            Self::Dolos => 0.43,
+-            Self::Accropode => 0.46,
+-        }
++        -1.0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// `γf` d'un revêtement lisse — utilisé pour vérifier la borne de domaine.
+     ///
+     /// Une carapace lisse ne dépend pas de la table 5.2 : le domaine `ξ` ne la
+     /// concerne pas.
+     #[must_use]
+     pub fn est_lisse(self) -> bool {

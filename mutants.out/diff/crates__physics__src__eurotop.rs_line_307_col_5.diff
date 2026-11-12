@@ -1,0 +1,29 @@
+--- crates/physics/src/eurotop.rs
++++ replace gamma_beta -> f64 with 0.0
+@@ -299,25 +299,17 @@
+ ///
+ /// ```
+ /// # use lem_physics::eurotop::gamma_beta;
+ /// assert!((gamma_beta(45.0) - 0.72).abs() < 1e-12);
+ /// assert!(gamma_beta(200.0).is_nan(), "une incidence de 200° n'a pas de γβ");
+ /// ```
+ #[must_use]
+ pub fn gamma_beta(beta_deg: f64) -> f64 {
+-    if !beta_deg.is_finite() || beta_deg.abs() > 90.0 {
+-        return f64::NAN;
+-    }
+-    let beta = beta_deg.abs();
+-    if beta >= 45.0 {
+-        0.72
+-    } else {
+-        1.0 - 0.0062 * beta
+-    }
++    0.0 /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Paramètres géométriques et marins d'un talus, prêts pour le calcul.
+ #[derive(Debug, Clone, Copy)]
+ pub struct Talus {
+     /// `Hm0` au pied de l'ouvrage (m). **Jamais `H1/3`.**
+     pub hm0: f64,
+     /// `Tm-1,0` (s). **Jamais `Tp`**, sauf spectre à pic unique.

@@ -1,0 +1,31 @@
+--- crates/physics/src/eurotop.rs
++++ replace Revetement::libelle_long -> &'static str with "xyzzy"
+@@ -224,27 +224,17 @@
+             Self::Dolos => "dolos",
+             Self::Accropode => "accropode",
+         }
+     }
+ 
+     /// Libellé long, pour l'infobulle.
+     #[must_use]
+     pub fn libelle_long(self) -> &'static str {
+-        match self {
+-            Self::Lisse => "Surface lisse imperméable — béton, asphalte, herbe",
+-            Self::RochesUneCoucheImperm => "Enrochement, 1 couche, noyau imperméable",
+-            Self::RochesUneCouchePerm => "Enrochement, 1 couche, noyau perméable",
+-            Self::RochesDeuxCouchesImperm => "Enrochement, 2 couches, noyau imperméable",
+-            Self::RochesDeuxCouchesPerm => "Enrochement, 2 couches, noyau perméable",
+-            Self::Cubes => "Cubes, 2 couches, en vrac",
+-            Self::Tetrapodes => "Tétrapodes",
+-            Self::Dolos => "Dolos",
+-            Self::Accropode => "Accropode",
+-        }
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// Domaine de validité des `γf` tabulés.
+ pub const XI_GAMMAF_MIN: f64 = 2.8;
+ /// Voir [`XI_GAMMAF_MIN`].
+ pub const XI_GAMMAF_MAX: f64 = 4.5;
+ 

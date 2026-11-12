@@ -1,0 +1,21 @@
+--- crates/physics/src/eurotop.rs
++++ replace Revetement::est_lisse -> bool with false
+@@ -199,17 +199,17 @@
+     }
+ 
+     /// `γf` d'un revêtement lisse — utilisé pour vérifier la borne de domaine.
+     ///
+     /// Une carapace lisse ne dépend pas de la table 5.2 : le domaine `ξ` ne la
+     /// concerne pas.
+     #[must_use]
+     pub fn est_lisse(self) -> bool {
+-        matches!(self, Self::Lisse)
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Libellé court pour un bouton d'interface.
+     ///
+     /// ⚠️ Ajouté le 12/11/2026 (constat F-13) : l'écran n'avait **aucun** moyen
+     /// de nommer un revêtement, ce qui est pourquoi le code supposait le béton.
+     #[must_use]
+     pub fn libelle_court(self) -> &'static str {

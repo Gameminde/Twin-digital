@@ -1,0 +1,32 @@
+--- crates/physics/src/eurotop.rs
++++ replace verifier_domaine_gammaf -> Result<(), ErreurDomaine> with Ok(())
+@@ -626,28 +626,17 @@
+ ///
+ /// `[L]` CIRIA C683 p.177 : les valeurs de la table 5.2 ont été obtenues pour
+ /// `ξm-1,0` entre 2,8 et 4,5.
+ ///
+ /// ⚠️ **Ce n'est pas un refus de calcul.** Voir [`gamma_f_avec_domaine`] : hors
+ /// domaine, EurOtop demande une **correction** (éq. 6.7), pas un arrêt. Cette
+ /// fonction sert à **savoir** qu'on est hors domaine, pour l'afficher.
+ pub fn verifier_domaine_gammaf(xi: f64) -> Result<(), ErreurDomaine> {
+-    if (XI_GAMMAF_MIN..=XI_GAMMAF_MAX).contains(&xi) {
+-        Ok(())
+-    } else {
+-        Err(ErreurDomaine::new(
+-            "eurotop.gamma_f",
+-            "xi_m-1,0",
+-            xi,
+-            (XI_GAMMAF_MIN, XI_GAMMAF_MAX),
+-            "CIRIA C683 p.177 : les γf tabulés ont été mesurés pour ξ entre 2,8 et 4,5 ; \
+-             hors de cette plage, utiliser gamma_f_modifie() ou une autre source",
+-        ))
+-    }
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     fn talus_reference() -> Talus {
+         Talus {

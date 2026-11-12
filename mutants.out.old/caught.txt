@@ -1,0 +1,93 @@
+crates/physics/src/eurotop.rs:106:9: replace NiveauSurete::c_qm -> f64 with 0.0
+crates/physics/src/eurotop.rs:106:9: replace NiveauSurete::c_qm -> f64 with 1.0
+crates/physics/src/eurotop.rs:106:9: replace NiveauSurete::c_qm -> f64 with -1.0
+crates/physics/src/eurotop.rs:108:39: replace + with * in NiveauSurete::c_qm
+crates/physics/src/eurotop.rs:117:39: replace - with + in NiveauSurete::c_qe
+crates/physics/src/eurotop.rs:117:39: replace - with / in NiveauSurete::c_qe
+crates/physics/src/eurotop.rs:124:9: replace NiveauSurete::c_qm_max -> f64 with 0.0
+crates/physics/src/eurotop.rs:124:9: replace NiveauSurete::c_qm_max -> f64 with 1.0
+crates/physics/src/eurotop.rs:124:9: replace NiveauSurete::c_qm_max -> f64 with -1.0
+crates/physics/src/eurotop.rs:126:38: replace + with * in NiveauSurete::c_qm_max
+crates/physics/src/eurotop.rs:135:38: replace - with / in NiveauSurete::c_qe_max
+crates/physics/src/eurotop.rs:188:9: replace Revetement::gamma_f -> f64 with 0.0
+crates/physics/src/eurotop.rs:188:9: replace Revetement::gamma_f -> f64 with 1.0
+crates/physics/src/eurotop.rs:188:9: replace Revetement::gamma_f -> f64 with -1.0
+crates/physics/src/eurotop.rs:307:5: replace gamma_beta -> f64 with 0.0
+crates/physics/src/eurotop.rs:307:5: replace gamma_beta -> f64 with 1.0
+crates/physics/src/eurotop.rs:307:5: replace gamma_beta -> f64 with -1.0
+crates/physics/src/eurotop.rs:307:30: replace || with && in gamma_beta
+crates/physics/src/eurotop.rs:307:8: delete ! in gamma_beta
+crates/physics/src/eurotop.rs:307:48: replace > with == in gamma_beta
+crates/physics/src/eurotop.rs:307:48: replace > with < in gamma_beta
+crates/physics/src/eurotop.rs:311:13: replace >= with < in gamma_beta
+crates/physics/src/eurotop.rs:314:13: replace - with + in gamma_beta
+crates/physics/src/eurotop.rs:314:13: replace - with / in gamma_beta
+crates/physics/src/eurotop.rs:314:22: replace * with + in gamma_beta
+crates/physics/src/eurotop.rs:314:22: replace * with / in gamma_beta
+crates/physics/src/eurotop.rs:352:5: replace xi_m_minus_1_0 -> Result<f64, ErreurDomaine> with Ok(0.0)
+crates/physics/src/eurotop.rs:352:5: replace xi_m_minus_1_0 -> Result<f64, ErreurDomaine> with Ok(1.0)
+crates/physics/src/eurotop.rs:352:5: replace xi_m_minus_1_0 -> Result<f64, ErreurDomaine> with Ok(-1.0)
+crates/physics/src/eurotop.rs:353:8: delete ! in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:353:45: replace > with == in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:353:45: replace > with < in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:362:8: delete ! in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:362:33: replace > with == in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:362:33: replace > with < in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:371:8: delete ! in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:371:51: replace > with == in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:371:51: replace > with < in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:380:57: replace / with % in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:380:57: replace / with * in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:380:42: replace * with + in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:380:42: replace * with / in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:380:27: replace * with + in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:380:27: replace * with / in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:381:18: replace / with % in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:381:18: replace / with * in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:381:25: replace / with % in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:381:25: replace / with * in xi_m_minus_1_0
+crates/physics/src/eurotop.rs:398:5: replace run_up_2pct -> Result<f64, ErreurDomaine> with Ok(0.0)
+crates/physics/src/eurotop.rs:398:5: replace run_up_2pct -> Result<f64, ErreurDomaine> with Ok(1.0)
+crates/physics/src/eurotop.rs:398:5: replace run_up_2pct -> Result<f64, ErreurDomaine> with Ok(-1.0)
+crates/physics/src/eurotop.rs:426:17: replace * with / in run_up_2pct
+crates/physics/src/eurotop.rs:426:12: replace * with + in run_up_2pct
+crates/physics/src/eurotop.rs:426:12: replace * with / in run_up_2pct
+crates/physics/src/eurotop.rs:428:18: replace * with + in run_up_2pct
+crates/physics/src/eurotop.rs:428:18: replace * with / in run_up_2pct
+crates/physics/src/eurotop.rs:450:5: replace surverse_moyenne -> Result<f64, ErreurDomaine> with Ok(0.0)
+crates/physics/src/eurotop.rs:450:5: replace surverse_moyenne -> Result<f64, ErreurDomaine> with Ok(1.0)
+crates/physics/src/eurotop.rs:450:5: replace surverse_moyenne -> Result<f64, ErreurDomaine> with Ok(-1.0)
+crates/physics/src/eurotop.rs:451:8: delete ! in surverse_moyenne
+crates/physics/src/eurotop.rs:451:31: replace && with || in surverse_moyenne
+crates/physics/src/eurotop.rs:451:43: replace >= with < in surverse_moyenne
+crates/physics/src/eurotop.rs:461:8: delete ! in surverse_moyenne
+crates/physics/src/eurotop.rs:461:53: replace > with == in surverse_moyenne
+crates/physics/src/eurotop.rs:461:53: replace > with < in surverse_moyenne
+crates/physics/src/eurotop.rs:492:27: replace * with / in surverse_moyenne
+crates/physics/src/eurotop.rs:493:37: replace / with % in surverse_moyenne
+crates/physics/src/eurotop.rs:493:37: replace / with * in surverse_moyenne
+crates/physics/src/eurotop.rs:493:26: replace * with + in surverse_moyenne
+crates/physics/src/eurotop.rs:493:26: replace * with / in surverse_moyenne
+crates/physics/src/eurotop.rs:494:65: replace * with + in surverse_moyenne
+crates/physics/src/eurotop.rs:494:60: replace * with + in surverse_moyenne
+crates/physics/src/eurotop.rs:494:60: replace * with / in surverse_moyenne
+crates/physics/src/eurotop.rs:494:55: replace * with + in surverse_moyenne
+crates/physics/src/eurotop.rs:494:29: replace / with % in surverse_moyenne
+crates/physics/src/eurotop.rs:494:29: replace / with * in surverse_moyenne
+crates/physics/src/eurotop.rs:500:45: replace / with * in surverse_moyenne
+crates/physics/src/eurotop.rs:500:34: replace * with + in surverse_moyenne
+crates/physics/src/eurotop.rs:500:34: replace * with / in surverse_moyenne
+crates/physics/src/eurotop.rs:501:28: replace * with + in surverse_moyenne
+crates/physics/src/eurotop.rs:504:15: replace * with + in surverse_moyenne
+crates/physics/src/eurotop.rs:504:15: replace * with / in surverse_moyenne
+crates/physics/src/eurotop.rs:504:20: replace * with + in surverse_moyenne
+crates/physics/src/eurotop.rs:504:20: replace * with / in surverse_moyenne
+crates/physics/src/eurotop.rs:555:9: replace DiagnosticDomaine::avertissement -> Option<&'static str> with None
+crates/physics/src/eurotop.rs:555:9: replace DiagnosticDomaine::avertissement -> Option<&'static str> with Some("")
+crates/physics/src/eurotop.rs:555:9: replace DiagnosticDomaine::avertissement -> Option<&'static str> with Some("xyzzy")
+crates/physics/src/eurotop.rs:570:11: replace < with == in diagnostiquer_domaine
+crates/physics/src/eurotop.rs:570:11: replace < with > in diagnostiquer_domaine
+crates/physics/src/eurotop.rs:570:11: replace < with <= in diagnostiquer_domaine
+crates/physics/src/eurotop.rs:604:5: replace gamma_f_avec_domaine -> f64 with 0.0
+crates/physics/src/eurotop.rs:604:5: replace gamma_f_avec_domaine -> f64 with -1.0
+crates/physics/src/eurotop.rs:634:5: replace verifier_domaine_gammaf -> Result<(), ErreurDomaine> with Ok(())

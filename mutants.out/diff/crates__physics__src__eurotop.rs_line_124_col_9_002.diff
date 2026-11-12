@@ -1,0 +1,24 @@
+--- crates/physics/src/eurotop.rs
++++ replace NiveauSurete::c_qm_max -> f64 with -1.0
+@@ -116,20 +116,17 @@
+             Self::Moyenne => C_QE_MEAN,
+             Self::Design => C_QE_MEAN - SIGMA_C_QE_MEAN,
+         }
+     }
+ 
+     /// Coefficient multiplicatif du plafond.
+     #[must_use]
+     pub fn c_qm_max(self) -> f64 {
+-        match self {
+-            Self::Moyenne => C_QM_MAX,
+-            Self::Design => C_QM_MAX + SIGMA_C_QM_MAX,
+-        }
++        -1.0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Coefficient exponentiel du plafond — soustrait en design.
+     #[must_use]
+     pub fn c_qe_max(self) -> f64 {
+         match self {
+             Self::Moyenne => C_QE_MAX,
+             Self::Design => C_QE_MAX - SIGMA_C_QE_MAX,

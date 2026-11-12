@@ -1,0 +1,27 @@
+--- crates/physics/src/eurotop.rs
++++ replace gamma_f_modifie -> f64 with 1.0
+@@ -260,23 +260,17 @@
+ /// 1. **La valeur** : le plafond est **1,0**, pas 0,60.
+ /// 2. **La cible** : `γf` s'approche de 1 quand `ξ` grandit — une carapace
+ ///    rugueuse devient « lisse » aux très faibles cambrures. Ce n'est pas un
+ ///    plafond « pour noyau perméable », c'est la limite de l'équation 6.7.
+ ///
+ /// Le commentaire a été réécrit d'après le code et la formule, pas l'inverse.
+ #[must_use]
+ pub fn gamma_f_modifie(gamma_f: f64, xi: f64) -> f64 {
+-    if xi <= 5.0 {
+-        gamma_f
+-    } else {
+-        let modifie = gamma_f + (xi - 5.0) * (1.0 - gamma_f) / 5.0;
+-        // Borné à 1 : `γf` ne peut pas dépasser celui d'une carapace lisse.
+-        modifie.min(1.0)
+-    }
++    1.0 /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Facteur de rugosité `γβ` pour l'obliquité d'attaque.
+ ///
+ /// `[L]` EurOtop §7, utilisé pour les murs verticaux : `γβ = 1 − 0,0062·β` pour
+ /// `β < 45°`, et `γβ = 0,72` au-delà.
+ ///
+ /// # ⚠️ Constat G-14 de l'audit du 12/11/2026 — l'entrée n'était pas bornée

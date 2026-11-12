@@ -1,0 +1,21 @@
+--- crates/physics/src/eurotop.rs
++++ replace - with / in run_up_2pct
+@@ -402,17 +402,17 @@
+         NiveauSurete::Moyenne => (C_RU_RUNUP, 1.0),
+         // ⚠️ `σ(1,0) = 0,07` `[E]` p.107 ⟹ design `1,07`.
+         //
+         // Une version précédente écrivait `1.0 + SIGMA_C_RU_RUNUP * 0.0 + 0.07` :
+         // le `* 0.0` annulait le sigma et le `0.07` était en dur. L'expression
+         // donnait 1,07 quel que soit le sigma — donc **elle ne suivait aucune
+         // constante** et aurait menti si `SIGMA_C_RU_RUNUP` avait changé.
+         NiveauSurete::Design => {
+-            (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 - /* ~ changed by cargo-mutants ~ */ SIGMA_C_RU_HAUTEUR)
++            (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 / /* ~ changed by cargo-mutants ~ */ /* ~ changed by cargo-mutants ~ */ SIGMA_C_RU_HAUTEUR)
+         }
+     };
+ 
+     // `[E]` EurOtop 2018 p.107, équations 5.1 et 5.2 :
+     //
+     //     Ru2%/Hm0 = 1,65 · γb · γf · γβ · ξm-1,0                              (5.1)
+     //     max      = 1,0 · γf · γβ · (4 − 1,5/√(γb·ξm-1,0))                   (5.2)
+     //

@@ -1,0 +1,21 @@
+--- crates/physics/src/eurotop.rs
++++ replace < with <= in diagnostiquer_domaine
+@@ -562,17 +562,17 @@
+             ),
+         }
+     }
+ }
+ 
+ /// Évalue le diagnostic de domaine pour un `ξm-1,0` donné.
+ #[must_use]
+ pub fn diagnostiquer_domaine(xi: f64) -> DiagnosticDomaine {
+-    if xi < XI_PENTES_RAIDES {
++    if xi <= /* ~ changed by cargo-mutants ~ */ XI_PENTES_RAIDES {
+         DiagnosticDomaine::PentesRaides
+     } else {
+         DiagnosticDomaine::Usuel
+     }
+ }
+ 
+ /// Facteur de rugosité `γf` **corrigé du domaine d'essai** de la table 5.2.
+ ///

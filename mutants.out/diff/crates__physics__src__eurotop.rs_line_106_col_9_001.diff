@@ -1,0 +1,24 @@
+--- crates/physics/src/eurotop.rs
++++ replace NiveauSurete::c_qm -> f64 with 1.0
+@@ -98,20 +98,17 @@
+     /// −1σ sur les coefficients exponentiels).
+     Design,
+ }
+ 
+ impl NiveauSurete {
+     /// Coefficient multiplicatif de dépassement pour ce niveau.
+     #[must_use]
+     pub fn c_qm(self) -> f64 {
+-        match self {
+-            Self::Moyenne => C_QM_MEAN,
+-            Self::Design => C_QM_MEAN + SIGMA_C_QM_MEAN,
+-        }
++        1.0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Coefficient exponentiel de dépassement — **soustrait** en design.
+     #[must_use]
+     pub fn c_qe(self) -> f64 {
+         match self {
+             Self::Moyenne => C_QE_MEAN,
+             Self::Design => C_QE_MEAN - SIGMA_C_QE_MEAN,

@@ -1,0 +1,1 @@
+crates/physics/src/eurotop.rs:570:5: replace diagnostiquer_domaine -> DiagnosticDomaine with Default::default()

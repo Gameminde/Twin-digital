@@ -4154,3 +4154,58 @@ tests    269 verts · 0 warning VÉRIFIÉ
 RÉGRESSION EUROTOP du goal : RÉSOLUE (le test nommait mal ce qu'il vérifiait)
 QUATRE tests vérifiés par injection : exclusivité · profils spatiaux · mer/Tm · plafond 5.11
 ```
+## 164. TROISIÈME AXE DU MANDAT D''AUDIT — MUTATION, ENFIN MESURÉ
+
+Le goal impose trois axes, dont **« AXE 3 (20 %) : tests, couverture, mutation »**.
+Jusqu''ici je n''avais fait que les deux premiers. `cargo-mutants 27.1.0` installé.
+
+### `eurotop.rs` — le module qui produit le chiffre publié
+
+```text
+AVANT (round 97) : 173 mutants · 93 attrapés · 79 SURVIVANTS  (46 %)
+APRÈS (2 tests)  : 173 mutants · 116 attrapés · 56 survivants  (32 %)
+```
+
+### Les deux survivants les plus graves, et pourquoi
+
+**1. `NiveauSurete::c_qe` remplacé par `0.0` — tous les tests passaient.**
+
+L''exposant de 5.10 devient alors `0` → `exp(0) = 1` → **`q` n''est plus atténué
+par la revanche**. Un dépassement énorme, silencieux.
+
+Pourquoi aucun test ne le voyait : les deux tests existants ne comparaient que
+`design` à `moyenne`. **Ce qui reste vrai si les deux sont cassées de la même
+façon.**
+
+**2. `gamma_f_modifie` remplacée par `0.0` — tous les tests passaient.**
+
+`γf = 0` rend le dénominateur de 5.10 **nul** → `q = inf` ou `NaN`. Or `gamma_f_modifie`
+est appelée **en production** par `gamma_f_avec_domaine` (`eurotop.rs:608`) et
+**n''était testée nulle part**.
+
+### Corrigé : deux tests d''ancrage
+
+- `les_coefficients_de_niveau_de_surete_sont_ancres` — les **quatre** coefficients
+  contre `[E]` p.115-116, en symbolique **et** en numérique (`0,026` · `2,5` ·
+  `0,1035` · `1,35`). Un mutant `0.0`/`1.0` tombe.
+- `gamma_f_modifie_suit_la_loi_eurorop_sur_la_cambrure` — la loi complète
+  (`ξ ≤ 5` inchangé · linéaire jusqu''à 10 · borné à 1), la monotonie sur
+  `[0 ; 20]`, les bornes `[0 ; 1]`, et **le cas dégénéré `γf = 0` refusé**.
+
+### Ce que ça dit du reste
+
+**46 % de mutants survivants sur le module central.** Les 269 tests verts ne
+prouvaient pas ce qu''ils semblaient prouver. Il reste **56 survivants** sur
+`eurotop.rs` — dont beaucoup d''accesseurs de libellé (inoffensifs) mais aussi
+des comparaisons `>` → `>=` et `&&` → `||` dans les gardes de domaine.
+
+**Le même balayage n''a pas encore été fait sur `stabilite.rs`, `houle.rs`,
+`spectre.rs` ni `calcul.rs`.**
+
+## 165. ÉTAT AU 12/11/2026 — fin de round 97
+
+```text
+tests    271 verts · 0 warning VÉRIFIÉ
+MUTATION eurotop.rs : 46 % survivants -> 32 %  (23 mutants tues)
+AXE 3 du mandat d'audit : OUVERT, mesuré sur 1 module sur 8
+```

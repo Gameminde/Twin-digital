@@ -1,0 +1,51 @@
+--- crates/physics/src/eurotop.rs
++++ replace run_up_2pct -> Result<f64, ErreurDomaine> with Ok(-1.0)
+@@ -390,47 +390,17 @@
+ ///
+ /// `[E]` p.107. `σ(1,65) = 0,10` et `σ(1,0) = 0,07` ; le design prend
+ /// **1,75** et **1,07**.
+ ///
+ /// # Retour
+ ///
+ /// `Ru2%` en mètres.
+ pub fn run_up_2pct(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDomaine> {
+-    let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
+-    let gf = gamma_f_avec_domaine(talus, xi);
+-
+-    let (c1, c2) = match surete {
+-        NiveauSurete::Moyenne => (C_RU_RUNUP, 1.0),
+-        // ⚠️ `σ(1,0) = 0,07` `[E]` p.107 ⟹ design `1,07`.
+-        //
+-        // Une version précédente écrivait `1.0 + SIGMA_C_RU_RUNUP * 0.0 + 0.07` :
+-        // le `* 0.0` annulait le sigma et le `0.07` était en dur. L'expression
+-        // donnait 1,07 quel que soit le sigma — donc **elle ne suivait aucune
+-        // constante** et aurait menti si `SIGMA_C_RU_RUNUP` avait changé.
+-        NiveauSurete::Design => {
+-            (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 - /* ~ changed by cargo-mutants ~ */ SIGMA_C_RU_HAUTEUR)
+-        }
+-    };
+-
+-    // `[E]` EurOtop 2018 p.107, équations 5.1 et 5.2 :
+-    //
+-    //     Ru2%/Hm0 = 1,65 · γb · γf · γβ · ξm-1,0                              (5.1)
+-    //     max      = 1,0 · γf · γβ · (4 − 1,5/√(γb·ξm-1,0))                   (5.2)
+-    //
+-    // ⚠️ **`γβ` figure dans les DEUX branches.** Une version précédente l'omettait
+-    // et le commentaire affirmait que « l'éq. 5.1 n'utilise pas γβ » — **faux**,
+-    // vérifié sur l'image de la page 107 du PDF. À 45° d'incidence,
+-    // `γβ = 1 − 0,0062·45 = 0,721` : le run-up était **surestimé de 39 %**.
+-    let gamma_beta = talus.gamma_beta;
+-    let forme = c1 * talus.gamma_b * gf * gamma_beta * xi;
+-    let plafond =
+-        c2 * gf * gamma_beta * (4.0 - 1.5 / (talus.gamma_b * xi).sqrt()).max(0.0);
+-
+-    Ok(talus.hm0 * forme.min(plafond))
++    Ok(-1.0) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Dépassement moyen `q` sur un talus — EurOtop 2018 équations **5.10 et 5.11**.
+ ///
+ /// ```text
+ /// q/√(g·Hm0³) = (0,023/√tanα)·γb·ξm-1,0 · exp[−(2,7·Rc/(ξm-1,0·Hm0·γb·γf·γβ·γv))^1,3]   (5.10)
+ /// plafond    = 0,09 · exp[−(1,5·Rc/(Hm0·γf·γβ·γ*))^1,3]                                    (5.11)
+ /// ```

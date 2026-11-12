@@ -1,0 +1,29 @@
+--- crates/physics/src/eurotop.rs
++++ replace DiagnosticDomaine::avertissement -> Option<&'static str> with Some("xyzzy")
+@@ -547,25 +547,17 @@
+     /// être présenté comme dégradé.
+     PentesRaides,
+ }
+ 
+ impl DiagnosticDomaine {
+     /// Le message à afficher avec le résultat, ou `None` si rien à signaler.
+     #[must_use]
+     pub fn avertissement(self) -> Option<&'static str> {
+-        match self {
+-            Self::Usuel => None,
+-            Self::PentesRaides => Some(
+-                "ξm-1,0 < 0,5 : houle très cambrée sur pente raide. EurOtop renvoie ce \
+-                 régime au §5.2.4 « steep slopes up to vertical walls » (Victor et al. \
+-                 2012), qui n'est pas l'équation 5.10. Seuil de pratique [NV] : le \
+-                 manuel ne chiffre pas de borne basse.",
+-            ),
+-        }
++        Some("xyzzy") /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// Évalue le diagnostic de domaine pour un `ξm-1,0` donné.
+ #[must_use]
+ pub fn diagnostiquer_domaine(xi: f64) -> DiagnosticDomaine {
+     if xi < XI_PENTES_RAIDES {
+         DiagnosticDomaine::PentesRaides

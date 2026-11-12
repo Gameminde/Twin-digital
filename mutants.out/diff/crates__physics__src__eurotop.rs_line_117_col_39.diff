@@ -1,0 +1,21 @@
+--- crates/physics/src/eurotop.rs
++++ replace - with + in NiveauSurete::c_qe
+@@ -109,17 +109,17 @@
+         }
+     }
+ 
+     /// Coefficient exponentiel de dépassement — **soustrait** en design.
+     #[must_use]
+     pub fn c_qe(self) -> f64 {
+         match self {
+             Self::Moyenne => C_QE_MEAN,
+-            Self::Design => C_QE_MEAN - SIGMA_C_QE_MEAN,
++            Self::Design => C_QE_MEAN + /* ~ changed by cargo-mutants ~ */ SIGMA_C_QE_MEAN,
+         }
+     }
+ 
+     /// Coefficient multiplicatif du plafond.
+     #[must_use]
+     pub fn c_qm_max(self) -> f64 {
+         match self {
+             Self::Moyenne => C_QM_MAX,

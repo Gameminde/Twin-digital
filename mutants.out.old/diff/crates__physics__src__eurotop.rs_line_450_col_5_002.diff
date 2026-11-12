@@ -1,0 +1,75 @@
+--- crates/physics/src/eurotop.rs
++++ replace surverse_moyenne -> Result<f64, ErreurDomaine> with Ok(-1.0)
+@@ -442,71 +442,17 @@
+ /// Le CIRIA C683 (2007) donne `0,067·exp(−4,75·Rc/(ξ·Hm0))` — TAW 2002, loi
+ /// exponentielle simple. EurOtop 2018 a **remplacé** cette forme. Utiliser les
+ /// coefficients du Rock Manual surestime `q` d'un facteur qui dépend de `Rc/Hm0`.
+ ///
+ /// # Retour
+ ///
+ /// `q` en **m³/s par mètre linéaire**. Multiplier par 1000 pour des l/s/m.
+ pub fn surverse_moyenne(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDomaine> {
+-    const MODELE: &str = "eurotop.depassement";
+-    if !(talus.rc.is_finite() && talus.rc >= 0.0) {
+-        return Err(ErreurDomaine::new(
+-            MODELE,
+-            "Rc",
+-            talus.rc,
+-            (0.0, f64::INFINITY),
+-            "une revanche négative signifie que la crête est sous le niveau d'eau : \
+-             ce n'est plus du dépassement mais de la submersion",
+-        ));
+-    }
+-    if !(talus.gamma_b.is_finite() && talus.gamma_b > 0.0) {
+-        return Err(ErreurDomaine::new(
+-            MODELE,
+-            "gamma_b",
+-            talus.gamma_b,
+-            (f64::MIN_POSITIVE, 1.0),
+-            "un facteur de berme est dans ]0 ; 1] ; 1,0 signifie pas de berme",
+-        ));
+-    }
+-
+-    let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
+-
+-    let gf = gamma_f_avec_domaine(talus, xi);
+-    let gb = talus.gamma_b;
+-    let gbe = talus.gamma_beta;
+-
+-    let c_qm = surete.c_qm();
+-    let c_qe = surete.c_qe();
+-
+-    // Éq. 5.10 `[E]` p.115 :
+-    //
+-    //     q/√(g·Hm0³) = (0,023/√tanα)·γb·ξm-1,0 · exp[−(2,7·Rc/(ξm-1,0·Hm0·γb·γf·γβ·γv))^1,3]
+-    //
+-    // ⚠️ `γβ` figure **deux fois** : dans le facteur multiplicatif (`γb·ξm-1,0`,
+-    // sans γβ — vérifié sur l'image p.115, seul `γb` y est) et dans le
+-    // dénominateur de l'exponentielle (`…·γb·γf·γβ·γv`).
+-    //
+-    // ⚠️ ERREUR CORRIGÉE LE 12/11/2026 : `γβ` était appliqué à `run_up_2pct`
+-    // mais **PAS** à `surverse_moyenne`. Le dépassement — la fonction qui compte
+-    // — ignorait l'obliquité. Une interface affichait alors « incidence 45°
+-    // appliquée : γβ = 0,720 » sous un chiffre insensible à l'angle.
+-    let denominateur = xi * talus.hm0 * gb * gf * gbe;
+-    let exposant = (c_qe * talus.rc / denominateur).powf(EXPOSANT_OVERTOPPING);
+-    let q_normalise = (c_qm / talus.tan_alpha.sqrt()) * gb * xi * (-exposant).exp();
+-
+-    // Éq. 5.11 — plafond. `γ* = 1,0` pour un ouvrage à crête horizontale simple.
+-    // Le dénominateur comporte `γf·γβ·γ*` `[E]` p.116.
+-    let c_qm_max = surete.c_qm_max();
+-    let c_qe_max = surete.c_qe_max();
+-    let exposant_max = (c_qe_max * talus.rc / (talus.hm0 * gf * gbe)).powf(EXPOSANT_OVERTOPPING);
+-    let plafond = c_qm_max * (-exposant_max).exp();
+-
+-    let q_norm = q_normalise.min(plafond);
+-    Ok(q_norm * (G * talus.hm0.powi(3)).sqrt())
++    Ok(-1.0) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Seuil sous lequel la houle est si cambrée que l'on entre dans le régime des
+ /// **pentes raides** décrit par EurOtop §5.2.4 `[E]` p.111.
+ ///
+ /// # Statut : `[NV]` sur la valeur, `[E]` sur l'existence du régime
+ ///
+ /// EurOtop 2018 **ne fixe pas de borne basse explicite** sur `ξm-1,0` pour les

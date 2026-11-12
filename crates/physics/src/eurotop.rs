@@ -407,7 +407,7 @@ pub fn run_up_2pct(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDom
         // donnait 1,07 quel que soit le sigma — donc **elle ne suivait aucune
         // constante** et aurait menti si `SIGMA_C_RU_RUNUP` avait changé.
         NiveauSurete::Design => {
-            (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 + SIGMA_C_RU_HAUTEUR)
+            (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 - /* ~ changed by cargo-mutants ~ */ SIGMA_C_RU_HAUTEUR)
         }
     };
 
@@ -782,6 +782,20 @@ mod tests {
     /// 5.10 (Rc = 0)  = 0,0704   <- ce que le code renvoie
     /// 5.11 (plafond) = 0,0900
     /// min            = 0,0704
+    ///
+    /// # ⚠️⚠️ Et deux tests ajoutés après mutation (round 97)
+    ///
+    /// `cargo mutants --file eurotop.rs` : **79 mutants survivent sur 173**.
+    /// Deux fonctions étaient testées **nulle part** :
+    ///
+    /// - `NiveauSurete::c_qe` remplacé par `0.0` **passait** — l'exposant de 5.10
+    ///   devient `0`, donc `exp(0) = 1`, donc **`q` n'est plus atténué par la
+    ///   revanche** : dépassement énorme, silencieux ;
+    /// - `gamma_f_modifie` remplacée par `0.0` **passait** — or `γf = 0` rend le
+    ///   dénominateur de 5.10 **nul**, donc `q = inf` ou `NaN`.
+    ///
+    /// Voir [`Self::les_coefficients_de_niveau_de_surete_sont_ancres`] et
+    /// [`Self::gamma_f_modifie_suit_la_loi_eurorop_sur_la_cambrure`].
     /// ```
     ///
     /// Le plafond **ne peut pas** mordre sur ce cas : `5.10` à `Rc = 0` vaut
@@ -861,6 +875,85 @@ mod tests {
             q_normalise < q_510_seul,
             "le plafond doit RÉDUIRE {q_510_seul:.4} à {q_normalise:.4}"
         );
+    }
+
+    /// **Les quatre coefficients de `NiveauSurete`, ancrés un par un.**
+    ///
+    /// ⚠️⚠️ Survivant de mutation (`cargo mutants`, round 97) : `c_qe` remplacé
+    /// par `0.0` **passait tous les tests**. L'exposant de 5.10 devient `0`,
+    /// donc `exp(0) = 1`, donc **`q` n'est plus atténué par la revanche**.
+    ///
+    /// Les tests existants ne comparaient que `design` à `moyenne` — **ce qui
+    /// reste vrai si les deux sont cassées de la même façon**.
+    #[test]
+    fn les_coefficients_de_niveau_de_surete_sont_ancres() {
+        assert_eq!(NiveauSurete::Moyenne.c_qm(), C_QM_MEAN);
+        assert_eq!(NiveauSurete::Moyenne.c_qe(), C_QE_MEAN);
+        assert_eq!(NiveauSurete::Moyenne.c_qm_max(), C_QM_MAX);
+        assert_eq!(NiveauSurete::Moyenne.c_qe_max(), C_QE_MAX);
+
+        assert_eq!(NiveauSurete::Design.c_qm(), C_QM_MEAN + SIGMA_C_QM_MEAN);
+        assert_eq!(NiveauSurete::Design.c_qe(), C_QE_MEAN - SIGMA_C_QE_MEAN);
+        assert_eq!(NiveauSurete::Design.c_qm_max(), C_QM_MAX + SIGMA_C_QM_MAX);
+        assert_eq!(NiveauSurete::Design.c_qe_max(), C_QE_MAX - SIGMA_C_QE_MAX);
+
+        // Valeurs NUMÉRIQUES : un mutant `0.0` ou `1.0` tombe ici.
+        assert!((NiveauSurete::Moyenne.c_qe() - 2.7).abs() < 1e-12);
+        assert!((NiveauSurete::Moyenne.c_qe_max() - 1.5).abs() < 1e-12);
+        assert!((NiveauSurete::Design.c_qe() - 2.5).abs() < 1e-12);
+        assert!((NiveauSurete::Design.c_qe_max() - 1.35).abs() < 1e-12);
+        assert!((NiveauSurete::Design.c_qm() - 0.026).abs() < 1e-12);
+        assert!((NiveauSurete::Design.c_qm_max() - 0.1035).abs() < 1e-12);
+    }
+
+    /// **`gamma_f_modifie` — elle n'était testée par AUCUN test.**
+    ///
+    /// ⚠️⚠️ Survivant de mutation le plus grave : remplacer le corps par `0.0`
+    /// **passait les 269 tests**. Or `γf = 0` rend le dénominateur de 5.10
+    /// **nul** → `q = inf` ou `NaN`.
+    ///
+    /// # La loi `[L]` EurOtop §6.4
+    ///
+    /// ```text
+    /// γf,mod = γf                    pour ξ ≤ 5
+    ///        = γf + (ξ−5)(1−γf)/5    pour 5 < ξ < 10
+    ///        = 1                     pour ξ ≥ 10   (borné)
+    /// ```
+    #[test]
+    fn gamma_f_modifie_suit_la_loi_eurorop_sur_la_cambrure() {
+        let gf = 0.40;
+
+        // ξ ≤ 5 : INCHANGÉ.
+        assert_eq!(gamma_f_modifie(gf, 0.0), gf);
+        assert_eq!(gamma_f_modifie(gf, 1.0), gf);
+        assert_eq!(gamma_f_modifie(gf, 5.0), gf);
+
+        // ξ = 7,5 : moitié du chemin vers 1.
+        let a_7_5 = gamma_f_modifie(gf, 7.5);
+        let attendu = gf + 0.5 * (1.0 - gf);
+        assert!(
+            (a_7_5 - attendu).abs() < 1e-12,
+            "à ξ = 7,5 : γf = {a_7_5:.6}, attendu {attendu:.6}"
+        );
+
+        // ξ ≥ 10 : exactement 1, borné.
+        assert!((gamma_f_modifie(gf, 10.0) - 1.0).abs() < 1e-12);
+        assert_eq!(gamma_f_modifie(gf, 15.0), 1.0);
+        assert_eq!(gamma_f_modifie(gf, 100.0), 1.0);
+
+        // Monotonie et bornes sur tout le domaine.
+        let mut precedent = f64::NEG_INFINITY;
+        for i in 0..=200 {
+            let xi = i as f64 * 0.1;
+            let v = gamma_f_modifie(gf, xi);
+            assert!(v >= precedent - 1e-12, "γf décroît à ξ = {xi}");
+            assert!((0.0..=1.0).contains(&v), "γf = {v} hors de [0;1] à ξ = {xi}");
+            precedent = v;
+        }
+
+        // ⚠️ LE CAS DÉGÉNÉRÉ — la mutation qui survivait.
+        assert!(gamma_f_modifie(gf, 3.0) > 0.0, "γf = 0 divise 5.10 par zéro");
+        assert!(gamma_f_modifie(gf, 8.0) > 0.0, "idem au-delà de ξ = 5");
     }
 
     /// Le dépassement décroît strictement quand la revanche augmente.

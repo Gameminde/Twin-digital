@@ -1,0 +1,50 @@
+--- crates/physics/src/eurotop.rs
++++ replace xi_m_minus_1_0 -> Result<f64, ErreurDomaine> with Ok(1.0)
+@@ -344,46 +344,17 @@
+ ///
+ /// `[E]` : `ξm-1,0 = tan α / √(Hm0 / Lm-1,0)` avec `Lm-1,0 = g·Tm-1,0²/(2π)`,
+ /// la longueur **en eau profonde calculée avec `Tm-1,0`**.
+ ///
+ /// # Erreurs
+ ///
+ /// `hm0 ≤ 0`, `tm_minus_1_0 ≤ 0`, ou `tan_alpha ≤ 0`.
+ pub fn xi_m_minus_1_0(tan_alpha: f64, hm0: f64, tm_minus_1_0: f64) -> Result<f64, ErreurDomaine> {
+-    const MODELE: &str = "eurotop.xi";
+-    if !(tan_alpha.is_finite() && tan_alpha > 0.0) {
+-        return Err(ErreurDomaine::new(
+-            MODELE,
+-            "tan_alpha",
+-            tan_alpha,
+-            (f64::MIN_POSITIVE, f64::INFINITY),
+-            "une pente de talus est strictement positive",
+-        ));
+-    }
+-    if !(hm0.is_finite() && hm0 > 0.0) {
+-        return Err(ErreurDomaine::new(
+-            MODELE,
+-            "Hm0",
+-            hm0,
+-            (f64::MIN_POSITIVE, f64::INFINITY),
+-            "une hauteur significative spectrale est strictement positive",
+-        ));
+-    }
+-    if !(tm_minus_1_0.is_finite() && tm_minus_1_0 > 0.0) {
+-        return Err(ErreurDomaine::new(
+-            MODELE,
+-            "Tm-1,0",
+-            tm_minus_1_0,
+-            (f64::MIN_POSITIVE, f64::INFINITY),
+-            "une période d'énergie est strictement positive",
+-        ));
+-    }
+-    let l_m_minus_1_0 = G * tm_minus_1_0 * tm_minus_1_0 / std::f64::consts::TAU;
+-    Ok(tan_alpha / (hm0 / l_m_minus_1_0).sqrt())
++    Ok(1.0) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Run-up 2 % sur un talus — EurOtop 2018 équations **5.1 et 5.2**.
+ ///
+ /// ```text
+ /// Ru2%/Hm0 = 1,65 · γb · γf · γβ · ξm-1,0                       (5.1)
+ /// max      = 1,0 · γf · γβ · (4 − 1,5/√(γb·ξm-1,0))             (5.2)
+ /// ```
