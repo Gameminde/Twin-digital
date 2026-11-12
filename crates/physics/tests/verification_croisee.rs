@@ -35,11 +35,24 @@ const TOL: f64 = 1e-12;
 /// les mêmes entrées physiques (`Hm0`, `Tm-1,0`, pente) et doivent rendre le même
 /// nombre.
 #[test]
-fn v2_10_xi_identique_entre_eurotop_et_stabilite() {
-    // Cas variés : houle courte et longue, pente douce et raide.
-    for &(hs, tm, cot_alpha) in &[
+fn v2_10_chaque_xi_est_calcule_avec_sa_propre_periode() {
+    // ⚠️⚠️ CONSTAT C-08 DE L'AUDIT DE CLÔTURE DU 12/11/2026 — TEST RÉÉCRIT.
+    //
+    // La version précédente s'appelait `v2_10_xi_identique_entre_eurotop_et_stabilite`
+    // et passait la **MÊME période** aux deux fonctions, en exigeant l'égalité à
+    // `1e-12`. Or elles n'attendent pas la même :
+    //
+    // - `eurotop::xi_m_minus_1_0` : `ξ = tanα/√(Hm0/Lm-1,0)` → **`Tm-1,0`** ;
+    // - `stabilite::CasVanDerMeer::xi_m` : `ξ = tanα/√(2π·Hs/(g·Tm²))` → **`Tm`**.
+    //
+    // Avec `t` égal, les deux tombent d'accord **par coïncidence** — et ce test
+    // **interdisait de corriger F-04** : passer la bonne période à chacune cassait
+    // l'assertion.
+    //
+    // Chacune est maintenant testée contre SA référence indépendante.
+    for &(hs, tm_minus_1_0, cot_alpha) in &[
         (2.0, 5.4545, 3.0),
-        (6.269, 7.68, 3.0),
+        (6.269, 10.0143, 3.0),
         (3.0, 12.0, 2.0),
         (1.5, 6.0, 1.5),
         (4.0, 10.0, 6.0),
@@ -47,8 +60,23 @@ fn v2_10_xi_identique_entre_eurotop_et_stabilite() {
     ] {
         let tan_alpha = 1.0 / cot_alpha;
 
-        let via_eurotop = eurotop::xi_m_minus_1_0(tan_alpha, hs, tm).unwrap();
+        // 1. EurOtop — référence indépendante : `ξ = tanα/√(Hm0/Lm-1,0)`,
+        //    `Lm-1,0 = g·Tm-1,0²/(2π)`.
+        let l_m_moins_1 = lem_physics::G * tm_minus_1_0 * tm_minus_1_0
+            / std::f64::consts::TAU;
+        let xi_eurotop_ref = tan_alpha / (hs / l_m_moins_1).sqrt();
+        let via_eurotop = eurotop::xi_m_minus_1_0(tan_alpha, hs, tm_minus_1_0).unwrap();
+        assert!(
+            (via_eurotop / xi_eurotop_ref - 1.0).abs() < TOL,
+            "EurOtop : Hs={hs} Tm-1,0={tm_minus_1_0} cotα={cot_alpha} : \
+             code {via_eurotop:.9}, référence {xi_eurotop_ref:.9}"
+        );
 
+        // 2. Van der Meer — référence indépendante : `ξm = tanα/√(2π·Hs/(g·Tm²))`.
+        //    `Tm` vient de `Tm-1,0` par le rapport JONSWAP γ=3,3 (0,9239).
+        let tm = tm_minus_1_0 * 0.9239;
+        let xi_vdm_ref = tan_alpha
+            / (std::f64::consts::TAU * hs / (lem_physics::G * tm * tm)).sqrt();
         let cas = stabilite::CasVanDerMeer {
             hs,
             tm,
@@ -59,14 +87,103 @@ fn v2_10_xi_identique_entre_eurotop_et_stabilite() {
             delta: 1.65,
         };
         let via_stabilite = cas.xi_m().unwrap();
-
         assert!(
-            (via_eurotop / via_stabilite - 1.0).abs() < TOL,
-            "Hs={hs} Tm={tm} cotα={cot_alpha} : eurotop dit {via_eurotop:.9}, \
-             stabilite dit {via_stabilite:.9} — rapport {:.4}",
-            via_eurotop / via_stabilite
+            (via_stabilite / xi_vdm_ref - 1.0).abs() < TOL,
+            "Van der Meer : Hs={hs} Tm={tm} cotα={cot_alpha} : \
+             code {via_stabilite:.9}, référence {xi_vdm_ref:.9}"
         );
     }
+}
+
+/// **Le rapport des deux `ξ` est celui des deux périodes — pas 1.**
+///
+/// ⚠️⚠️ Constat C-08. `ξ ∝ T` dans les deux formules, donc
+/// `ξm-1,0/ξm = Tm-1,0/Tm = 1,0824` pour JONSWAP γ=3,3.
+///
+/// # Pourquoi une constante ANCRÉE et non une formule recalculée
+///
+/// Une première version de ce test recalculait la référence avec la **même
+/// valeur** que le code — puis vérifiait que le code donne ce qu'il donne.
+/// Injecté `tm = tm_minus_1_0` (le défaut F-04), **le test passait** : c'est une
+/// preuve circulaire, la même que celle dénoncée par l'audit.
+///
+/// Le test **ancre maintenant un nombre**, calculé hors du code testé :
+///
+/// ```text
+/// ξm(6,269 · Tm = 6,6 · cotα = 3) = 1,097725997   (avec Tm)
+/// ξm(6,269 · Tm = 7,68      · cotα = 3) = 1,277353887   (avec Tm-1,0 — FAUX)
+/// ```
+///
+/// Un `1,277` là où la référence attend `1,098` **échoue**, quel que soit le
+/// chemin qui l'a produit.
+#[test]
+fn v2_10_le_rapport_des_xi_est_celui_des_periodes() {
+    let tm_moins_1 = 10.0143_f64;
+    let tm = tm_moins_1 * 0.9239;
+    let (hs, cot_alpha) = (6.269_f64, 3.0);
+    let tan_alpha = 1.0 / cot_alpha;
+
+    let xi_e = eurotop::xi_m_minus_1_0(tan_alpha, hs, tm_moins_1).unwrap();
+    let cas = stabilite::CasVanDerMeer {
+        hs,
+        tm,
+        n: 3000.0,
+        sd: 2.0,
+        p: 0.4,
+        cot_alpha,
+        delta: 1.65,
+    };
+    let xi_s = cas.xi_m().unwrap();
+
+    let rapport = tm_moins_1 / tm;
+    assert!(
+        (xi_e / xi_s / rapport - 1.0).abs() < 1e-6,
+        "ξm-1,0/ξm = {:.6}, doit valoir Tm-1,0/Tm = {rapport:.6}",
+        xi_e / xi_s
+    );
+    assert!(
+        xi_e / xi_s > 1.03,
+        "le rapport {:.4} doit dépasser 1,03 : des périodes interchangeables \
+         rendraient F-04 indétectable",
+        xi_e / xi_s
+    );
+
+    // ⚠️ L'ANCRE : un `ξm` calculé à la main, hors du code testé.
+    //
+    // `ξm = tanα/√(2π·Hs/(g·Tm²))` avec Hs = 6,269, Tm = 6,6, cotα = 3
+    // (g = lem_physics::G, TAU = 2π). Recalculé dans un script indépendant.
+    //
+    //   tanα = 1/3 = 0,333333
+    //   2π·Hs/(g·Tm²) = 6,283185 × 6,269 / (9,80665 × 43,56) = 0,0922436
+    //   √ = 0,303716
+    //   ξ = 0,333333/0,303716 = 1,097725997
+    const XI_ANCRE_AVEC_TM: f64 = 1.097_725_997;
+    // Et la même chose avec `Tm-1,0 = 7,68` à la place — le défaut F-04 :
+    const XI_AVEC_TM_MOINS_1: f64 = 1.277_353_887;
+
+    let cas_ancre = stabilite::CasVanDerMeer {
+        hs: 6.269,
+        tm: 6.6,
+        n: 3000.0,
+        sd: 2.0,
+        p: 0.4,
+        cot_alpha: 3.0,
+        delta: 1.65,
+    };
+    let xi_ancre = cas_ancre.xi_m().unwrap();
+    assert!(
+        (xi_ancre - XI_ANCRE_AVEC_TM).abs() < 1e-8,
+        "ξm(Hs=6,269 · Tm=6,6 · cotα=3) = {xi_ancre:.9}, ancré à \
+         {XI_ANCRE_AVEC_TM:.9}. Si le code donne {XI_AVEC_TM_MOINS_1:.9}, il \
+         utilise Tm-1,0 au lieu de Tm — c'est le défaut F-04."
+    );
+    // Et l'ancre doit être LOIN de la valeur qu'on obtiendrait avec la mauvaise
+    // période : sinon elle ne distinguerait rien. L'écart réel est de 16 %.
+    assert!(
+        (XI_ANCRE_AVEC_TM - XI_AVEC_TM_MOINS_1).abs() > 0.15,
+        "les deux valeurs font {XI_ANCRE_AVEC_TM:.6} et {XI_AVEC_TM_MOINS_1:.6} : \
+         trop proches pour distinguer les deux périodes"
+    );
 }
 
 /// **V2-11** — `Lm-1,0` calculé par trois modules doit coïncider.

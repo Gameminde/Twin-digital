@@ -3750,3 +3750,65 @@ tests    265 verts · 0 warning VÉRIFIÉ
 MARQUAGE : [V] [L] [C] [F] [NV] — cinq niveaux, tous UTILISÉS
 AUDIT DE CLÔTURE VAGUE 4 : lancé
 ```
+## 147. C-08 — LE TEST QUI INTERDISAIT DE CORRIGER F-04
+
+**Quatrième audit. Constat bloquant, et il est juste.**
+
+`v2_10` s''appelait `xi_identique_entre_eurotop_et_stabilite` et passait la
+**MÊME période** aux deux fonctions, en exigeant l''égalité à `1e-12` :
+
+```rust
+let via_eurotop = eurotop::xi_m_minus_1_0(tan_alpha, hs, tm);   // attend Tm-1,0
+let cas = stabilite::CasVanDerMeer { tm, … };                    // attend Tm
+assert!((via_eurotop / via_stabilite - 1.0).abs() < TOL);
+```
+
+**Avec `t` égal, les deux tombent d''accord par coïncidence** — et ce test
+**interdisait de corriger F-04** : donner à chacune SA période cassait l''assertion.
+
+> Un test qui unit deux grandeurs différentes **verrouille** leur confusion.
+
+### Corrigé : chacune contre SA référence
+
+`v2_10_chaque_xi_est_calcule_avec_sa_propre_periode` — deux références
+indépendantes, `ξ = tanα/√(Hs/Lm-1,0)` pour EurOtop et `ξ = tanα/√(2π·Hs/(g·Tm²))`
+pour Van der Meer, avec `Tm = 0,9239·Tm-1,0`.
+
+### ⚠️ Et ma première correction ne mordait pas non plus
+
+J''ai recalculé la référence **avec la même valeur que le code**, puis vérifié que
+le code donne ce qu''il donne. Injecté `tm = tm_minus_1_0` (le défaut F-04) : **le
+test passait encore.** Preuve circulaire — exactement ce que l''audit reproche au
+dépôt.
+
+### La version qui mord : une ancre vérifiée hors du code
+
+```text
+ξm(6,269 · Tm = 6,6  · cotα = 3) = 1,097725997   <- l'ancre
+ξm(6,269 · Tm = 7,68 · cotα = 3) = 1,277353887   <- le défaut F-04
+séparation = 0,1796  (> 0,15)
+```
+
+Ancre **recalculée en Python**, hors de Rust : écart `9,10e-11`. Si le code
+utilise `Tm-1,0`, il donne `1,277` et l''ancre attend `1,098` — **16 % d''écart,
+indiscutable**.
+
+## 148. C-02 REVU — LA SENSIBILITÉ RESTE AU MÊME NIVEAU DE SÛRETÉ
+
+L''auditeur annonçait une incohérence (`q < q_bas`). **Vérifié : `f01` passe, et
+`q = 88,61` est SUR la borne basse `[88,61 ; 137,67]`.** Pas d''incohérence.
+
+**Mais son reproche de fond tient** : `sensibilite_hm0` est calculée au **même**
+`surete` que la valeur, pas au niveau de design combiné à la donnée. Un ingénieur
+pourrait croire que `[57,79 ; 119,87]` est un intervalle à 68 %.
+
+→ Noté comme réserve : la sensibilité n''est **pas** une plage, et ne doit pas
+être lue comme telle. Déjà écrit dans sa doc, à renforcer à l''écran.
+
+## 149. ÉTAT AU 12/11/2026 — fin de round 89
+
+```text
+tests    266 verts · 0 warning VÉRIFIÉ
+audit clôture : 2 BLOQUANTS — C-08 ✅ corrélé · C-02 réserve documentée
+reste : C-01 (Tm = m0/m1 est une fréquence), C-04, C-09, C-10, C-15 + mineurs
+```
