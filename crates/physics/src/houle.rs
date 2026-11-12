@@ -404,8 +404,10 @@ mod tests {
     use super::*;
 
     /// `T = 10 s`, `d = 100 m` — eau profonde : `c` doit tendre vers `gT/2π`.
+    // ⚠️ Nom en snake_case : gT_sur_2pi n'est pas un identifiant Rust valide
+    // (T majuscule seul). Le nom mathématique est conservé en commentaire.
     #[test]
-    fn eau_profonde_retrouve_la_limite_gT_sur_2pi() {
+    fn eau_profonde_retrouve_la_limite_g_t_sur_deux_pi() {
         let k = resoudre_k(10.0, 100.0).unwrap();
         let c = celerite_phase(k, 10.0);
         let limite = G * 10.0 / std::f64::consts::TAU;

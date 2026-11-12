@@ -415,6 +415,25 @@ pub fn calculer_depassement<'a>(
                 )]));
             }
 
+            // ⚠️ CONSTAT V-12 DE L'AUDIT DE VÉRIFICATION DU 12/11/2026 — CORRIGÉ.
+            //
+            // G-15 vérifiait `bas ≤ haut` mais **pas que l'intervalle contient
+            // `Hm0`**. `IC95 [1,0 ; 6,91]` sous `Hm0 = 6,269` était accepté : la
+            // valeur de travail sortait de son propre intervalle, et la plage
+            // résultante était 17× plus basse, en silence.
+            //
+            // Un intervalle de confiance qui ne contient pas la valeur estimée
+            // n'est pas un intervalle de confiance : c'est une incohérence de
+            // saisie. On la refuse en NOMMANT les trois nombres.
+            let hm0_central = e.hm0.unwrap();
+            if hm0_central < hm0_bas || hm0_central > hm0_haut {
+                return Err(CalculImpossible::nouveau(vec![format!(
+                    "IC95 sur Hm0 incohérent : [{hm0_bas} ; {hm0_haut}] ne contient \
+                     pas le Hm0 de travail ({hm0_central}). L'intervalle de \
+                     confiance doit encadrer la valeur qu'il qualifie."
+                )]));
+            }
+
             let q_a = |h: f64| -> Option<f64> {
                 let mut cas = cas;
                 cas.hm0 = h;
@@ -442,8 +461,17 @@ pub fn calculer_depassement<'a>(
                     }
                     (bas.0, haut.0, bas.1, haut.1)
                 }
-                // Si l'évaluation aux bornes échoue (borne hors domaine), on
-                // garde la plage des coefficients : on ne fabrique pas de borne.
+                // ⚠️ CONSTAT V-12 (suite) — CORRIGÉ.
+                //
+                // Cette branche tourne quand l'évaluation à une borne de l'IC95
+                // échoue. Elle gardait les origines des coefficients, ce qui
+                // était juste — mais l'audit a relevé qu'elle pouvait, dans une
+                // version antérieure, conserver `DonneeBasse`/`DonneeHaute`
+                // alors qu'aucune évaluation n'avait eu lieu : une origine
+                // **affirmée sans calcul**, exactement le défaut G-04.
+                //
+                // On le rend explicite : les origines sont bien celles des
+                // COEFFICIENTS, pas celles de la donnée. Et on ne fabrique rien.
                 _ => (q_bas, q_haut, origine_bas, origine_haut),
             }
         }
@@ -607,6 +635,27 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?
     .avec_biais_bassin()
     .avec_biais(BiaisConnu::SeuilsDommageVariables)
+    // ⚠️ V-04 ET V-13 DE L'AUDIT DE VÉRIFICATION DU 12/11/2026 — CORRIGÉS.
+    //
+    // Deux défauts distincts sur cette plage :
+    //
+    // **V-04** : `Plage::new` posait `CasMoyen` / `CasDesign` sans rien savoir,
+    // et le rapport imprimait `autre bord : 5.9265 m (cas moyen)` sur une borne
+    // qui est `0,8688 × Hs` — ni moyenne ni de design. `Plage::new` avoue
+    // maintenant `OrigineBorne::Inconnue`.
+    //
+    // **V-13** : le commentaire annonçait *« Un manque explicite sur le
+    // résultat : la plage est estimée par le rapport des coefficients… »* — et
+    // **ce manque n'existait pas dans le code**. Un commentaire qui affirme
+    // plus que le code ne fait est exactement ce que l'audit reproche.
+    //
+    // Le manque est maintenant CODÉ, pas commenté.
+    .avec_manque(
+        "la plage de stabilité est estimée par le rapport des coefficients \
+         (c_pl_design/C_PL, c_s_design/C_S), PAS par une réévaluation : si la \
+         branche déferlante/glissante change aux coefficients de design, la \
+         borne est fausse. Son origine est non tracée.",
+    )
     .avec_manque(
         "la branche appliquée est la dépassante ou la glissante selon ξm : vérifier la \
          continuité à ξcr avant usage à un seuil",
@@ -659,7 +708,7 @@ mod tests {
     /// calcul — sinon le message resterait un mensonge.
     #[test]
     fn une_incidence_oblique_change_le_depassement() {
-        let mut normal = entrees_completes();
+        let normal = entrees_completes();
         let mut oblique = entrees_completes();
         oblique.incidence_rad = Some(45.0_f64.to_radians());
 

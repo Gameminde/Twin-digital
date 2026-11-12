@@ -806,7 +806,6 @@ mod tests {
 
     // ---- Le parseur JSON, testé en isolation -----------------------------
 
-    #[test]
     /// **G-03 — une chaîne UTF-8 doit survivre intacte.**
     ///
     /// ⚠️ Constat majeur de l'audit du 12/11/2026. Le décodeur faisait

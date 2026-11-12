@@ -1139,15 +1139,65 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
     });
 
     ui.add_space(12.0);
-    rendu::cadre(ui, "BIAIS CONNUS DU BASSIN", |ui| {
-        for b in lem_domain::BiaisConnu::systematiques() {
-            ui.label(
-                RichText::new(format!("  · {}", b.description()))
-                    .small()
-                    .color(theme::AVERTISSEMENT),
-            );
+    // ⚠️ CONSTATS V-05 ET V-15 DE L'AUDIT DE VÉRIFICATION DU 12/11/2026.
+    //
+    // Ce panneau itérait `BiaisConnu::systematiques()` — les QUATRE biais — quel
+    // que soit le résultat. Sous un résultat de **stabilité**, il énonçait donc
+    // « la plage ne couvre que les coefficients **EurOtop** » : **mot pour mot
+    // le défaut que G-05 devait supprimer**.
+    //
+    // G-05 avait été corrigé dans `calcul.rs`, pas ici. Le mensonge avait
+    // simplement changé d'écran.
+    //
+    // La vérité est celle du RÉSULTAT : on lit `reponse.resultat.biais()`.
+    // Quand il n'y a pas encore de résultat, on affiche les biais généraux du
+    // bassin (`du_bassin()`), qui valent pour tout essai en modèle, et on le dit.
+    match &choix.dernier {
+        Some(ResultatAffiche::Ok { reponse, .. }) => {
+            let biais = reponse.resultat.biais();
+            let titre = if biais.is_empty() {
+                "BIAIS CONNUS — aucun déclaré pour ce calcul"
+            } else {
+                "BIAIS CONNUS DE CE RÉSULTAT"
+            };
+            rendu::cadre(ui, titre, |ui| {
+                for b in biais {
+                    ui.label(
+                        RichText::new(format!("  · {}", b.description()))
+                            .small()
+                            .color(theme::AVERTISSEMENT),
+                    );
+                }
+                if biais.is_empty() {
+                    ui.label(
+                        RichText::new(
+                            "  L'absence de biais répertorié n'est PAS une garantie d'exactitude.",
+                        )
+                        .small()
+                        .color(theme::TEXTE_NON_VERIFIE),
+                    );
+                }
+            });
         }
-    });
+        // Avant tout calcul : les biais du BASSIN seulement. Pas celui de la
+        // formule EurOtop — on ne sait pas encore quelle formule sera appelée.
+        _ => rendu::cadre(ui, "BIAIS CONNUS DU BASSIN", |ui| {
+            for b in lem_domain::BiaisConnu::du_bassin() {
+                ui.label(
+                    RichText::new(format!("  · {}", b.description()))
+                        .small()
+                        .color(theme::AVERTISSEMENT),
+                );
+            }
+            ui.label(
+                RichText::new(
+                    "  Ceux de la formule (EurOtop) apparaîtront avec le résultat.",
+                )
+                .small()
+                .color(theme::TEXTE_NON_VERIFIE),
+            );
+        }),
+    }
 }
 
 /// Le nom français d'un type de structure.
@@ -1295,6 +1345,11 @@ mod tests {
         // à `None`, et le calcul les REFUSE (c'est la règle). On les pose.
         c.entrees.cot_alpha = Some(3.0);
         c.entrees.rc = Some(3.0);
+        // ⚠️ V-12 de l'audit de vérification : un IC95 qui ne contient PLUS la
+        // valeur de travail est refusé. Le test a changé `Hm0` à 7,0 mais gardait
+        // `[5,5 ; 6,91]` — le calcul refuse, à raison. On aligne l'intervalle,
+        // comme le ferait l'utilisateur qui corrige sa saisie.
+        c.entrees.hm0_ic95 = Some((6.5, 7.5));
         let rap = lem_domain::export::construire(
             "test",
             &calculer_depassement(&c.entrees, NiveauSurete::Moyenne).unwrap(),

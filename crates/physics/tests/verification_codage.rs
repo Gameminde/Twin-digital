@@ -276,7 +276,8 @@ use lem_physics::cinematique::HouleReguliere;
 /// coïncidence — et c'est un excellent test de vérification : il dépend de la
 /// convention de `z`, du facteur `cosh/sinh`, et de la relation de dispersion.
 #[test]
-fn v2_06_debit_sous_la_crete_vaut_H_sur_2_fois_c() {
+// ⚠️ Nom en snake_case : H majuscule seul n'est pas un identifiant Rust valide.
+fn v2_06_debit_sous_la_crete_vaut_h_sur_deux_fois_c() {
     let h = HouleReguliere::new(3.0, 8.0, 20.0).unwrap();
     let d = h.profondeur();
 

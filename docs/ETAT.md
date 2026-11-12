@@ -1,4 +1,4 @@
-# ÉTAT DU PROJET — point d'entrée
+﻿# ÉTAT DU PROJET — point d'entrée
 
 > **Lis ce document en premier, à chaque session.** Il dit où on en est, ce qui bloque,
 > et quelle est la prochaine action. Il est mis à jour à la fin de chaque session.
@@ -798,7 +798,7 @@ cicatrices du plan  0 restante
 ## 32. L'audit de la vague 4 — verdict NON, puis corrections
 
 `docs/audits/AUDIT_VAGUE_4_UI.md` (221 lignes, 2 captures, `refonte-ui`). Il a
-**piloté l''interface à la souris et au clavier**, pas seulement lu le code.
+**piloté l'interface à la souris et au clavier**, pas seulement lu le code.
 
 ### Le défaut qui violait la règle non négociable
 
@@ -809,28 +809,28 @@ quand même le texte invalide**. Reproduit 4 fois.
 
 Taper `2.0` donnait `20`. Taper `2,0` donnait `0`, puis `02`, puis `0`.
 
-**L''écran affichait `Hm0 = 20 m` sous une crête `Rc = 3 m`** : calculable, sourcé
-`[L]`, présentable — **et faux d''un ordre de grandeur**. La règle « aucun chiffre
+**L'écran affichait `Hm0 = 20 m` sous une crête `Rc = 3 m`** : calculable, sourcé
+`[L]`, présentable — **et faux d'un ordre de grandeur**. La règle « aucun chiffre
 fabriqué » était violée par le **formulaire**, pas par le calcul.
 
 Corrigé par un type `Tampon` : virgule et point acceptés, frappes intermédiaires
-(`"2,"`) préservées, texte illisible **signalé en ambre** au lieu d''être avalé.
+(`"2,"`) préservées, texte illisible **signalé en ambre** au lieu d'être avalé.
 **6 tests** couvrent `"2,0"`, `"2."`, `"abc"`, `""`, `"0"` — le trou de couverture
-nommé par l''audit.
+nommé par l'audit.
 
 ### `γβ` annoncé, jamais appliqué
 
-L''interface affichait *« incidence 45° appliquée : γβ = 0,720 »* sous un chiffre
+L'interface affichait *« incidence 45° appliquée : γβ = 0,720 »* sous un chiffre
 calculé avec `gamma_beta: 1.0` en dur. Le mensonge corrigé dans `eurotop.rs`
-s''était **déplacé d''un cran vers l''interface**.
+s'était **déplacé d'un cran vers l'interface**.
 
-Et en creusant : **`surverse_moyenne` n''appliquait pas `γβ` non plus** — seule la
-fonction de run-up l''avait. Le dépassement, celle qui compte, ignorait
-l''obliquité.
+Et en creusant : **`surverse_moyenne` n'appliquait pas `γβ` non plus** — seule la
+fonction de run-up l'avait. Le dépassement, celle qui compte, ignorait
+l'obliquité.
 
 Corrigé dans **toute la chaîne** : `EntreesTalus::incidence_rad` → `calcul.rs` →
 `eurotop::gamma_beta` → équations 5.10 **et** 5.11. Vérifié par test : à 45°, `q`
-chute de **83 %**, pas de 28 % — l''exponentielle amplifie l''effet.
+chute de **83 %**, pas de 28 % — l'exponentielle amplifie l'effet.
 
 ### Les autres bloquants
 
@@ -839,13 +839,13 @@ chute de **83 %**, pas de 28 % — l''exponentielle amplifie l''effet.
 | **B5** bouton sous le pli | `ScrollArea` + bouton épinglé en `Panel::bottom` |
 | **B4** aucun champ de seuil | `q_admissible_l`, avec trois boutons de seuils usuels |
 | **B6** commentaire WCAG inversé | explication refaite avec les luminances mesurées |
-| **B7** chemin `panel.rs` contesté | **vérifié : l''audit se trompait** — `Panel` est bien défini dans `egui-0.37.0/src/containers/panel.rs:207`, `default_size` à la l.372 |
+| **B7** chemin `panel.rs` contesté | **vérifié : l'audit se trompait** — `Panel` est bien défini dans `egui-0.37.0/src/containers/panel.rs:207`, `default_size` à la l.372 |
 
-### ⚠️ Et un bug d''unités trouvé en branchant le seuil
+### ⚠️ Et un bug d'unités trouvé en branchant le seuil
 
 `q` est en **m³/s/m**, le seuil saisi en **l/s/m**. La comparaison directe valait
 `0,0009 <= 1,0` → verdict « TIENT » pour un dépassement **1000× supérieur au
-seuil**. Le champ s''appelle maintenant `q_admissible_l` : **l''unité est dans le
+seuil**. Le champ s'appelle maintenant `q_admissible_l` : **l'unité est dans le
 nom, pas dans un commentaire**.
 
 ## 33. DÉCISION PRODUIT — un seul type est calculable
@@ -859,15 +859,15 @@ Elle bloquait la clôture de la vague 4. Trancher était ma responsabilité.
 | `Navire` | quels **mouvements 6 DOF**, quel amarrage ? | ❌ aucun module 6 DOF |
 | `Sablette` · `Barrage` · `Dessalement` | — | ❌ reportés vague 7 |
 
-**Le raisonnement faux corrigé :** un module physique disponible n''est pas la
+**Le raisonnement faux corrigé :** un module physique disponible n'est pas la
 question du type. `Navire` pointait vers `calculer_stabilite` (Van der Meer, une
-formule de **talus**) avec un commentaire qui justifiait *« un duc-d''albe : tenue
-des blocs »* — or un duc-d''albe est `Protection`, pas `Navire`. Le commentaire
+formule de **talus**) avec un commentaire qui justifiait *« un duc-d'albe : tenue
+des blocs »* — or un duc-d'albe est `Protection`, pas `Navire`. Le commentaire
 **réécrivait le sens du variant** pour excuser le code.
 
 Chaque type non calculable donne maintenant **sa raison propre** : `Port` et
-`Navire` ne disent pas « reporté vague 7 » — ce n''est pas un report, c''est un
-module qui n''existe pas.
+`Navire` ne disent pas « reporté vague 7 » — ce n'est pas un report, c'est un
+module qui n'existe pas.
 
 ## 34. État au 12/11/2026 — fin de round 34
 
@@ -899,22 +899,22 @@ pas seulement par des tests verts.
 | B4 | Aucun champ de seuil | `q_admissible_l` + 3 boutons |
 | B5 | Bouton sous le pli | `ScrollArea` + `Panel::bottom` |
 | B6 | Commentaire WCAG inversé | luminances mesurées |
-| B7 | Chemin `panel.rs` contesté | **vérifié : l''audit se trompait** |
+| B7 | Chemin `panel.rs` contesté | **vérifié : l'audit se trompait** |
 
 ### Deux défauts trouvés HORS audit, par la capture écran
 
-**La fenêtre dépassait l''écran.** `inner_size([1400, 940])` sur un écran
+**La fenêtre dépassait l'écran.** `inner_size([1400, 940])` sur un écran
 **1366 × 768** : le bouton « Calculer » et le pied étaient hors champ.
-⚠️ **N-04 « fonctionne sur le matériel du labo » n''avait jamais été vérifié** —
-on regardait le code, jamais l''écran. → `with_maximized(true)`.
+⚠️ **N-04 « fonctionne sur le matériel du labo » n'avait jamais été vérifié** —
+on regardait le code, jamais l'écran. → `with_maximized(true)`.
 
 **Un facteur 1000 sur le verdict.** `q` en m³/s/m comparé à un seuil en l/s/m →
-« TIENT » pour un dépassement 1000× le seuil. Le champ s''appelle maintenant
-`q_admissible_l` : **l''unité est dans le nom**.
+« TIENT » pour un dépassement 1000× le seuil. Le champ s'appelle maintenant
+`q_admissible_l` : **l'unité est dans le nom**.
 
 ### Les deux réserves
 
-- **R1** — la saisie n''a pas été retapée à la main au clavier français depuis la
+- **R1** — la saisie n'a pas été retapée à la main au clavier français depuis la
   correction ; le pilotage automatique a échoué (`Microsoft.VisualBasic` absent).
 - **R2** — aucune sortie fichier (bloquant nº7, reporté et documenté).
 
@@ -936,19 +936,19 @@ VVUQ     1/6 (SQA)
 
 ### Ce que la vague 5 doit faire
 
-MER + STRUCTURE sur la RIVE (digue, duc-d''albe, quai), **pas** un bassin à murs,
+MER + STRUCTURE sur la RIVE (digue, duc-d'albe, quai), **pas** un bassin à murs,
 **pas** un navire au centre. Contraintes déjà connues :
-- l''exemple officiel `custom3d_wgpu.rs` déclare `depth_stencil: None` — copier son
-  squelette pour une scène donne un rendu dans l''ordre des draw calls ;
-- la profondeur n''est pas activable par pipeline de callback ; il faut une passe
+- l'exemple officiel `custom3d_wgpu.rs` déclare `depth_stencil: None` — copier son
+  squelette pour une scène donne un rendu dans l'ordre des draw calls ;
+- la profondeur n'est pas activable par pipeline de callback ; il faut une passe
   séparée dans une texture ;
 - `request_repaint_after(1s)` **est fatal pour une mer** : à 12,5 m/s de célérité,
   les crêtes sautent de 12,5 m par image → repaint conditionnel à 16 ms ;
-- le CAD actuel **n''a pas de ducs-d''albe** (exclus par `cad/quay.py`) ;
+- le CAD actuel **n'a pas de ducs-d'albe** (exclus par `cad/quay.py`) ;
 - `quay_boudins.glb` (18 454 triangles) a la même silhouette que `poste_a_quai.glb`
   (121 750 triangles) — charger le premier ;
-- Gerstner se paramètre par (longueur d''onde, amplitude, direction) : ces valeurs
-  doivent sortir de `lem_physics`, sinon c''est de la décoration.
+- Gerstner se paramètre par (longueur d'onde, amplitude, direction) : ces valeurs
+  doivent sortir de `lem_physics`, sinon c'est de la décoration.
 ## 37. VAGUE 5 EN COURS — la mer, calculée par `lem_physics`
 
 **Décision technique (crates.io vérifié le 12/11/2026) :**
@@ -956,7 +956,7 @@ MER + STRUCTURE sur la RIVE (digue, duc-d''albe, quai), **pas** un bassin à mur
 | Crate | Version | Publié | DL | Rôle |
 | --- | --- | --- | --- | --- |
 | `wgpu` | 30.0.1 | 2026-08-22 | 49,6 M | déjà tiré par `eframe 0.37` — **zéro nouvelle dépendance graphique** |
-| `egui-wgpu` | 0.37.0 | 2026-10-15 | 17,7 M | l''intégration existe déjà |
+| `egui-wgpu` | 0.37.0 | 2026-10-15 | 17,7 M | l'intégration existe déjà |
 | `glam` | 0.34.3 | 2026-11-08 | 186,1 M | matrices et vecteurs |
 | `bytemuck` | 1.25.2 | 2026-07-19 | 470,4 M | structs → octets |
 
@@ -975,12 +975,12 @@ avec `eframe`.
 | amplitudes | discrétisation du spectre JONSWAP : `a_i = √(2·S(f_i)·Δf)` |
 | `Hm0` reconstruit | `4·√(Σ aᵢ²/2)` — **testé à ±10 % du spectre** |
 
-**Somme d''ondes d''Airy, pas Gerstner** : Gerstner replie la surface quand
-`Σ sᵢ > 1`. Une somme d''ondes est plus pauvre visuellement mais **chaque terme
-est vérifiable**. Le rendu doit être défendable avant d''être joli.
+**Somme d'ondes d'Airy, pas Gerstner** : Gerstner replie la surface quand
+`Σ sᵢ > 1`. Une somme d'ondes est plus pauvre visuellement mais **chaque terme
+est vérifiable**. Le rendu doit être défendable avant d'être joli.
 
 `cambrure_cumulee()` expose `Σ kᵢ·aᵢ` : au-delà de 1, la surface se replie, et
-l''aperçu le dit à l''écran.
+l'aperçu le dit à l'écran.
 
 ### `crates/app/src/apercu.rs` — le branchement
 
@@ -988,30 +988,30 @@ Coupe 2D de la surface `η(x, 0, t)` tracée dans `egui`, **sans GPU**. Elle exi
 pour que `Mer` ne soit pas du code mort — exactement le défaut trouvé en vague 4
 avec `rendu::afficher`.
 
-**L''exagération verticale est affichée à l''écran** : une houle de 2 m sur 200 m
-est invisible à l''échelle 1:1 ; trahir l''échelle sans le dire serait un mensonge.
+**L'exagération verticale est affichée à l'écran** : une houle de 2 m sur 200 m
+est invisible à l'échelle 1:1 ; trahir l'échelle sans le dire serait un mensonge.
 
-### ⚠️ Le bug B1 N''ÉTAIT PAS CORRIGÉ — trouvé à l''écran, pas par les tests
+### ⚠️ Le bug B1 N'ÉTAIT PAS CORRIGÉ — trouvé à l'écran, pas par les tests
 
-Les 6 tests de `Tampon` passaient. **L''écran échouait encore** :
+Les 6 tests de `Tampon` passaient. **L'écran échouait encore** :
 
 - taper `8,0` affichait **`80`** ;
 - taper `2,0` ne donnait **rien**.
 
 **Cause :** `champ()` faisait `let mut tampon = Tampon::depuis(*valeur);` **à chaque
-image**. La frappe `"2,"` rend `None` → la valeur ne change pas → l''image suivante
-**reconstruit le tampon depuis l''ancienne valeur** → `"2,"` est effacé.
+image**. La frappe `"2,"` rend `None` → la valeur ne change pas → l'image suivante
+**reconstruit le tampon depuis l'ancienne valeur** → `"2,"` est effacé.
 
-**Correction :** le tampon est rangé dans la mémoire d''egui (`ui.data_mut`),
+**Correction :** le tampon est rangé dans la mémoire d'egui (`ui.data_mut`),
 indexé par `egui::Id::unique(("champ", libelle))`.
 
 ⚠️ `egui::Id::new` est **déprécié** en 0.37 → `Id::unique` (vérifié
 `egui-0.37.0/src/id.rs:91`).
 
 **Le test qui manquait :** `la_frappe_complete_survit_aux_images` simule la boucle
-d''egui image par image (`"2"` → `"2,"` → `"2,0"`). Il aurait échoué avant.
+d'egui image par image (`"2"` → `"2,"` → `"2,0"`). Il aurait échoué avant.
 
-### `profondeur_m` — un champ pour l''aperçu, pas pour EurOtop
+### `profondeur_m` — un champ pour l'aperçu, pas pour EurOtop
 
 EurOtop ne dépend que de `Hm0` et `Tm-1,0`. La profondeur sert **uniquement** à
 résoudre la dispersion, donc à la forme des crêtes. `None` = inconnue, jamais `0`.
@@ -1029,16 +1029,16 @@ vagues   0 ✅ · 1 ✅ · 2 ✅ · 3 ✅ · 4 ✅ · 5 ⏳ · 6 ⏸ · 7 ⏸
 La **scène 3D** elle-même (`wgpu` : maille de mer + structure sur la rive).
 Contraintes déjà documentées : profondeur non activable par pipeline de callback
 → passe séparée ; `request_repaint_after(1s)` fatal pour une mer animée →
-repaint conditionnel à 16 ms ; CAD sans ducs-d''albe.
-## 39. Le faux défaut du round 37 — un banc d''essai a tranché
+repaint conditionnel à 16 ms ; CAD sans ducs-d'albe.
+## 39. Le faux défaut du round 37 — un banc d'essai a tranché
 
-Après le round 36, l''application **semblait** ne plus accepter la frappe : `Hm0`
+Après le round 36, l'application **semblait** ne plus accepter la frappe : `Hm0`
 restait vide, `8,0` donnait `80`.
 
-Deux corrections ont été tentées à l''aveugle (`id_salt` sur le `TextEdit`, double
-clic). **Aucune n''était le problème.**
+Deux corrections ont été tentées à l'aveugle (`id_salt` sur le `TextEdit`, double
+clic). **Aucune n'était le problème.**
 
-### Le banc d''essai qui tranche
+### Le banc d'essai qui tranche
 
 `crates/app/examples/banc_saisie.rs` — un `TextEdit` nu sous `CentralPanel` :
 `"2,0"` → `Some(2.0)`. **egui fonctionne.**
@@ -1053,7 +1053,7 @@ profondeur d (m) : texte="20"   valeur=Some(20.0)  ✅
 ```
 
 **La saisie fonctionne sous la structure réelle.** Ni egui, ni `Tampon`, ni
-`ScrollArea` n''étaient en cause.
+`ScrollArea` n'étaient en cause.
 
 ### La vraie cause : le harnais de test
 
@@ -1062,20 +1062,20 @@ finit à `x ≈ 215`, **et sa position dépend de la longueur du libellé** : su
 `Hm0 (m)` — le libellé court — le champ est décalé à gauche. Le clic tombait
 sur le libellé.
 
-`id_salt` a été **retiré** : il n''avait rien corrigé et avait introduit une
-régression (plus rien ne s''affichait).
+`id_salt` a été **retiré** : il n'avait rien corrigé et avait introduit une
+régression (plus rien ne s'affichait).
 
 ### La leçon, cinquième occurrence
 
-> **Accuser le code quand c''est le test qui est faux.**
+> **Accuser le code quand c'est le test qui est faux.**
 
-C''est arrivé cinq fois dans ce projet : le signe de `∂u/∂t`, `∫u dz = 0`,
+C'est arrivé cinq fois dans ce projet : le signe de `∂u/∂t`, `∫u dz = 0`,
 `|∂w/∂t|` au fond, la formule `ξ` du script Python, et maintenant le clic
 automatique.
 
-**Protocole retenu :** avant de toucher au code sur la foi d''un test de pilotage,
+**Protocole retenu :** avant de toucher au code sur la foi d'un test de pilotage,
 **réduire au banc minimal** (`examples/`). Un banc qui reproduit le défaut en
-cinq minutes vaut mieux qu''une heure de corrections à l''aveugle.
+cinq minutes vaut mieux qu'une heure de corrections à l'aveugle.
 
 ## 40. ÉTAT AU 12/11/2026 — fin de round 37
 
@@ -1084,7 +1084,7 @@ tests    185 verts · 0 warning
 bancs    examples/banc_saisie.rs · examples/banc_structure.rs (conservés)
 vagues   0-4 ✅ · 5 ⏳ (couche mer + aperçu faits, scène wgpu à faire) · 6 ⏸ · 7 ⏸
 ```
-## 41. VAGUE 5 — la scène côtière, sans GPU pour l''instant
+## 41. VAGUE 5 — la scène côtière, sans GPU pour l'instant
 
 **Décision technique vérifiée sur crates.io (12/11/2026) :** `egui-wgpu 0.37`,
 `wgpu 30.0.1`, `glam 0.34.3`, `bytemuck 1.25.2`. **`wgpu` était déjà tiré par
@@ -1097,11 +1097,11 @@ vagues   0-4 ✅ · 5 ⏳ (couche mer + aperçu faits, scène wgpu à faire) · 
 | --- | --- | --- |
 | `grille_mer` | grille `(n+1)²` sommets, `2n²` triangles, normale par différences finies | taille, normale verticale, normale inclinée, bbox, centrage |
 | `boite` | 24 sommets (4 × 6 faces), 12 triangles, normale par face | taille, bbox |
-| `SceneCotiere` | mer + sol rive + digue + quai + duc-d''albe | composition |
+| `SceneCotiere` | mer + sol rive + digue + quai + duc-d'albe | composition |
 | `Camera` | œil, vue, projection, orbite, zoom | cible centrée, distance, orbite conserve `d`, bornes |
 
-**Aucun appel `wgpu` dans ce module** : c''est ce qui rend la 3D testable. Un rendu
-GPU ne se vérifie qu''à l''œil ; une matrice de projection se vérifie par un test.
+**Aucun appel `wgpu` dans ce module** : c'est ce qui rend la 3D testable. Un rendu
+GPU ne se vérifie qu'à l'œil ; une matrice de projection se vérifie par un test.
 
 ### ⚠️ Le piège des trois conventions de projection — vérifié dans glam 0.34.3
 
@@ -1114,9 +1114,9 @@ GPU ne se vérifie qu''à l''œil ; une matrice de projection se vérifie par un
 | `vulkan` | `[0 ; 1]` | **Y-down** |
 
 **`wgpu` suit `directx`**, pas `vulkan`. Prendre `vulkan` parce que « `wgpu` utilise
-Vulkan » **retourne l''image verticalement** — ciel en bas, eau en haut.
+Vulkan » **retourne l'image verticalement** — ciel en bas, eau en haut.
 
-⚠️ Et `glam 0.34` a **restructuré son API caméra** : `Mat4::look_at_rh` n''existe
+⚠️ Et `glam 0.34` a **restructuré son API caméra** : `Mat4::look_at_rh` n'existe
 plus → `glam::camera::rh::view::look_at_mat4`.
 
 ### La composition — le défaut historique corrigé
@@ -1127,14 +1127,14 @@ plus → `glam::camera::rh::view::look_at_mat4`.
 | sol rive | `y ∈ [60 ; 200]` | la **rive** |
 | digue | `y = 72`, sur le sol | **sur la rive** |
 | quai | `y = 95`, derrière | **sur la rive** |
-| duc-d''albe | `(25, 40)`, dans l''eau | devant, planté |
+| duc-d'albe | `(25, 40)`, dans l'eau | devant, planté |
 
-L''ancienne scène (`VesselMotionViewport`, 843 lignes, jetée) plaçait le **quai au
-milieu du bassin**. Un quai est un ouvrage d''accostage **sur la rive**.
+L'ancienne scène (`VesselMotionViewport`, 843 lignes, jetée) plaçait le **quai au
+milieu du bassin**. Un quai est un ouvrage d'accostage **sur la rive**.
 
-### ⚠️ Ce qui n''est PAS fait, et il faut le dire
+### ⚠️ Ce qui n'est PAS fait, et il faut le dire
 
-**Le rendu `wgpu` n''existe pas.** Le panneau « SCÈNE CÔTIÈRE — vue de dessus » est
+**Le rendu `wgpu` n'existe pas.** Le panneau « SCÈNE CÔTIÈRE — vue de dessus » est
 un **plan sans perspective** qui prouve la composition, pas la 3D.
 
 `Camera` est écrite, testée, et **non branchée** (`#[allow(dead_code)]` daté et
@@ -1147,18 +1147,18 @@ dans une texture avec sa propre profondeur, puis la présenter.
 
 ## 42. ⚠️ Leçon de méthode — quatre rounds de pilotage automatique pour rien
 
-Pendant quatre rounds, j''ai tenté de piloter l''interface par `SendKeys` +
+Pendant quatre rounds, j'ai tenté de piloter l'interface par `SendKeys` +
 `mouse_event` pour vérifier la saisie. **`SetForegroundWindow` échoue
 silencieusement** quand Windows refuse de donner le focus : les frappes partent
 vers une autre fenêtre, la capture est **identique** (même SHA256), et on croit
 que le code est cassé.
 
-**La bonne méthode, trouvée au round 37 :** un banc d''essai
+**La bonne méthode, trouvée au round 37 :** un banc d'essai
 (`crates/app/examples/banc_structure.rs`) qui reproduit la structure réelle.
 Il a tranché en cinq minutes — `"2,0"` → `Some(2.0)`.
 
-**Règle :** ne jamais conclure d''un pilotage GUI automatique. Soit un banc
-d''essai isolé, soit un test unitaire, soit **l''utilisateur** devant l''écran.
+**Règle :** ne jamais conclure d'un pilotage GUI automatique. Soit un banc
+d'essai isolé, soit un test unitaire, soit **l'utilisateur** devant l'écran.
 
 ## 43. ÉTAT AU 12/11/2026 — fin de round 38
 
@@ -1207,13 +1207,13 @@ Donc le défaut n'est **ni** dans `SceneCotiere`, **ni** dans `Mer`, **ni** dans
 Trois raisons :
 
 1. **La 3D n'entre dans aucun calcul.** L'objectif est *« prédire si une structure côtière tient, et prouver qu'on ne fabrique pas le chiffre »*. Une image ne valide rien.
-2. **Le plan CPU fonctionne** : `apercu::vue_de_dessus` montre la composition réelle — mer au large, rive, digue posée dessus, quai derrière, duc-d''albe devant. C''est ce qui corrige le défaut historique (quai au milieu du bassin).
-3. **Le vrai risque est le niveau VVUQ 2** (vérification de code), marqué « partiel ». L''effort doit aller là.
+2. **Le plan CPU fonctionne** : `apercu::vue_de_dessus` montre la composition réelle — mer au large, rive, digue posée dessus, quai derrière, duc-d'albe devant. C'est ce qui corrige le défaut historique (quai au milieu du bassin).
+3. **Le vrai risque est le niveau VVUQ 2** (vérification de code), marqué « partiel ». L'effort doit aller là.
 
 ### Ce qui reste dans le dépôt
 
 - `scene.rs` — 15 tests : grille, normales par différences finies, bbox, caméra, projection `z ∈ [0,1]`.
-- `shaders.rs` — 8 tests, dont `uniforms_est_declare_une_seule_fois` (le bug qui plantait l''app).
+- `shaders.rs` — 8 tests, dont `uniforms_est_declare_une_seule_fois` (le bug qui plantait l'app).
 - `gpu.rs`, `callback.rs` — pipeline complet, compile.
 - `examples/triangle.rs` — **le banc à relancer en premier**.
 
@@ -1260,11 +1260,11 @@ Rapport : `docs/audits/AUDIT_VVUQ2_LECTURE.md`. **Mandat : lire le code, pas lan
 
 ### Les constats, après vérification
 
-| # | Constat de l''audit | L''audit a-t-il raison ? |
+| # | Constat de l'audit | L'audit a-t-il raison ? |
 | --- | --- | --- |
 | **C-01** | `γβ = 0,720` pour toute incidence ≠ 0 | ❌ **FAUX**. Mesuré : 1°→0,9938 · 10°→0,938 · 20°→0,876 · 30°→0,814 · 45°→0,720. Le code est juste. |
-| **C-01bis** | Le test ne vérifie que 45° | ✅ **VRAI, et grave.** 45° est l''unique valeur où un bug de conversion serait invisible. → test sur 5 angles avec les chiffres exacts. |
-| **C-02** | `mer_depuis_entrees(hm0, tp)` reçoit `Tm-1,0` → 10,7 % d''erreur | ✅ **VRAI.** Corrigé par dichotomie sur `fp`. |
+| **C-01bis** | Le test ne vérifie que 45° | ✅ **VRAI, et grave.** 45° est l'unique valeur où un bug de conversion serait invisible. → test sur 5 angles avec les chiffres exacts. |
+| **C-02** | `mer_depuis_entrees(hm0, tp)` reçoit `Tm-1,0` → 10,7 % d'erreur | ✅ **VRAI.** Corrigé par dichotomie sur `fp`. |
 | **C-05** | La borne basse de la plage **est** la valeur | ✅ **VRAI.** `q_min.min(q)` avec `q_min == q` quand `surete == Moyenne`. |
 | C-06 | `verifier_domaine_gammaf` jamais appelé | à traiter |
 | C-08 | `TOLERANCE_KD` devient absolue au-delà de `T=2,8 s` | à traiter |
@@ -1275,32 +1275,32 @@ Rapport : `docs/audits/AUDIT_VVUQ2_LECTURE.md`. **Mandat : lire le code, pas lan
 Le code recevait `Tm-1,0` dans un paramètre nommé `tp` et faisait `fp = 1/Tp`.
 
 **Ma première correction** — une règle de trois `fp /= écart` — **divergeait** : `Tm-1,0`
-visée 4 s → obtenue `1,97e-11`. En JONSWAP, `Tm-1,0` n''est pas inversement
+visée 4 s → obtenue `1,97e-11`. En JONSWAP, `Tm-1,0` n'est pas inversement
 proportionnelle à `fp` : le spectre est normalisé, la période dépend aussi de `γ`.
 
 **La seconde converge** : dichotomie sur une fonction monotone décroissante,
 60 itérations, testée sur **trois `γ`** (2,0 · 3,3 · 5,0) et quatre périodes.
 
-### C-05 — la correction n''était pas arithmétique, elle était SÉMANTIQUE
+### C-05 — la correction n'était pas arithmétique, elle était SÉMANTIQUE
 
-`906,455 l/s/m [906.46 ; 1128.65]` : la valeur est sur un bord. Ce n''est pas
-faux — la valeur **est** une évaluation d''EurOtop. Le défaut est qu''afficher le
-bord où se trouve la valeur **n''informe pas**.
+`906,455 l/s/m [906.46 ; 1128.65]` : la valeur est sur un bord. Ce n'est pas
+faux — la valeur **est** une évaluation d'EurOtop. Le défaut est qu'afficher le
+bord où se trouve la valeur **n'informe pas**.
 
 Et `incoherence_interne()`, affiché en rouge par `rendu.rs`, **ne pouvait jamais
-être vrai** : un garde-fou mort à l''écran.
+être vrai** : un garde-fou mort à l'écran.
 
-**Ce qui informe** : l''**autre** borne. L''écran affiche maintenant
-`plage [906.46 ; 1128.65] à 68 % · l''autre bord vaut 1128.65 (cas de design)`.
+**Ce qui informe** : l'**autre** borne. L'écran affiche maintenant
+`plage [906.46 ; 1128.65] à 68 % · l'autre bord vaut 1128.65 (cas de design)`.
 
-⚠️ Et la conversion d''unité est décidée par `resultat.unite()`, **pas supposée** :
+⚠️ Et la conversion d'unité est décidée par `resultat.unite()`, **pas supposée** :
 `afficher` sert aussi à la stabilité (en mètres). Une première version faisait
-`* 1000.0` en dur — exactement le bug d''unité corrigé ailleurs.
+`* 1000.0` en dur — exactement le bug d'unité corrigé ailleurs.
 
 ### Et une cicatrice identique à celle du goal, trouvée au passage
 
 `apercu.rs:276` — `let Ok(mut spectre) = ...` alors que `spectre` est réassigné
-sans être lu. **Même forme que l''ancien `facteur = 2.0` de `houle.rs`.**
+sans être lu. **Même forme que l'ancien `facteur = 2.0` de `houle.rs`.**
 
 ## 47. ÉTAT AU 12/11/2026 — fin de round 44
 
@@ -1312,7 +1312,7 @@ VVUQ 2   BLOQUANTS traités : C-01 (faux) · C-01bis (corrigé) · C-02 (corrig�
 ```
 ## 48. C-03 — LE DOCUMENT MENTAIT, ET SES CHIFFRES ÉTAIENT MES PROPRES ERREURS
 
-Constat le plus grave de l''audit VVUQ 2. `docs/REFERENCE.md` publiait comme
+Constat le plus grave de l'audit VVUQ 2. `docs/REFERENCE.md` publiait comme
 **« valeurs vérifiées ``[C]`` »** :
 
 ```text
@@ -1328,43 +1328,43 @@ Van der Meer Hs=3, Tm=8, N=3000, Sd=2, P=0,4, cotα=2
 | `Ns` | 4,999560 | **1,596509** | facteur 3,13 |
 | `Hs` admissible | 8,249275 m | **2,634240 m** | **facteur 3,13** |
 
-**La signature du bug est exacte** : `2,885159 / 9,807 = 0,294194` — l''ancien `ξm`
-valait le nouveau **divisé par `g`**. C''est le facteur retrouvé au round 25.
+**La signature du bug est exacte** : `2,885159 / 9,807 = 0,294194` — l'ancien `ξm`
+valait le nouveau **divisé par `g`**. C'est le facteur retrouvé au round 25.
 
 **Conséquence concrète :** le document annonçait une `Hs` admissible **3,13×
-trop optimiste**. Un ingénieur lisant « 8,25 m » pour une digue qui tient jusqu''à
-**2,63 m** concluait **l''inverse de la vérité**. Dans ce projet, c''est le pire
+trop optimiste**. Un ingénieur lisant « 8,25 m » pour une digue qui tient jusqu'à
+**2,63 m** concluait **l'inverse de la vérité**. Dans ce projet, c'est le pire
 défaut possible.
 
-### Pourquoi aucun test ne l''avait vu
+### Pourquoi aucun test ne l'avait vu
 
-**Aucun test n''exécutait les cas publiés.** Les 213 tests vérifiaient le code
+**Aucun test n'exécutait les cas publiés.** Les 213 tests vérifiaient le code
 contre lui-même ; rien ne comparait le **document** au **code**.
 
 ### Et la section se contredisait
 
 ```text
 l.339 : ### Module 5 — Stabilité — ✅ IMPLÉMENTÉ
-l.394 : « C''est le module le plus vendeur »
+l.394 : « C'est le module le plus vendeur »
 l.396 : « Il est bloqué faute de source. »
-l.397 : « n''ont pas pu être lus »
+l.397 : « n'ont pas pu être lus »
 ```
 
 Trois affirmations incompatibles dans la même section. Vestige de la version
-d''avant lecture des sources. Corrigé.
+d'avant lecture des sources. Corrigé.
 
 ### Ce qui empêche la rechute
 
 Deux tests documentaires, **D-06** et **D-07** (`verification_documentaire.rs`) :
 
 - **D-06** exécute les trois cas publiés et compare **par `doc.contains()`** aux
-  chiffres que le code produit. Il vérifie aussi que `ξm/g` retrouve l''ancienne
+  chiffres que le code produit. Il vérifie aussi que `ξm/g` retrouve l'ancienne
   valeur fausse — la signature du bug, gardée comme **piège**.
 - **D-07** refuse les trois phrases « bloqué faute de source » et exige que le
   module soit déclaré IMPLÉMENTÉ.
 
 ⚠️ **Friction rencontrée** : mes propres notes explicatives contenaient les
-chaînes fautives, ce qui faisait échouer les tests. C''est le test qui a raison :
+chaînes fautives, ce qui faisait échouer les tests. C'est le test qui a raison :
 un document qui **publie** une valeur périmée est fautif, même en la dénonçant.
 Les valeurs fautives sont désormais archivées dans
 `docs/audits/AUDIT_VVUQ2_LECTURE.md`, pas dans `REFERENCE.md`.
@@ -1382,9 +1382,9 @@ VVUQ 2   C-01 faux · C-01bis ✅ · C-02 ✅ · C-03 ✅ · C-05 ✅
 
 `crates/physics/examples/recalcul_reference.rs` — recalcule tous les cas publiés.
 Lancer : `cargo run -p lem-physics --example recalcul_reference`.
-## 50. C-06 — LE GARDE-FOU DÉCORATIF, ET MA PREMIÈRE CORRECTION QUI CASSAIT L''OUTIL
+## 50. C-06 — LE GARDE-FOU DÉCORATIF, ET MA PREMIÈRE CORRECTION QUI CASSAIT L'OUTIL
 
-`verifier_domaine_gammaf` existait, était testé unitairement, et **n''était jamais
+`verifier_domaine_gammaf` existait, était testé unitairement, et **n'était jamais
 appelé** par `run_up_2pct` ni `surverse_moyenne` (constat C-06).
 
 Et le commentaire de `Revetement::gamma_f()` (`eurotop.rs:171`) affirmait :
@@ -1393,21 +1393,21 @@ retourne un `f64` nu, infaillible.
 
 ### ❌ Ma première correction était fausse
 
-J''ai branché `verifier_domaine_gammaf(xi)?` en **refus**. Mesure :
+J'ai branché `verifier_domaine_gammaf(xi)?` en **refus**. Mesure :
 
 ```text
-120 cas sur 150 du domaine d''usage refusés — 80 %
+120 cas sur 150 du domaine d'usage refusés — 80 %
 Hm0=0,5 · Tm-1,0=4 · cotα=3   → ξ = 2,356   → REFUS
 Hm0=0,5 · Tm-1,0=4 · cotα=6   → ξ = 1,178   → REFUS
 ```
 
-**J''ai cassé l''outil.** Le banc `examples/impact_gammaf.rs` l''a vu en une
+**J'ai cassé l'outil.** Le banc `examples/impact_gammaf.rs` l'a vu en une
 exécution.
 
 ### La distinction que le refus confondait
 
-`[2,8 ; 4,5]` n''est **pas** une plage d''interdiction de calcul : c''est le
-**domaine d''essai de la table 5.2**, où les `γf` ont été mesurés. Hors de là,
+`[2,8 ; 4,5]` n'est **pas** une plage d'interdiction de calcul : c'est le
+**domaine d'essai de la table 5.2**, où les `γf` ont été mesurés. Hors de là,
 EurOtop §6.4 dit quoi faire — appliquer `γf,modifié` (éq. 6.7) — **pas** de refuser.
 
 Refuser confondrait **« coefficient moins sûr »** et **« formule invalide »**.
@@ -1416,11 +1416,11 @@ Refuser confondrait **« coefficient moins sûr »** et **« formule invalide »
 
 `gamma_f_avec_domaine(talus, xi)` :
 
-1. revêtement **lisse** → `γf = 1`, pas de correction (la table 5.2 ne s''applique pas) ;
+1. revêtement **lisse** → `γf = 1`, pas de correction (la table 5.2 ne s'applique pas) ;
 2. revêtement **enroché** → `γf,modifié` (éq. 6.7), actif dès `ξ > 5` ;
 3. hors de `[2,8 ; 4,5]` → **signalé** par `domaine_gammaf_elargi(talus)`, jamais bloquant.
 
-Le garde-fou n''est plus décoratif : il **corrige** et **informe**. La démo
+Le garde-fou n'est plus décoratif : il **corrige** et **informe**. La démo
 `cas_digue` est intacte (`906,455 l/s/m NE TIENT PAS`).
 
 ## 51. ÉTAT AU 12/11/2026 — fin de round 46
@@ -1441,12 +1441,12 @@ pub effort_calcule: Option<f64>,
 ```
 
 Deux `f64` **nus** : aucune unité, aucune plage, aucune provenance. Ils
-dupliquaient l''information de `resultat` en la **vidant** de ce qui la rend
-défendable. Un appelant pouvait les lire et afficher un nombre qui n''avait
+dupliquaient l'information de `resultat` en la **vidant** de ce qui la rend
+défendable. Un appelant pouvait les lire et afficher un nombre qui n'avait
 traversé aucun contrôle de `Resultat::new` (refus de `[NV]`, cohérence
 valeur/plage).
 
-**C''était un contournement direct de la règle du projet.**
+**C'était un contournement direct de la règle du projet.**
 
 Vérifié : **aucun code hors tests ne les lisait**. Supprimés. `resultat` est
 désormais le **seul** porteur de chiffre.
@@ -1467,7 +1467,7 @@ Deux défauts réels : le `get_max(1.0)` rend le seuil **absolu** dès que
 | Tentative | Résultat mesuré |
 | --- | --- |
 | `résidu/ω² ≤ TOL \|\| (hi−lo)/k ≤ TOL` | **28 cas dégradés sur 28**, `residu/k` de `1e-14` à `3,5e-4` |
-| `résidu/ω² ≤ TOL && (hi−lo)/k ≤ TOL` | 4 tests de cinématique échouent — la régula falsi ne descend pas à `1e-14` sur l''intervalle |
+| `résidu/ω² ≤ TOL && (hi−lo)/k ≤ TOL` | 4 tests de cinématique échouent — la régula falsi ne descend pas à `1e-14` sur l'intervalle |
 
 ### ⚠️ Et les deux mesures étaient fausses
 
@@ -1477,8 +1477,8 @@ rend `k` dans cette échelle.
 - Mon premier outil écrivait `G·k·tanh(kd) − ω²` : **`g` appliqué deux fois**.
 - Mon second aussi, sous une autre forme.
 
-**C''est la même erreur que le script Python du round 25** — *un outil de
-vérification qui répète l''erreur ne vérifie rien*.
+**C'est la même erreur que le script Python du round 25** — *un outil de
+vérification qui répète l'erreur ne vérifie rien*.
 
 ### Le contrôle indépendant qui tranche
 
@@ -1523,23 +1523,23 @@ alors que `champ` le fait. Une référence plus permissive que le code testé ne
 prouve rien. → rend `(NaN, NaN)` hors domaine ; test `hors_domaine_les_deux_refusent`
 vérifie que les deux refusent **le même** domaine.
 
-**C-10** — 4 tests tautologiques, **reformulés en tests d''usage** :
+**C-10** — 4 tests tautologiques, **reformulés en tests d'usage** :
 
 | Avant | Après |
 | --- | --- |
 | `la_taille_est_bornee_a_un_pixel` testait `u32::max` de la std | `taille_bornee()` extraite, testée |
-| `le_format_couleur_est_srgb` : constante contre sa définition | **contre l''exigence d''`egui_wgpu`** (`renderer.rs:856`) |
+| `le_format_couleur_est_srgb` : constante contre sa définition | **contre l'exigence d'`egui_wgpu`** (`renderer.rs:856`) |
 | `assert_eq!(TAILLE_UNIFORME, 64+16+16)` : vrai par définition | **déduit du WGSL** : compte les champs et leur type |
 | `heading = 20.0` codé en dur | **`TAILLE_TITRE`**, la constante que `appliquer()` emploie |
 
 ### ⚠️ Et le test reformulé a trouvé un vrai bug
 
-`FORMAT_COULEUR = Rgba8UnormSrgb` — alors qu''`egui_wgpu` exige **`Rgba8Unorm`**
-pour `register_native_texture`. C''est **probablement la cause du cadre noir de la
+`FORMAT_COULEUR = Rgba8UnormSrgb` — alors qu'`egui_wgpu` exige **`Rgba8Unorm`**
+pour `register_native_texture`. C'est **probablement la cause du cadre noir de la
 vague 5** : le bind group était incompatible, et egui ne composait jamais la
 texture, sans erreur visible.
 
-**Un test tautologique reformulé en test d''usage a trouvé ce que 213 tests verts
+**Un test tautologique reformulé en test d'usage a trouvé ce que 213 tests verts
 ne voyaient pas.**
 
 ### Les réserves
@@ -1548,7 +1548,7 @@ ne voyaient pas.**
   corrections **mesurées et rejetées** (28 cas sur 28 dégradés, facteur `1e10`).
   Le code est **exact à `1e-13`** ; défaut cosmétique assumé et documenté.
 - **R2** — Six constats mineurs non traités. Aucun ne produit un chiffre faux.
-- **R3** — `examples/controle_dispersion.rs` n''est **pas un test** : il n''est pas
+- **R3** — `examples/controle_dispersion.rs` n'est **pas un test** : il n'est pas
   exécuté par `cargo test`. À transformer.
 
 ## 56. ÉTAT AU 12/11/2026 — fin de round 48
@@ -1562,19 +1562,19 @@ vagues   0-4 ✅ · 5 ⏳ (plan CPU ; rendu wgpu désactivé) · 6 ⏸ · 7 ⏸
 
 ### Prochain round
 
-**R3 d''abord** : transformer `controle_dispersion.rs` en test, pour que la
+**R3 d'abord** : transformer `controle_dispersion.rs` en test, pour que la
 précision de `resoudre_k` soit vérifiée à chaque `cargo test`.
 
 Puis **la 3D** : le format `Rgba8Unorm` est corrigé, la cause probable du cadre
 noir est trouvée. Relancer `examples/triangle.rs` avec le bon format tranchera.
 ## 57. R3 FERMÉE — le contrôle indépendant devient un test
 
-`examples/controle_dispersion.rs` n''était **pas exécuté** par `cargo test`. Un
+`examples/controle_dispersion.rs` n'était **pas exécuté** par `cargo test`. Un
 contrôle qui ne tourne pas ne contrôle rien. → **V2-17** et **V2-18**.
 
 ### ⚠️ Et mes deux assertions étaient fausses
 
-**V2-18** — j''avais écrit : « `L` est entre `L_profonde` et `L_peu_profonde` ».
+**V2-18** — j'avais écrit : « `L` est entre `L_profonde` et `L_peu_profonde` ».
 **Faux.** Mesuré :
 
 ```text
@@ -1594,10 +1594,10 @@ T=4  d=1  : L= 12,00   L_prof= 24,97  L_peu_prof= 12,53
 
 ## 58. LA 3D — TROISIÈME ÉCHEC, DÉCISION DÉFINITIVE
 
-`Rgba8Unorm` n''était **pas** la cause du cadre noir. Réactivé, recapturé :
+`Rgba8Unorm` n'était **pas** la cause du cadre noir. Réactivé, recapturé :
 **même hash** (`_v5_gpu5.png`).
 
-### L''historique complet, pour ne pas le refaire
+### L'historique complet, pour ne pas le refaire
 
 | Round | Ce qui a été testé | Résultat |
 | --- | --- | --- |
@@ -1609,13 +1609,13 @@ T=4  d=1  : L= 12,00   L_prof= 24,97  L_peu_prof= 12,53
 
 **Le rendu `wgpu` est désactivé définitivement pour la vague 5.**
 
-La 3D n''entre dans **aucun calcul**. L''objectif est de prédire la tenue d''un
+La 3D n'entre dans **aucun calcul**. L'objectif est de prédire la tenue d'un
 ouvrage et de prouver le chiffre ; une image ne valide rien. Le plan CPU
 (`apercu::vue_de_dessus`) montre la composition réelle et corrige le défaut
 historique.
 
 `initialiser_gpu_conserve` reste complète et compile. La reprise commence par
-`examples/triangle.rs` — **si le triangle reste noir, c''est `egui_wgpu`/`eframe`
+`examples/triangle.rs` — **si le triangle reste noir, c'est `egui_wgpu`/`eframe`
 sur cette machine, pas notre code.**
 
 ## 59. ÉTAT AU 12/11/2026 — fin de round 49
@@ -1626,7 +1626,7 @@ warnings 0
 VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ❌ · 6 ❌
 vagues   0-4 ✅ · 5 ⏳ (plan CPU, wgpu désactivé) · 6 ⏸ · 7 ⏸
 ```
-## 60. LE DÉFAUT LE PLUS FONDAMENTAL TROUVÉ — LA DONNÉE N''ENTRAIT PAS DANS LE CODE
+## 60. LE DÉFAUT LE PLUS FONDAMENTAL TROUVÉ — LA DONNÉE N'ENTRAIT PAS DANS LE CODE
 
 **Mesuré le 12/11/2026, round 50.**
 
@@ -1637,21 +1637,21 @@ vagues   0-4 ✅ · 5 ⏳ (plan CPU, wgpu désactivé) · 6 ⏸ · 7 ⏸
 
 Le projet possède `data/houle/extremes_results.json` : périodes de retour, IC95,
 bootstrap, distribution directionnelle, `dist_km` par site. **Aucun de ces
-chiffres n''entrait dans `crates/`.**
+chiffres n'entrait dans `crates/`.**
 
 Un ingénieur devait **ouvrir le JSON lui-même**, relever `Hs100 = 6,269 m`, et le
 **taper à la main** dans `Hm0`. La provenance du résultat disait
 *« EurOtop 2018 p.115 »* — **jamais** *« bouismail, POT 41,73 ans, 542 pics,
 IC95 [5,50 ; 6,91] »*.
 
-C''est exactement ce que la règle `[V]`/`[L]`/`[C]`/`[NV]` existe pour empêcher :
+C'est exactement ce que la règle `[V]`/`[L]`/`[C]`/`[NV]` existe pour empêcher :
 **un chiffre dont on ne peut pas remonter à la mesure.**
 
 ### Ce qui a été construit
 
 `crates/domain/src/donnees.rs` — le **pont**, sans aucune dépendance :
 
-- parseur JSON **minimal et strict** (le projet n''a pas `serde_json`, et lire
+- parseur JSON **minimal et strict** (le projet n'a pas `serde_json`, et lire
   **un** fichier écrit par nos soins ne justifie pas une dépendance de plus) ;
 - `Extremes::charger()` → 4 sites, `Hm0`/`Tm-1,0` par période de retour, IC95,
   distance côte ;
@@ -1662,32 +1662,32 @@ Bou-Ismail (LEM Hydra), POT 41.73 ans (542 pics > 2.17 m), retour 100 ans,
 IC95 [5.50 ; 6.91] m
 ```
 
-### Le pont est BRANCHÉ dans l''interface
+### Le pont est BRANCHÉ dans l'interface
 
 ```text
 Houle au pied
-depuis la mesure :  [Port d''Alger]  [Arzew]
+depuis la mesure :  [Port d'Alger]  [Arzew]
                     [Bou-Ismail (LEM Hydra)]  [Djen Djen]
 ```
 
 Un clic remplit `Hm0` et `Tm-1,0` depuis la mesure, et affiche la provenance en
-bleu sous le champ. **Vérifié à l''écran** (`docs/audits/_v6_donnees.png`) :
+bleu sous le champ. **Vérifié à l'écran** (`docs/audits/_v6_donnees.png`) :
 `données de houle chargées : 4 sites`.
 
-### ⚠️ Et une information que le schéma portait et que personne n''utilisait
+### ⚠️ Et une information que le schéma portait et que personne n'utilisait
 
-`point.dist_km = 5,065` pour Bou-Ismail. **C''est ce qui explique l''écart de 11 %**
+`point.dist_km = 5,065` pour Bou-Ismail. **C'est ce qui explique l'écart de 11 %**
 entre la période de retour « offshore » (`Hs100 = 7,03 m`, citée dans le goal) et
-sa valeur « côtière » (`6,269 m`). Sans ce champ, l''écart était inexplicable.
+sa valeur « côtière » (`6,269 m`). Sans ce champ, l'écart était inexplicable.
 Il est maintenant lu et exposé.
 
 ### Les tests (9)
 
-| Test | Ce qu''il garantit |
+| Test | Ce qu'il garantit |
 | --- | --- |
 | `les_donnees_reelles_se_chargent` | 4 sites, fichier lisible |
 | `les_periodes_de_retour_croissent` | `Hs(T)` monotone |
-| `l_ic95_encadre_la_valeur` | l''IC contient la valeur qu''il encadre |
+| `l_ic95_encadre_la_valeur` | l'IC contient la valeur qu'il encadre |
 | `la_provenance_est_complete` | le texte cite site, années, pics, IC |
 | `hs100_bouismail_est_celle_de_la_demo` | cohérence avec `cas_digue` et ETAT.md |
 | `un_champ_manquant_est_refuse` | **jamais de valeur par défaut** |
@@ -1698,7 +1698,7 @@ Il est maintenant lu et exposé.
 ```text
 tests    229 verts (app 66 · domain 51 · physics 84 · croisés 7 · vérif code 12 · vérif doc 7)
 warnings 0
-défaut   le plus fondamental du projet : la donnée mesurée n''entrait pas dans le code → CORRIGÉ
+défaut   le plus fondamental du projet : la donnée mesurée n'entrait pas dans le code → CORRIGÉ
 ```
 ## 62. BANC DE VALIDATION CLASH — LA PREMIÈRE CONFRONTATION AU RÉEL
 
@@ -1706,19 +1706,19 @@ Rapport : **`docs/audits/BANC_CLASH.md`**. Outil : `cargo run -p lem-domain --ex
 
 ### Le question du round
 
-« Y a-t-il des données d''ouvrage qui dorment ? » — **OUI**, et le goal avait
+« Y a-t-il des données d'ouvrage qui dorment ? » — **OUI**, et le goal avait
 tort de les déclarer inutilisables.
 
 Le goal disait : *« CLASH est une base de DÉPASSEMENT, prédire `Sd` est
 IMPOSSIBLE »* — **vrai** (pas de `Sd`, pas de `Dn50`). Mais il en concluait que
 CLASH ne servait plus. **Mesure : les 8 864 lignes ont TOUTES `Hm0_toe`,
-`Tmm10_toe`, `cotad`, `Rc`, `gf` ET `q`** — exactement ce qu''EurOtop 5.10 demande.
+`Tmm10_toe`, `cotad`, `Rc`, `gf` ET `q`** — exactement ce qu'EurOtop 5.10 demande.
 
 ⚠️ **CLASH est au MODÈLE RÉDUIT** : `Hm0` médian 12,8 cm, `h` médian 64 cm,
-`Tp` médian 1,7 s. Ce n''est pas un obstacle — EurOtop est invariant d''échelle
+`Tp` médian 1,7 s. Ce n'est pas un obstacle — EurOtop est invariant d'échelle
 (Froude).
 
-### Le résultat, et il n''est pas bon
+### Le résultat, et il n'est pas bon
 
 ```text
 lignes utilisées : 6 057
@@ -1727,38 +1727,38 @@ dispersion =  1,2324 décades  (×17,1)     ← la littérature dit 0,52
 facteur 10 = 67,8 %                       ← la note J disait 90 %
 ```
 
-**Le code n''est PAS biaisé.** C''est la **dispersion** qui est **2,4× plus grande
+**Le code n'est PAS biaisé.** C'est la **dispersion** qui est **2,4× plus grande
 que publiée**.
 
 Les biais par installation vont de **−2,53** (`ref 045`) à **+1,04** (`ref 705`) :
-facteur 340 dans un sens, facteur 11 dans l''autre. **Signature d''une formule hors
-domaine, pas d''un bug.**
+facteur 340 dans un sens, facteur 11 dans l'autre. **Signature d'une formule hors
+domaine, pas d'un bug.**
 
 ### Hypothèse testée et écartée
 
 `γf` arrondi au revêtement tabulé le plus proche. **Mesure : 7 296 lignes sur
 8 854 ont un `gf` exactement tabulé.** En ne gardant que celles-là, la dispersion
-passe de `1,2006` à `1,2324` — **elle ne bouge pas.** Ce n''était pas `γf`.
+passe de `1,2006` à `1,2324` — **elle ne bouge pas.** Ce n'était pas `γf`.
 
 ### ⚠️ Conséquence importante pour la plage affichée
 
-`surverse_moyenne` affiche `[q_moyenne ; q_design]`, calculé sur l''écart-type
+`surverse_moyenne` affiche `[q_moyenne ; q_design]`, calculé sur l'écart-type
 **des coefficients** (`σ_C_qm = 0,003`, `σ_C_qe = 0,20`). La dispersion observée
 sur 6 057 essais est de **1,23 décade**.
 
-**Un intervalle qui ne couvre que l''incertitude des coefficients donne une fausse
+**Un intervalle qui ne couvre que l'incertitude des coefficients donne une fausse
 impression de précision.**
 
 → Piste du prochain round : ajouter un `BiaisConnu` qui **dit** que la plage est
-partielle. **Pas** l''élargir sans source — ce serait fabriquer un chiffre.
+partielle. **Pas** l'élargir sans source — ce serait fabriquer un chiffre.
 
-### Ce que le banc n''est PAS
+### Ce que le banc n'est PAS
 
-**Ce n''est pas une validation.** Le VVUQ 5 reste **OUVERT** : il manque (1) un
+**Ce n'est pas une validation.** Le VVUQ 5 reste **OUVERT** : il manque (1) un
 domaine de validité par essai, (2) la certitude que `Hm0_toe` est mesuré et non
-dérivé, (3) une stratification par type d''ouvrage.
+dérivé, (3) une stratification par type d'ouvrage.
 
-Ce banc **mesure**. C''est la première fois que ce projet est confronté à autre
+Ce banc **mesure**. C'est la première fois que ce projet est confronté à autre
 chose que lui-même.
 
 ## 63. ÉTAT AU 12/11/2026 — fin de round 51
@@ -1768,17 +1768,17 @@ tests    229 verts · 0 warning
 VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ⏳ PREMIÈRE MESURE · 6 ❌
 outil    crates/domain/examples/validation_clash.rs
 ```
-## 64. LE BIAIS DE PLAGE — DIRE QUE L''INTERVALLE EST PARTIEL, SANS L''ÉLARGIR
+## 64. LE BIAIS DE PLAGE — DIRE QUE L'INTERVALLE EST PARTIEL, SANS L'ÉLARGIR
 
 `BiaisConnu::PlageNeCouvrePasLaVariabiliteInterOuvrages` — ajouté le 12/11/2026.
 
 ### Le raisonnement
 
 La plage rendue par `calculer_depassement` est `[q_moyenne ; q_design]`, calculée
-depuis **l''écart-type des coefficients** EurOtop (`σ_C_qm = 0,003`,
+depuis **l'écart-type des coefficients** EurOtop (`σ_C_qm = 0,003`,
 `σ_C_qe = 0,20`, `[E]` p.115-116).
 
-C''est une incertitude **paramétrique**. Elle ne contient **pas** la variabilité
+C'est une incertitude **paramétrique**. Elle ne contient **pas** la variabilité
 **inter-installations** : sur 6 057 essais CLASH, le biais moyen par référence va
 de **−2,53** à **+1,04** décades.
 
@@ -1787,23 +1787,23 @@ de **−2,53** à **+1,04** décades.
 
 ### Ce que le biais NE fait PAS
 
-**Il n''élargit pas la plage.** Remplacer `0,52` par `1,23` décade serait troquer un
+**Il n'élargit pas la plage.** Remplacer `0,52` par `1,23` décade serait troquer un
 chiffre sourcé contre un autre chiffre — et il ne serait pas plus juste, puisque la
-dispersion dépend du type d''ouvrage.
+dispersion dépend du type d'ouvrage.
 
-**Il dit** que la plage est partielle. C''est la seule chose honnête sans
+**Il dit** que la plage est partielle. C'est la seule chose honnête sans
 stratification par type de structure.
 
 ### Le texte affiché, tel quel
 
-> La plage affichée ne couvre que l''incertitude des COEFFICIENTS EurOtop. Mesuré
+> La plage affichée ne couvre que l'incertitude des COEFFICIENTS EurOtop. Mesuré
 > sur 6 057 essais CLASH : dispersion 1,23 décade contre 0,52 publiée (2,4×), et
 > 67,8 % seulement dans un facteur 10. Le chiffre est juste EN MOYENNE (biais
-> ×0,95) — c''est son INTERVALLE qui est trop optimiste `[C]` validation_clash,
+> ×0,95) — c'est son INTERVALLE qui est trop optimiste `[C]` validation_clash,
 > docs/audits/BANC_CLASH.md
 
 ⚠️ Marqueur **`[C]`**, pas `[L]` : ce biais est **calculé et testé**, pas lu dans un
-manuel. Le test `le_biais_de_plage_porte_ses_chiffres` vérifie qu''il cite
+manuel. Le test `le_biais_de_plage_porte_ses_chiffres` vérifie qu'il cite
 `6 057`, `1,23`, `0,52`, `67,8`, `0,95` et `[C]`.
 
 ### Les tests mis à jour
@@ -1818,25 +1818,25 @@ Pendant ce round, le panneau « BIAIS CONNUS » affichait **3 lignes** alors que
 `BiaisConnu::systematiques()` en renvoyait **4** (vérifié par un exemple dédié).
 
 Cause : `biais.rs` modifié à **03:36**, `target\debug\lem-app.exe` construit à
-**03:31**. **Le binaire n''avait jamais été recompilé.**
+**03:31**. **Le binaire n'avait jamais été recompilé.**
 
-> C''est le même piège que `cargo clean -p` contre les mutants du round 25 :
-> **un binaire périmé produit exactement les symptômes d''un bug.**
+> C'est le même piège que `cargo clean -p` contre les mutants du round 25 :
+> **un binaire périmé produit exactement les symptômes d'un bug.**
 
-**Règle :** après toute modification de `crates/`, comparer l''horodatage de
-l''exécutable et du source **avant** de conclure quoi que ce soit sur l''écran.
+**Règle :** après toute modification de `crates/`, comparer l'horodatage de
+l'exécutable et du source **avant** de conclure quoi que ce soit sur l'écran.
 
 ## 66. ÉTAT AU 12/11/2026 — fin de round 52
 
 ```text
 tests    230 verts (app 66 · domain 52 · physics 84 · croisés 7 · vérif code 14 · vérif doc 7)
 warnings 0
-biais    4 affichés à l''écran, dont le biais de plage MESURÉ
+biais    4 affichés à l'écran, dont le biais de plage MESURÉ
 VVUQ     1 ✅ · 2 ✅ (réserves) · 3 ❌ · 4 ❌ · 5 ⏳ première mesure · 6 ❌
 ```
 ## 67. VVUQ 3 — LA SOLUTION RÉPOND-ELLE DANS LE BON SENS ?
 
-Point d''étape complet : **`docs/POINT_ETAPE_12_NOV.md`**.
+Point d'étape complet : **`docs/POINT_ETAPE_12_NOV.md`**.
 
 ### Refus des entrées absurdes (vérifié par exécution)
 
@@ -1845,18 +1845,18 @@ Point d''étape complet : **`docs/POINT_ETAPE_12_NOV.md`**.
 ```text
 hm0 = 0            -> refuse  « une hauteur significative est strictement positive »
 hm0 = −1           -> refuse  idem
-tm = 0             -> refuse  « une période d''énergie est strictement positive »
+tm = 0             -> refuse  « une période d'énergie est strictement positive »
 cot_alpha = 0      -> refuse  « tan_alpha = inf hors du domaine »
 cot_alpha = −2     -> refuse  idem
 rc = −1            -> refuse  « une revanche négative signifie que la crête est
-                               sous le niveau d''eau : ce n''est plus du dépassement
+                               sous le niveau d'eau : ce n'est plus du dépassement
                                mais de la submersion »
 ```
 
 ⚠️ Ce dernier traite une réserve notée il y a vingt rounds : `Rc < 0` n'était pas
 géré. Le message explique **pourquoi** c'est refusé.
 
-### Monotonie — le test qu''exige le goal
+### Monotonie — le test qu'exige le goal
 
 Le goal impose : *« den Bieman et al. 2020 — le XGB prédit que q AUGMENTE quand Rc
 augmente… TEST DE MONOTONIE OBLIGATOIRE si un surrogate est un jour embarqué »*.
@@ -1870,12 +1870,12 @@ Test inscrit : **`le_depassement_est_monotone_dans_le_sens_physique`**.
 | `cot α` ↑ | `q` ↓ | 0,539 → 0,498 → 0,0921 ✅ |
 | incidence β ↑ | `q` ↓, plafond 45° | 0,498 → 0,376 → 0,306 ✅ |
 
-**Le test est posé AVANT tout surrogate**, pour que la barre soit fixée d''avance :
+**Le test est posé AVANT tout surrogate**, pour que la barre soit fixée d'avance :
 formule ou modèle ML, même exigence.
 
-⚠️ **Erreur de manipulation** : l''insertion a d''abord atterri **hors de
-`mod tests`** (un `}` fermait le module juste avant). Corrigé — mais c''est la
-deuxième fois dans ce projet qu''un ajout par script casse des accolades.
+⚠️ **Erreur de manipulation** : l'insertion a d'abord atterri **hors de
+`mod tests`** (un `}` fermait le module juste avant). Corrigé — mais c'est la
+deuxième fois dans ce projet qu'un ajout par script casse des accolades.
 
 ## 68. ÉTAT AU 12/11/2026 — fin de round 53
 
@@ -1889,7 +1889,7 @@ VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ partiel (refus + monotonie faits ; mutation 
 ### Ce qui reste faisable sans LO
 
 1. **UQ** — propager `Hm0 ∈ [5,50 ; 6,91]` à travers EurOtop. **Calcul pur.**
-2. **Stratification CLASH** — séparer les 6 057 essais par type d''ouvrage.
+2. **Stratification CLASH** — séparer les 6 057 essais par type d'ouvrage.
 3. **Vague 7** — barrages, dessalement (sources à chercher).
 4. **Sortie fichier** (R2 vague 4).
 
@@ -1897,24 +1897,24 @@ VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ partiel (refus + monotonie faits ; mutation 
 
 **B1** (essais du LEM existent-ils ?) · **B2** (tenue de navire dans le périmètre ?)
 · **B3** (matériel cible) · **B4** (échéance/budget) · et la question qui les
-englobe : **à qui sert l''outil en premier** — dimensionner, ou prouver ?
+englobe : **à qui sert l'outil en premier** — dimensionner, ou prouver ?
 ## 69. UQ — NIVEAU VVUQ 6, PREMIÈRE PROPAGATION RÉELLE
 
 **Ajouté le 12/11/2026, round 54.**
 
 ### Le principe
 
-La plage sous `q` ne contenait que l''incertitude des **coefficients** EurOtop.
+La plage sous `q` ne contenait que l'incertitude des **coefficients** EurOtop.
 Elle ignorait que `Hm0` est lui-même **estimé** : Bou-Ismail `Hs100 = 6,269 m`,
 `IC95 [5,50 ; 6,91]`, POT 41,73 ans, 542 pics.
 
 `EntreesTalus::hm0_ic95` porte maintenant cet intervalle. La plage finale est
-l''**enveloppe** des deux sources : coefficients **et** donnée d''entrée.
+l'**enveloppe** des deux sources : coefficients **et** donnée d'entrée.
 
 ### ⚠️ Pourquoi une évaluation aux bornes, pas une dérivée
 
 EurOtop 5.10 est **fortement non linéaire** : `q ∝ exp[−(Rc/(ξ·Hm0·…))^1,3]`.
-Une propagation linéaire sous-estimerait l''effet. On **évalue** `q(hm0_bas)` et
+Une propagation linéaire sous-estimerait l'effet. On **évalue** `q(hm0_bas)` et
 `q(hm0_haut)` — deux appels de plus, aucune approximation.
 
 ### Ce que ça change, mesuré
@@ -1926,35 +1926,35 @@ AVEC IC95  : q = 906,5 l/s/m   plage [ 726,7 ; 1128,7]   largeur ×1,55
 
 **La borne basse descend, la haute ne bouge pas** : `q(5,50)` < `q(6,269)`, tandis
 que la borne haute reste dominée par le design. **La plage devient asymétrique** —
-ce qu''elle doit être.
+ce qu'elle doit être.
 
 ### ⚠️ Et le `debug_assert!` du round 44 est tombé
 
-Il exigeait que `q` coïncide avec **l''une** des bornes. Vrai tant que la plage ne
-contenait que les deux évaluations d''EurOtop. **Faux depuis l''UQ.** Remplacé par
-l''invariant qui tient : `q_bas ≤ q ≤ q_haut`.
+Il exigeait que `q` coïncide avec **l'une** des bornes. Vrai tant que la plage ne
+contenait que les deux évaluations d'EurOtop. **Faux depuis l'UQ.** Remplacé par
+l'invariant qui tient : `q_bas ≤ q ≤ q_haut`.
 
 **Le garde-fou avait raison de tomber** : il signalait un changement de nature.
 
-## 70. ⚠️⚠️ J''AI REFET LE PIÈGE `Tp`/`Tm-1,0` — DANS L''INTERFACE
+## 70. ⚠️⚠️ J'AI REFET LE PIÈGE `Tp`/`Tm-1,0` — DANS L'INTERFACE
 
 Le bouton « Bou-Ismail » remplissait `tm_minus_1_0` avec `tp_at_return_level` du
 JSON — **un `Tp`**.
 
-C''est **exactement** le piège documenté cinq fois dans le projet
+C'est **exactement** le piège documenté cinq fois dans le projet
 (`eurotop.rs:26`, `spectre.rs:21`, `vues.rs:302`, `REFERENCE.md:371`, test V2-16)
 — et celui que je venais de corriger au round 44 dans `mer_depuis_entrees`.
 
-### Mesure de l''erreur
+### Mesure de l'erreur
 
 ```text
 Tp100      = 11,0864 s
 Tm-1,0     = 10,0143 s   (rapport 1,1071 = JONSWAP γ=3,3)
 q SANS conversion : 1923,4 l/s/m
-q AVEC conversion : 1589,4 l/s/m     ← 21 % d''écart
+q AVEC conversion : 1589,4 l/s/m     ← 21 % d'écart
 ```
 
-**21 % d''erreur sur le dépassement**, pour une conversion oubliée.
+**21 % d'erreur sur le dépassement**, pour une conversion oubliée.
 
 ### La correction
 
@@ -1969,12 +1969,12 @@ JONSWAP γ=3,3) »*.
 
 ### La leçon, et elle est dure
 
-**J''ai corrigé ce piège dans un module et je l''ai reproduit dans un autre trois
-rounds plus tard.** Le piège n''est pas dans le code — il est dans **la facilité
-qu''il y a à prendre une période pour une autre** quand elles portent des noms
+**J'ai corrigé ce piège dans un module et je l'ai reproduit dans un autre trois
+rounds plus tard.** Le piège n'est pas dans le code — il est dans **la facilité
+qu'il y a à prendre une période pour une autre** quand elles portent des noms
 proches.
 
-`tp` et `tm_minus_1_0` ne se ressemblent pas assez pour que l''œil les distingue.
+`tp` et `tm_minus_1_0` ne se ressemblent pas assez pour que l'œil les distingue.
 Une conversion explicite **et affichée** est la seule protection.
 
 ## 71. ÉTAT AU 12/11/2026 — fin de round 54
@@ -1984,14 +1984,14 @@ tests    232 verts (app 66 · domain 54 · physics 84 · croisés 7 · vérif 14
 warnings 0
 VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ 1 source · 6 ⚠️ PREMIÈRE PROPAGATION
 ```
-## 72. STRATIFICATION CLASH — LA DÉRIVE EST EN `Rc/Hm0`, PAS DANS LE TYPE D''OUVRAGE
+## 72. STRATIFICATION CLASH — LA DÉRIVE EST EN `Rc/Hm0`, PAS DANS LE TYPE D'OUVRAGE
 
 **Round 55.** Détail : `docs/audits/BANC_CLASH.md` §8.
 
-### Par type d''ouvrage (`RF`, `CF` de Van Gent) : AUCUN EFFET
+### Par type d'ouvrage (`RF`, `CF` de Van Gent) : AUCUN EFFET
 
 Même la catégorie la plus simple (`RF=1, CF=1`, n=1 900) donne une dispersion de
-**0,865** — 1,7× la littérature. **Le mélange des types n''est pas la cause.**
+**0,865** — 1,7× la littérature. **Le mélange des types n'est pas la cause.**
 
 ### Par `Rc/Hm0` : DÉRIVE SYSTÉMATIQUE
 
@@ -2005,7 +2005,7 @@ Rc/Hm0      n    biais    disp   fact10
 >5         22   -2.762   0.999     4.5%
 ```
 
-**Le signe du biais s''inverse** : `+0,66` aux faibles revanches, `−2,76` aux fortes.
+**Le signe du biais s'inverse** : `+0,66` aux faibles revanches, `−2,76` aux fortes.
 
 ### ⚠️ ET CE QUE JE REFUSE DE PRÉSENTER COMME UNE DÉCOUVERTE
 
@@ -2013,20 +2013,20 @@ Les 47 lignes `Rc = 0` donnent `0,168` de dispersion et **100 % dans un facteur 
 — trois fois mieux que la littérature. **Vérifié : ce sont des essais de SEUIL
 NOYÉ** (`gf = 1,0`, `RF ∈ {2,3,4}`, `Hm0` médian 9 cm), pas des digues.
 
-À `Rc = 0`, l''exponentielle d''EurOtop vaut `exp(0) = 1` et la formule se réduit à
+À `Rc = 0`, l'exponentielle d'EurOtop vaut `exp(0) = 1` et la formule se réduit à
 `q ∝ ξ·tanα^-0,5`.
 
-> **La formule marche très bien quand son terme le plus complexe s''annule.
-> Ce n''est pas une découverte, c''est une vérification.**
+> **La formule marche très bien quand son terme le plus complexe s'annule.
+> Ce n'est pas une découverte, c'est une vérification.**
 
 ### Conséquences
 
 1. **La plage reste partielle** (4ᵉ biais, round 52).
 2. **On ne peut PAS resserrer la plage** : aucun sous-ensemble ne descend à `0,52`.
 3. **On sait OÙ la formule dérive** : `Rc/Hm0 > 2` → sous-estimation. Information
-   pour l''utilisateur, pas correctif.
+   pour l'utilisateur, pas correctif.
 4. **Piste de validation** : chercher des essais à `Rc/Hm0 > 2` avec mesures
-   indépendantes. C''est là que le modèle est le plus faible.
+   indépendantes. C'est là que le modèle est le plus faible.
 
 ## 73. ÉTAT AU 12/11/2026 — fin de round 55
 
@@ -2043,57 +2043,57 @@ VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ (1 source, stratification
 
 ### Le module `domain::export`
 
-Un fichier exporté est **une capture de l''écran**, pas un chiffre nu. Il contient :
+Un fichier exporté est **une capture de l'écran**, pas un chiffre nu. Il contient :
 
 1. la valeur, **en deux unités** (`1,5894 m³/s/m = 1589,4 l/s/m`) ;
 2. sa plage et son niveau de confiance ;
-3. **l''autre bord** (« cas de design ») — l''information qui manquait à l''écran
+3. **l'autre bord** (« cas de design ») — l'information qui manquait à l'écran
    avant le round 44 ;
 4. le verdict ;
 5. la provenance de la **formule** ;
-6. la provenance de la **donnée** — ou l''aveu de saisie manuelle ;
+6. la provenance de la **donnée** — ou l'aveu de saisie manuelle ;
 7. **tous** les biais connus, dont celui de la plage partielle ;
 8. les manques ;
 9. un **avertissement final** : *« Ce rapport ne constitue PAS une validation du
-   modèle. Le niveau VVUQ 5 n''est pas atteint. »*
+   modèle. Le niveau VVUQ 5 n'est pas atteint. »*
 
 ### Pourquoi du texte et pas du JSON
 
 Un JSON est fait pour une machine. Un ingénieur qui ouvre le fichier dans cinq ans
 doit comprendre **sans** le schéma.
 
-⚠️ Ce n''est **pas** un format d''archivage : ni version de schéma, ni garantie de
-relecture automatique. C''est un **rapport**.
+⚠️ Ce n'est **pas** un format d'archivage : ni version de schéma, ni garantie de
+relecture automatique. C'est un **rapport**.
 
-### Ce qui a dû être corrigé dans l''interface
+### Ce qui a dû être corrigé dans l'interface
 
 `ResultatAffiche::Ok` portait `resultat: Box<Resultat>` et un `verdict: String`.
-**La `ReponseCalcul` était jetée.** L''export a besoin du verdict **structuré**.
+**La `ReponseCalcul` était jetée.** L'export a besoin du verdict **structuré**.
 
 → Un seul porteur de chiffre : `reponse: Box<ReponseCalcul>`. Garder `resultat`
-ET `reponse` aurait dupliqué la même valeur avec le risque qu''elles divergent.
+ET `reponse` aurait dupliqué la même valeur avec le risque qu'elles divergent.
 
-### Vérifié à l''écriture
+### Vérifié à l'écriture
 
 ```text
 ECRIT : target/debug/examples/lem-depassement-digue-bou-ismail-2026-11-12t04-20-00.txt
 taille : 3678 octets, 54 lignes
 ```
 
-Le nom de fichier est **slugifié et daté** : dix essais dans l''heure se
+Le nom de fichier est **slugifié et daté** : dix essais dans l'heure se
 distinguent sans être ouverts.
 
 ### ⚠️ Et une leçon de manipulation
 
 Ce round a été **laborieux** : trois tentatives avant de trouver la bonne
-structure d''`impl`. J''ai inséré `exporter` au milieu d''une doc existante, puis
-déplacé des lignes à l''aveugle par script, ce qui a cassé le fichier
+structure d'`impl`. J'ai inséré `exporter` au milieu d'une doc existante, puis
+déplacé des lignes à l'aveugle par script, ce qui a cassé le fichier
 (`unclosed delimiter`).
 
 **Restauré par `git checkout --`**, puis refait **une édition à la fois**, en
 vérifiant la compilation après chacune.
 
-> **Quand un script casse du Rust, `git checkout` puis l''outil d''édition.**
+> **Quand un script casse du Rust, `git checkout` puis l'outil d'édition.**
 > Pas de deuxième script pour réparer le premier.
 
 ## 75. ÉTAT AU 12/11/2026 — fin de round 56
@@ -2111,7 +2111,7 @@ VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ · 6 ⚠️
 | --- | --- | --- |
 | R1 | saisie non retapée à la main au clavier | ⏳ attend LO |
 | **R2** | **aucune sortie fichier** | ✅ **FERMÉE** |
-## 76. ⚠️⚠️ BLOQUANT TROUVÉ À L''AUDIT — LE PARSEUR JSON FAISAIT PLANTER L''OUTIL
+## 76. ⚠️⚠️ BLOQUANT TROUVÉ À L'AUDIT — LE PARSEUR JSON FAISAIT PLANTER L'OUTIL
 
 **Round 57, trouvé en exécutant le parseur sur des entrées hostiles.**
 
@@ -2119,11 +2119,11 @@ VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ · 6 ⚠️
 "[".repeat(10000)  ->  STATUS_STACK_OVERFLOW  (0xc00000fd)
 ```
 
-`donnees::depuis_json` est appelé au **DÉMARRAGE** de l''application
-(`main::charger_extremes`). Un fichier JSON corrompu **tuait l''outil avant même
-l''ouverture de la fenêtre**, sans message.
+`donnees::depuis_json` est appelé au **DÉMARRAGE** de l'application
+(`main::charger_extremes`). Un fichier JSON corrompu **tuait l'outil avant même
+l'ouverture de la fenêtre**, sans message.
 
-C''est exactement ce que le projet interdit : *« jamais de panique sur une machine
+C'est exactement ce que le projet interdit : *« jamais de panique sur une machine
 de labo »*.
 
 ### La correction
@@ -2146,15 +2146,15 @@ valeur_seule      -> refuse: « la racine doit être un objet »
 ### Les deux tests de non-régression
 
 - `une_imbrication_profonde_ne_fait_pas_planter` — teste **4 profondeurs**
-  jusqu''à 100 000. Vérifie le refus **propre** et le **message**, pas seulement
-  l''absence de crash (un `#[should_panic]` aurait masqué le défaut).
+  jusqu'à 100 000. Vérifie le refus **propre** et le **message**, pas seulement
+  l'absence de crash (un `#[should_panic]` aurait masqué le défaut).
 - `les_donnees_reelles_respectent_la_profondeur_max` — sans lui, on pourrait fixer
   la limite trop bas et casser la lecture des vraies données.
 
 ### ⚠️ Comment le défaut a été trouvé
 
 **Ni par les tests, ni par la lecture : en EXÉCUTANT le parseur sur des entrées
-auxquelles personne n''avait pensé.**
+auxquelles personne n'avait pensé.**
 
 Les 65 tests de `donnees.rs` passaient tous. Aucun ne testait une imbrication
 profonde, parce que le fichier réel en utilise 3.
@@ -2185,19 +2185,19 @@ audit    subagent en cours sur les 9 fichiers non audites
 ## 79. AUDIT GLOBAL — 25 CONSTATS, VERDICT « NON »
 
 Rapport : **`docs/audits/AUDIT_GLOBAL_12_NOV.md`** (828 lignes, 25 constats).
-**2 BLOQUANT · 7 MAJEUR · 16 MINEUR.** Verdict de l''auditeur : **le code ne peut
+**2 BLOQUANT · 7 MAJEUR · 16 MINEUR.** Verdict de l'auditeur : **le code ne peut
 pas être déclaré propre.**
 
-⚠️ L''auditeur a travaillé pendant que je modifiais `donnees.rs` et m''a signalé
-que *« l''arbre bouge »*. C''est ma faute, et c''est la leçon du §65 : un binaire
-ou un arbre périmé produit les symptômes d''un bug.
+⚠️ L'auditeur a travaillé pendant que je modifiais `donnees.rs` et m'a signalé
+que *« l'arbre bouge »*. C'est ma faute, et c'est la leçon du §65 : un binaire
+ou un arbre périmé produit les symptômes d'un bug.
 
 ### Les deux bloquants — tous deux dans le LIVRABLE
 
 **G-04 — « cas de design » déduit de la POSITION de la valeur.**
 
-Exact tant que la plage ne contenait que deux évaluations d''EurOtop. **Faux
-depuis l''UQ (round 54)** : la plage est l''enveloppe de quatre évaluations, et la
+Exact tant que la plage ne contenait que deux évaluations d'EurOtop. **Faux
+depuis l'UQ (round 54)** : la plage est l'enveloppe de quatre évaluations, et la
 borne haute peut être `q(hm0_bas)` — une évaluation **moyenne**.
 
 Preuve mesurée (`Hm0 = 1,0`, `IC95 [0,3 ; 3,0]`) :
@@ -2210,19 +2210,19 @@ nouvelle  « Hm0 haut de son IC95 » <- vrai
 ```
 
 **Corrigé** : `Plage` porte `origine_min` / `origine_max` (`OrigineBorne` :
-`CasMoyen`, `CasDesign`, `DonneeBasse`, `DonneeHaute`). L''heuristique de position
+`CasMoyen`, `CasDesign`, `DonneeBasse`, `DonneeHaute`). L'heuristique de position
 est supprimée de `rendu.rs` **et** de `export.rs`. Le libellé affiché est
 maintenant `origine.libelle()`, jamais une déduction.
 
-**G-12 — la provenance de la donnée n''était JAMAIS invalidée.**
+**G-12 — la provenance de la donnée n'était JAMAIS invalidée.**
 
 Séquence réelle : clic « Bou-Ismail » → taper `Hm0 = 7,0` → export. Le rapport
 affichait « Bou-Ismail, POT 41,73 ans, 542 pics » pour un `q` calculé avec **7,0**.
-La section « saisie manuelle » d''`export.rs`, écrite exprès, **n''était jamais
+La section « saisie manuelle » d'`export.rs`, écrite exprès, **n'était jamais
 atteinte**.
 
 **Corrigé** : `OrigineDonnee` porte les valeurs **posées** ; `Choix::provenance_donnee()`
-ne rend la provenance que si l''état courant y correspond encore. Test reproduisant
+ne rend la provenance que si l'état courant y correspond encore. Test reproduisant
 la séquence complète + test vérifiant que **toute** modification invalide
 (`Hm0`, `Tm-1,0`, IC95 modifié ou effacé).
 
@@ -2253,7 +2253,7 @@ MAJEURS restants : G-02 · G-03 · G-05 · G-09 · G-10 · G-15
 
 `"1e400".parse::<f64>()` **réussit** en Rust et rend `INFINITY`. Le nombre entrait
 dans les données : la provenance affichait **« POT inf ans »**, et tout le calcul
-travaillait sur l''infini.
+travaillait sur l'infini.
 
 **Corrigé** : tout nombre non fini est refusé. Le message nomme la cause
 (« non représentable (infini) »). Un grand nombre fini (`1e308`) passe toujours.
@@ -2261,7 +2261,7 @@ travaillait sur l''infini.
 ### G-03 — les chaînes UTF-8 étaient corrompues
 
 Le décodeur faisait `sortie.push(c as char)` sur **chaque octet**. Pour un octet
-ASCII c''est juste ; pour un octet multi-octets c''est faux :
+ASCII c'est juste ; pour un octet multi-octets c'est faux :
 
 ```text
 « Côte »  =  43 C3 B4 74 65
@@ -2287,7 +2287,7 @@ les_donnees_reelles_se_chargent              ok   (les vraies données passent)
 hs100_bouismail_est_celle_de_la_demo         ok   (6,269 m)
 ```
 
-⚠️ Les deux corrections sont **strictes** : elles refusent au lieu d''absorber.
+⚠️ Les deux corrections sont **strictes** : elles refusent au lieu d'absorber.
 Un fichier corrompu doit produire une **erreur**, pas un chiffre faux.
 
 ## 82. ÉTAT AU 12/11/2026 — fin de round 59
@@ -2301,28 +2301,28 @@ MINEURS : 16
 ```
 ## 83. G-10 — DÉCISION : BRANCHER LA STABILITÉ, PAS RETIRER LES CHAMPS
 
-**Constat de l''audit** : onze champs (`N`, `Sd`, `P`, `Dn50`, `Δ`) étaient saisis à
-l''écran, mais `calculer_stabilite` **n''était jamais appelé par l''application**.
-Seuls les exemples l''appelaient. L''utilisateur remplissait des champs qui
-n''alimentaient rien, et l''écran affichait quoi qu''il arrive le résultat du
+**Constat de l'audit** : onze champs (`N`, `Sd`, `P`, `Dn50`, `Δ`) étaient saisis à
+l'écran, mais `calculer_stabilite` **n'était jamais appelé par l'application**.
+Seuls les exemples l'appelaient. L'utilisateur remplissait des champs qui
+n'alimentaient rien, et l'écran affichait quoi qu'il arrive le résultat du
 **dépassement**.
 
 ### La décision
 
 **Brancher, pas retirer.** Deux raisons :
 
-1. **L''objectif du projet est littéralement « prédire si une structure côtière
+1. **L'objectif du projet est littéralement « prédire si une structure côtière
    tient debout ».** La **stabilité des blocs** EST cette question. Le
    dépassement en est une autre (« le débit est-il admissible ? »).
-   Retirer les champs aurait supprimé la question principale de l''outil.
+   Retirer les champs aurait supprimé la question principale de l'outil.
 
 2. Les deux calculateurs existent, sont testés, et exigent des **entrées
    différentes** : le dépassement veut `Rc`, la stabilité veut `Dn50`, `Δ`, `N`,
-   `Sd`, `P`. Ce sont deux questions, pas deux vues d''une même question.
+   `Sd`, `P`. Ce sont deux questions, pas deux vues d'une même question.
 
 ### Ce qui a été fait
 
-`Choix.question: QuestionUi` — choix explicite à l''écran :
+`Choix.question: QuestionUi` — choix explicite à l'écran :
 
 ```text
 Question posée
@@ -2335,8 +2335,8 @@ Question posée
 serait la réponse à une autre question.
 
 ⚠️ **Et aucune fausse indication** : `avertissements_de_domaine()` (qui parle de
-`γβ` et de `ξ`) n''est **pas** appliqué à la stabilité — `hs_admissible_vdm` ne
-prend pas `γβ`. L''afficher serait un mensonge.
+`γβ` et de `ξ`) n'est **pas** appliqué à la stabilité — `hs_admissible_vdm` ne
+prend pas `γβ`. L'afficher serait un mensonge.
 
 ### Vérifié
 
@@ -2346,7 +2346,7 @@ g10_la_stabilite_est_atteignable        ok  (mêmes entrées : dépassement REFU
 g10_changer_de_question_efface_le_resultat  ok
 ```
 
-**Vérifié aussi à l''écran** (`docs/audits/_v6_question.png`).
+**Vérifié aussi à l'écran** (`docs/audits/_v6_question.png`).
 
 ## 84. ÉTAT AU 12/11/2026 — fin de round 60
 
@@ -2358,7 +2358,7 @@ MAJEURS restants : G-05 · G-09 · G-15
 ```
 ## 85. G-05 — LE BIAIS EURTOP FUYAIT SUR UN RÉSULTAT VAN DER MEER
 
-**Constat de l''audit** : `avec_biais_bassin()` posait `systematiques()`, qui
+**Constat de l'audit** : `avec_biais_bassin()` posait `systematiques()`, qui
 mélange **deux natures** de biais :
 
 1. trois biais du **bassin réduit** (Coastal Wiki, BS 6349-7, EurOtop §4.9.1) ;
@@ -2367,11 +2367,11 @@ mélange **deux natures** de biais :
 
 `calculer_stabilite` appelait aussi `avec_biais_bassin()`. Un résultat **Van der
 Meer** recevait donc *« la plage ne couvre que les coefficients EurOtop »* —
-**faux deux fois** : la stabilité n''utilise pas EurOtop, et sa plage n''a pas
+**faux deux fois** : la stabilité n'utilise pas EurOtop, et sa plage n'a pas
 été mesurée.
 
-⚠️ **Et depuis le round 60, ce cas est ATTEIGNABLE** : j''ai branché la stabilité
-dans l''interface. Le défaut était latent, il est maintenant visible.
+⚠️ **Et depuis le round 60, ce cas est ATTEIGNABLE** : j'ai branché la stabilité
+dans l'interface. Le défaut était latent, il est maintenant visible.
 
 ### La correction — séparer par NATURE
 
@@ -2380,7 +2380,7 @@ dans l''interface. Le défaut était latent, il est maintenant visible.
 | `BiaisConnu::du_bassin()` | 3 biais du modèle réduit | `avec_biais_bassin()` |
 | `BiaisConnu::de_la_formule_eurotop()` | le biais de plage | **explicitement** dans `calculer_depassement` |
 
-`systematiques()` reste comme registre complet (pour l''écran), mais n''est plus
+`systematiques()` reste comme registre complet (pour l'écran), mais n'est plus
 la source de `avec_biais_bassin()`.
 
 ### Vérifié par exécution
@@ -2404,16 +2404,16 @@ MINEURS restants : 16
 ```
 ## 87. G-15 — UN IC95 INCOHÉRENT ÉTAIT ACCEPTÉ ET FABRIQUAIT UNE PLAGE
 
-**Constat majeur de l''audit.** Avant correction :
+**Constat majeur de l'audit.** Avant correction :
 
 - un intervalle **inversé** `(3.0, 1.0)` était accepté ; les deux bornes étaient
-  évaluées, leurs valeurs empilées, et la plage s''élargissait d''un **facteur 60**
+  évaluées, leurs valeurs empilées, et la plage s'élargissait d'un **facteur 60**
   sans que rien ne le dise ;
-- une borne **négative** faisait échouer l''évaluation **en silence** : on gardait
+- une borne **négative** faisait échouer l'évaluation **en silence** : on gardait
   la plage des coefficients, sans prévenir.
 
 **Un intervalle de confiance a une définition** : bornes finies, strictement
-positives, et `bas ≤ haut`. Ce qui n''y répond pas est une **erreur**.
+positives, et `bas ≤ haut`. Ce qui n'y répond pas est une **erreur**.
 
 ### Vérifié par exécution
 
@@ -2426,12 +2426,12 @@ validé  (5.0, 7.0)   -> ACCEPTE  plage [1,3291 ; 2,0790]
 absent               -> ACCEPTE  plage [1,6988 ; 2,0143]
 ```
 
-⚠️ Un intervalle **dégénéré** (`bas == haut`) reste **valide** : ce n''est pas une
-incohérence, c''est une donnée sans incertitude. Testé.
+⚠️ Un intervalle **dégénéré** (`bas == haut`) reste **valide** : ce n'est pas une
+incohérence, c'est une donnée sans incertitude. Testé.
 
 ## 88. G-09 — LE MESSAGE ACCUSAIT LE MATÉRIEL
 
-L''écran affichait :
+L'écran affichait :
 
 ```text
 pas de GPU disponible — affichage en plan
@@ -2439,11 +2439,11 @@ pas de GPU disponible — affichage en plan
 
 **Faux.** Le rendu 3D est désactivé **par décision** (`main::initialiser_gpu`
 retourne `None` volontairement, après trois échecs mesurés — §58). Le message
-**accusait le matériel** et faisait chercher un pilote là où il n''y a qu''un
+**accusait le matériel** et faisait chercher un pilote là où il n'y a qu'un
 choix.
 
 **Corrigé** : *« rendu 3D désactivé par décision (voir ETAT.md §58) — affichage en
-plan »*. Vérifié à l''écran (`docs/audits/_v6_g09.png`).
+plan »*. Vérifié à l'écran (`docs/audits/_v6_g09.png`).
 
 ## 89. ÉTAT AU 12/11/2026 — fin de round 62
 
@@ -2453,7 +2453,7 @@ warnings 0
 audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ TOUS TRAITÉS
 RESTE : 16 MINEURS
 ```
-## 90. MINEURS DE L''AUDIT GLOBAL — PREMIÈRE PASSE (5 sur 16)
+## 90. MINEURS DE L'AUDIT GLOBAL — PREMIÈRE PASSE (5 sur 16)
 
 ### G-06 — valeur en deux unités, plage en une seule
 
@@ -2471,12 +2471,12 @@ modifie.min(1.0)
 ```
 
 Le commentaire dit **0,60**, le code fait **1,0**. Deux erreurs : la valeur, et
-la cible (ce n''est pas un plafond « pour noyau perméable », c''est la limite de
-l''équation 6.7 quand `ξ` grandit). **Réécrit d''après le code et la formule.**
+la cible (ce n'est pas un plafond « pour noyau perméable », c'est la limite de
+l'équation 6.7 quand `ξ` grandit). **Réécrit d'après le code et la formule.**
 
-### G-23 — une erreur qui s''accuse du mauvais paramètre
+### G-23 — une erreur qui s'accuse du mauvais paramètre
 
-`hs_admissible_vdm` étiquetait ses erreurs `"stabilite.vdm.ns"` alors qu''elles
+`hs_admissible_vdm` étiquetait ses erreurs `"stabilite.vdm.ns"` alors qu'elles
 portent sur `Sd`, `N` ou `Dn50` — **pas** sur `Ns`. Une erreur qui se présente
 comme dépendant de `Ns` envoie chercher au mauvais endroit.
 → `"stabilite.vdm.hs_admissible"`. Le `Ns` a son propre vérificateur
@@ -2485,27 +2485,27 @@ comme dépendant de `Ns` envoie chercher au mauvais endroit.
 ### G-17 — « on recalcule » : FAUX
 
 Le commentaire disait *« On recalcule avec les coefficients de design »*. Le code
-**multiplie** par un rapport de coefficients. Ce n''est pas la même chose :
-`Hs` n''est pas proportionnelle à `c`, parce que le **branchement**
+**multiplie** par un rapport de coefficients. Ce n'est pas la même chose :
+`Hs` n'est pas proportionnelle à `c`, parce que le **branchement**
 déferlante/glissante dépend de `ξcr`, qui dépend de `c_pl`/`c_s` (éq. 5.138).
 
-⚠️ **Et j''ai failli créer un nouveau mensonge** : ma première correction ajoutait
-une « vérification de branche » comparant `xi < 1.0e9` — c''est-à-dire **toujours
-vrai**. Une vérification qui ne vérifie rien est pire qu''aucune : elle rassure
+⚠️ **Et j'ai failli créer un nouveau mensonge** : ma première correction ajoutait
+une « vérification de branche » comparant `xi < 1.0e9` — c'est-à-dire **toujours
+vrai**. Une vérification qui ne vérifie rien est pire qu'aucune : elle rassure
 faussement. **Retirée.**
 
-Ce qui est fait maintenant : le rapport est conservé (`stabilite` n''expose qu''un
+Ce qui est fait maintenant : le rapport est conservé (`stabilite` n'expose qu'un
 niveau de sûreté, en ajouter un serait modifier la physique sourcée), mais le
 commentaire **ne prétend plus recalculer** et énonce la limite.
 
-### G-21 — le bracket de la régula falsi n''était pas vérifié
+### G-21 — le bracket de la régula falsi n'était pas vérifié
 
 `resoudre_k` suppose que `g` change de signe entre `lo` et `hi`. Non vérifié.
 Si `f_lo == f_hi`, la ligne `lo - f_lo * (hi - lo) / (f_hi - f_lo)` **divise par
 zéro** : `k` devient `NaN`, et les **200 itérations** tournent à vide avant de
 rendre « non convergé » — un message qui accuse la méthode au lieu du bracket.
 
-**Corrigé** : l''invariant est vérifié AVANT d''itérer. Écart nul et valeur non
+**Corrigé** : l'invariant est vérifié AVANT d'itérer. Écart nul et valeur non
 finie rendent une `ErreurDomaine` qui **nomme la cause**.
 
 ## 91. ÉTAT AU 12/11/2026 — fin de round 63
@@ -2520,27 +2520,27 @@ RESTE : 11 MINEURS (G-07, G-08, G-13, G-14, G-16, G-18, G-19, G-20, G-24, G-25)
 **Le défaut le plus vicieux de la catégorie « mineur ».** Dans `eurotop.rs`, la
 fermeture de `mod tests` se trouvait à **L765**, et deux fonctions `#[test]`
 vivaient **hors du module** (L766-780 et L782-803). Les accolades totales
-s''équilibraient : la fonction et la fermeture de module se compensaient.
+s'équilibraient : la fonction et la fermeture de module se compensaient.
 
-`cargo test` passait. `cargo check` n''émettait **aucun** avertissement.
+`cargo test` passait. `cargo check` n'émettait **aucun** avertissement.
 
-### Pourquoi c''est grave malgré le silence
+### Pourquoi c'est grave malgré le silence
 
-C''est un **piège de maintenance pur** : ajouter une fonction après la dernière
+C'est un **piège de maintenance pur** : ajouter une fonction après la dernière
 ligne — geste trivial — casse la compilation de façon incompréhensible. Retirer
-un test « en trop » dans cette zone casse l''équilibre.
+un test « en trop » dans cette zone casse l'équilibre.
 
 ### Vérification avant/après
 
 ```text
-AVANT : L765 [profondeur 1 -> 0]   <- mod tests se ferme
-        L766-780  hors module     fn le_diagnostic_signale_les_pentes_raides
-        L782-803  hors module     fn le_cas_bou_ismail_est_dans_le_domaine_usuel
+AVANT : la fermeture de `mod tests` tombait AVANT deux fonctions `#[test]`,
+        qui vivaient donc hors du module ; les accolades s'équilibraient par
+        coïncidence (la fonction et la fermeture se compensaient).
 
-APRÈS : profondeur 0 atteinte UNE SEULE FOIS après L579 : L803 (dernière ligne)
-        et les 13 tests sont tous sous `eurotop::tests::`
+APRÈS : `eurotop.rs` fait 830 lignes, `mod tests` ouvre à L607, et la
+        profondeur d'accolades ne revient à 0 qu'à la DERNIÈRE ligne.
+        Les 13 tests sont tous sous `eurotop::tests::`.
 ```
-
 ## 93. G-18 — LA DOC DISAIT « QUATRE » POUR CINQ, « TROIS » POUR QUATRE
 
 `docs/SPEC_DOMAINE.md` §2.6 :
@@ -2562,27 +2562,27 @@ RESTE : 9 MINEURS (G-07, G-08, G-13, G-14, G-16, G-19, G-24, G-25)
 ```
 ## 95. G-07 — UN RAPPORT EXISTANT ÉTAIT ÉCRASÉ EN SILENCE
 
-`std::fs::write` **écrase**. Le nom du rapport porte l''horodatage à la
+`std::fs::write` **écrase**. Le nom du rapport porte l'horodatage à la
 **seconde** : deux exports dans la même seconde, et le premier disparaît sans un
 mot.
 
-**Un rapport d''ingénierie n''est pas un cache.** On cherche maintenant un nom
+**Un rapport d'ingénierie n'est pas un cache.** On cherche maintenant un nom
 libre (`…-00.txt`, puis `…-00-1.txt`, `…-00-2.txt`…), et après 100 tentatives on
-rend une **erreur** plutôt que d''écraser.
+rend une **erreur** plutôt que d'écraser.
 
 Vérifié : trois exports au même horodatage → **trois fichiers**, aucun perdu.
 
-## 96. G-24 — ET LA MÉTHODE QUE J''AVAIS CRÉÉE PUIS JAMAIS APPELÉE
+## 96. G-24 — ET LA MÉTHODE QUE J'AVAIS CRÉÉE PUIS JAMAIS APPELÉE
 
 `de_la_formule_eurotop()` a été créée au round 61 (constat G-05) pour **séparer**
-les biais par nature… et n''a **jamais été appelée** : j''avais posé la constante
+les biais par nature… et n'a **jamais été appelée** : j'avais posé la constante
 en dur juste après.
 
-C''est exactement le défaut de `rendu::afficher` au round 34, et de
+C'est exactement le défaut de `rendu::afficher` au round 34, et de
 `incertitude_relative` au round 50 — **troisième occurrence**.
 
 **Corrigé** : `calculer_depassement` itère maintenant `de_la_formule_eurotop()`.
-Une seule source de vérité : si un deuxième biais EurOtop s''ajoute, il arrivera
+Une seule source de vérité : si un deuxième biais EurOtop s'ajoute, il arrivera
 là tout seul.
 
 Vérifié : `dépassement 4 biais · plateau=true` / `stabilité 4 biais ·
@@ -2593,13 +2593,13 @@ plateau=false` — G-05 tient toujours.
 `ResultatAffiche::Ok` portait un champ `verdict: String` **et** la
 `ReponseCalcul` complète. Deux sources pour la même phrase.
 
-**Supprimé.** L''affichage lit `reponse.verdict.libelle()`, l''export lit
+**Supprimé.** L'affichage lit `reponse.verdict.libelle()`, l'export lit
 `reponse.verdict`. **Un seul porteur par information** — même règle que pour le
 chiffre (round 56).
 
-⚠️ Et un commentaire de champ était **orphelin** : la doc de l''ancien champ
+⚠️ Et un commentaire de champ était **orphelin** : la doc de l'ancien champ
 `resultat` (supprimé au round 56) déclarait le champ `verdict` qui suivait. Deux
-défauts corrigés d''un coup.
+défauts corrigés d'un coup.
 
 ## 98. ÉTAT AU 12/11/2026 — fin de round 65
 
@@ -2611,36 +2611,36 @@ RESTE : 7 MINEURS (G-08, G-14, G-16, G-19, G-25, + mineurs transverses)
 ## 99. G-14 — UNE INCIDENCE IMPOSSIBLE DONNAIT UN γβ CRÉDIBLE
 
 `gamma_beta(200°)` rendait **0,72** — une valeur parfaitement plausible.
-L''écran affichait *« incidence 200,0° appliquée : γβ = 0,720 »*.
+L'écran affichait *« incidence 200,0° appliquée : γβ = 0,720 »*.
 
-**C''est pire qu''une erreur : une valeur crédible pour une entrée absurde.**
-Rien dans le chiffre ne permet de s''en apercevoir.
+**C'est pire qu'une erreur : une valeur crédible pour une entrée absurde.**
+Rien dans le chiffre ne permet de s'en apercevoir.
 
 ### Corrigé à la source
 
 `gamma_beta` rend **`NaN`** hors de `|β| ≤ 90°`. Un `NaN` se propage et se voit ;
 un `0,72` se cache.
 
-Et le message d''erreur a été réécrit : il disait *« une valeur non finie n''est
+Et le message d'erreur a été réécrit : il disait *« une valeur non finie n'est
 pas un résultat »* — qui **accuse le calcul** alors que la faute est dans
-l''entrée. Il dit maintenant :
+l'entrée. Il dit maintenant :
 
 ```text
-incidence de 200.0° hors domaine : |β| ≤ 90° — au-delà, l''angle d''incidence
-de la houle n''a pas de sens (la houle viendrait de derrière l''ouvrage)
+incidence de 200.0° hors domaine : |β| ≤ 90° — au-delà, l'angle d'incidence
+de la houle n'a pas de sens (la houle viendrait de derrière l'ouvrage)
 ```
 
 Vérifié : `30°` et `90°` passent, `91°` / `200°` / `−200°` sont refusés avec ce
 message.
 
-## 100. G-19 — LE SEUIL `[NV]` N''ÉTAIT PAS DOCUMENTÉ DANS LE RAPPORT
+## 100. G-19 — LE SEUIL `[NV]` N'ÉTAIT PAS DOCUMENTÉ DANS LE RAPPORT
 
 Les trois seuils proposés (`piéton` 0,1 · `véhicule` 10 · `structure`
 50 l/s/m) sont des valeurs de **pratique**, marquées `[NV]`. Un clic les posait
 sans que leur statut suive.
 
 Le rapport imprimait `verdict : NE TIENT PAS` **sans dire que le seuil était non
-vérifié** : le lecteur croyait que le verdict venait d''une norme.
+vérifié** : le lecteur croyait que le verdict venait d'une norme.
 
 ### Corrigé
 
@@ -2652,7 +2652,7 @@ verdict** :
   seuil      : structure (50 l/s/m)  [NV] valeur de pratique
 ```
 
-Et pour un seuil saisi à la main : *« saisi à la main — sa provenance n''est pas
+Et pour un seuil saisi à la main : *« saisi à la main — sa provenance n'est pas
 enregistrée »*.
 
 ## 101. ÉTAT AU 12/11/2026 — fin de round 66
@@ -2666,33 +2666,33 @@ RESTE : 5 MINEURS (G-08, G-16, G-25, + transverses)
 
 **G-08** — les branches « aucun biais » et « aucun manque » étaient **écrites et
 jamais testées**. Leurs messages portent une nuance qui compte :
-*« Aucun biais déclaré. **Ce n''est PAS une garantie d''exactitude** »* —
-l''absence de biais répertorié n''est pas l''absence de biais. Test ajouté, qui
-vérifie aussi que le rapport **n''affirme pas** « rien ne manque ».
+*« Aucun biais déclaré. **Ce n'est PAS une garantie d'exactitude** »* —
+l'absence de biais répertorié n'est pas l'absence de biais. Test ajouté, qui
+vérifie aussi que le rapport **n'affirme pas** « rien ne manque ».
 
 **G-16** — les `debug_assert!` de `calcul.rs` sont **inertes en release**.
-Ce n''est **pas** un trou : les deux invariants sont déjà garantis par le TYPE
+Ce n'est **pas** un trou : les deux invariants sont déjà garantis par le TYPE
 (`Plage::avec_origines` refuse une plage inversée, `Plage::new` refuse
 `min > max`). Les `debug_assert!` sont une **double ceinture pour le
-développeur**, pas la garantie. C''est maintenant dit en toutes lettres pour
-qu''on ne leur prête pas un rôle qu''ils n''ont pas en production.
+développeur**, pas la garantie. C'est maintenant dit en toutes lettres pour
+qu'on ne leur prête pas un rôle qu'ils n'ont pas en production.
 
 **G-25** — `#[allow(dead_code, reason = "conservée pour la reprise du rendu
-wgpu")]`. Après lecture : **ce n''est pas un défaut de fond**. Le commentaire de
+wgpu")]`. Après lecture : **ce n'est pas un défaut de fond**. Le commentaire de
 `initialiser_gpu` dit « Décision : on arrête » ET documente une **procédure de
-reprise** (« relancer `examples/triangle.rs` EN PREMIER »). Ce n''est pas une
-contradiction, c''est une consigne.
+reprise** (« relancer `examples/triangle.rs` EN PREMIER »). Ce n'est pas une
+contradiction, c'est une consigne.
 
-⚠️ Mais un vrai problème subsiste, et il n''est pas dans l''audit :
-**`initialiser_gpu_conserve` fait 161 lignes jamais compilées en test.** Si elle
-casse demain, personne ne le saura. Elle ne compile que parce que `cargo build`
-la voit — mais `cargo test` ne l''exerce pas. C''est une dette assumée, pas un
+⚠️ Mais un vrai problème subsiste, et il n'est pas dans l'audit :
+**`initialiser_gpu_conserve` fait **48 lignes** (L226-273), compilées par
+`cargo build` mais **jamais exercées par `cargo test`**. Si elle
+la voit — mais `cargo test` ne l'exerce pas. C'est une dette assumée, pas un
 mensonge ; elle est notée ici.
 
 ## 103. ÉTAT AU 12/11/2026 — fin de round 67
 
 ```text
-tests    261 verts · 0 warning
-audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 16/16 MINEURS ✅ TRAITÉS
-audit de VÉRIFICATION lancé : les corrections sont-elles réelles ou cosmétiques ?
+tests    260 verts · 0 warning VÉRIFIÉ (cargo test --workspace | Select-String '^warning:')
+audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 16/16 MINEURS ✅ TRAITÉS en round 67
+audit VÉRIFICATION : 17 constats V-01..V-17 — 5 MAJEURS EN COURS DE CORRECTION
 ```

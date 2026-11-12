@@ -63,6 +63,21 @@ pub struct Plage {
 /// D'où vient une borne de [`Plage`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrigineBorne {
+    /// Origin **inconnue**.
+    ///
+    /// ⚠️ **Constat V-04 de l'audit de vérification du 12/11/2026.**
+    ///
+    /// `Plage::new` posait `CasMoyen` / `CasDesign` **sans rien savoir**. Sa
+    /// propre documentation disait que ce défaut est « faux dès qu'on ne sait
+    /// pas » — et `calculer_stabilite` ne savait pas : il construisait sa borne
+    /// basse en multipliant `Hs` par `c_s_design/C_S`, ce qui n'est **aucune**
+    /// évaluation d'EurOtop ni de Van der Meer.
+    ///
+    /// Le rapport imprimait alors `autre bord : 5.9265 m (cas moyen)` sur un
+    /// chiffre qui n'était ni moyen ni de design.
+    ///
+    /// Un type qui **avoue** son ignorance vaut mieux qu'un type qui devine.
+    Inconnue,
     /// Évaluation au niveau de sûreté **moyen** (coefficients nominaux).
     CasMoyen,
     /// Évaluation au niveau de sûreté **de design** (+1σ sur `C_qm`).
@@ -78,6 +93,7 @@ impl OrigineBorne {
     #[must_use]
     pub fn libelle(self) -> &'static str {
         match self {
+            Self::Inconnue => "origine non tracée",
             Self::CasMoyen => "cas moyen",
             Self::CasDesign => "cas de design",
             Self::DonneeBasse => "Hm0 bas de son IC95",
@@ -89,14 +105,19 @@ impl OrigineBorne {
 impl Plage {
     /// Construit une plage **sans origine connue**.
     ///
-    /// Les deux bornes sont marquées [`OrigineBorne::CasMoyen`] — ce qui est faux
-    /// dès qu'on ne sait pas. Préférer [`Plage::avec_origines`].
+    /// Les deux bornes sont marquées [`OrigineBorne::Inconnue`] : on ne prétend
+    /// rien. C'est ce que doit faire tout constructeur qui ne reçoit pas
+    /// l'origine des bornes.
+    ///
+    /// ⚠️ Avant le 12/11/2026 (constat V-04), ce constructeur posait
+    /// `CasMoyen` / `CasDesign` **sans rien savoir** — exact tant que la plage
+    /// venait d'EurOtop, faux partout ailleurs.
     ///
     /// # Erreurs
     ///
     /// `min > max`, borne non finie, niveau hors de `]0 ; 1[`.
     pub fn new(min: f64, max: f64, niveau: f64) -> Result<Self, ErreurDeResultat> {
-        Self::avec_origines(min, max, niveau, OrigineBorne::CasMoyen, OrigineBorne::CasDesign)
+        Self::avec_origines(min, max, niveau, OrigineBorne::Inconnue, OrigineBorne::Inconnue)
     }
 
     /// Construit une plage **avec l'origine de chaque borne**.
@@ -573,7 +594,10 @@ mod tests {
     #[test]
     fn plage_new_a_des_origines_par_defaut() {
         let p = Plage::new(1.0, 2.0, 0.68).unwrap();
-        assert_eq!(p.origine_min, OrigineBorne::CasMoyen);
-        assert_eq!(p.origine_max, OrigineBorne::CasDesign);
+        // ⚠️ V-04 : `Plage::new` ne SAIT pas d'où viennent les bornes, il l'avoue.
+        // Avant le 12/11/2026 il posait `CasMoyen` / `CasDesign` sans rien savoir.
+        assert_eq!(p.origine_min, OrigineBorne::Inconnue);
+        assert_eq!(p.origine_max, OrigineBorne::Inconnue);
+        assert_eq!(p.origine_min.libelle(), "origine non tracée");
     }
 }
