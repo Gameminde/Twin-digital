@@ -1253,3 +1253,60 @@ encore ouvertes :
 - `structure.rs` — `verifier()` rendait `ErreurSite::ProfondeurInvalide` pour une cotangente → **déjà corrigé** en `ErreurStructure`
 - `spectre::parametre_deferlement` ≡ `eurotop::xi_m_minus_1_0` — redondance à trancher
 - `provenance.rs` — `new()` ne panique plus, `livre/verifiee/...` infaillibles via `litterale()`
+## 46. AUDIT VVUQ 2 — 18 constats, verdict « NON complet », et ce qui se vérifie
+
+Rapport : `docs/audits/AUDIT_VVUQ2_LECTURE.md`. **Mandat : lire le code, pas lancer les tests.**
+20 fichiers lus intégralement. 213 tests verts malgré 3 bloquants — le symptôme annoncé.
+
+### Les constats, après vérification
+
+| # | Constat de l''audit | L''audit a-t-il raison ? |
+| --- | --- | --- |
+| **C-01** | `γβ = 0,720` pour toute incidence ≠ 0 | ❌ **FAUX**. Mesuré : 1°→0,9938 · 10°→0,938 · 20°→0,876 · 30°→0,814 · 45°→0,720. Le code est juste. |
+| **C-01bis** | Le test ne vérifie que 45° | ✅ **VRAI, et grave.** 45° est l''unique valeur où un bug de conversion serait invisible. → test sur 5 angles avec les chiffres exacts. |
+| **C-02** | `mer_depuis_entrees(hm0, tp)` reçoit `Tm-1,0` → 10,7 % d''erreur | ✅ **VRAI.** Corrigé par dichotomie sur `fp`. |
+| **C-05** | La borne basse de la plage **est** la valeur | ✅ **VRAI.** `q_min.min(q)` avec `q_min == q` quand `surete == Moyenne`. |
+| C-06 | `verifier_domaine_gammaf` jamais appelé | à traiter |
+| C-08 | `TOLERANCE_KD` devient absolue au-delà de `T=2,8 s` | à traiter |
+| C-10 | 4 tests tautologiques | à traiter |
+
+### C-02 — corrigé, et la première correction était fausse
+
+Le code recevait `Tm-1,0` dans un paramètre nommé `tp` et faisait `fp = 1/Tp`.
+
+**Ma première correction** — une règle de trois `fp /= écart` — **divergeait** : `Tm-1,0`
+visée 4 s → obtenue `1,97e-11`. En JONSWAP, `Tm-1,0` n''est pas inversement
+proportionnelle à `fp` : le spectre est normalisé, la période dépend aussi de `γ`.
+
+**La seconde converge** : dichotomie sur une fonction monotone décroissante,
+60 itérations, testée sur **trois `γ`** (2,0 · 3,3 · 5,0) et quatre périodes.
+
+### C-05 — la correction n''était pas arithmétique, elle était SÉMANTIQUE
+
+`906,455 l/s/m [906.46 ; 1128.65]` : la valeur est sur un bord. Ce n''est pas
+faux — la valeur **est** une évaluation d''EurOtop. Le défaut est qu''afficher le
+bord où se trouve la valeur **n''informe pas**.
+
+Et `incoherence_interne()`, affiché en rouge par `rendu.rs`, **ne pouvait jamais
+être vrai** : un garde-fou mort à l''écran.
+
+**Ce qui informe** : l''**autre** borne. L''écran affiche maintenant
+`plage [906.46 ; 1128.65] à 68 % · l''autre bord vaut 1128.65 (cas de design)`.
+
+⚠️ Et la conversion d''unité est décidée par `resultat.unite()`, **pas supposée** :
+`afficher` sert aussi à la stabilité (en mètres). Une première version faisait
+`* 1000.0` en dur — exactement le bug d''unité corrigé ailleurs.
+
+### Et une cicatrice identique à celle du goal, trouvée au passage
+
+`apercu.rs:276` — `let Ok(mut spectre) = ...` alors que `spectre` est réassigné
+sans être lu. **Même forme que l''ancien `facteur = 2.0` de `houle.rs`.**
+
+## 47. ÉTAT AU 12/11/2026 — fin de round 44
+
+```text
+tests    216 verts (app 67 · domain 42 · physics 83 · croisés 7 · vérif 12+5)
+warnings 0
+VVUQ 2   BLOQUANTS traités : C-01 (faux) · C-01bis (corrigé) · C-02 (corrigé) · C-05 (corrigé)
+         RESTENT : C-03 (REFERENCE.md chiffres périmés) · C-04 · C-06 · C-07 · C-08 · C-10
+```

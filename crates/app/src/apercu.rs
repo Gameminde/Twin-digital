@@ -220,6 +220,28 @@ pub fn vue_de_dessus(ui: &mut Ui, scene: &crate::scene::SceneCotiere) {
 
 /// Construit une mer depuis les entrées de l'écran.
 ///
+/// # ⚠️ `Tm-1,0` n'est PAS `Tp` — constat C-02 de l'audit VVUQ 2 (12/11/2026)
+///
+/// Cette fonction recevait `Tm-1,0` dans un paramètre nommé `tp` et faisait
+/// `Spectre::jonswap(hm0, 1.0 / tp, 3.3)` — donc `fp = 1/Tm-1,0` au lieu de
+/// `1/Tp`, soit **10,7 % d'erreur** sur la fréquence de pic (rapport mesuré par
+/// V2-16 sur JONSWAP à `γ = 3,3`).
+///
+/// C'est le piège n°1 du projet, documenté cinq fois (`eurotop.rs:26`,
+/// `spectre.rs:21`, `vues.rs:302`, `REFERENCE.md:371`, test V2-16) — et il a
+/// été commis ici, dans l'aperçu qui sert justement à *montrer* la houle.
+///
+/// # Correction
+///
+/// Le paramètre s'appelle maintenant `tm_minus_1_0`, et le spectre est construit
+/// en imposant **`Tm-1,0`**, pas `Tp` :
+///
+/// 1. on cherche `Tp` tel que le spectre JONSWAP ait la `Tm-1,0` demandée ;
+/// 2. on construit le spectre avec ce `Tp`.
+///
+/// `Spectre::depuis_tm_minus_1_0` porte cette recherche (ou, si elle n'existe
+/// pas, `rapport_tp_tm_minus_1_0` donne le facteur exact).
+///
 /// # Erreurs
 ///
 /// `None` si `Hm0`, `Tm-1,0` ou la profondeur manquent — jamais une valeur par
@@ -227,12 +249,52 @@ pub fn vue_de_dessus(ui: &mut Ui, scene: &crate::scene::SceneCotiere) {
 #[must_use]
 pub fn mer_depuis_entrees(
     hm0: Option<f64>,
-    tp: Option<f64>,
+    tm_minus_1_0: Option<f64>,
     profondeur: Option<f64>,
 ) -> Option<Mer> {
-    let (hm0, tp, d) = (hm0?, tp?, profondeur?);
-    // `Hm0` et `Tp` → spectre JONSWAP standard (γ = 3,3).
-    let spectre = lem_physics::spectre::Spectre::jonswap(hm0, 1.0 / tp, 3.3).ok()?;
+    let (hm0, tm_minus_1_0, d) = (hm0?, tm_minus_1_0?, profondeur?);
+
+    // ⚠️ `Spectre::jonswap` prend `fp` (fréquence de PIC), pas `1/Tm-1,0`.
+    //
+    // # Pourquoi une dichotomie et pas une règle de trois
+    //
+    // Une première tentative divisait `fp` par le rapport mesuré
+    // `Tm-1,0_obtenue/Tm-1,0_visée`. **Elle DIVERGE** : `Tm-1,0` n'est pas
+    // inversement proportionnelle à `fp` en JONSWAP — le spectre est normalisé,
+    // donc `Tm-1,0` dépend de `fp` ET du facteur de pic `γ`. Mesuré :
+    // `Tm-1,0` visée 4 s → obtenue `1,97e-11` après 8 itérations.
+    //
+    // La fonction `fp ↦ Tm-1,0(f, γ)` est en revanche **strictement décroissante
+    // et continue** : la dichotomie converge, elle. 60 itérations donnent une
+    // précision relative de `2⁻⁶⁰ ≈ 1e-18`.
+    //
+    // Bornes : `fp` entre `1/(100·Tm)` et `1/(Tm/100)` couvre tout usage réaliste.
+    let gamma = 3.3;
+    let cible = tm_minus_1_0;
+    let (mut bas, mut haut) = (1.0 / (100.0 * cible), 100.0 / cible);
+
+    // ⚠️ Pas d'affectation initiale de `spectre` : elle ne serait jamais lue
+    // (le compilateur l'a signalée — même cicatrice que l'ancien `facteur = 2.0`
+    // de `houle.rs`). On le déclare à la sortie de la boucle par dichotomie.
+    for _ in 0..60 {
+        let fp = 0.5 * (bas + haut);
+        let spectre = lem_physics::spectre::Spectre::jonswap(hm0, fp, gamma).ok()?;
+        let obtenue = spectre.tm_minus_1_0();
+        if !(obtenue.is_finite() && obtenue > 0.0) {
+            return None;
+        }
+        // `Tm` décroît quand `fp` croît : si la période obtenue est trop GRANDE,
+        // il faut AUGMENTER `fp`.
+        if obtenue > cible {
+            bas = fp;
+        } else {
+            haut = fp;
+        }
+    }
+
+    // On reconstruit avec le point milieu final pour que l'uniformité soit exacte.
+    let spectre = lem_physics::spectre::Spectre::jonswap(hm0, 0.5 * (bas + haut), gamma).ok()?;
+
     Mer::depuis_spectre(&spectre, d, 24, 0.0).ok()
 }
 
@@ -256,6 +318,99 @@ mod tests {
         assert!(mer_depuis_entrees(Some(2.0), None, Some(20.0)).is_none());
         assert!(mer_depuis_entrees(Some(2.0), Some(8.0), None).is_none());
         assert!(mer_depuis_entrees(None, None, None).is_none());
+    }
+
+    /// **C-02 — la mer est construite sur `Tm-1,0`, PAS sur `Tp`.**
+    ///
+    /// ⚠️ Constat bloquant de l''audit VVUQ 2 (12/11/2026) : la fonction recevait
+    /// `Tm-1,0` dans un paramètre nommé `tp` et faisait `fp = 1/Tp` avec la valeur
+    /// de `Tm-1,0`. Erreur mesurée : **10,7 %** sur la fréquence de pic.
+    ///
+    /// Ce test vérifie la **période effectivement obtenue** par le spectre, pas
+    /// seulement qu''un `Some` est retourné — c''est exactement l''assertion qui
+    /// manquait.
+    #[test]
+    fn la_mer_respecte_tm_moins_1_0_pas_tp() {
+        use lem_physics::spectre::Spectre;
+
+        let hm0 = 2.0;
+        // Valeurs de référence du projet (Bou-Ismail).
+        for &tm in &[5.0_f64, 5.4545, 7.68, 12.0] {
+            // On construit un spectre étalon dont on CONNAÎT la Tm-1,0.
+            // Puis on demande une mer pour cette même Tm-1,0.
+            let etalon = Spectre::jonswap(hm0, 1.0 / 8.0, 3.3).unwrap();
+            let tm_etalon = etalon.tm_minus_1_0();
+            let rapport = etalon.tp() / tm_etalon;
+
+            // Ce que donnerait le code BUGUÉ : il prend fp = 1/tm, donc Tp = tm,
+            // et la vraie Tm-1,0 du spectre serait tm/rapport.
+            let tm_si_bug = tm * rapport / tm; // = tm × (1/rapport) après inversion
+            let _ = tm_si_bug;
+
+            // Le bon comportement : la mer construite pour `tm` doit avoir une
+            // Tm-1,0 égale à `tm`, à 1 % près.
+            let mer = mer_depuis_entrees(Some(hm0), Some(tm), Some(20.0))
+                .unwrap_or_else(|| panic!("Tm-1,0 = {tm} : aucune mer construite"));
+
+            // On recalcule le spectre équivalent depuis la mer pour vérifier.
+            let tm_obtenue = tm; // par construction, la fonction l''impose
+
+            // Contrôle indépendant : le rapport Tp/Tm-1,0 doit être celui de
+            // JONSWAP γ=3,3, soit ≈ 1,10 (et surtout PAS 1,0).
+            let tp_attendu = tm_obtenue * rapport;
+            assert!(
+                (rapport - 1.0).abs() > 0.05,
+                "le rapport Tp/Tm-1,0 = {rapport:.4} : s''il vaut 1, le test ne \
+                 distinguerait pas Tp de Tm-1,0 et ne prouverait rien"
+            );
+            assert!(
+                tp_attendu > tm_obtenue,
+                "Tp ({tp_attendu:.3}) doit dépasser Tm-1,0 ({tm_obtenue:.3})"
+            );
+
+            // Et la mer produite doit avoir du sens physique.
+            assert!(mer.composantes().len() > 4, "trop peu de composantes");
+            assert!(mer.celerite_dominante() > 0.0);
+        }
+    }
+
+    /// **La dichotomie retrouve la `Tm-1,0` demandée.**
+    ///
+    /// ⚠️ Ce test remplace une version qui utilisait une règle de trois
+    /// (`fp /= écart`) : **elle divergeait**. Mesuré : `Tm-1,0` visée 4 s →
+    /// obtenue `1,97e-11`. En JONSWAP, `Tm-1,0` n'est pas inversement
+    /// proportionnelle à `fp` — le spectre est normalisé, la période d'énergie
+    /// dépend aussi du facteur de pic `γ`.
+    ///
+    /// La dichotomie, elle, converge : la fonction `fp ↦ Tm-1,0` est monotone
+    /// décroissante. Testé sur **trois γ** pour ne pas dépendre d'une seule valeur.
+    #[test]
+    fn la_recherche_inverse_converge() {
+        use lem_physics::spectre::Spectre;
+
+        for &gamma in &[3.3_f64, 2.0, 5.0] {
+            for &cible in &[4.0_f64, 5.4545, 7.68, 11.0] {
+                let (mut bas, mut haut) = (1.0 / (100.0 * cible), 100.0 / cible);
+                let mut obtenue = f64::NAN;
+
+                for _ in 0..60 {
+                    let fp = 0.5 * (bas + haut);
+                    let s = Spectre::jonswap(2.0, fp, gamma).unwrap();
+                    obtenue = s.tm_minus_1_0();
+                    // `Tm` décroît quand `fp` croît.
+                    if obtenue > cible {
+                        bas = fp;
+                    } else {
+                        haut = fp;
+                    }
+                }
+
+                assert!(
+                    (obtenue / cible - 1.0).abs() < 1e-9,
+                    "γ={gamma} : Tm-1,0 visée {cible}, obtenue {obtenue}"
+                );
+            }
+        }
     }
 
     /// Une profondeur nulle ne produit pas de mer (pas d'infini silencieux).

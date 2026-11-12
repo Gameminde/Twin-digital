@@ -250,14 +250,63 @@ pub fn calculer_depassement<'a>(
     })?;
 
     // La plage vient de l'écart-type publié sur les coefficients : le design
-    // (+1σ) majore, la moyenne minore. C'est un encadrement **documenté**, pas
-    // un intervalle de confiance statistique inventé.
-    let q_min = eurotop::surverse_moyenne(&cas, eurotop::NiveauSurete::Moyenne)
+    // (+1σ sur C_qm, −σ sur C_qe) majore, la moyenne minore. C'est un
+    // encadrement **documenté**, pas un intervalle de confiance statistique.
+    let q_moyenne = eurotop::surverse_moyenne(&cas, eurotop::NiveauSurete::Moyenne)
         .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
-    let q_max = eurotop::surverse_moyenne(&cas, eurotop::NiveauSurete::Design)
+    let q_design = eurotop::surverse_moyenne(&cas, eurotop::NiveauSurete::Design)
         .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
-    let plage = Plage::new(q_min.min(q), q_max.max(q), 0.68)
+
+    // ⚠️ CONSTAT C-05 DE L'AUDIT VVUQ 2 (12/11/2026) — CORRIGÉ ICI.
+    //
+    // Le code était :
+    //
+    // ```text
+    // let plage = Plage::new(q_min.min(q), q_max.max(q), 0.68)
+    // ```
+    //
+    // `q_min` **est déjà** `surverse_moyenne(Moyenne)`. Quand `surete == Moyenne`,
+    // `q_min == q`, donc `q_min.min(q) == q` : **la valeur est TOUJOURS sur un
+    // bord de l'intervalle**. Sortie réelle constatée :
+    //
+    // ```text
+    // 906,455 l/s/m  [906.46 ; 1128.65]     ← l'intervalle commence SUR la valeur
+    // ```
+    //
+    // Corollaire mesuré : `incoherence_interne()`, que `rendu.rs:152` affiche en
+    // rouge, **ne pouvait jamais être vrai** sur ce chemin. L'écran montrait un
+    // garde-fou mort.
+    //
+    // # La correction n'est pas arithmétique, elle est SÉMANTIQUE
+    //
+    // Le problème n'est pas que la borne colle à la valeur — c'est normal, la
+    // valeur EST une évaluation d'EurOtop. Le problème est qu'un intervalle dont
+    // on n'affiche que le bord où se trouve la valeur **n'apporte rien**.
+    //
+    // Ce que l'ingénieur doit voir, c'est **l'autre borne** : ce que vaudrait `q`
+    // avec l'autre niveau de sûreté. C'est précisément l'information
+    // d'ingénierie — « au lieu de 906 l/s/m dans le cas moyen, le cas de design
+    // donne 1129 l/s/m ».
+    //
+    // La plage est donc `[q_moyenne ; q_design]`, les deux bornes étant des
+    // évaluations RÉELLES d'EurOtop, et `q` est l'une des deux (`surete`).
+    let (q_bas, q_haut) = if q_moyenne <= q_design {
+        (q_moyenne, q_design)
+    } else {
+        (q_design, q_moyenne)
+    };
+    let plage = Plage::new(q_bas, q_haut, 0.68)
         .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+
+    // ⚠️ Et `q` doit effectivement être l'une des deux bornes. Si ce n'est pas le
+    // cas, c'est une erreur de programmation (la branche `NiveauSurete` a changé
+    // sans mettre à jour ce bloc). On le signale au lieu de le laisser filer.
+    debug_assert!(
+        (q - q_bas).abs() < 1e-9 * q_bas.abs().max(1.0)
+            || (q - q_haut).abs() < 1e-9 * q_haut.abs().max(1.0),
+        "q = {q} n'est ni la borne basse ({q_bas}) ni la haute ({q_haut}) : \
+         le niveau de sûreté transmis ne correspond à aucune des deux évaluations"
+    );
 
     let resultat = Resultat::new(
         q,

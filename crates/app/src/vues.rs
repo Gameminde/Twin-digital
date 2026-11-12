@@ -1090,6 +1090,60 @@ mod tests {
         }
     }
 
+    /// **L'incidence doit être juste pour TOUTES les valeurs, pas seulement 45°.**
+    ///
+    /// ⚠️ Test ajouté le 12/11/2026 après l''audit VVUQ 2 (constat C-01).
+    ///
+    /// L''audit soutenait que `gamma_beta` recevait un angle déjà converti, d''où
+    /// `γβ = 0,720` pour **toute** incidence non nulle. Vérification : le code
+    /// (`vues.rs:184`) passe bien `b.to_degrees()` où `b` est en radians, et
+    /// `gamma_beta` attend des degrés. **Le constat était faux.**
+    ///
+    /// Mais il pointait un vrai défaut de **test** : `une_incidence_oblique_est_signalee`
+    /// ne vérifiait que **45°** — l''unique valeur où un bug de conversion serait
+    /// invisible, puisque `gamma_beta` plafonne à `0,72` dès 45°. Un test qui
+    /// choisit la seule entrée qui passe ne prouve rien.
+    ///
+    /// Ce test balaie 5 incidences et vérifie le **chiffre exact** de chacune.
+    #[test]
+    fn l_incidence_est_juste_pour_toutes_les_valeurs() {
+        // (degrés, γβ attendu d''après `1 − 0,0062·β`)
+        let cas: [(f64, f64); 5] = [
+            (1.0, 1.0 - 0.0062),
+            (10.0, 1.0 - 0.062),
+            (20.0, 1.0 - 0.124),
+            (30.0, 1.0 - 0.186),
+            (45.0, 0.72),
+        ];
+
+        for (degres, attendu) in cas {
+            let mut c = Choix::default();
+            c.entrees.hm0 = Some(2.0);
+            c.entrees.tm_minus_1_0 = Some(5.4545);
+            c.entrees.cot_alpha = Some(3.0);
+            c.entrees.rc = Some(3.0);
+            c.incidence_deg = Some(degres.to_radians());
+            c.calculer();
+
+            match c.dernier {
+                Some(ResultatAffiche::Ok { avertissements, .. }) => {
+                    // L''avertissement doit citer l''angle en degrés ET le γβ.
+                    let angle = format!("{degres:.1}°");
+                    assert!(
+                        avertissements.iter().any(|a| a.contains(&angle)),
+                        "{degres}° : l''angle n''est pas affiché : {avertissements:?}"
+                    );
+                    let gamma = format!("{attendu:.3}");
+                    assert!(
+                        avertissements.iter().any(|a| a.contains(&gamma)),
+                        "{degres}° : γβ doit valoir {gamma} (1 − 0,0062×{degres}), \
+                         trouvé : {avertissements:?}"
+                    );
+                }
+                _ => panic!("{degres}° : un résultat était attendu"),
+            }
+        }
+    }
     /// Une incidence oblique doit produire un avertissement **chiffré**.
     #[test]
     fn une_incidence_oblique_est_signalee() {

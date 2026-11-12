@@ -66,12 +66,38 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
     // ------------------------------------------------------------------
     // 2. LA PLAGE — jamais optionnelle, jamais discrète
     // ------------------------------------------------------------------
+    //
+    // ⚠️ Constat C-05 de l'audit VVUQ 2 (12/11/2026) : le chiffre affiché est
+    // TOUJOURS sur un bord de l'intervalle, parce que l'intervalle est l'ensemble
+    // des deux évaluations d'EurOtop (moyenne et design) et que la valeur en est
+    // une. Afficher « 906,455 [906.46 ; 1128.65] » ne dit donc rien.
+    //
+    // Ce qui informe l'ingénieur, c'est **l'autre borne** : « 1129 en cas de
+    // design ». On l'écrit en toutes lettres, avec son origine.
+    //
+    // ⚠️ Et on CONVERTIT l'unité au lieu de la supposer : `afficher` sert aussi
+    // à la stabilité (mètres). Une première version faisait `* 1000.0` en dur,
+    // ce qui aurait affiché « 3032 m » pour une hauteur en mètres — exactement le
+    // bug d'unité que ce round corrige par ailleurs.
     let plage = resultat.plage();
+    let (borne_utile, nom_borne) = if (resultat.valeur() - plage.min).abs()
+        < (resultat.valeur() - plage.max).abs()
+    {
+        (plage.max, "cas de design")
+    } else {
+        (plage.min, "cas moyen")
+    };
+
+    // `q` est calculé en m³/s/m mais l'utilisateur lit des l/s/m : la conversion
+    // est décidée par l'unité déclarée, pas par le site d'appel.
+    let facteur = if resultat.unite().contains("m³/s/m") { 1000.0 } else { 1.0 };
+
     ui.label(
         RichText::new(format!(
-            "plage {} à {:.0} %",
+            "plage {} à {:.0} % · l'autre bord vaut {:.2} ({nom_borne})",
             plage,
-            plage.niveau * 100.0
+            plage.niveau * 100.0,
+            borne_utile * facteur
         ))
         .font(theme::police_secondaire())
         .color(theme::TEXTE_SECONDAIRE),
