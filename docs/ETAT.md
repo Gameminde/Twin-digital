@@ -2662,3 +2662,37 @@ tests    260 verts · 0 warning
 audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 11/16 MINEURS ✅
 RESTE : 5 MINEURS (G-08, G-16, G-25, + transverses)
 ```
+## 102. G-08, G-16, G-25 — LES TROIS DERNIERS MINEURS
+
+**G-08** — les branches « aucun biais » et « aucun manque » étaient **écrites et
+jamais testées**. Leurs messages portent une nuance qui compte :
+*« Aucun biais déclaré. **Ce n''est PAS une garantie d''exactitude** »* —
+l''absence de biais répertorié n''est pas l''absence de biais. Test ajouté, qui
+vérifie aussi que le rapport **n''affirme pas** « rien ne manque ».
+
+**G-16** — les `debug_assert!` de `calcul.rs` sont **inertes en release**.
+Ce n''est **pas** un trou : les deux invariants sont déjà garantis par le TYPE
+(`Plage::avec_origines` refuse une plage inversée, `Plage::new` refuse
+`min > max`). Les `debug_assert!` sont une **double ceinture pour le
+développeur**, pas la garantie. C''est maintenant dit en toutes lettres pour
+qu''on ne leur prête pas un rôle qu''ils n''ont pas en production.
+
+**G-25** — `#[allow(dead_code, reason = "conservée pour la reprise du rendu
+wgpu")]`. Après lecture : **ce n''est pas un défaut de fond**. Le commentaire de
+`initialiser_gpu` dit « Décision : on arrête » ET documente une **procédure de
+reprise** (« relancer `examples/triangle.rs` EN PREMIER »). Ce n''est pas une
+contradiction, c''est une consigne.
+
+⚠️ Mais un vrai problème subsiste, et il n''est pas dans l''audit :
+**`initialiser_gpu_conserve` fait 161 lignes jamais compilées en test.** Si elle
+casse demain, personne ne le saura. Elle ne compile que parce que `cargo build`
+la voit — mais `cargo test` ne l''exerce pas. C''est une dette assumée, pas un
+mensonge ; elle est notée ici.
+
+## 103. ÉTAT AU 12/11/2026 — fin de round 67
+
+```text
+tests    261 verts · 0 warning
+audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 16/16 MINEURS ✅ TRAITÉS
+audit de VÉRIFICATION lancé : les corrections sont-elles réelles ou cosmétiques ?
+```

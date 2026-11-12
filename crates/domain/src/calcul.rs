@@ -462,6 +462,20 @@ pub fn calculer_depassement<'a>(
     //
     // C'est le garde-fou qui avait raison de tomber : il signalait un changement
     // de nature de la plage. On le remplace par l'invariant qui tient maintenant.
+    //
+    // ⚠️ CONSTAT G-16 DE L''AUDIT DU 12/11/2026 — les debug_assert! sont
+    // **inertes en release**. Ce n''est PAS un trou : les deux invariants qu''ils
+    // énoncent sont déjà garantis par le TYPE :
+    //
+    // - q_bas <= q_haut : Plage::avec_origines REFUSE une plage inversée
+    //   (ErreurDeResultat::PlageInversee), et on propage l''erreur juste après ;
+    // - q dans la plage : Plage::new refuse déjà min > max, et q est l''une
+    //   des évaluations qui ont produit les bornes.
+    //
+    // Les debug_assert! sont donc une **double ceinture pour le développeur**
+    // (elles tombent en cargo test), pas la garantie. La garantie est dans
+    // esultat.rs. C''est dit ici pour qu''on ne leur prête pas un rôle qu''ils
+    // n''ont pas en production.
     debug_assert!(
         q_bas <= q_haut,
         "plage inversée : bas = {q_bas} > haut = {q_haut}"

@@ -549,6 +549,51 @@ mod tests {
         std::fs::remove_file(&chemin).ok();
     }
 
+    /// **G-08 — les branches « aucun biais » et « aucun manque » sont exercées.**
+    ///
+    /// ⚠️ Constat mineur de l'audit du 12/11/2026 : ces deux branches étaient
+    /// écrites et **jamais testées**. Or leurs messages portent une nuance qui
+    /// compte :
+    ///
+    /// - « Aucun biais déclaré. **Ce n'est PAS une garantie d'exactitude** » —
+    ///   l'absence de biais répertorié n'est pas l'absence de biais ;
+    /// - « Rien de déclaré manquant » — pas « rien ne manque ».
+    ///
+    /// Une branche non testée est une branche qui peut mentir sans qu'on le sache.
+    #[test]
+    fn g08_les_branches_vides_sont_exercees() {
+        let plage = Plage::new(1.0, 2.0, 0.68).unwrap();
+        // Un résultat SANS biais et SANS manque — construit à la main.
+        let resultat = Resultat::new(1.5, "m", plage, Provenance::livre("test")).unwrap();
+        let r = ReponseCalcul {
+            resultat,
+            verdict: Verdict::SansSeuil,
+        };
+        assert!(r.resultat.biais().is_empty(), "le cas de test doit être vide");
+        assert!(r.resultat.manques().is_empty());
+
+        let rap = construire("vide", &r, None, "2026-11-12T05:00");
+
+        assert!(
+            rap.texte.contains("Aucun biais déclaré"),
+            "la branche « aucun biais » doit s'afficher : {}",
+            rap.texte
+        );
+        assert!(
+            rap.texte.contains("Ce n'est PAS une garantie d'exactitude"),
+            "et SON AVERTISSEMENT doit suivre : l'absence de biais répertorié \
+             n'est pas l'absence de biais"
+        );
+        assert!(
+            rap.texte.contains("Rien de déclaré manquant"),
+            "la branche « aucun manque » doit s'afficher"
+        );
+        // Et on ne prétend pas que « rien ne manque ».
+        assert!(
+            !rap.texte.contains("Rien ne manque"),
+            "le rapport ne doit pas affirmer l'absence de manque"
+        );
+    }
     /// **G-07 — un rapport existant n'est JAMAIS écrasé.**
     ///
     /// ⚠️ Constat mineur de l'audit du 12/11/2026. `fs::write` **écrase** en
