@@ -1,0 +1,38 @@
+[package]
+name = "lem-scene"
+version.workspace = true
+edition.workspace = true
+description = "Jumeau numérique du bassin à houle — simulation, pas dessin"
+
+[lib]
+name = "lem_scene"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lem-scene"
+path = "src/main.rs"
+
+[dependencies]
+lem-physics = { path = "../physics" }
+eframe = "0.37"
+egui = "0.37"
+glam = { version = "0.34" }
+
+# ⚠️ PAS de `lem-domain` ici, et c'est un choix délibéré.
+#
+# `lem-scene` n'a besoin QUE de la physique : résolution de dispersion, spectre
+# JONSWAP, échelle de Froude. Aucun type du domaine (Verdict, ReponseCalcul,
+# export) n'entre dans le bassin numérique.
+#
+# La dépendance avait été déclarée au premier jet « par symétrie » avec
+# `lem-app`. Elle a été retirée le 12/11/2026 quand `crates/domain` a cessé de
+# compiler sous les modifications d'un autre intervenant : le bassin ne doit pas
+# devenir incompilable à cause d'un crate qu'il n'utilise pas. Un crate
+# autonome est un crate qui s'installe seul.
+
+[features]
+default = []
+# La vue 3D n'est compilée que sur demande. La machine de LO a un Intel HD 4600
+# (Haswell 2013) blacklisté par wgpu en DX12, et le pilote OpenGL NVIDIA y
+# plante. La v1 est donc en 2D pure egui, qui ne demande AUCUN GPU.
+gpu3d = []

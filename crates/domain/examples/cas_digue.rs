@@ -154,6 +154,28 @@ fn main() {
         // grandeur. Enrochement 2 couches, noyau permeable : γf = 0,40
         // (EurOtop 2018 table 5.2).
         revetement: Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm),
+        // ⚠️ D-01 : l'exemple DECLARE la provenance de ses entrees, comme il
+        // l'affichait deja en commentaire (l.160-163). C'est ce qui decide si le
+        // resultat est presentable ou marque `[NV]`.
+        //
+        //   Hm0       [F] lu dans data/houle/extremes_results.json
+        //   Tm-1,0    [C] deduite du Tp par `Spectre::tm01()` du depot
+        //   Tm, cot a, Rc, Dn50, delta, N, Sd, P   [NV] hypotheses de demonstration
+        //
+        // Consequence volontaire : ce cas de demonstration produit un resultat
+        // NON VERIFIE. C'est la verite — la geometrie de l'ouvrage est supposee.
+        provenance_entrees: lem_domain::calcul::ProvenanceEntrees {
+            hm0: Some(lem_physics::Provenance::Fichier),
+            tm_minus_1_0: Some(lem_physics::Provenance::Calcule),
+            tm: Some(lem_physics::Provenance::Calcule),
+            cot_alpha: Some(lem_physics::Provenance::NonVerifie),
+            rc: Some(lem_physics::Provenance::NonVerifie),
+            dn50: Some(lem_physics::Provenance::NonVerifie),
+            delta: Some(lem_physics::Provenance::NonVerifie),
+            n_vagues: Some(lem_physics::Provenance::NonVerifie),
+            sd: Some(lem_physics::Provenance::NonVerifie),
+            permeabilite: Some(lem_physics::Provenance::NonVerifie),
+        },
     };
 
     println!("=== CAS : digue en enrochement, Bou-Ismail, houle de retour 100 ans ===");

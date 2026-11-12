@@ -26,7 +26,7 @@
 //! emballe le résultat. La règle d'or de `docs/SPEC_DOMAINE.md` §3.2.
 
 use crate::biais::BiaisConnu;
-use crate::provenance::Provenance;
+use crate::provenance::{Niveau, Provenance};
 use crate::resultat::{OrigineBorne, Plage, Resultat};
 use lem_physics::eurotop;
 use lem_physics::stabilite;
@@ -112,6 +112,106 @@ pub struct EntreesTalus {
     /// plus. C'est la période moyenne temporelle. `None` = non renseignée →
     /// le calcul de stabilité **REFUSE**.
     pub tm: Option<f64>,
+
+    /// La provenance de **chaque** entrée fournie — constat D-01.
+    ///
+    /// ⚠️⚠️ **Le cœur du constat D-01.** Jusqu'ici `[NV]` ne marquait rien :
+    /// `Resultat::non_verifie` n'avait **aucun appelant**, et le code refusait
+    /// une entrée **manquante** sans jamais marquer une entrée **incertaine**.
+    /// Or en ingénierie côtière une entrée fournie est presque toujours une
+    /// hypothèse (`Rc` relevé sur un plan, `cot α` estimé, `Δ` supposé).
+    /// Conséquence mesurée : **tout résultat exporté était présentable, quelle
+    /// que soit la qualité des entrées**.
+    ///
+    /// Ce champ porte la provenance des entrées qui conditionnent le résultat.
+    /// `les_entrees_sont_verifiees()` décide ensuite si le résultat peut passer
+    /// par [`Resultat::new`] ou doit passer par [`Resultat::non_verifie`].
+    ///
+    /// ⚠️ `Copy` est conservé : `Provenance` n'est que `(Niveau, &'static str)`.
+    pub provenance_entrees: ProvenanceEntrees,
+}
+
+/// La provenance des entrées d'un calcul — constat D-01.
+///
+/// Chaque entrée fournie porte son niveau. Une entrée `[NV]` rend le résultat
+/// **non présentable** : c'est la règle `R-04` appliquée aux **entrées** et non
+/// seulement à la formule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ProvenanceEntrees {
+    /// `Hm0` — `[F]` si lu dans `data/houle`, `[NV]` si saisi.
+    pub hm0: Option<Niveau>,
+    /// `Tm-1,0` — `[C]` si déduite du `Tp` par formule documentée du dépôt,
+    /// `[NV]` si saisie.
+    pub tm_minus_1_0: Option<Niveau>,
+    /// `cot α` — `[NV]` si saisi.
+    pub cot_alpha: Option<Niveau>,
+    /// `Rc` — `[NV]` si saisi.
+    pub rc: Option<Niveau>,
+    /// `Dn50` — `[NV]` si saisi.
+    pub dn50: Option<Niveau>,
+    /// `Δ` — `[NV]` si saisi.
+    pub delta: Option<Niveau>,
+    /// `N` vagues — `[NV]` si saisi.
+    pub n_vagues: Option<Niveau>,
+    /// `Sd` — `[NV]` si saisi.
+    pub sd: Option<Niveau>,
+    /// `P` — `[NV]` si saisi.
+    pub permeabilite: Option<Niveau>,
+    /// `Tm` — `[NV]` si saisi.
+    pub tm: Option<Niveau>,
+}
+
+impl ProvenanceEntrees {
+    /// Toutes les entrées **fournies** sont-elles présentables ?
+    ///
+    /// Une entrée `None` (absente) n'est pas une entrée incertaine : c'est un
+    /// manque, et le calcul refuse déjà. Une entrée `Some(Niveau::NonVerifie)`
+    /// rend le résultat non présentable.
+    #[must_use]
+    pub fn sont_verifiees(&self) -> bool {
+        [
+            self.hm0,
+            self.tm_minus_1_0,
+            self.cot_alpha,
+            self.rc,
+            self.dn50,
+            self.delta,
+            self.n_vagues,
+            self.sd,
+            self.permeabilite,
+            self.tm,
+        ]
+        .into_iter()
+        .flatten()
+        .all(|n| n.est_presentable())
+    }
+
+    /// Les entrées `[NV]` qui rendent le résultat non présentable, nommées.
+    ///
+    /// Sert au message d'erreur et à la ligne de manque : l'ingénieur doit
+    /// lire **quoi** lui coûte la présentabilité.
+    #[must_use]
+    pub fn entrees_non_verifiees(&self) -> Vec<&'static str> {
+        let mut v = Vec::new();
+        let paires: [(&'static str, Option<Niveau>); 10] = [
+            ("Hm0", self.hm0),
+            ("Tm-1,0", self.tm_minus_1_0),
+            ("cot α", self.cot_alpha),
+            ("Rc", self.rc),
+            ("Dn50", self.dn50),
+            ("Δ", self.delta),
+            ("N vagues", self.n_vagues),
+            ("Sd", self.sd),
+            ("P", self.permeabilite),
+            ("Tm", self.tm),
+        ];
+        for (nom, niveau) in paires {
+            if niveau.is_some_and(|n| !n.est_presentable()) {
+                v.push(nom);
+            }
+        }
+        v
+    }
 }
 
 /// La **sensibilité** du dépassement aux bornes de l'IC95 sur `Hm0`.
@@ -573,13 +673,13 @@ pub fn calculer_depassement<'a>(
         "q = {q} sort de sa propre plage [{q_bas} ; {q_haut}]"
     );
 
-    let resultat = Resultat::new(
+    let resultat = construire_resultat_selon_entrees(
         q,
         "m³/s/m",
         plage,
         Provenance::livre("EurOtop 2018 p.115-116, éq. 5.10/5.11"),
-    )
-    .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?
+        e,
+    )?
     .avec_biais_bassin()
     .avec_biais(BiaisConnu::DepassementRugueuxSousEstime);
 
@@ -623,6 +723,50 @@ pub fn calculer_depassement<'a>(
         verdict,
         sensibilite_hm0,
     })
+}
+
+/// Construit un `Resultat` dont la **provenance dépend des entrées** — D-01.
+///
+/// # La règle que cette fonction rend structurelle
+///
+/// Une formule `[L]` appliquée à une entrée `[NV]` ne produit **pas** un
+/// résultat présentable : elle produit une **hypothèse**. Le niveau du résultat
+/// est donc le **minimum** entre la formule et ses entrées.
+///
+/// - toutes les entrées fournies sont vérifiées → [`Resultat::new`] (formule `[L]`) ;
+/// - au moins une est `[NV]` → [`Resultat::non_verifie`], et le résultat porte
+///   un manque nommant **lesquelles**.
+///
+/// C'est ce qui donne enfin un appelant à `Resultat::non_verifie`, constat D-01.
+fn construire_resultat_selon_entrees(
+    valeur: f64,
+    unite: &'static str,
+    plage: Plage,
+    provenance_formule: Provenance<'static>,
+    entrees: &EntreesTalus,
+) -> Result<Resultat<'static>, CalculImpossible> {
+    let non_verifiees = entrees.provenance_entrees.entrees_non_verifiees();
+
+    let resultat = if non_verifiees.is_empty() {
+        Resultat::new(valeur, unite, plage, provenance_formule)
+    } else {
+        // La formule reste `[L]`, mais ce qui la nourrit ne l'est pas : le
+        // résultat est marqué `[NV]` ET nomme ses entrées douteuses.
+        //
+        // ⚠️⚠️ Constat D-01. `Resultat::non_verifie` **force** désormais le
+        // niveau à `[NV]` (`resultat.rs`), tout en conservant la source : la
+        // formule reste `[L]`, ce qui la nourrit non.
+        Resultat::non_verifie(valeur, unite, plage, provenance_formule)
+        .map(|r| {
+            let liste = non_verifiees.join(", ");
+            r.avec_manque(format!(
+                "résultat NON VÉRIFIÉ : les entrées {liste} sont des hypothèses [NV], \
+                 pas des mesures. La formule est sourcée ; ce qui la nourrit ne l'est pas."
+            ))
+        })
+    };
+
+    resultat.map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))
 }
 
 /// Calcule la **hauteur admissible** pour un `Dn50` — Van der Meer 1988.
@@ -739,13 +883,13 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     )
     .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
 
-    let resultat = Resultat::new(
+    let resultat = construire_resultat_selon_entrees(
         admis.hs_m,
         "m",
         plage,
         Provenance::livre("CIRIA C683 ch.5 p.567, éq. 5.136-5.138"),
-    )
-    .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?
+        e,
+    )?
     .avec_biais_bassin()
     .avec_biais(BiaisConnu::SeuilsDommageVariables)
     // ⚠️ V-04 ET V-13 DE L'AUDIT DE VÉRIFICATION DU 12/11/2026 — CORRIGÉS.
@@ -817,6 +961,21 @@ mod tests {
             // Attaque normale dans le cas de test.
             incidence_rad: None,
             profondeur_m: None,
+            // ⚠️ D-01 : les fixtures déclarent des entrées VÉRIFIÉES, pour que
+            // ces tests continuent de valider la branche `Resultat::new`.
+            // Le chemin `[NV] → non_verifie` a ses propres tests plus bas.
+            provenance_entrees: ProvenanceEntrees {
+                hm0: Some(Niveau::Livre),
+                tm_minus_1_0: Some(Niveau::Livre),
+                tm: Some(Niveau::Livre),
+                cot_alpha: Some(Niveau::Livre),
+                rc: Some(Niveau::Livre),
+                dn50: Some(Niveau::Livre),
+                delta: Some(Niveau::Livre),
+                n_vagues: Some(Niveau::Livre),
+                sd: Some(Niveau::Livre),
+                permeabilite: Some(Niveau::Livre),
+            },
         }
     }
 
@@ -1215,5 +1374,128 @@ mod tests {
             s.q_a_hm0_bas,
             s.q_a_hm0_haut
         );
+    }
+
+    // ======================================================================
+    // D-01 — le marquage `[NV]` des ENTRÉES
+    // ======================================================================
+
+    /// **D-01 — une entrée `[NV]` rend le résultat NON PRÉSENTABLE.**
+    ///
+    /// Avant cette correction, `Resultat::non_verifie` n'avait **aucun appelant
+    /// de production** : tout résultat exporté était `est_presentable()`, quelle
+    /// que soit la qualité des entrées. Le code refusait une entrée *manquante*,
+    /// jamais une entrée *incertaine*.
+    ///
+    /// Ce test est le critère d'acceptation du constat.
+    #[test]
+    fn d01_une_entree_non_verifiee_rend_le_resultat_non_presentable() {
+        let mut e = entrees_completes();
+        // Le cas nominal est vérifié : il passe par `Resultat::new`.
+        assert!(
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne)
+                .expect("cas complet")
+                .resultat
+                .est_presentable(),
+            "toutes entrées [L] → le résultat doit être présentable"
+        );
+
+        // Une seule entrée devient incertaine : `Rc` relevé « à vue ».
+        e.provenance_entrees.rc = Some(Niveau::NonVerifie);
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).expect("cas complet");
+
+        assert!(
+            !r.resultat.est_presentable(),
+            "une entrée [NV] doit rendre le résultat NON présentable — c'est R-04"
+        );
+        assert!(
+            r.resultat.to_string().contains("[NV]"),
+            "le résultat doit porter la marque : {}",
+            r.resultat
+        );
+        assert!(
+            r.resultat
+                .manques()
+                .iter()
+                .any(|m| m.contains("NON VÉRIFIÉ") && m.contains("Rc")),
+            "le manque doit NOMMER l'entrée fautive : {:?}",
+            r.resultat.manques()
+        );
+    }
+
+    /// **D-01 — la stabilité est protégée de la même façon.**
+    #[test]
+    fn d01_la_stabilite_marque_aussi_ses_entrees_non_verifiees() {
+        let mut e = entrees_completes();
+        e.provenance_entrees.delta = Some(Niveau::NonVerifie);
+
+        let r = calculer_stabilite(&e).expect("cas complet");
+        assert!(
+            !r.resultat.est_presentable(),
+            "Δ supposé → le Hs admissible n'est pas un résultat"
+        );
+        assert!(
+            r.resultat
+                .manques()
+                .iter()
+                .any(|m| m.contains("NON VÉRIFIÉ") && m.contains('Δ')),
+            "le manque doit nommer Δ : {:?}",
+            r.resultat.manques()
+        );
+    }
+
+    /// **D-01 — plusieurs entrées incertaines sont TOUTES nommées.**
+    #[test]
+    fn d01_toutes_les_entrees_non_verifiees_sont_nommees() {
+        let mut e = entrees_completes();
+        e.provenance_entrees.cot_alpha = Some(Niveau::NonVerifie);
+        e.provenance_entrees.rc = Some(Niveau::NonVerifie);
+
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).expect("cas complet");
+        let m = r
+            .resultat
+            .manques()
+            .iter()
+            .find(|m| m.contains("NON VÉRIFIÉ"))
+            .expect("un manque NON VÉRIFIÉ");
+
+        assert!(m.contains("cot α"), "cot α doit être nommé : {m}");
+        assert!(m.contains("Rc"), "Rc doit être nommé : {m}");
+    }
+
+    /// **D-01 — une entrée ABSENTE n'est pas une entrée incertaine.**
+    ///
+    /// Le calcul refuse déjà sur le manque ; il ne doit pas en plus marquer
+    /// `[NV]` par-dessus. Sinon la distinction manque/incertitude se perd.
+    #[test]
+    fn d01_une_entree_absente_n_est_pas_une_entree_non_verifiee() {
+        let p = ProvenanceEntrees {
+            hm0: Some(Niveau::Livre),
+            rc: None,
+            ..Default::default()
+        };
+        assert!(
+            p.sont_verifiees(),
+            "une entrée None est un manque, pas une incertitude"
+        );
+        assert!(p.entrees_non_verifiees().is_empty());
+    }
+
+    /// **D-01 — `Resultat::new` refuse toujours `[NV]` : la garantie du type tient.**
+    ///
+    /// La correction ne contourne pas le type : elle fait passer le résultat par
+    /// le constructeur qui *expose* le marquage au lieu de le masquer.
+    #[test]
+    fn d01_le_type_refuse_toujours_nv_par_new() {
+        let prov = Provenance::livre("EurOtop 2018 p.115-116");
+        let plage = Plage::new(1.0, 2.0, 0.68).unwrap();
+        // Le constructeur `new` refuse une provenance non présentable.
+        let nv = Provenance::non_verifiee("hypothèse");
+        assert!(
+            Resultat::new(1.5, "m³/s/m", plage, nv).is_err(),
+            "Resultat::new doit refuser [NV]"
+        );
+        // Et la formule `[L]` reste acceptée : c'est la voie nominale.
+        assert!(Resultat::new(1.5, "m³/s/m", plage, prov).is_ok());
     }
 }

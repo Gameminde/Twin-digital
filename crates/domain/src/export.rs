@@ -491,6 +491,16 @@ mod tests {
             hm0_ic95: Some((5.50, 6.91)),
             // ⚠️ F-13 : enrochement, pas béton.
             revetement: Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm),
+            // ⚠️ D-01 : entrées vérifiées — ce module teste le rapport, pas la
+            // présentabilité.
+            provenance_entrees: crate::calcul::ProvenanceEntrees {
+                hm0: Some(lem_physics::Provenance::Fichier),
+                tm_minus_1_0: Some(lem_physics::Provenance::Calcule),
+                tm: Some(lem_physics::Provenance::Livre),
+                cot_alpha: Some(lem_physics::Provenance::Livre),
+                rc: Some(lem_physics::Provenance::Livre),
+                ..Default::default()
+            },
         }
     }
 

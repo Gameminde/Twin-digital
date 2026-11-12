@@ -1,4 +1,4 @@
-//! Le résultat d'un cas — **le type le plus important du domaine**.
+﻿//! Le résultat d'un cas — **le type le plus important du domaine**.
 //!
 //! # La règle que ce type rend impossible à violer
 //!
@@ -23,7 +23,7 @@
 //! 3. **Une valeur infinie ou NaN.** Refusée à la construction.
 
 use crate::biais::BiaisConnu;
-use crate::provenance::Provenance;
+use crate::provenance::{Niveau, Provenance};
 use core::fmt;
 
 /// Une plage d'incertitude, avec son niveau de confiance.
@@ -280,12 +280,28 @@ impl<'a> Resultat<'a> {
     ///
     /// L'interface qui affiche ce résultat doit le **distinguer visuellement** —
     /// c'est la règle `R-04` de `docs/PROJET.md`.
+    ///
+    /// # ⚠️ La provenance est FORCÉE à `[NV]` — constat D-01
+    ///
+    /// Une version précédente **recopiait la provenance reçue telle quelle**. Un
+    /// appelant qui passait `Provenance::livre("EurOtop 2018 p.115-116")` — la
+    /// formule, qui est bien `[L]` — obtenait un résultat marqué `[L]` alors
+    /// qu'il venait d'appeler `non_verifie`. Le constructeur **ne faisait pas ce
+    /// que son nom dit**, et `est_presentable()` répondait `true`.
+    ///
+    /// C'est pourquoi `Resultat::non_verifie` n'avait jamais eu d'appelant utile :
+    /// l'utiliser ne marquait rien.
+    ///
+    /// Désormais le **niveau** est forcé à [`Niveau::NonVerifie`], tandis que la
+    /// **source** est conservée : l'ingénieur doit lire *pourquoi* la formule
+    /// serait valable ET *que* ses entrées ne le sont pas.
     pub fn non_verifie(
         valeur: f64,
         unite: &'a str,
         plage: Plage,
-        provenance: Provenance<'a>,
+        mut provenance: Provenance<'a>,
     ) -> Result<Self, ErreurDeResultat> {
+        provenance.niveau = Niveau::NonVerifie;
         if !valeur.is_finite() {
             return Err(ErreurDeResultat::NonFini);
         }

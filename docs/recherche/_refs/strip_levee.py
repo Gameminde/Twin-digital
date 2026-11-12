@@ -1,0 +1,10 @@
+﻿import re, sys
+sys.stdout.reconfigure(encoding="utf-8")
+raw = open(r"C:\Users\youcefcheriet\D\sbg-ops-dashboard\docs\recherche\_refs\levee_dataset.html", encoding="utf-8", errors="ignore").read()
+t = re.sub(r"<script.*?</script>|<style.*?</style>", " ", raw, flags=re.S|re.I)
+t = re.sub(r"<[^>]+>", " ", t); t = re.sub(r"&nbsp;?", " ", t); t = re.sub(r"\s+", " ", t)
+i = t.find("Scientific Data")
+print(t[:180] )
+j = t.find("Abstract")
+print("--- ABSTRACT ---")
+print(t[j:j+2200] if j>=0 else "(no abstract marker)")
