@@ -371,3 +371,139 @@ crête. Ce n'est pas « 50 lignes ».
 | Stokes 2ᵉ ordre | ⏸️ non commencé |
 
 **43 tests verts** (31 unitaires + 12 de vérification).
+---
+
+# PARTIE III — RÉÉCRITURE RUST (12 novembre 2026)
+
+## 15. Le basculement
+
+Le frontend React, le backend Node et les 21 rounds de travail sur un **navire**
+sont abandonnés. Le sujet du LEM est la **structure côtière**, pas le navire
+(`LEM_RECHERCHE_WEB.md` §439 : « Aucun projet d'architecture navale ou de
+construction de navire n'apparaît »).
+
+Tout est réécrit en **Rust seul** : `crates/physics`, `crates/domain`, `crates/app`.
+Workspace Cargo à la racine. **143 tests verts.**
+
+## 16. Ce que les vagues 1 à 3 ont produit
+
+| Crate | Module | Contenu | Source |
+| --- | --- | --- | --- |
+| physics | `houle` | dispersion (régula falsi), célérité, régime, Ursell | `[V]` Stewart, Lamb §228 |
+| physics | `cinematique` | Airy `u, w, ∂u/∂t, ∂w/∂t, η` | `[L]` USACE CEM II-1-22→25 |
+| physics | `spectre` | JONSWAP / PM normalisés, `Tm-1,0`, `ξ` | `[L]` CIRIA C683 éq. 4.64/4.67 |
+| physics | `eurotop` | dépassement et run-up, moy. + design | `[E]` EurOtop 2018 éq. 5.1→5.11 |
+| physics | `morison` | `CD`/`CM` par KC et rugosité | `[V]` DNV-RP-C205 §6.6-6.9 |
+| physics | `stabilite` | Hudson + Van der Meer + **domaine de validité** | `[L]` CIRIA C683 éq. 5.133, 5.136-5.138, table 5.24 |
+| domain | `cas` | `Cas`, `Question`, 6 `StructureType` | `SPEC_DOMAINE.md` |
+| domain | `resultat` | valeur + plage + provenance + biais + manques | §2.6 |
+| domain | `calcul` | **le pont physique ↔ domaine** | — |
+| app | `theme` / `vues` / `rendu` | interface egui 0.37 | — |
+
+## 17. Les erreurs qui ont été trouvées, et qui changent le résultat
+
+Ce ne sont pas des anecdotes : chacune aurait produit un chiffre faux et crédible.
+
+| # | Erreur | Effet | Comment elle a été trouvée |
+| --- | --- | --- | --- |
+| 1 | Signe de `∂u/∂t` inversé | accélération → force d'inertie → **sens de l'effort** faux | test de différence finie centrée |
+| 2 | `∫u dz = 0` supposé | faux : vaut **exactement `H·c/2`** sous la crête | le test refusait le vrai |
+| 3 | `\|∂w/∂t\|` maximal au fond supposé | faux : **nul au fond** (fond imperméable) | idem |
+| 4 | `CD → CDS` supposé | faux : `→ CDS·Cπ = 0,843` | le test refusait le vrai |
+| 5 | Maximum de Morison « toujours entre les extrema » | faux en régime d'inertie | le test refusait le vrai |
+| 6 | `Tp/Tm-1,0 = 1,1` supposé universel | **6 % d'erreur** s'il sert à `γ = 1` | mesure sur trois γ |
+| 7 | Van der Meer utilisé **hors domaine** | `ξm = 0,123` → **19 m** de houle admissible pour un bloc de 1,50 m | audit, table 5.24 |
+| 8 | `text.Replace()` PowerShell sur du Rust | force d'inertie **×4**, facteur 3,5 supprimé | revue de code |
+
+**La leçon commune :** dans six cas sur huit, le code était juste et le **test** se
+trompait. Un test qui n'exige jamais une **valeur absolue** ne vérifie rien.
+
+## 18. Deux découvertes de portée générale
+
+### 18.1 `Tp/Tm-1,0` dépend de `γ`
+
+| `γ` | `Tp/Tm-1,0` mesuré |
+| --- | --- |
+| 1,0 (PM pur) | **1,1666** |
+| 3,3 | **1,1071** |
+| 7,0 | **1,0738** |
+
+La règle de pouce `1,1` n'est valable qu'à `γ ≈ 3,3`.
+
+### 18.2 La table 5.24 n'est pas une intersection
+
+`[L]` CIRIA C683 p.570 borne `ξm ∈ [0,7 ; 7]` **et** `s_om ∈ [0,01 ; 0,06]`.
+
+Or l'identité suivante est exacte (vérifiée sur trois cas) :
+
+```text
+ξm · cot α · √s_om · g = 1        ⟺        ξm = 1 / (g · cot α · √s_om)
+```
+
+Avec `s_om = 0,02` et `cot α = 2` — les valeurs de l'exemple **p.90** — on obtient
+`ξm = 0,36`, alors que le manuel annonce `ξm = 1,85` p.571.
+
+**Les deux bornes ne peuvent donc pas être vérifiées ensemble :** imposer
+`s_om ≥ 0,01` ET `ξm ≥ 0,7` exclurait tout cas physique. Ce sont des **extrêmes
+indépendants** relevés sur l'ensemble des essais, pas une intersection.
+
+Conséquence dans le code : `verifier_domaine_vdm` contrôle `ξm`, `N`, `Sd`, `Δ`,
+`P`, la pente — et **exclut `s_om`** (définition `[NV]`) et `Ns` (c'est le
+résultat, pas une entrée).
+
+## 19. La prémisse CLASH était fausse
+
+Le plan disait : « CLASH suffit pour démarrer le perceptron ». **Vérifié faux** en
+lisant le fichier : 33 colonnes, **aucune** de stabilité (`Sd`, `Dn50`, `N`).
+CLASH est une base de **dépassement**.
+
+Deux agents l'ont démontré le même jour, indépendamment. Et `REFERENCE.md` §15.1
+le disait déjà : *« le LEM ne doit pas le réinventer — il doit l'appeler »*.
+
+**Résultat du perceptron** (`M_perceptron_clash.md`, 8 864 essais) :
+
+| Métrique | Formule EurOtop | Perceptron 14-20-1 |
+| --- | --- | --- |
+| RMSE (log₁₀) | 1,2004 | **0,4848** (−59,6 %) |
+| R² (log₁₀) | −0,1054 | **0,8197** |
+| Dans un facteur 2 | 32,8 % | **54,9 %** |
+| **À `q ≥ 1 l/s/m`** | **meilleur en absolu** | moins bon |
+
+**Le chiffre qui décide :** en split **par référence** (plus dur), le gain tombe de
+`+59,6 %` à **`+11,4 %`**. Et la formule `EurOtop` repasse devant dès `q ≥ 1 l/s/m`,
+seuil où les critères de sécurité mordent.
+
+**Décision :** la **formule affiche le chiffre**, le perceptron **resserre
+l'intervalle** (`σ` de 1,0-2,0 → 0,3-0,9 décade). Jamais le réseau seul.
+
+## 20. L'interface — audit et corrections
+
+L'audit UI (18 fév., `H_audit_ui_egui.md`) a trouvé **7 bloquants**, dont :
+
+- **la colonne de résultats était peinte hors écran** (78 % de la surface vide) —
+  trouvé en **lançant le binaire et capturant l'écran**, pas en lisant le code ;
+- `[NV]` à **2,93:1** — sous WCAG AA — et le test censé le garder calculait une
+  luminance **brute** au lieu de la luminance WCAG : **faux garde-fou** ;
+- le backend **GL crashe** sur ce poste (`0xC0000005`, `nvoglv64.dll`) ;
+  `WGPU_BACKEND=dx12` fonctionne.
+
+Corrections faites : `Panel::left` + `CentralPanel`, `#7d8fa0` (5,46:1 sur
+`FOND`, 4,83:1 sur `MODULE`), contrôles réels, `rendu::afficher` appelé.
+
+**Et le commentaire sur l'idle CPU était périmé :** `eframe 0.37 a corrigé
+#8326` (`run.rs:298-300` fait `set_control_flow(WaitUntil/Wait)`). Mesure au repos :
+**1,61 % d'un cœur**. Le `request_repaint_after` reste comme contrat de cadence,
+et doit être **conditionnel**.
+
+## 21. Ce qui reste
+
+| Vague | État |
+| --- | --- |
+| 0 documents · 1 houle · 2 structures · 3 domaine | ✅ closes |
+| **4 interface egui** | ⏳ en cours — audit de lecture en attente |
+| 5 3D wgpu | ⏳ `I_3d_wgpu_2026.md` prêt (824 lignes) |
+| 6 validation bassin | ⏳ `PLAN_TEST_BASSIN.md` prêt (75,8 ko) — bloquée B1/B2 |
+| 7 sablette, barrage, dessalement | reportées |
+
+**Niveau VVUQ : 1/6 (SQA)**. La vérification de code est partielle (physics oui,
+domain non). La calibration et la validation n'ont pas commencé.
