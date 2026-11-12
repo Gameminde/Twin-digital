@@ -6,7 +6,7 @@
 //! | --- | --- | --- |
 //! | `Hm0` | **6,269 m** | `[F]` `data/houle/extremes_results.json`, période de retour 100 ans au **point côtier** `36,6458 N / 2,6667 E` (5,07 km du rivage), POT sur 41,73 ans, `σ = −0,127` (queue bornée) |
 //! | IC 95 % sur `Hm0` | `[5,50 ; 6,91]` | idem, 2000 tirages bootstrap |
-//! | `Tp` | **11,09 s** | `[F]` `tp_at_return_level.100` — **loi de puissance r²=0,19** (D-01) — période de pic **au niveau de retour** | `[NV]` la cambrure `Hm0·g/Tp² = 0,50` est élevée : un état de mer réel serait probablement déferlé avant le pied |
+//! | `Tp` | **11,09 s** | `[F]` `tp_at_return_level.100` — **loi de puissance r²=0,19** (D-01) — période de pic **au niveau de retour** | `[NV]` la profondeur n'est pas renseignée : le déferlement (critère de Miche `k·Hm0 ≤ 0,88·tanh(k·h)`) n'est donc **pas évaluable** — voir le commentaire de `tp_au_retour` |
 //! | `Tm-1,0` | **10,01 s** | `[C]` `Tp/1,1071` (calcul du dépôt), rapport JONSWAP `γ = 3,3` (test V2-16) | |
 //! | `cot α` | **3,0** | `[NV]` hypothèse (pente 1:3) |
 //! | `Rc` | **3,0 m** | `[NV]` hypothèse |
@@ -64,10 +64,36 @@ fn main() {
     // retour. On en déduit `Tm-1,0` par le rapport JONSWAP γ=3,3 (`Tp/Tm-1,0 =
     // 1,1071`, test V2-16) : **`Tm-1,0 = 10,01 s`**.
     //
-    // ⚠️ Avec `Hm0 = 6,269 m` et `Tp = 11,09 s`, la cambrure `Hm0·g/Tp² = 0,50`
-    // est **élevée** : un état de mer réel serait probablement déjà déferlé
-    // avant d'atteindre l'ouvrage. Cette période n'a donc pas été propagée
-    // jusqu'au pied. C'est un **manque déclaré**, pas une correction.
+    // ⚠️⚠️ CONSTAT D-18 DE L'AUDIT DE DONNÉES DU 12/11/2026 — CORRIGÉ.
+    //
+    // Ce commentaire disait : *« la cambrure `Hm0·g/Tp² = 0,50` est élevée : un
+    // état de mer réel serait probablement déjà déferlé »*.
+    //
+    // **Deux défauts.**
+    //
+    // 1. `Hm0·g/Tp²` = `2π · Hm0/L0` = **0,500**. Ce n'est PAS la cambrure
+    //    adimensionnelle `Hm0/L0` (= **0,0654**), et ce nombre n'est comparable à
+    //    **aucun seuil publié**. Le critère de Miche s'écrit `k·Hm0 ≤
+    //    0,88·tanh(k·h)` — il dépend de la **profondeur**.
+    // 2. `cas_digue` n'a **pas de profondeur** (`profondeur_m: None`). Le code ne
+    //    pouvait donc pas savoir si l'état de mer déferle.
+    //
+    // # Mesuré avec `k` résolu par `houle::resoudre_k`
+    //
+    // ```text
+    // h =  5 m : k·Hm0 = 0,522  vs  limite 0,346   -> DEFERLE
+    // h = 10 m : k·Hm0 = 0,380  vs  limite 0,476   -> OK
+    // h = 20 m : k·Hm0 = 0,285  vs  limite 0,634   -> OK
+    // h = 50 m : k·Hm0 = 0,218  vs  limite 0,828   -> OK
+    // ```
+    //
+    // **L'affirmation était vraie sous ~6 m de fond, fausse au-delà** — et le
+    // code ne connaissait pas la profondeur. C'était une conclusion juste par
+    // hasard, sur une donnée absente.
+    //
+    // Et les deux formulations de `REFERENCE.md` ne concordent pas à `h = 5 m`
+    // (`k·H` dit déferlé, `H/λ` dit OK) : c'est le piège Goda que le document
+    // signale lui-même — le 0,142 est défini sur la longueur **non linéaire**.
     let tp_au_retour = 11.0864_f64;
     let tm_minus_1_0 = tp_au_retour / 1.1071; // JONSWAP γ=3,3, test V2-16
 

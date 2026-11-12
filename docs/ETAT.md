@@ -3135,10 +3135,32 @@ APRÈS (10,01 s, Bou-Ismail) : 306,2 l/s/m · Hs adm 5,608 m · marge −0,661 m
 
 ### ⚠️ Et la période du fichier a elle-même une réserve
 
-`Tp = 11,09 s` avec `Hm0 = 6,269 m` donne une cambrure `Hm0·g/Tp² = 0,50` :
-**élevée**. Un état de mer réel serait probablement défilé avant d''atteindre le
-pied. **La propagation (shoaling + déferlement) n''est pas faite** — c''est un
-manque déclaré (F-16), pas une correction.
+> ⚠️ **Corrigé le 12/11/2026 (constat D-18 de l'audit de données).**
+>
+> Ce paragraphe disait : *« `Hm0·g/Tp² = 0,50` : **élevée**. Un état de mer réel
+> serait probablement déferlé avant d'atteindre le pied. »*
+>
+> **Deux défauts.** `Hm0·g/Tp²` = `2π·Hm0/L0` = `0,500` n'est **pas** la cambrure
+> adimensionnelle (`Hm0/L0 = 0,0654`) et n'est comparable à **aucun seuil publié**.
+> Le critère de Miche s'écrit `k·Hm0 ≤ 0,88·tanh(k·h)` — il **dépend de la
+> profondeur**, que `cas_digue` ne renseigne pas.
+>
+> Mesuré avec `k` résolu par `houle::resoudre_k` :
+>
+> ```text
+> h =  5 m : k·Hm0 = 0,522  vs  limite 0,346   -> DEFERLE
+> h = 10 m : k·Hm0 = 0,380  vs  limite 0,476   -> OK
+> h = 20 m : k·Hm0 = 0,285  vs  limite 0,634   -> OK
+> h = 50 m : k·Hm0 = 0,218  vs  limite 0,828   -> OK
+> ```
+>
+> **L'affirmation était vraie sous ~6 m de fond, fausse au-delà** — et le code ne
+> connaissait pas la profondeur. Conclusion juste par hasard, sur une donnée
+> absente.
+>
+> **La propagation (shoaling + déferlement) n'est pas faite** — c'est un manque
+> déclaré (F-16), pas une correction. Et le déferlement **n'est pas évaluable**
+> sans profondeur.
 
 ### La leçon
 
@@ -3543,4 +3565,49 @@ restauré  : ok
 tests    264 verts · 0 warning VÉRIFIÉ
 audit données : 15/19 · reste D-02 (bloqué LO), D-08, D-11..D-15, D-17..D-19
 DEUX tests vérifiés par injection : exclusivité (fa0bc16) · profils spatiaux (ce round)
+```
+## 139. D-18 — « SERAIT DÉFERLÉ » ÉTAIT VRAI PAR HASARD, SUR UNE DONNÉE ABSENTE
+
+`cas_digue` affirmait : *« la cambrure `Hm0·g/Tp² = 0,50` est élevée : un état de
+mer réel serait probablement déjà déferlé »*.
+
+**Deux défauts.**
+
+1. `Hm0·g/Tp² = 2π·Hm0/L0 = 0,500` n''est **pas** la cambrure adimensionnelle
+   (`Hm0/L0 = 0,0654`), et ce nombre n''est comparable à **aucun seuil publié**.
+   Le critère de Miche s''écrit `k·Hm0 ≤ 0,88·tanh(k·h)` — il dépend de la
+   **profondeur**.
+2. `cas_digue` n''a **pas de profondeur** (`profondeur_m: None`). **Le code ne
+   pouvait donc pas savoir si l''état de mer déferle.**
+
+### Mesuré avec `k` résolu par `houle::resoudre_k`
+
+```text
+h =  5 m : k·Hm0 = 0,522  vs  limite 0,346   -> DEFERLE
+h = 10 m : k·Hm0 = 0,380  vs  limite 0,476   -> OK
+h = 20 m : k·Hm0 = 0,285  vs  limite 0,634   -> OK
+h = 50 m : k·Hm0 = 0,218  vs  limite 0,828   -> OK
+```
+
+**L''affirmation était vraie sous ~6 m de fond, fausse au-delà.** Conclusion
+juste par hasard, sur une donnée absente.
+
+### Et les deux formulations de REFERENCE.md ne concordent pas
+
+À `h = 5 m` : `k·H` dit **déferlé**, `H/λ ≤ 0,142·tanh` dit **OK**. C''est le
+piège Goda que `REFERENCE.md:178` signale lui-même — le `0,142` est défini sur la
+longueur **non linéaire**, pas sur `L0`.
+
+### Corrigé
+
+`cas_digue` ne prétend plus que l''état de mer déferle. Il dit : **« la profondeur
+n''est pas renseignée : le déferlement n''est pas évaluable »** — un manque
+déclaré, pas une conclusion.
+
+## 140. ÉTAT AU 12/11/2026 — fin de round 85
+
+```text
+tests    264 verts · 0 warning VÉRIFIÉ
+audit données : 16/19 · reste D-02 (bloqué LO), D-08, D-11..D-15, D-17, D-19
+MANQUE DÉCLARÉ : le déferlement n'est pas évaluable sans profondeur (F-16)
 ```
