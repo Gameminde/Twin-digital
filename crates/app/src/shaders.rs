@@ -198,14 +198,56 @@ mod tests {
         );
     }
 
-    /// La taille de l'uniforme annoncée correspond à la déclaration WGSL.
+    /// **La taille de l'uniforme est DÉDUITE du WGSL, pas assertée contre elle-même.**
     ///
-    /// `mat4x4<f32>` = 64 octets, deux `vec4<f32>` = 32 octets.
+    /// ⚠️ Constat C-10 de l'audit VVUQ 2 (12/11/2026) : ce test assertait
+    /// `TAILLE_UNIFORME == 64 + 16 + 16` — vrai **par définition**, puisque la
+    /// constante vaut `96`. Il ne pouvait pas échouer. Et son second assert
+    /// `assert_eq!(x >= 2, true)` est une forme déguisée de `assert!(x >= 2)`.
+    ///
+    /// Ce qui doit être vérifié, c'est que le **buffer envoyé** (`TAILLE_UNIFORME`)
+    /// correspond aux champs **déclarés dans le WGSL**. On compte les déclarations
+    /// de champs dans le bloc `Uniforms` et on calcule la taille attendue du type
+    /// de chacune. Si quelqu'un ajoute un champ au shader sans grossir le buffer,
+    /// le test tombe.
     #[test]
-    fn la_taille_de_l_uniforme_correspond_au_wgsl() {
-        assert_eq!(TAILLE_UNIFORME, 64 + 16 + 16);
-        assert!(MODULE.contains("vue_projection: mat4x4<f32>"));
-        assert_eq!(MODULE.matches("vec4<f32>,").count() >= 2, true);
+    fn la_taille_de_l_uniforme_est_deduite_du_wgsl() {
+        // Le bloc `Uniforms { ... }` du module.
+        let debut = MODULE.find("struct Uniforms {").expect("bloc Uniforms absent")
+            + "struct Uniforms {".len();
+        let fin = MODULE[debut..].find('}').expect("bloc Uniforms non fermé") + debut;
+        let corps = &MODULE[debut..fin];
+
+        // Taille en octets de chaque type WGSL employé, avec l'alignement std140.
+        let mut attendu = 0usize;
+        let mut champs = 0usize;
+        for ligne in corps.lines() {
+            let l = ligne.trim();
+            if l.is_empty() || l.starts_with("//") {
+                continue;
+            }
+            champs += 1;
+            if l.contains("mat4x4<f32>") {
+                attendu += 64;
+            } else if l.contains("vec4<f32>") {
+                attendu += 16;
+            } else if l.contains("vec3<f32>") {
+                attendu += 12;
+            } else if l.contains("vec2<f32>") {
+                attendu += 8;
+            } else if l.contains("f32") {
+                attendu += 4;
+            } else {
+                panic!("type WGSL inconnu dans `{l}` : la taille du buffer pourra être fausse");
+            }
+        }
+
+        assert!(champs >= 3, "le bloc Uniforms doit déclarer au moins 3 champs, trouvé {champs}");
+        assert_eq!(
+            TAILLE_UNIFORME, attendu,
+            "TAILLE_UNIFORME = {TAILLE_UNIFORME} mais le WGSL déclare {champs} champs \
+             totalisant {attendu} octets — un champ a été ajouté sans grossir le buffer"
+        );
     }
 
     /// La lumière et l'ambiante sont dans `[0 ; 1]` et non nulles.

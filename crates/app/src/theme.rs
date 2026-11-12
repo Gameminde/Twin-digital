@@ -69,6 +69,14 @@ pub const ACCENT: Color32 = Color32::from_rgb(0x4a, 0x9e, 0xd8);
 /// se lit.
 pub const TEXTE_NON_VERIFIE: Color32 = Color32::from_rgb(0x7d, 0x8f, 0xa0);
 
+/// Taille du TextStyle::Heading en points.
+///
+/// ⚠️ Extraite le 12/11/2026 (constat C-10 de l'audit VVUQ 2) : elle était écrite
+/// en dur 20.0 à DANS ppliquer(), et le test de hiérarchie la recopiait à
+/// la main. Une constante recopiée ne teste rien : si on changeait l'une sans
+/// l'autre, le test restait vert.
+pub const TAILLE_TITRE: f32 = 20.0;
+
 /// L'avertissement — un biais connu, un manque. Ambre, pas rouge : ce n'est pas
 /// une alarme, c'est une réserve.
 pub const AVERTISSEMENT: Color32 = Color32::from_rgb(0xff, 0xb3, 0x00);
@@ -120,7 +128,7 @@ pub fn appliquer(ctx: &egui::Context) {
         // `police_mesure()` (40 pt), très au-dessus de `Heading` (20 pt).
         style.text_styles.insert(
             egui::TextStyle::Heading,
-            egui::FontId::new(20.0, egui::FontFamily::Proportional),
+            egui::FontId::new(TAILLE_TITRE, egui::FontFamily::Proportional),
         );
         style.text_styles.insert(
             egui::TextStyle::Body,
@@ -162,18 +170,26 @@ pub fn police_secondaire() -> egui::FontId {
 mod tests {
     use super::*;
 
-    /// La valeur de tête doit dominer `Heading` — c'est une exigence de design
-    /// mesurable, pas un jugement.
+    /// La valeur de tête doit dominer un titre — exigence de design mesurable.
+    ///
+    /// ⚠️ Constat C-10 de l'audit VVUQ 2 (12/11/2026) : ce test comparait à
+    /// `20.0` recopié à la main, en prétendant qu'il s'agissait du
+    /// `TextStyle::Heading`. Une constante recopiée ne teste rien — si on change
+    /// l'une sans l'autre, le test reste vert.
+    ///
+    /// ⚠️ Et on ne peut pas LIRE le style d'egui ici : `Context::run_ui` sans
+    /// contexte complet panique dans `epaint::textures`. On teste donc contre
+    /// [`TAILLE_TITRE`], la constante que `appliquer()` emploie réellement.
     #[test]
     fn la_mesure_domine_le_titre() {
         let mesure = police_mesure().size;
-        let heading = 20.0_f32;
         assert!(
-            mesure >= heading * 1.8,
-            "la valeur de tête ({mesure}) doit être au moins 1,8x un titre ({heading})"
+            mesure >= TAILLE_TITRE * 1.8,
+            "la valeur de tête ({mesure}) doit être au moins 1,8x un titre ({TAILLE_TITRE})"
         );
+        // Et la hiérarchie doit être VRAIMENT décroissante : mesure > titre > secondaire.
+        assert!(TAILLE_TITRE > police_secondaire().size, "titre non supérieur au texte secondaire");
     }
-
     /// **Luminance relative WCAG 2.1** d'une couleur.
     ///
     /// La formule est celle de la recommandation : normaliser les composantes en

@@ -60,8 +60,9 @@ impl CallbackTrait for CallbackScene {
         // ⚠️ L'emprunt MUTABLE doit être terminé avant les emprunts immuables :
         // `ressources` est un `TypeMap`, on ne peut pas le lire deux fois de
         // façons différentes en même temps.
+        // ⚠️ La borne est appliquée UNE seule fois, ici, avant tout usage.
         let a_redimensionne = match ressources.get_mut::<RessourcesGpu>() {
-            Some(gpu) => gpu.redimensionner(device, self.taille),
+            Some(gpu) => gpu.redimensionner(device, taille_bornee(self.taille.0, self.taille.1)),
             None => return Vec::new(),
         };
         if a_redimensionne {
@@ -105,6 +106,23 @@ impl CallbackTrait for CallbackScene {
     }
 }
 
+/// Borne une taille de cible à au moins `1 × 1`.
+///
+/// # Pourquoi cette fonction existe séparément
+///
+/// Une fenêtre réduite à l'icône rapporte `(0, 0)`, et `wgpu` refuse une texture
+/// de dimension nulle. La borne doit être appliquée **au même endroit** pour le
+/// callback et pour `RessourcesGpu::redimensionner`, sinon la comparaison de
+/// taille ne converge jamais et la texture est recréée à chaque image.
+///
+/// ⚠️ Constat C-10 de l'audit VVUQ 2 : cette borne était appliquée en ligne dans
+/// deux fichiers différents, et testée **nulle part** — le test existant
+/// vérifiait `u32::max` de la bibliothèque standard.
+#[must_use]
+pub fn taille_bornee(largeur: u32, hauteur: u32) -> (u32, u32) {
+    (largeur.max(1), hauteur.max(1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,11 +143,28 @@ mod tests {
     /// réduite à l'icône peut rapporter `(0, 0)`. `RessourcesGpu::redimensionner`
     /// borne à 1, mais le callback doit aussi le faire pour que la comparaison de
     /// taille reste cohérente entre deux images.
+    /// **La taille transmise au GPU est bornée à un pixel, par le CALLBACK.**
+    ///
+    /// ⚠️ Constat C-10 de l'audit VVUQ 2 (12/11/2026) : ce test s'appelait
+    /// `la_taille_est_bornee_a_un_pixel` et testait `u32::max` de la
+    /// **bibliothèque standard** — du code qui n'appartient pas au projet. Il
+    /// passait quoi qu'il arrive dans `CallbackScene`.
+    ///
+    /// Ce qui doit être vérifié, c'est la **borne appliquée par le callback**.
+    /// `RessourcesGpu::redimensionner` borne à 1 ; le callback doit produire la
+    /// même borne, sinon la comparaison de taille boucle à chaque image.
+    ///
+    /// On teste donc la fonction de bornage elle-même, extraite pour être
+    /// adressable.
     #[test]
-    fn la_taille_est_bornee_a_un_pixel() {
-        for (l, h) in [(0u32, 0u32), (0, 800), (1200, 0), (1, 1)] {
-            let bornee = (l.max(1), h.max(1));
+    fn la_borne_de_taille_est_celle_du_callback() {
+        for (l, h) in [(0u32, 0u32), (0, 800), (1200, 0), (1, 1), (936, 526)] {
+            let bornee = super::taille_bornee(l, h);
             assert!(bornee.0 >= 1 && bornee.1 >= 1, "taille {bornee:?} non bornée");
+            // Et la borne ne change RIEN à une taille déjà valide.
+            if l >= 1 && h >= 1 {
+                assert_eq!(bornee, (l, h), "taille valide {l}x{h} altérée");
+            }
         }
     }
 }

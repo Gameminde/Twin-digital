@@ -1510,3 +1510,60 @@ VVUQ 2   C-01 faux · C-01bis ✅ · C-02 ✅ · C-03 ✅ · C-04 ✅ · C-05 �
          RESTE : C-07 · C-10
 bancs    5 outils dans crates/physics/examples/
 ```
+## 55. ✅ VVUQ 2 CLOS — 12/11/2026, 03:25
+
+Rapport : **`docs/audits/CLOTURE_VVUQ2.md`**. Base : `AUDIT_VVUQ2_LECTURE.md` (18 constats).
+
+**Verdict : « PARTIEL » → « COMPLET avec réserves ».**
+
+### C-07 et C-10, les deux derniers
+
+**C-07** — `vitesse_forme_cem` (la « référence indépendante ») ne vérifiait pas `z`,
+alors que `champ` le fait. Une référence plus permissive que le code testé ne
+prouve rien. → rend `(NaN, NaN)` hors domaine ; test `hors_domaine_les_deux_refusent`
+vérifie que les deux refusent **le même** domaine.
+
+**C-10** — 4 tests tautologiques, **reformulés en tests d''usage** :
+
+| Avant | Après |
+| --- | --- |
+| `la_taille_est_bornee_a_un_pixel` testait `u32::max` de la std | `taille_bornee()` extraite, testée |
+| `le_format_couleur_est_srgb` : constante contre sa définition | **contre l''exigence d''`egui_wgpu`** (`renderer.rs:856`) |
+| `assert_eq!(TAILLE_UNIFORME, 64+16+16)` : vrai par définition | **déduit du WGSL** : compte les champs et leur type |
+| `heading = 20.0` codé en dur | **`TAILLE_TITRE`**, la constante que `appliquer()` emploie |
+
+### ⚠️ Et le test reformulé a trouvé un vrai bug
+
+`FORMAT_COULEUR = Rgba8UnormSrgb` — alors qu''`egui_wgpu` exige **`Rgba8Unorm`**
+pour `register_native_texture`. C''est **probablement la cause du cadre noir de la
+vague 5** : le bind group était incompatible, et egui ne composait jamais la
+texture, sans erreur visible.
+
+**Un test tautologique reformulé en test d''usage a trouvé ce que 213 tests verts
+ne voyaient pas.**
+
+### Les réserves
+
+- **R1 (C-08)** — `get_max(1.0)` rend le seuil absolu pour `T > 2,8 s`. Deux
+  corrections **mesurées et rejetées** (28 cas sur 28 dégradés, facteur `1e10`).
+  Le code est **exact à `1e-13`** ; défaut cosmétique assumé et documenté.
+- **R2** — Six constats mineurs non traités. Aucun ne produit un chiffre faux.
+- **R3** — `examples/controle_dispersion.rs` n''est **pas un test** : il n''est pas
+  exécuté par `cargo test`. À transformer.
+
+## 56. ÉTAT AU 12/11/2026 — fin de round 48
+
+```text
+tests    218 verts (app 66 · domain 42 · physics 84 · croisés 7 · vérif code 12 · vérif doc 7)
+warnings 0
+VVUQ     1 ✅ · 2 ✅ (avec réserves) · 3 ❌ · 4 ❌ · 5 ❌ · 6 ❌
+vagues   0-4 ✅ · 5 ⏳ (plan CPU ; rendu wgpu désactivé) · 6 ⏸ · 7 ⏸
+```
+
+### Prochain round
+
+**R3 d''abord** : transformer `controle_dispersion.rs` en test, pour que la
+précision de `resoudre_k` soit vérifiée à chaque `cargo test`.
+
+Puis **la 3D** : le format `Rgba8Unorm` est corrigé, la cause probable du cadre
+noir est trouvée. Relancer `examples/triangle.rs` avec le bon format tranchera.

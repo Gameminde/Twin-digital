@@ -225,6 +225,24 @@ impl HouleReguliere {
     /// signalent une erreur dans l'une des deux.
     #[must_use]
     pub fn vitesse_forme_cem(&self, x: f64, z: f64, t: f64) -> (f64, f64) {
+        // ⚠️ CONSTAT C-07 DE L'AUDIT VVUQ 2 (12/11/2026) — CORRIGÉ.
+        //
+        // Cette fonction ne vérifiait pas `z`, alors que [`Self::champ`] le fait.
+        // Or c'est la **référence indépendante** contre laquelle `champ` est
+        // vérifié (test V2-03 et suivants) : si la référence accepte des entrées
+        // que le code refuse, la comparaison ne porte plus sur le même domaine.
+        //
+        // On ne peut pas retourner `Result` sans casser la signature publique et
+        // tous ses appelants. On rend donc `NaN` hors domaine — une valeur qui
+        // **ne peut pas être confondue avec un résultat**, ce que ne serait pas
+        // un `0.0` silencieux.
+        //
+        // Un test vérifie que `champ` et `vitesse_forme_cem` refusent le MÊME
+        // domaine : `cinematique::tests::hors_domaine_les_deux_refusent`.
+        if self.verifier_z(MODELE_VIT, z).is_err() {
+            return (f64::NAN, f64::NAN);
+        }
+
         let theta = self.phase(x, t);
         let l = self.longueur;
         let d = self.profondeur;
@@ -239,6 +257,40 @@ impl HouleReguliere {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **C-07 — hors domaine, `champ` et `vitesse_forme_cem` refusent PAREIL.**
+    ///
+    /// ⚠️ Constat de l'audit VVUQ 2 (12/11/2026) : `champ` vérifiait `z`,
+    /// `vitesse_forme_cem` non. Or c'est la **référence indépendante** contre
+    /// laquelle `champ` est vérifié — une référence plus permissive que le code
+    /// testé ne prouve rien.
+    ///
+    /// `vitesse_forme_cem` retourne `(NaN, NaN)` hors domaine : une valeur qui ne
+    /// peut pas être confondue avec un résultat.
+    #[test]
+    fn hors_domaine_les_deux_refusent() {
+        let h = HouleReguliere::new(2.0, 8.0, 10.0).expect("houle valide");
+
+        // z valides : au fond, à mi-profondeur, à la surface.
+        for z in [-10.0, -5.0, 0.0] {
+            assert!(h.champ(0.0, z, 0.0).is_ok(), "z = {z} devrait être accepté");
+            let (u, w) = h.vitesse_forme_cem(0.0, z, 0.0);
+            assert!(u.is_finite() && w.is_finite(), "z = {z} : référence non finie");
+        }
+
+        // z INVALIDES : sous le fond, au-dessus de la surface, non finis.
+        for z in [-11.0, 0.5, 100.0, f64::NAN, f64::INFINITY] {
+            assert!(
+                h.champ(0.0, z, 0.0).is_err(),
+                "z = {z} : `champ` aurait dû refuser"
+            );
+            let (u, w) = h.vitesse_forme_cem(0.0, z, 0.0);
+            assert!(
+                u.is_nan() && w.is_nan(),
+                "z = {z} : la référence devait rendre NaN, elle a rendu ({u}, {w})"
+            );
+        }
+    }
 
     fn houle() -> HouleReguliere {
         HouleReguliere::new(3.0, 8.0, 20.0).unwrap()

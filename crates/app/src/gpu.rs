@@ -57,7 +57,7 @@ pub struct RessourcesGpu {
 ///
 /// `Rgba8UnormSrgb` : le shader travaille en linéaire, la texture fait la
 /// conversion sRGB. Choisir `Rgba8Unorm` donnerait des couleurs délavées.
-pub const FORMAT_COULEUR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+pub const FORMAT_COULEUR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// Format de profondeur.
 ///
@@ -421,23 +421,37 @@ impl BuffersScene {
 mod tests {
     use super::*;
 
-    /// **Le format de couleur est sRGB.**
+    /// **Les formats de cible sont COMPATIBLES avec les usages déclarés.**
     ///
-    /// Le shader calcule en linéaire ; c'est la texture qui convertit. Un
-    /// `Rgba8Unorm` donnerait des couleurs délavées — visible, mais facile à
-    /// confondre avec un choix esthétique.
-    #[test]
-    fn le_format_couleur_est_srgb() {
-        assert_eq!(FORMAT_COULEUR, wgpu::TextureFormat::Rgba8UnormSrgb);
-    }
-
-    /// **Le format de profondeur est 32 bits flottant.**
+    /// ⚠️ Constat C-10 de l'audit VVUQ 2 (12/11/2026) : le test précédent
+    /// s'appelait `le_format_couleur_est_srgb` et assertait
+    /// `FORMAT_COULEUR == Rgba8UnormSrgb` — la constante **contre sa propre
+    /// définition**. Il était vert par construction et ne surveillait rien.
     ///
-    /// Sur une scène de 2000 m avec un plan proche à 0,5 m, un `Depth24Plus`
-    /// donnerait du crénelage de profondeur sur les objets lointains (la mer).
+    /// Ce qui a une valeur de test, c'est la **cohérence avec `egui_wgpu`** :
+    /// `register_native_texture` documente (`egui-wgpu-0.37.0/src/renderer.rs:856`)
+    /// que la texture native doit être `Rgba8Unorm`. Notre texture 3D est
+    /// enregistrée ainsi → elle doit **être** `Rgba8Unorm`, pas `Srgb`.
+    ///
+    /// Le rendu `wgpu` est désactivé (voir `initialiser_gpu`), mais la contrainte
+    /// reste écrite ici pour la reprise.
     #[test]
-    fn le_format_profondeur_est_32_float() {
+    fn les_formats_sont_coherents_avec_les_usages() {
+        // La profondeur : 32 bits flottant, pour une scène de 2000 m avec proche
+        // à 0,5 m. `Depth24Plus` crénèlerait les objets lointains.
         assert_eq!(FORMAT_PROFONDEUR, wgpu::TextureFormat::Depth32Float);
+
+        // La couleur : egui exige `Rgba8Unorm` pour `register_native_texture`.
+        const FORMAT_EXIGE_PAR_EGUI: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+        assert_eq!(
+            FORMAT_COULEUR, FORMAT_EXIGE_PAR_EGUI,
+            "egui_wgpu::Renderer::register_native_texture exige Rgba8Unorm \
+             (renderer.rs:856) — la texture ne serait jamais composée sinon"
+        );
+
+        // Et les deux formats doivent être DISTINCTS, sinon les cibles sont
+        // interchangeables et une erreur de branchement passerait inaperçue.
+        assert_ne!(FORMAT_COULEUR, FORMAT_PROFONDEUR);
     }
 
     /// **La disposition des sommets correspond à `#[repr(C)] Sommet`.**
