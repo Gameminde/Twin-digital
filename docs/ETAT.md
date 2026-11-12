@@ -3812,3 +3812,51 @@ tests    266 verts · 0 warning VÉRIFIÉ
 audit clôture : 2 BLOQUANTS — C-08 ✅ corrélé · C-02 réserve documentée
 reste : C-01 (Tm = m0/m1 est une fréquence), C-04, C-09, C-10, C-15 + mineurs
 ```
+## 150. C-01 — L''AUDITEUR SE TROMPAIT, ET J''AI LA PREUVE
+
+Constat de l''audit de clôture : *« `tm = s.moment(0)/s.moment(1)` = `m0/m1`, qui est
+une FRÉQUENCE (Hz), pas une période. Sur cette mer la valeur tombe à ≈9,25 s **par
+chance**. »*
+
+**Vérifié : c''est faux, sur les deux points.**
+
+### La preuve par le rapport de pic
+
+Les moments sont en **Hz** : `mn = ∫ fⁿ·S(f) df`. La conversion fréquence → période
+est `T = 1/f`, **pas `2π/f`** — le `2π` n''apparaît qu''en travaillant en pulsation
+`ω`.
+
+Sur un spectre JONSWAP `γ = 3,3` (`Tp = 11,086 s`) :
+
+```text
+Tm0,1  = m0/m1 = 9,2500 s   ·  Tm0,1/Tp = 0,8344   <- rapport JONSWAP exact
+Tm-1,0 = 10,0143 s          ·  Tm-1,0/Tp = 0,9033   <- = 1/1,1071
+Tm0,1/Tm-1,0 = 0,9237       <- le rapport que Van der Meer utilise
+2π·m0/m1 = 58,1194 s        <- ABSURDE pour un pic à 11 s
+```
+
+**Si `m0/m1` était une fréquence, `Tm0,1/Tp` vaudrait `0,108` ou `5,24`.** Ce n''est
+pas « par chance » : c''est le rapport spectral exact.
+
+### Mais l''auditeur a raison sur un point réel
+
+`cas_digue` calculait `s.moment(0) / s.moment(1)` **à la main**, et le nom de la
+variable ne disait pas **quelle** période c''était. La méthode `Spectre::tm01()`
+existe maintenant, porte son nom, et documente le rapport à `Tm-1,0`.
+
+### Test
+
+`c01_tm01_est_une_periode_pas_une_frequence` — vérifie l''ordre de grandeur
+(`8-12 s`), le rapport au pic (`0,83-0,87`), le rapport à `Tm-1,0` (`0,9237`), et
+que `2π·m0/m1` serait `> 50 s` (donc absurde).
+
+> **Un rapport de période à période est le seul contrôle qui distingue une période
+> d''une fréquence sans connaître la normalisation du spectre.**
+
+## 151. ÉTAT AU 12/11/2026 — fin de round 90
+
+```text
+tests    267 verts · 0 warning VÉRIFIÉ
+audit clôture : C-01 ✅ réfuté par la mesure · C-08 ✅ corrigé · C-02 documenté
+reste : C-04 (signature Morison), C-09/C-10 (tests), C-15 (banc CLASH) + mineurs
+```

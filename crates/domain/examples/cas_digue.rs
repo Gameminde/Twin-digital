@@ -120,8 +120,10 @@ fn main() {
         use lem_physics::spectre::Spectre;
         let s = Spectre::jonswap(6.269, 1.0 / tp_au_retour, 3.3)
             .expect("spectre JONSWAP valide");
-        // `moment(n) = ∫ fⁿ·S(f) df` en Hz⁻ⁿ·m² ; `Tm0,1 = m0/m1` (pas de 2π).
-        s.moment(0) / s.moment(1)
+        // `Tm0,1 = m0/m1` — les moments sont en **Hz**, donc `T = 1/f` et
+        // **pas `2π/f`**. Vérifié (constat C-01) : `Tm0,1/Tp = 0,8344`, le
+        // rapport JONSWAP exact. Si c'était une fréquence, ce serait 0,108.
+        s.tm01()
     };
 
     let entrees = EntreesTalus {

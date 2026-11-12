@@ -275,12 +275,51 @@ impl Spectre {
     /// averaged period weighted by the energy spectrum »*.
     ///
     /// **C'est la période que réclame EurOtop**, pas `Tp`.
+    ///
+    /// # ⚠️ Pourquoi il n'y a PAS de `2π` — et pourquoi ce n'est pas un bug
+    ///
+    /// Constat C-01 de l'audit de clôture du 12/11/2026 : *« `m0/m1` est une
+    /// FRÉQUENCE (Hz), pas une période »*. **Vérifié : c'est faux.**
+    ///
+    /// Les moments sont calculés en **Hz** : `mn = ∫ fⁿ·S(f) df`. La conversion
+    /// fréquence → période est `T = 1/f`, **pas** `2π/f` — le `2π` n'apparaît que
+    /// si l'on travaille en pulsation `ω`. Donc :
+    ///
+    /// ```text
+    /// Tm-1,0 = m₋₁/m₀        (sans 2π)
+    /// Tm0,1  = m₀/m₁        (sans 2π)   ← voir `tm01`
+    /// Tm0,2  = √(m₀/m₂)     (sans 2π)
+    /// ```
+    ///
+    /// # Mesuré sur un spectre JONSWAP γ=3,3 (`Tp = 11,086 s`)
+    ///
+    /// ```text
+    /// m₀/m₁        = 9,2500 s   · Tm0,1/Tp = 0,8344  ← rapport JONSWAP exact
+    /// Tm-1,0       = 10,0143 s  · Tm-1,0/Tp = 0,9033 ← = 1/1,1071, cohérent
+    /// Tm0,1/Tm-1,0 = 0,9237     ← le rapport que Van der Meer utilise
+    /// ```
+    ///
+    /// Si `m₀/m₁` était une fréquence, `Tm0,1/Tp` serait `0,108` ou `5,24` —
+    /// absurde pour un spectre de pic à `11 s`. **C'est bien une période.**
     #[must_use]
     pub fn tm_minus_1_0(&self) -> f64 {
         self.moment(-1) / self.moment(0)
     }
 
-    /// Période moyenne `Tm02 = √(m0/m2)` (s).
+    /// Période moyenne **temporelle** `Tm0,1 = m0/m1` (s).
+    ///
+    /// ⚠️ **Ajouté le 12/11/2026 (constat C-01).** C'est la période que
+    /// `stabilite::CasVanDerMeer.tm` attend — *« ni Tp ni Tm-1,0 : c'est Tm »*.
+    ///
+    /// Avant, `cas_digue` la calculait à la main (`s.moment(0)/s.moment(1)`) et le
+    /// nom du calcul ne disait pas quelle période c'était. La méthode porte
+    /// maintenant le nom **et** le rapport documenté à `Tm-1,0`.
+    #[must_use]
+    pub fn tm01(&self) -> f64 {
+        self.moment(0) / self.moment(1)
+    }
+
+    /// Période moyenne `Tm02 = √(m0/m2)` (s) — voir la note sur le `2π` dans `tm_minus_1_0`.
     #[must_use]
     pub fn tm02(&self) -> f64 {
         (self.moment(0) / self.moment(2)).sqrt()
@@ -461,6 +500,60 @@ mod tests {
     /// Le rapport `Tp/Tm-1,0` doit être proche de 1,1 pour γ = 3,3 — mais pas
     /// égal, et il doit **diminuer** quand γ augmente (le pic se resserre mais
     /// tire l'énergie vers le bas).
+    /// **C-01 — `Tm0,1 = m0/m1` est une PÉRIODE, pas une fréquence.**
+    ///
+    /// ⚠️ Constat de l''audit de clôture du 12/11/2026 : *« `m0/m1` est une
+    /// FRÉQUENCE (Hz), pas une période »*. **Vérifié : c''est faux.**
+    ///
+    /// Les moments sont en Hz, donc `T = 1/f` — **pas `2π/f`**. Le `2π`
+    /// n''apparaît qu''en travaillant en pulsation `ω`.
+    ///
+    /// # La preuve par le rapport de pic
+    ///
+    /// Pour JONSWAP `γ = 3,3`, `Tm0,1/Tp` vaut `0,83` à `0,87`. Si `m0/m1` était
+    /// une fréquence, ce rapport vaudrait `0,108` (`1/9,25`) ou `5,24`
+    /// (`2π×9,25/11,09`) — tous deux absurdes pour un spectre de pic à `11 s`.
+    ///
+    /// Et `Tm0,1/Tm-1,0 = 0,9237` : c''est le rapport que Van der Meer utilise
+    /// (F-04). S''il était faux, la marge de stabilité le serait aussi.
+    #[test]
+    fn c01_tm01_est_une_periode_pas_une_frequence() {
+        let s = Spectre::jonswap(6.269, 1.0 / 11.0864, 3.3).unwrap();
+        let tp = s.tp();
+        let tm01 = s.tm01();
+        let tm_moins_1 = s.tm_minus_1_0();
+
+        // 1. L'ordre de grandeur : une période de pic à 11 s donne un Tm d'environ
+        //    9 à 10 s. Une fréquence vaudrait 0,1 Hz.
+        assert!(
+            (8.0..12.0).contains(&tm01),
+            "Tm0,1 = {tm01:.4} s — hors de l'ordre de grandeur d'une PÉRIODE. \
+             Si c'est 0,108, c'est une fréquence et il manque une inversion."
+        );
+
+        // 2. Le rapport au pic : 0,83-0,87 pour JONSWAP γ=3,3.
+        let rapport = tm01 / tp;
+        assert!(
+            (0.82..0.88).contains(&rapport),
+            "Tm0,1/Tp = {rapport:.4} — attendu 0,83-0,87 pour JONSWAP γ=3,3. \
+             Une fréquence donnerait 0,108 ou 5,24."
+        );
+
+        // 3. Le rapport à Tm-1,0 — celui que Van der Meer utilise depuis F-04.
+        let rapport_a_tm_minus_1 = tm01 / tm_moins_1;
+        assert!(
+            (rapport_a_tm_minus_1 - 0.9237).abs() < 0.001,
+            "Tm0,1/Tm-1,0 = {rapport_a_tm_minus_1:.4} — attendu 0,9237"
+        );
+
+        // 4. Et `2π·m0/m1` serait ABSURDE — le test épingle l'erreur possible.
+        let avec_2pi = std::f64::consts::TAU * tm01;
+        assert!(
+            avec_2pi > 50.0,
+            "2π·m0/m1 = {avec_2pi:.2} s : ce serait la valeur si les moments \
+             étaient en RAD/s. Ils sont en Hz, donc il n'y a pas de 2π."
+        );
+    }
     #[test]
     fn le_rapport_tp_sur_tm_est_proche_de_1_1_pour_gamma_3_3() {
         let s = jonswap_33();
