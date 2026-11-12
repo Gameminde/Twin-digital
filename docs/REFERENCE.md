@@ -338,7 +338,9 @@ period Tm-1,0 is a better parameter »*.
 
 ### Module 5 — Stabilité Hudson / Van der Meer — ✅ IMPLÉMENTÉ
 
-> **Ce module n'est plus bloqué.** Sources lues en image dans le Rock Manual.
+> **Ce module n'est plus bloqué.** Sources lues dans CIRIA C683 p.564-570
+> (Rock Manual en images). Voir aussi la note de fin de section : la phrase
+> « bloqué faute de source » y traînait encore, contredite par ce titre.
 
 **Hudson** `[L]` CIRIA C683 p.564, équation 5.133 :
 ```
@@ -381,11 +383,25 @@ Seuils `[L]` Box 5.12 p.571 : `Sd = 2` (début) · `5` et `8` (intermédiaire) �
 `Sd`, *« up to 0,7 Sd »*, à cause de la porosité. `Sd` est une mesure
 géométrique, pas un comptage.
 
-**Valeurs de référence vérifiées** `[C]` :
+**Valeurs de référence vérifiées** `[C]` — **RECALCULÉES le 12/11/2026** :
+
+> ⚠️ **Constat C-03 de l'audit VVUQ 2.** Les valeurs publiées ici avant le
+> 12/11/2026 étaient **fausses** : elles venaient de l''ancien `xi_m` qui portait
+> un `g` de trop. La signature est sans ambiguïté — l''ancien `ξm` valait
+> exactement le nouveau **divisé par 9,807**, et l''ancienne `Hs` admissible
+> était **3,13 fois trop optimiste**. Un ingénieur qui lisait « 8,25 m » pour une
+> digue qui tient jusqu''à 2,63 m concluait l''inverse de la vérité.
+> (Les valeurs fautives sont archivées dans `docs/audits/AUDIT_VVUQ2_LECTURE.md`.)
+
 - Hudson `Hs=2, KD=3,5, Δ=1,65, cotα=1,5, ρr=2650` → `W50 = 8815,47 N`,
-  `M50 = 898,93 kg`, `Dn50 = 0,697418 m`
-- Van der Meer `Hs=3, Tm=8, N=3000, Sd=2, P=0,4, cotα=2` → `ξm = 0,294204`,
-  `ξcr = 3,768149` → déferlante, `Ns = 4,999560`, `Hs adm. = 8,249275 m`
+  `M50 = 898,90 kg`, `Dn50 = 0,697409 m`
+- Van der Meer `Hs=3, Tm=8, N=3000, Sd=2, P=0,4, cotα=2, Δ=1,65` →
+  `ξm = 2,885159` (déferlante, `ξcr` non atteint), `Ns = 1,596509`,
+  `Hs adm. = 2,634240 m` pour `Dn50 = 1,00 m`.
+
+**Ces chiffres sont EXÉCUTÉS par un test** (`verification_documentaire.rs`, 
+	est `d_06`) : le document ne peut plus publier une valeur que le code ne
+produit pas. Outil de recalcul : `cargo run -p lem-physics --example recalcul_reference`.
 
 ✅ **`Δ` n'a AUCUNE valeur par défaut** : le manuel et Wikipédia divergent
 (1,65 vs 1,58 pour le granit). Le module refuse `Δ ≤ 0` avec un message qui
@@ -393,8 +409,12 @@ exige une **mesure** sur les agrégats locaux.
 
 **C'est le module le plus vendeur** : c'est littéralement « est-ce que la digue tient ? »
 
-**Il est bloqué faute de source.** Les coefficients `Kd` (Hudson) et les formules
-complètes de Van der Meer 1988 (plunging/surging, P, S) **n'ont pas pu être lus**.
+> ⚠️ **Contradiction supprimée le 12/11/2026.** Cette section portait trois
+> affirmations incompatibles : le titre dit « ✅ IMPLÉMENTÉ » (l.339), le corps
+> disait que le module restait bloqué et que les sources n''avaient pas été lues — alors
+> que les coefficients `Kd`, `cpl`, `cs` et les équations 5.136-5.138 sont
+> bel et bien dans le code, sourcés à CIRIA C683 p.564-570. C'était le vestige
+> de la version d'avant lecture des sources. **Le module EST implémenté.**
 
 Ce que l'on sait [V] :
 

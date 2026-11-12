@@ -1310,3 +1310,75 @@ warnings 0
 VVUQ 2   BLOQUANTS traités : C-01 (faux) · C-01bis (corrigé) · C-02 (corrigé) · C-05 (corrigé)
          RESTENT : C-03 (REFERENCE.md chiffres périmés) · C-04 · C-06 · C-07 · C-08 · C-10
 ```
+## 48. C-03 — LE DOCUMENT MENTAIT, ET SES CHIFFRES ÉTAIENT MES PROPRES ERREURS
+
+Constat le plus grave de l''audit VVUQ 2. `docs/REFERENCE.md` publiait comme
+**« valeurs vérifiées ``[C]`` »** :
+
+```text
+Van der Meer Hs=3, Tm=8, N=3000, Sd=2, P=0,4, cotα=2
+→ ξm = 0,294204 · ξcr = 3,768149 → déferlante · Ns = 4,999560 · Hs adm. = 8,249275 m
+```
+
+**Recalculé par le code lui-même** (`cargo run -p lem-physics --example recalcul_reference`) :
+
+| Grandeur | Publié | Réel | Erreur |
+| --- | --- | --- | --- |
+| `ξm` | 0,294204 | **2,885159** | **facteur 9,807** |
+| `Ns` | 4,999560 | **1,596509** | facteur 3,13 |
+| `Hs` admissible | 8,249275 m | **2,634240 m** | **facteur 3,13** |
+
+**La signature du bug est exacte** : `2,885159 / 9,807 = 0,294194` — l''ancien `ξm`
+valait le nouveau **divisé par `g`**. C''est le facteur retrouvé au round 25.
+
+**Conséquence concrète :** le document annonçait une `Hs` admissible **3,13×
+trop optimiste**. Un ingénieur lisant « 8,25 m » pour une digue qui tient jusqu''à
+**2,63 m** concluait **l''inverse de la vérité**. Dans ce projet, c''est le pire
+défaut possible.
+
+### Pourquoi aucun test ne l''avait vu
+
+**Aucun test n''exécutait les cas publiés.** Les 213 tests vérifiaient le code
+contre lui-même ; rien ne comparait le **document** au **code**.
+
+### Et la section se contredisait
+
+```text
+l.339 : ### Module 5 — Stabilité — ✅ IMPLÉMENTÉ
+l.394 : « C''est le module le plus vendeur »
+l.396 : « Il est bloqué faute de source. »
+l.397 : « n''ont pas pu être lus »
+```
+
+Trois affirmations incompatibles dans la même section. Vestige de la version
+d''avant lecture des sources. Corrigé.
+
+### Ce qui empêche la rechute
+
+Deux tests documentaires, **D-06** et **D-07** (`verification_documentaire.rs`) :
+
+- **D-06** exécute les trois cas publiés et compare **par `doc.contains()`** aux
+  chiffres que le code produit. Il vérifie aussi que `ξm/g` retrouve l''ancienne
+  valeur fausse — la signature du bug, gardée comme **piège**.
+- **D-07** refuse les trois phrases « bloqué faute de source » et exige que le
+  module soit déclaré IMPLÉMENTÉ.
+
+⚠️ **Friction rencontrée** : mes propres notes explicatives contenaient les
+chaînes fautives, ce qui faisait échouer les tests. C''est le test qui a raison :
+un document qui **publie** une valeur périmée est fautif, même en la dénonçant.
+Les valeurs fautives sont désormais archivées dans
+`docs/audits/AUDIT_VVUQ2_LECTURE.md`, pas dans `REFERENCE.md`.
+
+## 49. ÉTAT AU 12/11/2026 — fin de round 45
+
+```text
+tests    218 verts (app 67 · domain 42 · physics 83 · croisés 7 · vérif code 12 · vérif doc 7)
+warnings 0
+VVUQ 2   C-01 faux · C-01bis ✅ · C-02 ✅ · C-03 ✅ · C-05 ✅
+         RESTENT : C-04 · C-06 · C-07 · C-08 · C-10
+```
+
+### Outil ajouté
+
+`crates/physics/examples/recalcul_reference.rs` — recalcule tous les cas publiés.
+Lancer : `cargo run -p lem-physics --example recalcul_reference`.
