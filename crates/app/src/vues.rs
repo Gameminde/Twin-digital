@@ -28,8 +28,33 @@ use crate::rendu;
 use crate::theme;
 use eframe::egui::{self, RichText, Ui};
 use lem_domain::calcul::{calculer_depassement, calculer_stabilite, CalculImpossible, EntreesTalus};
+use lem_domain::provenance::Provenance;
 use lem_domain::StructureType;
 use lem_physics::eurotop::NiveauSurete;
+
+/// La source d'un `Hm0` lu dans le fichier de données versionné — constat D-02.
+///
+/// Cette chaîne est passée à [`Provenance::fichier`], qui la marque `[F]` via
+/// `Niveau::marqueur()`. Elle n'est **jamais** préfixée à la main.
+const HM0_SOURCE_FICHIER: &str = "lu dans data/houle/extremes_results.json";
+
+/// La source d'un `Tm-1,0` déduit du `Tp` — constat D-02.
+///
+/// Passée à [`Provenance::calculee`], qui la marque `[C]`.
+const TM_SOURCE_CALCULEE: &str = "déduite du Tp du fichier par le spectre JONSWAP du dépôt (÷1,1071)";
+
+/// Une entrée dont l'interface doit connaître l'origine propre — constat D-03.
+///
+/// Le défaut D-03 était qu'un **booléen global** (`hm0_du_fichier`) décidait du
+/// statut de **plusieurs** champs : `Tm-1,0` héritait de la provenance de `Hm0`.
+/// Ce type force à nommer l'entrée dont on demande l'origine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EntreeUi {
+    /// La hauteur significative `Hm0`.
+    Hm0,
+    /// La période d'énergie `Tm-1,0`.
+    TmMinus10,
+}
 
 /// Ce que l'utilisateur a choisi dans l'interface.
 ///
@@ -427,74 +452,145 @@ impl Choix {
     /// dire sur quoi il repose ne permet pas de le **contester** — seulement de
     /// le croire.
     ///
-    /// Chaque ligne porte un **statut** : `[NV]` quand la valeur ne vient pas
-    /// d'une mesure du dépôt (c'est-à-dire presque toutes), `[C]` quand elle est
-    /// déduite d'une formule documentée, `[L]` quand elle sort d'un livre.
-    fn hypotheses_de_saisie(&self) -> Vec<(&'static str, String, &'static str)> {
+    /// # ⚠️⚠️ Constat D-02 — les marques viennent du DOMAINE, plus de littéraux
+    ///
+    /// Cette fonction rendait des `&'static str` du type
+    /// `"[F] lu dans data/houle/extremes_results.json"`. Ces marques étaient
+    /// **peintes**, pas produites : `Provenance::fichier()` et
+    /// `Provenance::calculee()` existaient, étaient testées — et n'avaient
+    /// **aucun appelant de production**.
+    ///
+    /// Elle rend désormais de vraies [`Provenance`]. Le libellé est construit
+    /// par [`Provenance::to_string`], qui passe par `Niveau::marqueur()` : il
+    /// n'existe plus aucun `"[NV]"`/`"[C]"`/`"[F]"` écrit à la main dans
+    /// l'interface.
+    ///
+    /// # ⚠️ Constat D-03 — une origine par champ, jamais déduite du voisin
+    ///
+    /// Le statut de `Tm-1,0` était décidé par la provenance de **`Hm0`** (un
+    /// booléen `hm0_du_fichier`). Une période **tapée à la main** sortait donc
+    /// `[C]` dès lors que `Hm0` venait du fichier. Chaque ligne lit maintenant
+    /// l'origine de **sa propre** valeur, via
+    /// [`Choix::provenance_entree`].
+    fn hypotheses_de_saisie(&self) -> Vec<(&'static str, String, Provenance<'static>)> {
         let e = &self.entrees;
         let f = |x: Option<f64>| match x {
             Some(v) => format!("{v}"),
             None => "non renseigné".to_string(),
         };
-        let mut h: Vec<(&'static str, String, &'static str)> = Vec::new();
-        // ⚠️⚠️ Le statut de `Hm0` dépend de d'où il vient (constats D-10 et F-17) :
-        // posé par un bouton de site → `[F]` lu dans `data/houle` ; tapé à la
-        // main → `[NV]`. Un `[NV]` sur une valeur MESURÉE serait trop faible, un
-        // `[F]` sur une valeur TAPÉE serait faux. Le rapport a l'information
-        // (`provenance_donnee`) et ne doit pas répondre « saisie ou mesure ».
-        let hm0_du_fichier = self.provenance_donnee().is_some();
+        let mut h: Vec<(&'static str, String, Provenance<'static>)> = Vec::new();
+
+        // Hm0 et Tm-1,0 : origine PROPRE à chacune (D-03).
         h.push((
             "Hm0",
             f(e.hm0),
-            if hm0_du_fichier {
-                "[F] lu dans data/houle/extremes_results.json"
-            } else {
-                "[NV] saisi à la main"
-            },
+            self.provenance_entree(EntreeUi::Hm0),
         ));
         h.push((
             "Tm-1,0",
             f(e.tm_minus_1_0),
-            if hm0_du_fichier {
-                "[C] déduite du Tp du fichier (÷1,1071)"
-            } else {
-                "[NV] saisie"
-            },
+            self.provenance_entree(EntreeUi::TmMinus10),
         ));
+
         if self.question == QuestionUi::Stabilite {
-            h.push(("Tm", f(e.tm), "[NV] saisie — période TEMPORELLE"));
-            h.push(("Dn50", f(e.dn50), "[NV] à mesurer sur le matériau"));
-            h.push(("Δ", f(e.delta), "[NV] à mesurer sur les agrégats"));
-            h.push(("N vagues", f(e.n_vagues), "[NV] durée de l'essai"));
-            h.push(("Sd", f(e.sd), "[NV] dommage admissible"));
-            h.push(("P", f(e.permeabilite), "[NV] perméabilité notionnelle"));
             h.push((
-                "revêtement",
-                e.revetement
-                    .map_or("non renseigné".to_string(), |r| {
-                        format!("{} γf={:.2}", r.libelle_court(), r.gamma_f())
-                    }),
-                "[L] EurOtop 2018 table 5.2",
+                "Tm",
+                f(e.tm),
+                Provenance::non_verifiee("saisie — période TEMPORELLE"),
             ));
-        } else {
-            h.push(("Rc", f(e.rc), "[NV] saisie — revanche"));
+            h.push((
+                "Dn50",
+                f(e.dn50),
+                Provenance::non_verifiee("à mesurer sur le matériau"),
+            ));
+            h.push((
+                "Δ",
+                f(e.delta),
+                Provenance::non_verifiee("à mesurer sur les agrégats"),
+            ));
+            h.push((
+                "N vagues",
+                f(e.n_vagues),
+                Provenance::non_verifiee("durée de l'essai"),
+            ));
+            h.push((
+                "Sd",
+                f(e.sd),
+                Provenance::non_verifiee("dommage admissible"),
+            ));
+            h.push((
+                "P",
+                f(e.permeabilite),
+                Provenance::non_verifiee("perméabilité notionnelle"),
+            ));
             h.push((
                 "revêtement",
                 e.revetement.map_or("non renseigné".to_string(), |r| {
                     format!("{} γf={:.2}", r.libelle_court(), r.gamma_f())
                 }),
-                "[L] EurOtop 2018 table 5.2",
+                Provenance::livre("EurOtop 2018 table 5.2"),
+            ));
+        } else {
+            h.push((
+                "Rc",
+                f(e.rc),
+                Provenance::non_verifiee("saisie — revanche"),
+            ));
+            h.push((
+                "revêtement",
+                e.revetement.map_or("non renseigné".to_string(), |r| {
+                    format!("{} γf={:.2}", r.libelle_court(), r.gamma_f())
+                }),
+                Provenance::livre("EurOtop 2018 table 5.2"),
             ));
         }
-        h.push(("cot α", f(e.cot_alpha), "[NV] saisie — pente du talus"));
+        h.push((
+            "cot α",
+            f(e.cot_alpha),
+            Provenance::non_verifiee("saisie — pente du talus"),
+        ));
         if let Some(deg) = self.incidence_deg {
             h.push((
                 "incidence β",
                 format!("{deg:.1}°"),
-                "[NV] saisie — γβ EurOtop §7",
+                Provenance::non_verifiee("saisie — γβ EurOtop §7"),
             ));
         }
         h
+    }
+
+    /// La provenance d'une entrée, **la sienne**, pas celle de sa voisine (D-03).
+    ///
+    /// L'ancien booléen `hm0_du_fichier` testait globalement que `Hm0`, `Tm-1,0`
+    /// et l'IC95 correspondaient tous à ce qu'un bouton de site avait posé. Cela
+    /// liait le statut de `Tm-1,0` à la provenance de `Hm0` : une période tapée
+    /// à la main sortait `[C]` si `Hm0` venait du fichier.
+    ///
+    /// Ici chaque entrée est comparée **à sa propre** valeur posée.
+    #[must_use]
+    fn provenance_entree(&self, entree: EntreeUi) -> Provenance<'static> {
+        let origine = self.origine_donnee.as_ref();
+        match entree {
+            EntreeUi::Hm0 => {
+                let du_fichier = origine
+                    .is_some_and(|o| o.hm0_pose.is_some() && o.hm0_pose == self.entrees.hm0);
+                if du_fichier {
+                    Provenance::fichier(HM0_SOURCE_FICHIER)
+                } else {
+                    Provenance::non_verifiee("saisi à la main")
+                }
+            }
+            EntreeUi::TmMinus10 => {
+                let deduite = origine.is_some_and(|o| {
+                    o.tm_pose.is_some() && o.tm_pose == self.entrees.tm_minus_1_0
+                });
+                if deduite {
+                    Provenance::calculee(TM_SOURCE_CALCULEE)
+                } else {
+                    Provenance::non_verifiee("saisie")
+                }
+            }
+        }
     }
 
     /// Écrit le dernier résultat dans un fichier.
@@ -525,7 +621,19 @@ impl Choix {
         );
 
         // ⚠️ F-17 : les hypothèses de saisie entrent dans le rapport.
-        let hypotheses = self.hypotheses_de_saisie();
+        //
+        // ⚠️ D-02 : le statut imprimé est le `Display` de la `Provenance`, donc
+        // `Niveau::marqueur()` suivi de la source. Aucun `"[NV]"` n'est écrit
+        // ici : la marque est **produite par le domaine**.
+        let hypotheses_own = self.hypotheses_de_saisie();
+        let hypotheses: Vec<(&str, String, String)> = hypotheses_own
+            .iter()
+            .map(|(nom, valeur, prov)| (*nom, valeur.clone(), prov.to_string()))
+            .collect();
+        let hypotheses_ref: Vec<(&str, String, &str)> = hypotheses
+            .iter()
+            .map(|(nom, valeur, statut)| (*nom, valeur.clone(), statut.as_str()))
+            .collect();
 
         match lem_domain::export::ecrire(
             &titre,
@@ -535,7 +643,7 @@ impl Choix {
             self.origine_seuil
                 .as_ref()
                 .map(|o| (o.libelle.as_str(), o.statut.as_str())),
-            Some(&hypotheses),
+            Some(&hypotheses_ref),
             &dir,
         ) {
             Ok(chemin) => {
@@ -612,7 +720,7 @@ pub fn actions(ui: &mut Ui, choix: &mut Choix) {
     if let Some(msg) = &choix.message_export {
         ui.label(
             RichText::new(msg.as_str())
-                .small()
+                .font(theme::police_note())
                 .color(if msg.starts_with("exporté") {
                     theme::ACCENT
                 } else {
@@ -626,10 +734,15 @@ pub fn actions(ui: &mut Ui, choix: &mut Choix) {
 /// Le bandeau : le nom du produit et l'état.
 pub fn bandeau(ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("LEM").strong().size(20.0).color(theme::ACCENT));
         ui.label(
-            RichText::new("Plateforme d'études maritimes")
-                .size(14.0)
+            RichText::new("LEM · Études maritimes")
+                .strong()
+                .font(theme::police_section())
+                .color(theme::ACCENT),
+        );
+        ui.label(
+            RichText::new("Banc de réponse — la mesure, sa plage, sa provenance")
+                .font(theme::police_champ())
                 .color(theme::TEXTE_SECONDAIRE),
         );
     });
@@ -643,13 +756,18 @@ pub fn pied(ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.label(
             RichText::new("z vers le haut depuis le fond · surface libre z = 0")
-                .small()
+                .font(theme::police_note())
                 .color(theme::TEXTE_SECONDAIRE),
         );
         ui.separator();
         ui.label(
-            RichText::new("[V] vérifié · [L] ouvrage · [C] calculé · [NV] non vérifié")
-                .small()
+            // ⚠️ D-02 : `[F]` manquait. La légende s'arrêtait à `[NV]` alors que
+            // `[F]` est la marque des données lues dans `data/`. Un lecteur voyait
+            // un `[F]` non documenté sur ses entrées.
+            RichText::new(
+                "[V] vérifié · [L] ouvrage · [F] fichier de données · [C] calculé · [NV] non vérifié",
+            )
+                .font(theme::police_note())
                 .color(theme::TEXTE_SECONDAIRE),
         );
     });
@@ -695,7 +813,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
         if let Some(raison) = t.raison_indisponibilite() {
             ui.label(
                 RichText::new(format!("   {raison}"))
-                    .small()
+                    .font(theme::police_note())
                     .color(theme::TEXTE_NON_VERIFIE),
             );
         }
@@ -755,7 +873,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
         ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new("depuis la mesure :")
-                    .small()
+                    .font(theme::police_note())
                     .color(theme::TEXTE_SECONDAIRE),
             );
             for (id, label) in &sites {
@@ -848,7 +966,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                 RichText::new(
                     "  à fournir : Van der Meer ne prend ni Tp ni Tm-1,0",
                 )
-                .small()
+                .font(theme::police_note())
                 .color(theme::TEXTE_NON_VERIFIE),
             );
         }
@@ -858,7 +976,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     if let Some(prov) = choix.provenance_donnee() {
         ui.label(
             RichText::new(format!("  ← {prov}"))
-                .small()
+                .font(theme::police_note())
                 .color(theme::ACCENT),
         );
     }
@@ -866,7 +984,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     // deux change ξ de 10,7 %, donc le run-up et le dépassement.
     ui.label(
         RichText::new("    période d'énergie, pas Tp")
-            .small()
+            .font(theme::police_note())
             .color(theme::TEXTE_SECONDAIRE),
     );
 
@@ -923,7 +1041,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                 "  ⚠️ non renseigné — le calcul REFUSE : supposer une carapace \
                  lisse surestimerait q d'un ordre de grandeur pour l'enrochement.",
             )
-            .small()
+            .font(theme::police_note())
             .color(theme::ERREUR),
         );
     }
@@ -942,9 +1060,9 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     //
     // On demande donc ρr et ρe, jamais on ne les suppose.
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("ρrocher (kg/m³)").small());
+        ui.label(RichText::new("ρrocher (kg/m³)").font(theme::police_note()));
         champ(ui, "rho_rocher", &mut choix.rho_rocher);
-        ui.label(RichText::new("ρeau").small());
+        ui.label(RichText::new("ρeau").font(theme::police_note()));
         champ(ui, "rho_eau", &mut choix.rho_eau);
         if let (Some(rr), Some(re)) = (choix.rho_rocher, choix.rho_eau) {
             if re > 0.0 && rr > re {
@@ -962,14 +1080,14 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
             } else {
                 ui.label(
                     RichText::new("ρrocher doit dépasser ρeau")
-                        .small()
+                        .font(theme::police_note())
                         .color(theme::ERREUR),
                 );
             }
         } else {
             ui.label(
                 RichText::new("renseigner les deux densités")
-                    .small()
+                    .font(theme::police_note())
                     .color(theme::TEXTE_NON_VERIFIE),
             );
         }
@@ -1026,7 +1144,7 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
             "Note : N, Sd et P ne servent qu'au calcul de stabilité \
              (type « Tenue de navire »). Ils sont ignorés pour une digue.",
         )
-        .small()
+        .font(theme::police_note())
         .color(theme::TEXTE_SECONDAIRE),
     );
 
@@ -1061,7 +1179,7 @@ fn champ_degres(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) {
         if d.abs() > 90.0 {
             ui.label(
                 RichText::new("    une incidence est comprise entre −90° et +90°")
-                    .small()
+                    .font(theme::police_note())
                     .color(theme::AVERTISSEMENT),
             );
         }
@@ -1192,7 +1310,7 @@ fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
     let mut valide = true;
 
     ui.horizontal(|ui| {
-        ui.label(RichText::new(libelle).small().color(theme::TEXTE_SECONDAIRE));
+        ui.label(RichText::new(libelle).font(theme::police_note()).color(theme::TEXTE_SECONDAIRE));
         // ⚠️ Pas d'`id_salt` ici, et c'est une décision prise sur preuve.
         //
         // Le 12/11/2026, une « régression » de saisie a fait ajouter un `id_salt`
@@ -1225,7 +1343,7 @@ fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
             }
         }
         if !valide {
-            ui.label(RichText::new("?").small().color(theme::AVERTISSEMENT));
+            ui.label(RichText::new("?").font(theme::police_note()).color(theme::AVERTISSEMENT));
         }
     });
 
@@ -1261,13 +1379,32 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
         }) => {
             // Bloquant nº1 : `rendu::afficher` était défini et **jamais appelé**.
             rendu::afficher(ui, &reponse.resultat);
+
+            // ⚠️ D-04 : la sensibilité à l'IC95 était CALCULÉE puis JETÉE.
+            // Elle s'affiche ici, sous la plage, avec le libellé qui interdit de
+            // la lire comme un intervalle de confiance.
+            if let Some(s) = &reponse.sensibilite_hm0 {
+                rendu::sensibilite_ic95(ui, s);
+            }
+
             ui.add_space(10.0);
-            // ⚠️ G-13 : le verdict n'est plus un champ dupliqué, il est LU ici.
-            ui.label(
-                RichText::new(format!("Verdict : {}", reponse.verdict.libelle()))
-                    .size(16.0)
-                    .color(theme::ACCENT),
-            );
+            // G-13 : le verdict n'est plus un champ duplique, il est LU ici.
+            //
+            // Correction du 13/11/2026 : il etait rendu en 16 pt couleur ACCENT -
+            // plus petit que l'unite, et peint avec la teinte qui signifie
+            // « resultat verifie » partout ailleurs. Il passe par `rendu::verdict`,
+            // qui porte sa taille (32 pt), sa teinte rouge/verte et son cadre.
+            rendu::verdict(ui, reponse.verdict);
+
+            // La plage, en clair, a cote du verdict : un verdict sans son seuil
+            // ne veut rien dire.
+            if let Some(o) = &choix.origine_seuil {
+                ui.label(
+                    RichText::new(format!("seuil {} {}", o.libelle, o.statut))
+                        .font(theme::police_champ())
+                        .color(theme::TEXTE_SECONDAIRE),
+                );
+            }
 
             // Les avertissements de domaine SOUS le chiffre — jamais dans un
             // panneau replié (`PRODUCT.md` : un biais caché est un mensonge).
@@ -1276,7 +1413,7 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
                 for a in avertissements {
                     ui.label(
                         RichText::new(format!("⚠ {a}"))
-                            .small()
+                            .font(theme::police_note())
                             .color(theme::AVERTISSEMENT),
                     );
                 }
@@ -1381,7 +1518,7 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
                          cos φ 45° · mer tessellée depuis lem_physics",
                         choix.triangles_scene
                     ))
-                    .small()
+                    .font(theme::police_note())
                     .color(theme::TEXTE_SECONDAIRE),
                 );
             }
@@ -1399,7 +1536,7 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
                 RichText::new(
                     "rendu 3D désactivé par décision (voir ETAT.md §58) — affichage en plan",
                 )
-                        .small()
+                        .font(theme::police_note())
                         .color(theme::AVERTISSEMENT),
                 );
                 if let Some(mer) = &mer {
@@ -1412,7 +1549,7 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
                 }
                 ui.label(
                     RichText::new("Renseigner Hm0, Tm-1,0 et la profondeur pour voir la scène.")
-                        .small()
+                        .font(theme::police_note())
                         .color(theme::TEXTE_SECONDAIRE),
                 );
             }
@@ -1445,7 +1582,7 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
                 for b in biais {
                     ui.label(
                         RichText::new(format!("  · {}", b.description()))
-                            .small()
+                            .font(theme::police_note())
                             .color(theme::AVERTISSEMENT),
                     );
                 }
@@ -1454,7 +1591,7 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
                         RichText::new(
                             "  L'absence de biais répertorié n'est PAS une garantie d'exactitude.",
                         )
-                        .small()
+                        .font(theme::police_note())
                         .color(theme::TEXTE_NON_VERIFIE),
                     );
                 }
@@ -1466,7 +1603,7 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
             for b in lem_domain::BiaisConnu::du_bassin() {
                 ui.label(
                     RichText::new(format!("  · {}", b.description()))
-                        .small()
+                        .font(theme::police_note())
                         .color(theme::AVERTISSEMENT),
                 );
             }
@@ -1474,7 +1611,7 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
                 RichText::new(
                     "  Ceux de la formule (EurOtop) apparaîtront avec le résultat.",
                 )
-                .small()
+                .font(theme::police_note())
                 .color(theme::TEXTE_NON_VERIFIE),
             );
         }),
@@ -2123,5 +2260,105 @@ mod tests {
             }
             _ => panic!("un résultat était attendu"),
         }
+    }
+
+    // ======================================================================
+    // D-02 / D-03 — la provenance des hypothèses vient du domaine
+    // ======================================================================
+
+    fn choix_avec_origine(hm0: f64, tm: f64) -> Choix {
+        let mut c = Choix::default();
+        c.entrees.hm0 = Some(hm0);
+        c.entrees.tm_minus_1_0 = Some(tm);
+        c.origine_donnee = Some(OrigineDonnee {
+            provenance: "Bou-Ismail".to_string(),
+            hm0_pose: Some(hm0),
+            tm_pose: Some(tm),
+            ic95_pose: None,
+        });
+        c
+    }
+
+    fn statut<'a>(h: &'a [(&'static str, String, Provenance<'static>)], nom: &str) -> &'a str {
+        h.iter()
+            .find(|(n, _, _)| *n == nom)
+            .map(|(_, _, p)| p.source)
+            .expect("hypothèse présente")
+    }
+
+    fn marque(h: &[(&'static str, String, Provenance<'static>)], nom: &str) -> String {
+        h.iter()
+            .find(|(n, _, _)| *n == nom)
+            .map(|(_, _, p)| p.niveau.marqueur().to_string())
+            .expect("hypothèse présente")
+    }
+
+    /// **D-02 — les marques sortent de `Niveau::marqueur()`, pas de littéraux.**
+    ///
+    /// Le code écrivait `"[F] lu dans data/houle/..."` en dur : `Provenance::fichier`
+    /// et `Provenance::calculee` existaient, étaient testées, et n'avaient aucun
+    /// appelant. Ce test vérifie que la marque **vient du domaine**.
+    #[test]
+    fn d02_les_marques_viennent_du_domaine() {
+        let c = choix_avec_origine(6.269, 10.014);
+        let h = c.hypotheses_de_saisie();
+
+        assert_eq!(
+            marque(&h, "Hm0"),
+            lem_physics::Provenance::Fichier.marqueur(),
+            "Hm0 lu dans le fichier doit porter [F]"
+        );
+        assert_eq!(
+            marque(&h, "Tm-1,0"),
+            lem_physics::Provenance::Calcule.marqueur(),
+            "Tm-1,0 déduite doit porter [C]"
+        );
+        assert_eq!(
+            marque(&h, "Rc"),
+            lem_physics::Provenance::NonVerifie.marqueur(),
+            "Rc saisi doit porter [NV]"
+        );
+        // La source est celle du `const`, elle n'est plus collée au marqueur.
+        assert_eq!(statut(&h, "Hm0"), HM0_SOURCE_FICHIER);
+        assert!(!statut(&h, "Hm0").contains('['), "la source ne porte pas le marqueur");
+    }
+
+    /// **D-03 — le statut de `Tm-1,0` ne dépend plus de `Hm0`.**
+    ///
+    /// Le défaut : un booléen global `hm0_du_fichier` décidait du statut des
+    /// deux champs. `Hm0` posé depuis le fichier + `Tm-1,0` **tapée à la main**
+    /// sortait `[C]` — une période saisie présentée comme calculée.
+    #[test]
+    fn d03_tm_saisie_a_la_main_ne_reste_pas_c() {
+        let mut c = choix_avec_origine(6.269, 10.014);
+        // L'utilisateur tape une AUTRE période que celle posée.
+        c.entrees.tm_minus_1_0 = Some(8.0);
+
+        let h = c.hypotheses_de_saisie();
+        assert_eq!(
+            marque(&h, "Tm-1,0"),
+            lem_physics::Provenance::NonVerifie.marqueur(),
+            "une Tm-1,0 tapée à la main est [NV], même si Hm0 vient du fichier"
+        );
+        // Et Hm0 reste [F] : les deux champs sont indépendants.
+        assert_eq!(
+            marque(&h, "Hm0"),
+            lem_physics::Provenance::Fichier.marqueur(),
+            "Hm0 n'est pas affecté par le changement de Tm-1,0"
+        );
+    }
+
+    /// **D-03 — une `Hm0` tapée à la main n'est pas `[F]` même si `Tm-1,0` est posée.**
+    #[test]
+    fn d03_hm0_saisie_a_la_main_n_est_pas_f() {
+        let mut c = choix_avec_origine(6.269, 10.014);
+        c.entrees.hm0 = Some(7.5);
+
+        let h = c.hypotheses_de_saisie();
+        assert_eq!(
+            marque(&h, "Hm0"),
+            lem_physics::Provenance::NonVerifie.marqueur(),
+            "une Hm0 retapée est [NV]"
+        );
     }
 }

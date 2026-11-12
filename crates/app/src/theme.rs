@@ -77,6 +77,48 @@ pub const TEXTE_NON_VERIFIE: Color32 = Color32::from_rgb(0x7d, 0x8f, 0xa0);
 /// l'autre, le test restait vert.
 pub const TAILLE_TITRE: f32 = 20.0;
 
+// ==========================================================================
+// L'ECHELLE DE L'ECRAN - une constante par role, jamais un nombre en dur
+// ==========================================================================
+//
+// Ajoute le 13/11/2026. Avant, chaque vue ecrivait ses tailles a la main :
+// `size(18.0)` pour l'unite dans `rendu.rs`, `size(24.0)` pour l'absence, et le
+// VERDICT en 16 pt couleur ACCENT. Resultat mesure a l'ecran : un
+// « NE TIENT PAS » bleu, plus petit que le chiffre, qui ne dominait rien.
+//
+// Le produit exige le contraire (`PRODUCT.md` : la mesure est le plus grand
+// element ; un verdict d'echec ne doit pas se lire comme une information
+// neutre). Ces constantes rendent l'echelle verifiable par un TEST au lieu
+// d'etre dispersee dans la feuille.
+
+/// Le chiffre de tete - le plus grand element de l'ecran.
+pub const POLICE_MESURE: f32 = 72.0;
+/// L'unite, a cote du chiffre.
+pub const POLICE_UNITE: f32 = 24.0;
+/// Le verdict `TIENT` / `NE TIENT PAS`.
+pub const POLICE_VERDICT: f32 = 32.0;
+/// Le titre d'un bloc de l'ecran.
+pub const POLICE_SECTION: f32 = 18.0;
+/// Un libelle de champ ou une valeur courante.
+pub const POLICE_CHAMP: f32 = 14.0;
+/// La note de provenance, discrete mais lisible.
+pub const POLICE_NOTE: f32 = 12.0;
+
+/// La couleur d'un verdict `TIENT`.
+///
+/// Vert d'instrument, pas un vert « succes » de site web. Mesure par script
+/// independant (luminance WCAG 2.1 linearisee) : **9,99:1** sur [`FOND`] et
+/// **8,84:1** sur [`MODULE`].
+pub const VERDICT_TIENT: Color32 = Color32::from_rgb(0x5d, 0xd6, 0x9a);
+
+/// La couleur d'un verdict `NE TIENT PAS`.
+///
+/// `ERREUR` (`#f44336`) mesure **4,93:1** sur `FOND` : ca passe AA de justesse,
+/// mais un verdict d'echec ne doit pas etre « de justesse ». Ce rouge monte a
+/// **6,50:1** sur `FOND` et **5,75:1** sur `MODULE`, en restant un rouge franc -
+/// pas rose, pas criard.
+pub const VERDICT_ECHEC: Color32 = Color32::from_rgb(0xff, 0x6b, 0x5e);
+
 /// L'avertissement — un biais connu, un manque. Ambre, pas rouge : ce n'est pas
 /// une alarme, c'est une réserve.
 pub const AVERTISSEMENT: Color32 = Color32::from_rgb(0xff, 0xb3, 0x00);
@@ -157,13 +199,48 @@ pub fn appliquer(ctx: &egui::Context) {
 /// au-delà de `Heading`. `docs/PROJET.md` §22 l'exige.
 #[must_use]
 pub fn police_mesure() -> egui::FontId {
-    egui::FontId::new(40.0, egui::FontFamily::Monospace)
+    egui::FontId::new(POLICE_MESURE, egui::FontFamily::Monospace)
 }
 
 /// Le style de police d'une valeur secondaire.
 #[must_use]
 pub fn police_secondaire() -> egui::FontId {
-    egui::FontId::new(15.0, egui::FontFamily::Monospace)
+    egui::FontId::new(POLICE_CHAMP, egui::FontFamily::Monospace)
+}
+
+/// Le style de l'**unite**, a cote du chiffre de tete.
+#[must_use]
+pub fn police_unite() -> egui::FontId {
+    egui::FontId::new(POLICE_UNITE, egui::FontFamily::Proportional)
+}
+
+/// Le style du **verdict**.
+#[must_use]
+pub fn police_verdict() -> egui::FontId {
+    egui::FontId::new(POLICE_VERDICT, egui::FontFamily::Proportional)
+}
+
+/// Le style du titre d'un bloc.
+#[must_use]
+pub fn police_section() -> egui::FontId {
+    egui::FontId::new(POLICE_SECTION, egui::FontFamily::Proportional)
+}
+
+/// Le style d'un libelle de champ ou d'une valeur courante.
+///
+/// Alias explicite de [`police_secondaire`] : le nom du ROLE (un champ) est plus
+/// parlant a l'appel que le nom de sa POSITION (secondaire). Deux noms pour une
+/// meme police, c'est un choix assume — sinon `rendu.rs` et `vues.rs` divergeraient
+/// sur le meme besoin.
+#[must_use]
+pub fn police_champ() -> egui::FontId {
+    egui::FontId::new(POLICE_CHAMP, egui::FontFamily::Proportional)
+}
+
+/// Le style d'une note de provenance.
+#[must_use]
+pub fn police_note() -> egui::FontId {
+    egui::FontId::new(POLICE_NOTE, egui::FontFamily::Proportional)
 }
 
 #[cfg(test)]
@@ -297,5 +374,72 @@ mod tests {
         assert!(FOND.r() < MODULE.r());
         assert!(FOND.g() < MODULE.g());
         assert!(FOND.b() < MODULE.b());
+    }
+
+    /// **L'echelle de l'ecran est STRICTEMENT decroissante.**
+    ///
+    /// C'est le critere `PRODUCT.md` en une assertion : la mesure domine tout le
+    /// reste. Avant le 13/11/2026 il n'existait aucune constante, donc aucun test
+    /// ne pouvait echouer - et le verdict se retrouvait en 16 pt, plus petit que
+    /// l'unite.
+    #[test]
+    fn l_echelle_de_l_ecran_est_decroissante() {
+        assert!(
+            POLICE_MESURE > POLICE_VERDICT,
+            "la mesure ({POLICE_MESURE}) doit dominer le verdict ({POLICE_VERDICT})"
+        );
+        assert!(
+            POLICE_VERDICT > POLICE_UNITE,
+            "le verdict ({POLICE_VERDICT}) doit dominer l'unite ({POLICE_UNITE})"
+        );
+        assert!(
+            POLICE_UNITE > POLICE_SECTION,
+            "l'unite ({POLICE_UNITE}) doit dominer un titre de section ({POLICE_SECTION})"
+        );
+        assert!(
+            POLICE_SECTION > POLICE_CHAMP,
+            "un titre ({POLICE_SECTION}) doit dominer un libelle ({POLICE_CHAMP})"
+        );
+        assert!(
+            POLICE_CHAMP > POLICE_NOTE,
+            "un libelle ({POLICE_CHAMP}) doit dominer une note ({POLICE_NOTE})"
+        );
+        // Et la mesure doit dominer un titre de section d'un facteur franc, pas
+        // de 10 % : c'est elle qu'on vient lire.
+        assert!(
+            POLICE_MESURE >= POLICE_SECTION * 3.0,
+            "la mesure ({POLICE_MESURE}) doit etre au moins 3x un titre ({POLICE_SECTION})"
+        );
+    }
+
+    /// **Les verdicts sont lisibles sur les deux fonds** - seuil WCAG AA.
+    ///
+    /// Un verdict d'echec a 4,5:1 pile est un verdict qu'on lit mal au mauvais
+    /// moment. On exige 4,5:1 (AA) et on documente les valeurs mesurees.
+    #[test]
+    fn les_verdicts_sont_lisibles_sur_les_deux_fonds() {
+        for (nom, couleur) in [
+            ("VERDICT_TIENT", VERDICT_TIENT),
+            ("VERDICT_ECHEC", VERDICT_ECHEC),
+        ] {
+            for (nom_fond, fond) in [("FOND", FOND), ("MODULE", MODULE)] {
+                let r = ratio_contraste(couleur, fond);
+                assert!(
+                    r >= 4.5,
+                    "{nom} sur {nom_fond} : {r:.2}:1, sous le seuil AA de 4,5:1"
+                );
+            }
+        }
+    }
+
+    /// Le verdict d'echec ne se distingue pas de l'erreur systeme par erreur :
+    /// ils restent deux teintes distinctes, mais toutes deux rouges.
+    #[test]
+    fn l_echec_et_l_erreur_sont_deux_teintes_distinctes() {
+        assert_ne!(VERDICT_ECHEC, ERREUR);
+        assert!(
+            VERDICT_ECHEC.r() > VERDICT_ECHEC.g() && VERDICT_ECHEC.r() > VERDICT_ECHEC.b(),
+            "un verdict d'echec doit tirer vers le rouge"
+        );
     }
 }

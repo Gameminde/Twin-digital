@@ -53,12 +53,14 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
                 .font(theme::police_mesure())
                 .color(couleur_valeur),
         );
-        ui.add_space(6.0);
+        ui.add_space(8.0);
         ui.vertical(|ui| {
-            ui.add_space(8.0);
+            // L'unite est calee en BAS du chiffre, pas en haut : elle doit
+            // s'asseoir sur la ligne de base, sinon elle flotte au-dessus.
+            ui.add_space(theme::POLICE_MESURE * 0.62);
             ui.label(
                 RichText::new(resultat.unite())
-                    .size(18.0)
+                    .font(theme::police_unite())
                     .color(theme::TEXTE_SECONDAIRE),
             );
         });
@@ -137,7 +139,7 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
     ui.add_space(4.0);
     ui.label(
         RichText::new(format!("{}", prov))
-            .small()
+            .font(theme::police_note())
             .color(couleur_prov),
     );
 
@@ -148,7 +150,7 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
             RichText::new(
                 "⚠ VALEUR NON VÉRIFIÉE — ne peut pas être présentée comme un résultat",
             )
-            .size(14.0)
+            .font(theme::police_champ())
             .color(theme::AVERTISSEMENT),
         );
     }
@@ -167,7 +169,7 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
         for b in resultat.biais() {
             ui.label(
                 RichText::new(format!("  · {}", b.description()))
-                    .small()
+                    .font(theme::police_note())
                     .color(theme::AVERTISSEMENT),
             );
         }
@@ -185,7 +187,7 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
         for m in resultat.manques() {
             ui.label(
                 RichText::new(format!("  · {m}"))
-                    .small()
+                    .font(theme::police_note())
                     .color(theme::AVERTISSEMENT),
             );
         }
@@ -206,10 +208,109 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
                 resultat.valeur(),
                 plage
             ))
-            .size(13.0)
+            .font(theme::police_champ())
             .color(theme::ERREUR),
         );
     }
+}
+
+/// Affiche la **sensibilité du résultat aux bornes de l'IC95 de `Hm0`** — D-04.
+///
+/// # ⚠️⚠️ Pourquoi cette section existe
+///
+/// `calculer_depassement` paie **trois évaluations EurOtop** pour produire
+/// `SensibiliteHm0`, et le résultat était stocké puis **jeté** : 0 mention à
+/// l'écran, 0 ligne dans l'export. L'ingénieur ne savait pas que son `Hm0` avait
+/// un IC95, ni que `q` variait d'un ordre de grandeur sur cet intervalle.
+///
+/// # Le libellé est une décision, pas une décoration
+///
+/// Ce n'est **pas** un intervalle de confiance sur `q`. Aucune loi de
+/// probabilité n'est calculée ici. C'est : *« la même formule, au même niveau de
+/// sûreté, évaluée au bas puis au haut de l'IC95 de son entrée `Hm0` »*. Le
+/// texte le dit en toutes lettres, parce qu'un lecteur pressé lira le contraire.
+pub fn sensibilite_ic95(ui: &mut Ui, sensibilite: &lem_domain::calcul::SensibiliteHm0) {
+    ui.add_space(10.0);
+    cadre(ui, "SENSIBILITÉ À L'IC95 SUR Hm0", |ui| {
+        ui.label(
+            RichText::new(
+                "La même formule, au MÊME niveau de sûreté, évaluée aux bornes de \
+                 l'intervalle de confiance à 95 % de son entrée Hm0.",
+            )
+            .font(theme::police_note())
+            .color(theme::TEXTE_SECONDAIRE),
+        );
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(format!(
+                "  Hm0 bas  = {:.3} m  →  q = {:.4} m³/s/m",
+                sensibilite.hm0_bas, sensibilite.q_a_hm0_bas
+            ))
+            .color(theme::TEXTE),
+        );
+        ui.label(
+            RichText::new(format!(
+                "  Hm0 haut = {:.3} m  →  q = {:.4} m³/s/m",
+                sensibilite.hm0_haut, sensibilite.q_a_hm0_haut
+            ))
+            .color(theme::TEXTE),
+        );
+        ui.add_space(4.0);
+        // Le mot qui empêche la lecture fautive. Il est sur sa propre ligne,
+        // en ambre : c'est une réserve, pas une information neutre.
+        ui.label(
+            RichText::new(
+                "⚠️ Ce n'est PAS un intervalle de confiance sur q. C'est la \
+                 sensibilité du résultat à l'incertitude de sa donnée d'entrée.",
+            )
+            .font(theme::police_note())
+            .color(theme::AVERTISSEMENT),
+        );
+    });
+}
+
+/// Affiche le **VERDICT** — `TIENT` / `NE TIENT PAS`.
+///
+/// # Pourquoi cette fonction existe (correction du 13/11/2026)
+///
+/// Le verdict etait rendu en **16 pt, couleur `ACCENT`**, depuis `vues::resultat`.
+/// Deux fautes, mesurees a l'ecran :
+///
+/// 1. **16 pt, plus petit que l'unite (18 pt) et que le chiffre (40 pt).**
+///    Le verdict ne dominait rien, dans un ecran dont le metier est de dire
+///    « ca tient » ou « ca ne tient pas ».
+/// 2. **La couleur d'accent pour un echec.** L'accent est reserve a la
+///    provenance d'un resultat verifie (`PRODUCT.md` : « la couleur ne decore
+///    pas, elle signifie un etat »). Peindre `NE TIENT PAS` en bleu d'accent,
+///    c'est peindre une alarme avec la teinte qui, partout ailleurs, veut dire
+///    « tout va bien ».
+///
+/// Le verdict prend donc sa propre teinte, sa propre taille, et il est rendu
+/// **dans un cadre** pour qu'il se detache du corps de texte.
+pub fn verdict(ui: &mut Ui, verdict: lem_domain::Verdict) {
+    use lem_domain::Verdict as V;
+
+    let (couleur, encadre) = match verdict {
+        V::Tient => (theme::VERDICT_TIENT, theme::MODULE),
+        V::NeTientPas => (theme::VERDICT_ECHEC, theme::CREUX),
+        // Pas de seuil : aucun jugement. On ne peint ni vert ni rouge — ce
+        // serait fabriquer un verdict que le calcul n'a pas rendu.
+        V::SansSeuil => (theme::TEXTE_NON_VERIFIE, theme::CREUX),
+    };
+
+    ui.add_space(10.0);
+    egui::Frame::new()
+        .fill(encadre)
+        .stroke(egui::Stroke::new(2.0, couleur))
+        .inner_margin(egui::Margin::symmetric(16, 10))
+        .show(ui, |ui| {
+            ui.label(
+                RichText::new(verdict.libelle())
+                    .font(theme::police_verdict())
+                    .color(couleur),
+            );
+        });
+    ui.add_space(6.0);
 }
 
 /// Affiche l'**absence** de résultat — et dit pourquoi.
@@ -219,13 +320,13 @@ pub fn afficher(ui: &mut Ui, resultat: &Resultat<'_>) {
 pub fn absence(ui: &mut Ui, manques: &[String]) {
     ui.label(
         RichText::new("Aucun résultat")
-            .size(24.0)
+            .font(theme::police_section())
             .color(theme::TEXTE_NON_VERIFIE),
     );
     ui.add_space(4.0);
     ui.label(
         RichText::new("Un cas sans calcul n'a pas de valeur — il n'affiche pas 0.")
-            .small()
+            .font(theme::police_note())
             .color(theme::TEXTE_SECONDAIRE),
     );
 
@@ -235,7 +336,7 @@ pub fn absence(ui: &mut Ui, manques: &[String]) {
         for m in manques {
             ui.label(
                 RichText::new(format!("  · {m}"))
-                    .small()
+                    .font(theme::police_note())
                     .color(theme::AVERTISSEMENT),
             );
         }
