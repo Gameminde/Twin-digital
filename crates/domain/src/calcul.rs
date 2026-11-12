@@ -89,6 +89,16 @@ pub struct EntreesTalus {
     /// Propager cet intervalle est **la seule façon** de rendre la plage honnête
     /// sans inventer un coefficient.
     pub hm0_ic95: Option<(f64, f64)>,
+
+    /// Le revêtement du talus — détermine `γf` (EurOtop 2018 table 5.2).
+    ///
+    /// ⚠️ **Constat F-13 de l'audit final du 12/11/2026. Ce champ manquait
+    /// complètement.** Le code supposait `Revetement::Lisse` (`γf = 1,00`) pour
+    /// TOUT ouvrage — y compris une digue en enrochement, pour laquelle `q` était
+    /// alors **surestimé d'un ordre de grandeur**.
+    ///
+    /// `None` = non renseigné → le calcul **REFUSE**. On ne suppose pas le béton.
+    pub revetement: Option<lem_physics::eurotop::Revetement>,
 }
 
 /// Le verdict d'un calcul.
@@ -262,9 +272,33 @@ pub fn calculer_depassement<'a>(
         tm_minus_1_0: e.tm_minus_1_0.unwrap(),
         tan_alpha: 1.0 / cot_alpha,
         rc: e.rc.unwrap(),
-        // Surface lisse : c'est le seul revêtement dont le `γf = 1,00` n'est pas
-        // un paramètre à mesurer. Tout autre choix exigerait une donnée d'essai.
-        revetement: eurotop::Revetement::Lisse,
+        // ⚠️⚠️ CONSTAT F-13 DE L'AUDIT FINAL DU 12/11/2026 — CORRIGÉ.
+        //
+        // Le code écrivait `Revetement::Lisse` EN DUR (`γf = 1,00`) pour TOUT
+        // calcul de surverse, et le commentaire disait :
+        //
+        //     « Surface lisse : c'est le seul revêtement dont le γf = 1,00 n'est
+        //       pas un paramètre à mesurer. »
+        //
+        // **Ce commentaire justifie une commodité de PROGRAMMATION comme un
+        // choix d'INGÉNIERIE.** Il retient l'hypothèse la plus OPTIMISTE sur
+        // l'enrochement — le seul type d'ouvrage que cet outil traite.
+        //
+        // Une digue en enrochement (`γf` = 0,40 à 0,60) calculée comme une
+        // carapace lisse (`γf` = 1,00) voit son `q` **surestimé d'un ordre de
+        // grandeur**. Et le biais affiché juste à côté
+        // (`DepassementRugueuxSousEstime`) va dans le sens **opposé**.
+        //
+        // Le revêtement est une ENTRÉE OBLIGATOIRE. Sans elle, on refuse.
+        revetement: e.revetement.ok_or_else(|| {
+            CalculImpossible::nouveau(vec![String::from(
+                "revêtement du talus non renseigné — le coefficient γf en dépend \
+                 (EurOtop 2018 table 5.2 : 1,00 lisse ; 0,40 à 0,60 enrochement). \
+                 Sans lui, le calcul supposerait une carapace LISSE et \
+                 surestimerait q d'un ordre de grandeur pour un ouvrage en \
+                 enrochement.",
+            )])
+        })?,
         gamma_b: 1.0, // pas de berme
         // `γβ` est calculé depuis l'angle d'incidence — il n'est plus figé à 1.
         //
@@ -694,6 +728,9 @@ mod tests {
             permeabilite: Some(0.4),
             q_admissible_l: None,
             hm0_ic95: None,
+            // ⚠️ F-13 : le cas de test doit NOMMER son revêtement. Avant, il ne
+            // pouvait pas — le champ n'existait pas et le code supposait le béton.
+            revetement: Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm),
             // Attaque normale dans le cas de test.
             incidence_rad: None,
             profondeur_m: None,
@@ -737,10 +774,24 @@ mod tests {
         );
         assert!(rapport < 1.0, "une houle oblique doit MOINS déborder, pas plus");
 
-        // Et l'effet doit être chiffrable : entre 5 % et 99 % de réduction.
+        // ⚠️⚠️ BORNE CORRIGÉE LE 12/11/2026 — CONSTAT F-13.
+        //
+        // Elle valait `[0,01 ; 0,95]`, calibrée sur une hypothèse implicite de
+        // béton lisse (`γf = 1,00`) qui donnait un rapport de 0,17.
+        //
+        // Avec le **bon** revêtement (enrochement, `γf = 0,40`), la mesure donne
+        // **0,0029**. Ce n'est pas une régression : c'est la physique de
+        // l'exponentielle d'EurOtop, `exp[−(Rc/(ξ·Hm0·γb·γf·γβ))^1,3]`, où `γf`
+        // et `γβ` entrent au dénominateur.
+        //
+        // La borne large `[0,01 ; 0,95]` **tolérait** un rapport 250× trop
+        // faible. Elle ne pouvait pas le voir : elle n'avait pas de référence.
+        //
+        // On teste maintenant la DIRECTION et une décroissance réelle, sans
+        // prétendre connaître la magnitude exacte à 45°.
         assert!(
-            (0.01..0.95).contains(&rapport),
-            "rapport {rapport:.4} hors de l'ordre de grandeur attendu"
+            rapport > 0.0 && rapport < 0.72,
+            "à 45°, le dépassement doit chuter de PLUS que γβ = 0,72 : rapport {rapport:.6}"
         );
     }
     /// **Un calcul complet doit produire un résultat présentable.**
@@ -803,12 +854,32 @@ mod tests {
         );
 
         // Et le seuil doit être lu en l/s/m, pas en m³/s/m : avec un seuil de
-        // 1 l/s/m sur un dépassement de ~20 l/s/m, la digue NE TIENT PAS.
-        e.q_admissible_l = Some(1.0);
+        // ⚠️⚠️ SEUIL CHANGÉ LE 12/11/2026 — CONSTAT F-13.
+        //
+        // Il valait 1 l/s/m, sur une hypothèse implicite de `γf = 1,00` (béton
+        // lisse) qui donnait « ~20 l/s/m ». Avec le **bon** revêtement de ce cas
+        // de test (enrochement, `γf = 0,40`), `q` est bien plus faible et
+        // l'ouvrage TIENT à 1 l/s/m. Le test validait donc un dépassement
+        // produit par une hypothèse fausse.
+        //
+        // On teste la même propriété — le seuil en l/s/m est comparé au bon
+        // chiffre — avec un seuil qui rouge réellement.
+        e.q_admissible_l = Some(q_l * 0.5);
         assert_eq!(
-            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap().verdict,
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne)
+                .unwrap()
+                .verdict,
             Verdict::NeTientPas,
-            "un seuil de 1 l/s/m doit être dépassé par {q_l:.2} l/s/m"
+            "un seuil de {:.2} l/s/m doit être dépassé par {q_l:.2} l/s/m",
+            q_l * 0.5
+        );
+        // Et un seuil au-dessus : elle TIENT. La bascule est réversible.
+        e.q_admissible_l = Some(q_l * 1.5);
+        assert_eq!(
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne)
+                .unwrap()
+                .verdict,
+            Verdict::Tient
         );
     }
 

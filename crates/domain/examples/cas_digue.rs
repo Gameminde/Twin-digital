@@ -59,6 +59,12 @@ fn main() {
         // IC95 de Hs100 issu du POT 41,73 ans (data/houle/extremes_results.json).
         // ⚠️ Ce n'est PAS une valeur inventee : elle vient de la donnee mesuree.
         hm0_ic95: Some((5.50, 6.91)),
+        // ⚠️⚠️ CORRIGE le 12/11/2026 (constat F-13 de l'audit final) : la digue
+        // de Bou-Ismail est en ENROCHEMENT, pas en beton. Le code supposait
+        // `Revetement::Lisse` pour tout ouvrage, surestimant q d'un ordre de
+        // grandeur. Enrochement 2 couches, noyau permeable : γf = 0,40
+        // (EurOtop 2018 table 5.2).
+        revetement: Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm),
     };
 
     println!("=== CAS : digue en enrochement, Bou-Ismail, houle de retour 100 ans ===");

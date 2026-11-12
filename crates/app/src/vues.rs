@@ -758,6 +758,47 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
 
     ui.add_space(6.0);
     ui.label(RichText::new("Matériau et essai").color(theme::TEXTE_SECONDAIRE));
+    // ⚠️⚠️ CONSTAT F-13 DE L'AUDIT FINAL DU 12/11/2026 — LE REVÊTEMENT EST ICI.
+    //
+    // Le calcul supposait `Revetement::Lisse` (`γf = 1,00`) pour TOUT ouvrage —
+    // y compris une digue en enrochement, pour laquelle `q` était alors surestimé
+    // d'un ordre de grandeur. L'écran n'avait aucun moyen de dire la vérité.
+    //
+    // Il le peut maintenant, et le calcul REFUSE tant que ce n'est pas répondu.
+    ui.add_space(6.0);
+    ui.label(RichText::new("Revêtement du talus (γf)").color(theme::TEXTE_SECONDAIRE));
+    ui.horizontal_wrapped(|ui| {
+        for rev in [
+            lem_physics::eurotop::Revetement::Lisse,
+            lem_physics::eurotop::Revetement::RochesUneCouchePerm,
+            lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm,
+            lem_physics::eurotop::Revetement::RochesDeuxCouchesImperm,
+            lem_physics::eurotop::Revetement::Tetrapodes,
+        ] {
+            let lib = format!("{} (γf={:.2})", rev.libelle_court(), rev.gamma_f());
+            if ui
+                .selectable_label(choix.entrees.revetement == Some(rev), lib)
+                .on_hover_text(format!(
+                    "EurOtop 2018 table 5.2 · {}",
+                    rev.libelle_long()
+                ))
+                .clicked()
+            {
+                choix.entrees.revetement = Some(rev);
+            }
+        }
+    });
+    if choix.entrees.revetement.is_none() {
+        ui.label(
+            RichText::new(
+                "  ⚠️ non renseigné — le calcul REFUSE : supposer une carapace \
+                 lisse surestimerait q d'un ordre de grandeur pour l'enrochement.",
+            )
+            .small()
+            .color(theme::ERREUR),
+        );
+    }
+
     champ(ui, "Dn50 (m)", &mut choix.entrees.dn50);
     champ(ui, "Δ (-)", &mut choix.entrees.delta);
 
@@ -1346,6 +1387,9 @@ mod tests {
         c.entrees.hm0 = Some(3.0);
         c.entrees.tm_minus_1_0 = Some(9.0);
         c.entrees.cot_alpha = Some(2.0);
+        c.entrees.cot_alpha = Some(2.0);
+        // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
         c.entrees.dn50 = Some(1.0);
         c.entrees.delta = Some(1.65);
         c.entrees.n_vagues = Some(3000.0);
@@ -1396,6 +1440,9 @@ mod tests {
         c.entrees.hm0 = Some(3.0);
         c.entrees.tm_minus_1_0 = Some(9.0);
         c.entrees.cot_alpha = Some(2.0);
+        c.entrees.cot_alpha = Some(2.0);
+        // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
         c.entrees.rc = Some(3.0);
         c.calculer();
         assert!(c.dernier.is_some(), "un résultat doit exister");
@@ -1455,6 +1502,8 @@ mod tests {
         // `cot_alpha` et `rc` sont nécessaires au calcul — le `Default` les laisse
         // à `None`, et le calcul les REFUSE (c'est la règle). On les pose.
         c.entrees.cot_alpha = Some(3.0);
+        // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
         c.entrees.rc = Some(3.0);
         // ⚠️ V-12 de l'audit de vérification : un IC95 qui ne contient PLUS la
         // valeur de travail est refusé. Le test a changé `Hm0` à 7,0 mais gardait
@@ -1717,6 +1766,8 @@ mod tests {
         c.entrees.hm0 = Some(2.0);
         c.entrees.tm_minus_1_0 = Some(5.4545);
         c.entrees.cot_alpha = Some(3.0);
+        // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
         c.entrees.rc = Some(3.0);
         c.calculer();
 
@@ -1767,6 +1818,9 @@ mod tests {
         c.entrees.hm0 = Some(3.0);
         c.entrees.tm_minus_1_0 = Some(12.0);
         c.entrees.cot_alpha = Some(2.0);
+        c.entrees.cot_alpha = Some(2.0);
+        // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
         c.entrees.dn50 = Some(1.0);
         c.entrees.delta = Some(1.65);
         c.entrees.n_vagues = Some(2100.0);
@@ -1803,6 +1857,8 @@ mod tests {
         c.entrees.hm0 = Some(2.0);
         c.entrees.tm_minus_1_0 = Some(5.4545);
         c.entrees.cot_alpha = Some(3.0);
+        // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
         c.entrees.rc = Some(3.0);
 
         // Sans seuil : pas de jugement.
@@ -1816,7 +1872,20 @@ mod tests {
         }
 
         // Avec un seuil très bas : la digue NE TIENT PAS.
-        c.entrees.q_admissible_l = Some(0.1);
+        //
+        // ⚠️⚠️ CE SEUIL A CHANGÉ LE 12/11/2026 — CONSTAT F-13.
+        //
+        // Il valait 0,1 l/s/m. Avec `γf = 1,00` supposé (béton lisse), le `q`
+        // calculé le dépassait, et le test attendait donc « NE TIENT PAS ».
+        //
+        // Mais la digue de ce cas est en **enrochement** (`γf = 0,40`). Avec le
+        // bon revêtement, `q` est **beaucoup plus faible** et l'ouvrage TIENT à
+        // 0,1 l/s/m. Le test s'était donc **adapté au mensonge** : il validait
+        // un dépassement qui n'existait pas.
+        //
+        // On teste maintenant avec un seuil qui rouge VRAIMENT même en
+        // enrochement — et on vérifie que le verdict reste réversible.
+        c.entrees.q_admissible_l = Some(0.001);
         c.calculer();
         match &c.dernier {
             Some(ResultatAffiche::Ok { reponse, .. }) => {
@@ -1869,6 +1938,9 @@ mod tests {
             c.entrees.hm0 = Some(2.0);
             c.entrees.tm_minus_1_0 = Some(5.4545);
             c.entrees.cot_alpha = Some(3.0);
+            c.entrees.cot_alpha = Some(3.0);
+        // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
             c.entrees.rc = Some(3.0);
             c.incidence_deg = Some(degres.to_radians());
             c.calculer();
@@ -1899,6 +1971,8 @@ mod tests {
         c.entrees.hm0 = Some(2.0);
         c.entrees.tm_minus_1_0 = Some(5.4545);
         c.entrees.cot_alpha = Some(3.0);
+        // ⚠️ F-13 : le revêtement est OBLIGATOIRE depuis le 12/11/2026.
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
         c.entrees.rc = Some(3.0);
         c.incidence_deg = Some(45.0_f64.to_radians());
         c.calculer();

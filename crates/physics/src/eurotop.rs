@@ -206,6 +206,41 @@ impl Revetement {
     pub fn est_lisse(self) -> bool {
         matches!(self, Self::Lisse)
     }
+
+    /// Libellé court pour un bouton d'interface.
+    ///
+    /// ⚠️ Ajouté le 12/11/2026 (constat F-13) : l'écran n'avait **aucun** moyen
+    /// de nommer un revêtement, ce qui est pourquoi le code supposait le béton.
+    #[must_use]
+    pub fn libelle_court(self) -> &'static str {
+        match self {
+            Self::Lisse => "lisse",
+            Self::RochesUneCoucheImperm => "roches 1 couche",
+            Self::RochesUneCouchePerm => "roches 1 couche perm.",
+            Self::RochesDeuxCouchesImperm => "roches 2 couches",
+            Self::RochesDeuxCouchesPerm => "roches 2 couches perm.",
+            Self::Cubes => "cubes",
+            Self::Tetrapodes => "tétrapodes",
+            Self::Dolos => "dolos",
+            Self::Accropode => "accropode",
+        }
+    }
+
+    /// Libellé long, pour l'infobulle.
+    #[must_use]
+    pub fn libelle_long(self) -> &'static str {
+        match self {
+            Self::Lisse => "Surface lisse imperméable — béton, asphalte, herbe",
+            Self::RochesUneCoucheImperm => "Enrochement, 1 couche, noyau imperméable",
+            Self::RochesUneCouchePerm => "Enrochement, 1 couche, noyau perméable",
+            Self::RochesDeuxCouchesImperm => "Enrochement, 2 couches, noyau imperméable",
+            Self::RochesDeuxCouchesPerm => "Enrochement, 2 couches, noyau perméable",
+            Self::Cubes => "Cubes, 2 couches, en vrac",
+            Self::Tetrapodes => "Tétrapodes",
+            Self::Dolos => "Dolos",
+            Self::Accropode => "Accropode",
+        }
+    }
 }
 
 /// Domaine de validité des `γf` tabulés.

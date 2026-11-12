@@ -2802,3 +2802,74 @@ fonctions pub sans lecteur : 1, et c'est une fonction de test (#[cfg(test)])
 audit global        : 25/25 ✅
 audit vérification  : 17/17 ✅ TRAITÉS
 ```
+## 108. ⚠️⚠️⚠️ F-13 — LE REVÊTEMENT ÉTAIT SUPPOSÉ EN BÉTON, ET LE CHIFFRE ÉTAIT FAUX D'UN FACTEUR 10
+
+**Le défaut le plus grave du projet, trouvé au troisième audit.**
+
+`calcul.rs:265-267` écrivait, pour TOUT calcul de surverse :
+
+```rust
+// Surface lisse : c'est le seul revêtement dont le `γf = 1,00` n'est pas
+// un paramètre à mesurer. Tout autre choix exigerait une donnée d'essai.
+revetement: eurotop::Revetement::Lisse,
+```
+
+**Ce commentaire justifie une commodité de PROGRAMMATION comme un choix
+d'INGÉNIERIE.** Et il retient l'hypothèse la plus optimiste sur l'enrochement —
+le seul type d'ouvrage que cet outil traite.
+
+`EntreesTalus` n'avait **aucun** champ revêtement. L'écran ne pouvait pas dire la
+vérité. Et le biais affiché juste à côté (`DepassementRugueuxSousEstime`) va dans
+le sens **opposé** : il rassurait sur une erreur qui n'était pas la sienne.
+
+### Mesuré, sur le cas de test du projet
+
+```text
+enrochement (γf=0,40), normale :      0,0099 l/s/m
+enrochement (γf=0,40), 45°     :      0,000029 l/s/m   (rapport 0,0029)
+béton lisse (γf=1,00), normale :     20,33  l/s/m
+
+facteur lisse/enrochement      :  ×2 047
+```
+
+### Mesuré, sur le cas réel de Bou-Ismail
+
+```text
+AVANT (béton lisse, FAUX)  :  906,5 l/s/m  [726,7 ; 1128,6]
+APRÈS (enrochement, vrai)  :   88,6 l/s/m  [ 57,8 ;  137,7]
+
+facteur : 10,2
+```
+
+**Le verdict reste `NE TIENT PAS` — mais le chiffre qui le justifie était dix fois
+trop grand.**
+
+### Corrigé
+
+`EntreesTalus.revetement: Option<Revetement>` — **obligatoire**. Sans lui, le
+calcul REFUSE avec un message qui dit pourquoi. L'écran a cinq boutons
+(`lisse`, `roches 1/2 couches`, `tétrapodes`) affichant leur `γf`.
+
+### ⚠️ Et trois tests DEVALIDAient le mensonge
+
+1. `vues::avec_un_seuil_le_verdict_juge` attendait `NE TIENT PAS` à
+   `0,1 l/s/m`. Avec le bon revêtement, l'ouvrage **TIENT**. Le test s'était
+   **adapté au mensonge**.
+2. `calcul::le_verdict_bascule_au_seuil` attendait `NE TIENT PAS` à
+   `1 l/s/m` — même cause.
+3. `calcul::une_incidence_oblique_change_le_depassement` tolérait un rapport
+   `∈ [0,01 ; 0,95]`. La valeur réelle est **0,0029**, **250×** sous la borne. Il
+   **tolérait un comportement physiquement faux** parce qu'il était calibré sur le
+   mauvais revêtement.
+
+> **Un test calibré sur une hypothèse fausse ne détecte pas l'hypothèse fausse.
+> Il la VERROUILLE.**
+
+## 109. ÉTAT AU 12/11/2026 — fin de round 71
+
+```text
+tests    260 verts · 0 warning
+FE-13    CORRIGÉ — revêtement obligatoire, chiffre corrigé d'un facteur 10
+audit final : 2 BLOQUANTS — F-13 ✅ · F-01 (UQ « à 68 % ») à traiter
+MAJEURS restants : F-02, F-03, F-04, F-08, F-09, F-10, F-14, F-16, F-17
+```

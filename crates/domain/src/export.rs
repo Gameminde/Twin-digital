@@ -422,6 +422,8 @@ mod tests {
             incidence_rad: None,
             profondeur_m: None,
             hm0_ic95: Some((5.50, 6.91)),
+            // ⚠️ F-13 : enrochement, pas béton.
+            revetement: Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm),
         }
     }
 
