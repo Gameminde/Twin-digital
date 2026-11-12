@@ -523,12 +523,19 @@ pub const XI_PENTES_RAIDES: f64 = 0.5;
 ///
 /// # Pourquoi ce diagnostic existe
 ///
-/// Le 12/11/2026, sur un cas réel (Bou-Ismail, `Hm0 = 6,269 m`, `Tp = 8,5 s`,
-/// pente 1:3), le calcul a rendu `ξm-1,0 = 0,130` et `q = 0,00 l/s/m` — avec
-/// aplomb. Or `ξ = 0,13` correspond à une houle **très cambrée** (`s = 0,0556`),
-/// que l'on n'obtient qu'avec `Tp ≥ 32,6 s` pour cette hauteur. EurOtop renvoie
-/// explicitement ce régime au §5.2.4 (« steep slopes up to vertical walls »,
-/// formules de Victor et al. 2012), qui n'est **pas** ce que 5.10 applique.
+/// Le 12/11/2026, sur un cas réel, le calcul a rendu `ξm-1,0 = 0,130` et
+/// `q = 0,00 l/s/m` — avec aplomb. Or `ξ = 0,13` correspond à une houle **très
+/// cambrée** (`s = 0,0556`), que l'on n'obtient qu'avec `Tp ≥ 32,6 s` pour cette
+/// hauteur. EurOtop renvoie explicitement ce régime au §5.2.4 (« steep slopes up
+/// to vertical walls », formules de Victor et al. 2012), qui n'est **pas** ce que
+/// 5.10 applique.
+///
+/// ⚠️ **Constats D-03/D-04 de l'audit de données du 12/11/2026.** Ce commentaire
+/// attribuait ces entrées (`Hm0 = 6,269 m`, `Tp = 8,5 s`) à **Bou-Ismail**.
+/// C'était faux : `8,5 s` est `arzew.tp_peaks_mean`, et le `Tp` de Bou-Ismail
+/// vaut `11,09 s`. **Le diagnostic reste utile** — l'erreur `ξ = 0,130` venait
+/// d'un `g` en trop dans un outil de vérification, pas de la période. Mais
+/// l'attribution au site n'a jamais été établie.
 ///
 /// Rien dans le résultat ne le signalait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -842,15 +849,24 @@ mod tests {
 
     /// Le cas réel de Bou-Ismail tombe bien dans le domaine **usuel**.
     ///
-    /// `Hm0 = 6,269 m` (période de retour 100 ans au point côtier), `Tm-1,0 = 7,68 s`,
-    /// pente 1:3 → **`ξ = 1,277`**.
+    /// `Hm0 = 6,269 m`, `Tm-1,0 = 7,68 s`, pente 1:3 → **`ξ = 1,277`**.
+    ///
+    /// ⚠️ **Constats D-03/D-04 de l'audit de données du 12/11/2026.** Ce test
+    /// s'appelait `le_cas_bou_ismail_...` et son commentaire présentait
+    /// `Tm-1,0 = 7,68 s` comme la période de Bou-Ismail. **Elle ne l'est pas** :
+    /// le fichier donne `tp_at_return_level.100 = 11,09 s` (soit `Tm-1,0 = 10,01 s`
+    /// après division par `1,1071`). Le `7,68` venait de `arzew.tp_peaks_mean`.
+    ///
+    /// **Le test reste valide** — `ξ = 1,277` est le bon résultat pour les
+    /// entrées `(Hm0 = 6,269, Tm-1,0 = 7,68)`, quelle que soit leur origine. Ce
+    /// qui était faux, c'est de les **attribuer** à Bou-Ismail. Renommé.
     ///
     /// ⚠️ Une version précédente de ce test annonçait `ξ = 0,130` : c'était le
     /// résultat d'un **script du Lead portant un `g` en trop**. La formule du code
     /// (`ξ = tanα/√(Hm0/Lm-1,0)`) était correcte depuis le début ; c'est la
     /// vérification indépendante qui divisait par 9,81.
     #[test]
-    fn le_cas_bou_ismail_est_dans_le_domaine_usuel() {
+    fn un_cas_cotier_est_dans_le_domaine_usuel() {
         let xi = xi_m_minus_1_0(1.0 / 3.0, 6.269, 7.68).unwrap();
         assert!(
             (xi - 1.277).abs() < 0.01,

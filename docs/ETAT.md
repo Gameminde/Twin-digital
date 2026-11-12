@@ -3357,3 +3357,41 @@ tests    263 verts · 0 warning VÉRIFIÉ
 audit données : D-01 ✅ · D-05 ✅ · D-06/D-07 ✅ · D-09 ✅
 reste : D-02 (bloqué sur LO), D-03, D-04 + mineurs
 ```
+## 131. D-03 ET D-04 — LES DERNIÈRES ATTRIBUTIONS FAUSSES AU SITE
+
+### D-04 — `Tm-1,0 = 7,68 s` étiqueté « Bou-Ismail »
+
+`eurotop.rs` avait un test nommé `le_cas_bou_ismail_est_dans_le_domaine_usuel`, avec
+`Hm0 = 6,269 m`, **`Tm-1,0 = 7,68 s`**. Le `ξ = 1,277` est **juste** pour ces
+entrées — mais ces entrées **ne sont pas celles de Bou-Ismail** (`Tm-1,0 = 10,01 s`).
+
+**Renommé** `un_cas_cotier_est_dans_le_domaine_usuel`. Le test reste valide : ce
+qui était faux, c''est l''**attribution**, pas le calcul.
+
+### D-03 — `Tp = 8,5 s` présenté comme un cas réel de Bou-Ismail
+
+`eurotop.rs`, commentaire du `DiagnosticDomaine` :
+*« Le 12/11/2026, sur un cas réel (Bou-Ismail, `Hm0 = 6,269 m`, `Tp = 8,5 s`,
+pente 1:3)… »*
+
+`8,5 s` est `arzew.tp_peaks_mean`. **Le diagnostic reste utile** — l''erreur
+`ξ = 0,130` venait d''un `g` en trop dans un outil de vérification, pas de la
+période. Mais l''attribution au site n''a jamais été établie.
+
+**Corrigé** : le commentaire ne nomme plus un site.
+
+### Et trois citations de `7,68` CONSERVÉES, à raison
+
+| Endroit | Pourquoi c''est juste |
+| --- | --- |
+| `verification_croisee.rs` ×5 | **balayage** de cas variés — pas une attribution de site |
+| `apercu.rs` ×2 | balayage de périodes ; commentaire corrigé (« PAS une valeur de site ») |
+| `stabilite.rs` | `Hm0 = 25 m`, cas **explicitement absurde** de test |
+
+## 132. ÉTAT AU 12/11/2026 — fin de round 81
+
+```text
+tests    263 verts · 0 warning VÉRIFIÉ
+audit données : D-01 ✅ D-03 ✅ D-04 ✅ D-05 ✅ D-06 ✅ D-07 ✅ D-09 ✅
+reste : D-02 (BLOQUÉ SUR LO) + mineurs
+```
