@@ -105,13 +105,32 @@ impl Verdict {
 #[derive(Debug)]
 pub struct ReponseCalcul<'a> {
     /// Le résultat principal, prêt pour l'affichage.
+    ///
+    /// **C'est le seul porteur de chiffre.** Il contient la valeur, son unité,
+    /// sa plage, sa provenance, ses biais et ses manques.
     pub resultat: Resultat<'a>,
     /// Le verdict par rapport au seuil, si un seuil existe.
     pub verdict: Verdict,
-    /// Le dépassement calculé, si la question le concernait.
-    pub q_calcule: Option<f64>,
-    /// L'effort linéique, si la question le concernait.
-    pub effort_calcule: Option<f64>,
+    // ⚠️ CONSTAT C-04 DE L'AUDIT VVUQ 2 (12/11/2026) — champs SUPPRIMÉS.
+    //
+    // Il y avait ici :
+    //
+    // ```text
+    // pub q_calcule: Option<f64>,
+    // pub effort_calcule: Option<f64>,
+    // ```
+    //
+    // Deux `f64` **nus** : aucune unité, aucune plage, aucune provenance. Ils
+    // dupliquaient l'information de `resultat` en la **vidant** de ce qui la rend
+    // défendable. Un appelant pouvait les lire et afficher un nombre qui n'avait
+    // traversé aucun des contrôles de `Resultat::new` (refus de `[NV]`,
+    // cohérence valeur/plage).
+    //
+    // C'était un contournement direct de la règle du projet : *« aucun chiffre
+    // fabriqué »*. Exactement ce que `Resultat` existe pour empêcher.
+    //
+    // Vérifié : **aucun code hors tests ne les lisait**. Les tests qui en
+    // dépendaient utilisent maintenant `resultat.valeur()`.
 }
 
 /// Erreur d'un calcul qui n'a pas pu être mené.
@@ -339,8 +358,6 @@ pub fn calculer_depassement<'a>(
     Ok(ReponseCalcul {
         resultat,
         verdict,
-        q_calcule: Some(q),
-        effort_calcule: None,
     })
 }
 
@@ -411,8 +428,6 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     Ok(ReponseCalcul {
         resultat,
         verdict,
-        q_calcule: None,
-        effort_calcule: None,
     })
 }
 
@@ -451,9 +466,9 @@ mod tests {
         oblique.incidence_rad = Some(45.0_f64.to_radians());
 
         let q_normal =
-            calculer_depassement(&normal, eurotop::NiveauSurete::Moyenne).unwrap().q_calcule.unwrap();
+            calculer_depassement(&normal, eurotop::NiveauSurete::Moyenne).unwrap().resultat.valeur();
         let q_oblique =
-            calculer_depassement(&oblique, eurotop::NiveauSurete::Moyenne).unwrap().q_calcule.unwrap();
+            calculer_depassement(&oblique, eurotop::NiveauSurete::Moyenne).unwrap().resultat.valeur();
 
         assert!(
             q_oblique != q_normal,
@@ -521,7 +536,7 @@ mod tests {
     fn le_verdict_bascule_au_seuil() {
         let mut e = entrees_completes();
         let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap();
-        let q_m3 = r.q_calcule.unwrap();
+        let q_m3 = r.resultat.valeur();
         // ⚠️ Le seuil est en **l/s/m**, `q` en **m³/s/m**. Un test qui comparait
         // les deux sans conversion validait un verdict faux d'un facteur 1000.
         let q_l = q_m3 * 1000.0;

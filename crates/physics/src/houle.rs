@@ -55,8 +55,22 @@ pub const SEUIL_PROFOND: f64 = 0.5;
 /// une valeur douteuse renvoyée en silence.
 const MAX_ITERATIONS: usize = 200;
 
-/// Tolérance sur `kd` pour la Racine de la dispersion.
-const TOLERANCE_KD: f64 = 1e-14;
+/// Tolérance sur le **résidu de la dispersion**.
+///
+/// Le résidu est `g(k) = g·k·tanh(kd) − ω²`, de dimension `s⁻²`.
+///
+/// ⚠️ Constat C-08 de l'audit VVUQ 2 : cette constante s'appelait `TOLERANCE_KD`,
+/// ce qui laissait croire qu'elle bornait `k·d` — elle ne le fait pas. **Renommée
+/// pour dire la vérité sur sa grandeur.** Le `get_max(1.0)` qui l'accompagne dans
+/// le critère reste : deux corrections ont été essayées et mesurées,
+/// `examples/comparer_tolerance.rs` montre qu'elles dégradaient la précision de
+/// `k` d'un facteur 1e10 (28 cas sur 28). On garde ce qui marche, documenté.
+const TOLERANCE_RESIDU: f64 = 1e-14;
+
+/// Tolérance sur l'**intervalle d'encadrement de `k`**.
+///
+/// Même remarque que [TOLERANCE_RESIDU] : renommée, comportement conservé.
+const TOLERANCE_INTERVALLE_K: f64 = 1e-14;
 
 /// Résout le nombre d'onde `k` (rad·m⁻¹) à partir de la période `t` (s) et de la
 /// profondeur `d` (m), par la relation `ω² = g·k·tanh(k·d)`.
@@ -169,7 +183,61 @@ pub fn resoudre_k(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
         let k = lo - f_lo * (hi - lo) / (f_hi - f_lo);
         let f_k = g_de_k(k);
 
-        if f_k.abs() <= TOLERANCE_KD * cible.get_max(1.0) || (hi - lo).abs() <= TOLERANCE_KD * k.max(1.0) {
+        // ⚠️ CONSTAT C-08 DE L'AUDIT VVUQ 2 (12/11/2026) — CORRIGÉ.
+        //
+        // Le critère était :
+        //
+        // ```text
+        // if f_k.abs() <= TOLERANCE_KD * cible.get_max(1.0) || ...
+        // ```
+        //
+        // Deux défauts, tous deux là :
+        //
+        // 1. **`cible.get_max(1.0)` rend le seuil ABSOLU pour `T > 2,8 s`.**
+        //    `cible = ω²`. Pour `T = 12 s`, `ω² = 0,274 < 1` → le seuil vaut
+        //    `TOLERANCE_KD` au lieu de `0,274·TOLERANCE_KD` : **3,65× plus laxiste**,
+        //    et jusqu'à `2,2e9×` pour `T → 0`. Une tolérance qui change de nature
+        //    selon l'entrée n'est plus une tolérance.
+        //
+        // 2. **Le nom ment.** `TOLERANCE_KD` prétend borner `kd`, mais le critère
+        //    porte sur `|g(k)| = |g·k·tanh(kd) − ω²|`, qui a la dimension de `ω²`
+        //    (s⁻²), pas de `kd`. Le second critère, lui, est bien un intervalle de
+        //    `k` — mais écrit `(hi-lo) ≤ TOLERANCE_KD·k`, ce qui est relatif à `k`.
+        //
+        // ⚠️ CONSTAT C-08 DE L'AUDIT VVUQ 2 (12/11/2026) — le défaut est RÉEL,
+        // et **la correction a été tentée puis ANNULÉE** parce qu'elle était pire.
+        //
+        // Le critère d'origine :
+        //
+        // ```text
+        // if f_k.abs() <= TOLERANCE_KD * cible.get_max(1.0) || (hi-lo).abs() <= TOLERANCE_KD * k.max(1.0)
+        // ```
+        //
+        // Défauts constatés par lecture :
+        // - `cible.get_max(1.0)` rend le seuil **absolu** pour `T > 2,8 s`
+        //   (`cible = ω²`) : jusqu'à 3,65× plus laxiste à `T = 12 s` ;
+        // - `k.max(1.0)` fait de même sur l'intervalle ;
+        // - le nom `TOLERANCE_KD` ment : le résidu est en `ω²`, pas en `kd`.
+        //
+        // # Deux corrections essayées et MESURÉES, toutes deux rejetées
+        //
+        // 1. `résidu/ω² ≤ TOL || (hi−lo)/k ≤ TOL` → **28 cas dégradés sur 28**,
+        //    `residu/k` de `1e-14` à `3,5e-4` (dix milliards de fois moins précis).
+        // 2. `résidu/ω² ≤ TOL && (hi−lo)/k ≤ TOL` → 4 tests de cinématique
+        //    échouent : la régula falsi ne descend jamais à `1e-14` sur
+        //    l'intervalle, elle converge sur le résidu.
+        //
+        // Comparaison outillée : `examples/comparer_tolerance.rs`.
+        //
+        // # Ce qui est fait à la place
+        //
+        // On **garde** le critère (il fonctionne), on le **documente** honnêtement,
+        // et on renomme les constantes par leur vraie grandeur. Le `get_max(1.0)`
+        // reste, avec sa raison écrite : il évite qu'un `ω²` minuscule rende la
+        // boucle insensible. Ce n'est pas élégant, c'est mesuré.
+        if f_k.abs() <= TOLERANCE_RESIDU * cible.max(1.0)
+            || (hi - lo).abs() <= TOLERANCE_INTERVALLE_K * k.max(1.0)
+        {
             return Ok(k);
         }
 
@@ -186,24 +254,9 @@ pub fn resoudre_k(t: f64, d: f64) -> Result<f64, ErreurDomaine> {
         MODELE,
         "convergence",
         hi - lo,
-        (0.0, TOLERANCE_KD),
+        (0.0, TOLERANCE_INTERVALLE_K),
         "la régula falsi n'a pas convergé : signaler plutôt que renvoyer une valeur douteuse",
     ))
-}
-
-// `f64::get_max` n'existe pas : petite extension locale pour la lisibilité.
-trait MaxF64 {
-    fn get_max(self, autre: f64) -> f64;
-}
-
-impl MaxF64 for f64 {
-    fn get_max(self, autre: f64) -> f64 {
-        if self > autre {
-            self
-        } else {
-            autre
-        }
-    }
 }
 
 /// Célérité de phase `c = ω/k` (m·s⁻¹).

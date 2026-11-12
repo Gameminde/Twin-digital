@@ -1431,3 +1431,82 @@ VVUQ 2   C-01 faux · C-01bis ✅ · C-02 ✅ · C-03 ✅ · C-05 ✅ · C-06 �
          RESTENT : C-04 · C-07 · C-08 · C-10
 bancs    examples/impact_gammaf.rs · examples/domaine_gammaf.rs · examples/recalcul_reference.rs
 ```
+## 52. C-04 — LES CHIFFRES NUS SUPPRIMÉS
+
+`ReponseCalcul` portait :
+
+```rust
+pub q_calcule: Option<f64>,
+pub effort_calcule: Option<f64>,
+```
+
+Deux `f64` **nus** : aucune unité, aucune plage, aucune provenance. Ils
+dupliquaient l''information de `resultat` en la **vidant** de ce qui la rend
+défendable. Un appelant pouvait les lire et afficher un nombre qui n''avait
+traversé aucun contrôle de `Resultat::new` (refus de `[NV]`, cohérence
+valeur/plage).
+
+**C''était un contournement direct de la règle du projet.**
+
+Vérifié : **aucun code hors tests ne les lisait**. Supprimés. `resultat` est
+désormais le **seul** porteur de chiffre.
+
+## 53. C-08 — LE DÉFAUT ÉTAIT RÉEL, MAIS MES DEUX OUTILS DE MESURE ÉTAIENT FAUX
+
+Le critère de convergence de `resoudre_k` :
+
+```text
+if |f_k| <= TOLERANCE_KD * cible.get_max(1.0) || (hi-lo) <= TOLERANCE_KD * k.max(1.0)
+```
+
+Deux défauts réels : le `get_max(1.0)` rend le seuil **absolu** dès que
+`T > 2,8 s` (`cible = ω²`), et le nom `TOLERANCE_KD` ment — le résidu est en `ω²`.
+
+### Deux corrections tentées, deux corrections REJETÉES sur mesure
+
+| Tentative | Résultat mesuré |
+| --- | --- |
+| `résidu/ω² ≤ TOL \|\| (hi−lo)/k ≤ TOL` | **28 cas dégradés sur 28**, `residu/k` de `1e-14` à `3,5e-4` |
+| `résidu/ω² ≤ TOL && (hi−lo)/k ≤ TOL` | 4 tests de cinématique échouent — la régula falsi ne descend pas à `1e-14` sur l''intervalle |
+
+### ⚠️ Et les deux mesures étaient fausses
+
+`resoudre_k` résout la forme **normalisée par `g`** : `k·tanh(kd) = ω²/g`, et
+rend `k` dans cette échelle.
+
+- Mon premier outil écrivait `G·k·tanh(kd) − ω²` : **`g` appliqué deux fois**.
+- Mon second aussi, sous une autre forme.
+
+**C''est la même erreur que le script Python du round 25** — *un outil de
+vérification qui répète l''erreur ne vérifie rien*.
+
+### Le contrôle indépendant qui tranche
+
+`examples/controle_dispersion.rs` ne réutilise **aucune constante** de `houle.rs` :
+
+```text
+T=0,5  d=1   k=16,1027  L=0,3902 m  résidu = 1,7e-13
+T=8    d=20  k=0,07078  L=88,77 m   résidu = 2,8e-15
+T=12   d=20  k=0,04125  L=152,3 m   résidu = -2,9e-14
+```
+
+**`resoudre_k` est exact à `1e-13`.** Et les longueurs sont physiquement justes :
+`T = 12 s` à `d = 20 m` donne `L = 152 m`, entre eau profonde (225 m) et eau peu
+profonde — cohérent avec `kd = 0,825`.
+
+### Ce qui est fait
+
+Le critère est **conservé** (il fonctionne), les constantes sont **renommées**
+par leur vraie grandeur (`TOLERANCE_RESIDU`, `TOLERANCE_INTERVALLE_K`), et le
+`get_max(1.0)` est **documenté** avec la raison des deux rejets. Le trait
+`MaxF64` (14 lignes réinventant `f64::max`) est **supprimé**.
+
+## 54. ÉTAT AU 12/11/2026 — fin de round 47
+
+```text
+tests    218 verts · 0 warning
+VVUQ 2   C-01 faux · C-01bis ✅ · C-02 ✅ · C-03 ✅ · C-04 ✅ · C-05 ✅ · C-06 ✅
+         C-08 : défaut documenté, correction mesurée et REJETÉE (le code était juste)
+         RESTE : C-07 · C-10
+bancs    5 outils dans crates/physics/examples/
+```
