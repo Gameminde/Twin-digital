@@ -4,10 +4,10 @@
 //!
 //! | Paramètre | Valeur | Source |
 //! | --- | --- | --- |
-//! | `Hm0` | **6,269 m** | `[C]` `data/houle/extremes_results.json`, période de retour 100 ans au **point côtier** `36,6458 N / 2,6667 E` (5,07 km du rivage), POT sur 41,73 ans, `σ = −0,127` (queue bornée) |
+//! | `Hm0` | **6,269 m** | `[F]` `data/houle/extremes_results.json`, période de retour 100 ans au **point côtier** `36,6458 N / 2,6667 E` (5,07 km du rivage), POT sur 41,73 ans, `σ = −0,127` (queue bornée) |
 //! | IC 95 % sur `Hm0` | `[5,50 ; 6,91]` | idem, 2000 tirages bootstrap |
-//! | `Tp` | **11,09 s** | `[C]` `tp_at_return_level.100` — période de pic **au niveau de retour** | `[NV]` la cambrure `Hm0·g/Tp² = 0,50` est élevée : un état de mer réel serait probablement déferlé avant le pied |
-//! | `Tm-1,0` | **10,01 s** | `[C]` `Tp/1,1071`, rapport JONSWAP `γ = 3,3` (test V2-16) | |
+//! | `Tp` | **11,09 s** | `[F]` `tp_at_return_level.100` — **loi de puissance r²=0,19** (D-01) — période de pic **au niveau de retour** | `[NV]` la cambrure `Hm0·g/Tp² = 0,50` est élevée : un état de mer réel serait probablement déferlé avant le pied |
+//! | `Tm-1,0` | **10,01 s** | `[C]` `Tp/1,1071` (calcul du dépôt), rapport JONSWAP `γ = 3,3` (test V2-16) | |
 //! | `cot α` | **3,0** | `[NV]` hypothèse (pente 1:3) |
 //! | `Rc` | **3,0 m** | `[NV]` hypothèse |
 //! | `Dn50` | **1,50 m** | `[NV]` hypothèse |
@@ -129,9 +129,9 @@ fn main() {
     };
 
     println!("=== CAS : digue en enrochement, Bou-Ismail, houle de retour 100 ans ===");
-    println!("    Hm0 = 6,269 m [C] point côtier 5,07 km · IC95 [5,50 ; 6,91]");
+    println!("    Hm0 = 6,269 m [F] point côtier 5,07 km · IC95 [5,50 ; 6,91] (lu dans data/houle)");
     println!(
-        "    Tp = {tp_au_retour:.2} s [C] (taux de retour) · Tm-1,0 = {tm_minus_1_0:.2} s [C] \
+        "    Tp = {tp_au_retour:.2} s [F] (loi de puissance r²=0,19) · Tm-1,0 = {tm_minus_1_0:.2} s [C] \
          · pente 1:3, Rc 3 m, Dn50 1,50 m [NV]\n"
     );
 

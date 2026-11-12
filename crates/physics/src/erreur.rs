@@ -25,6 +25,24 @@ pub enum Provenance {
     Livre,
     /// Calculé par du code du dépôt, avec le test qui le prouve.
     Calcule,
+    /// **Lu dans un fichier de données versionné du dépôt.**
+    ///
+    /// ⚠️⚠️ **Constat D-10 de l'audit de données du 12/11/2026.**
+    ///
+    /// `[C]` signifie « reproduit par du code du dépôt, **avec le test qui le
+    /// prouve** » (`docs/REFERENCE.md:12`). Or `Hm0 = 6,269 m` est lu dans
+    /// `data/houle/extremes_results.json` — la valeur **est** dans le fichier,
+    /// mais le calcul qui l'a produite (ajustement GPD, bootstrap 2000) **n'est
+    /// pas dans le dépôt**. `donnees.rs` l'écrit lui-même : *« Il ne calcule
+    /// rien. Il lit un fichier produit par un autre outil. »*
+    ///
+    /// Marquer ça `[C]` est faux. Le marquer `[NV]` serait trop faible : la
+    /// valeur est traçable, versionnée, et l'IC est fourni. D'où cette cinquième
+    /// marque — **plus honnête que `[C]`, plus forte que `[NV]`**.
+    ///
+    /// Réservée aux champs de `data/`. Garder `[C]` pour ce que le dépôt
+    /// recalcule réellement.
+    Fichier,
     /// Non vérifié : hypothèse, pratique courante, ou mémoire.
     ///
     /// **Ne peut jamais être présenté comme un résultat.**
@@ -38,6 +56,7 @@ impl Provenance {
             Self::Verifie => "[V]",
             Self::Livre => "[L]",
             Self::Calcule => "[C]",
+            Self::Fichier => "[F]",
             Self::NonVerifie => "[NV]",
         }
     }
@@ -112,6 +131,9 @@ mod tests {
         assert!(Provenance::Verifie.est_presentable());
         assert!(Provenance::Livre.est_presentable());
         assert!(Provenance::Calcule.est_presentable());
+        // ⚠️ D-10 : `[F]` est présentable. La valeur est dans un fichier
+        // versionné, traçable, avec son IC — ce n'est pas une hypothèse.
+        assert!(Provenance::Fichier.est_presentable());
     }
 
     #[test]
@@ -119,6 +141,23 @@ mod tests {
         assert_eq!(Provenance::Verifie.marqueur(), "[V]");
         assert_eq!(Provenance::Livre.marqueur(), "[L]");
         assert_eq!(Provenance::Calcule.marqueur(), "[C]");
+        assert_eq!(Provenance::Fichier.marqueur(), "[F]");
+        assert_eq!(Provenance::NonVerifie.marqueur(), "[NV]");
+        // Et la cinquième marque est distincte des quatre autres.
+        let marques: Vec<&str> = [
+            Provenance::Verifie,
+            Provenance::Livre,
+            Provenance::Calcule,
+            Provenance::Fichier,
+            Provenance::NonVerifie,
+        ]
+        .iter()
+        .map(|p| p.marqueur())
+        .collect();
+        let mut uniques = marques.clone();
+        uniques.sort_unstable();
+        uniques.dedup();
+        assert_eq!(uniques.len(), 5, "cinq marques doivent être distinctes");
         assert_eq!(Provenance::NonVerifie.marqueur(), "[NV]");
     }
 

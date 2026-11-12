@@ -102,6 +102,16 @@ impl<'a> Provenance<'a> {
         Self::litterale(Niveau::NonVerifie, source)
     }
 
+    /// Lu dans un fichier de données versionné du dépôt — constat D-10.
+    ///
+    /// Pour data/houle/extremes_results.json : la valeur EST dans le fichier,
+    /// mais le calcul qui l'a produite n'est pas dans le dépôt. [C] serait
+    /// faux, [NV] trop faible.
+    #[must_use]
+    pub fn fichier(source: &'a str) -> Self {
+        Self::litterale(Niveau::Fichier, source)
+    }
+
     /// Construit une provenance dont la source est écrite **dans le code**.
     ///
     /// La panique est justifiée ici, et seulement ici : une chaîne littérale vide

@@ -3451,3 +3451,48 @@ audit données : 2 BLOQUANTS — D-01 ✅ CORRIGÉ · D-02 ⛔ BLOQUÉ SUR LO
                 MAJEURS D-03 ✅ D-04 ✅ D-05 ✅ D-06 ✅ D-07 ✅ · D-09 ✅
 F-08    : EN ÉCHEC, cible non définie — documenté dans PLAN_VV.md
 ```
+## 135. D-10 — UNE CINQUIÈME MARQUE : `[F]`
+
+`REFERENCE.md:12` définit `[C]` comme *« reproduit par du code du dépôt, **avec le
+test qui le prouve** »*.
+
+Or `Hm0 = 6,269 m` est **lu** dans `data/houle/extremes_results.json`. La valeur
+**est** dans le fichier — traçable, versionnée, avec son IC et son nombre de pics —
+mais le calcul qui l''a produite (ajustement GPD, bootstrap 2000) **n''est pas dans
+le dépôt**. `donnees.rs` l''écrit lui-même : *« Il ne calcule rien. Il lit un
+fichier produit par un autre outil. »*
+
+**Marquer ça `[C]` est faux. Le marquer `[NV]` serait trop faible.**
+
+### La cinquième marque
+
+| Marque | Sens |
+| --- | --- |
+| `[V]` | vérifié en ligne, URL citée |
+| `[L]` | lu dans un ouvrage, page citée |
+| `[C]` | **calculé par le dépôt**, avec le test qui le prouve |
+| **`[F]`** | **lu dans un fichier de données versionné** — plus honnête que `[C]`, plus fort que `[NV]` |
+| `[NV]` | hypothèse, pratique courante, mémoire |
+
+`Provenance::Fichier` ajouté à `lem_physics::Provenance`. `est_presentable()` =
+**oui** (ce n''est pas une hypothèse). Réservé aux champs de `data/`.
+
+### Et le cas de démonstration distingue maintenant QUATRE forces
+
+```text
+Hm0 = 6,269 m [F] point côtier 5,07 km · IC95 [5,50 ; 6,91] (lu dans data/houle)
+Tp  = 11.09 s [F] (loi de puissance r²=0,19) · Tm-1,0 = 10.01 s [C]
+Dn50 1,50 m [NV]
+```
+
+**`Hm0` et `Tp` viennent d''un fichier ; `Tm-1,0` est calculé ici ; `Dn50` est une
+hypothèse.** Quatre natures sur deux lignes — l''ingénieur voit la force de chaque
+entrée sans ouvrir un document.
+
+## 136. ÉTAT AU 12/11/2026 — fin de round 83
+
+```text
+tests    263 verts · 0 warning VÉRIFIÉ
+MARQUAGE : [V] [L] [C] [F] [NV] — cinq niveaux, testés distincts
+audit données : 14/19 · reste D-02 (bloqué LO), D-08, D-11..D-19
+```
