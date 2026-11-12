@@ -1,4 +1,4 @@
-//! Charge de Morison sur un cylindre — coefficients de **DNV-RP-C205**.
+﻿//! Charge de Morison sur un cylindre — coefficients de **DNV-RP-C205**.
 //!
 //! # Sources
 //!
@@ -61,7 +61,6 @@
 //! post-critique — celui d'un ouvrage côtier réel.
 
 use crate::erreur::ErreurDomaine;
-use crate::G;
 
 /// Viscosité cinématique de l'eau de mer (m²·s⁻¹).
 ///
@@ -401,9 +400,17 @@ pub fn verifier_domaine_morison(diametre: f64, longueur_onde: f64) -> Result<(),
     }
 }
 
-/// Accélération de la pesanteur, réexportée pour les tests de cohérence.
-#[doc(hidden)]
-pub const G_TEST: f64 = G;
+// ⚠️ `G_TEST` a été SUPPRIMÉE ici le 12/11/2026 (round 77).
+//
+// Elle existait encore : `pub const G_TEST: f64 = G;`, `#[doc(hidden)]`,
+// **jamais lue nulle part** — et le goal du projet la listait pourtant parmi
+// les cicatrices « ✅ DÉJÀ CORRIGÉES ».
+//
+// La documentation affirmait donc une correction qui n'avait pas eu lieu.
+// C'est exactement le défaut que l'audit final reprochait au dépôt : *« une
+// correction DÉCRITE n'est pas une correction VÉRIFIÉE »*.
+//
+// Le test de cohérence utilise directement `crate::G`.
 
 #[cfg(test)]
 mod tests {
