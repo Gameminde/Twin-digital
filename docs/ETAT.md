@@ -459,7 +459,7 @@ c'est-à-dire `tanα·Tm/√(2π·g·Hm0)`, avec un **`g` en trop au dénominate
 forme correcte `tanα/√(2π·Hs/(g·Tm²))` place le `g` au **numérateur**. Le rapport
 entre les deux vaut **exactement `g` = 9,81**.
 
-**Effet mesuré :** sur le cas réel de Bou-Ismail (`Hm0 = 6,269 m`, `Tm-1,0 = 7,68 s`,
+**Effet mesuré :** sur le cas réel de Bou-Ismail (`Hm0 = 6,269 m`, `Tm-1,0 = 10,01 s`,
 pente 1:3), le code donnait `ξm = 0,130` — hors domaine — alors que la valeur
 correcte est **`ξm = 1,277`**, parfaitement valide. Le module **refusait** un cas
 qu'il savait calculer.
@@ -562,19 +562,38 @@ erreur**, et a donc confirmé le code faux.
 
 `crates/domain/examples/cas_digue.rs`, données réelles :
 
+> ⚠️ **Mis à jour le 12/11/2026 (round 79, constat D-09).** Ce bloc publiait
+> `906,5 l/s/m · Hs adm 5,938 m · marge −0,331 m`, avec `Tm-1,0 = 7,68 s` et
+> `Tp = 8,5 s`. **Aucune de ces valeurs n'était juste :**
+>
+> - `8,5 s` était `arzew.tp_peaks_mean` attribué à Bou-Ismail (**F-10, D-03**) ;
+> - `Tm-1,0 = 7,68 s` en découlait (**D-04**) ;
+> - `906,5 l/s/m` supposait un revêtement en béton lisse (**F-13**) ;
+> - `marge −0,331` utilisait `Tm/Tm-1,0 = 0,86` au lieu de `0,9239` (**D-05**).
+>
+> Les valeurs ci-dessous sortent de `cargo run -p lem-domain --example cas_digue`
+> sur l'arbre courant.
+
 ```text
 Digue en enrochement, Bou-Ismail, houle de retour 100 ans
   Hm0 = 6,269 m  [C] point côtier 5,07 km, IC95 [5,50 ; 6,91]  (41,73 ans, POT)
-  Tm-1,0 = 7,68 s [C] Tp = 8,5 s mesuré en 2024
+  Tp  = 11,09 s  [C] tp_at_return_level.100 — LOI DE PUISSANCE r² = 0,19 (D-01)
+  Tm-1,0 = 10,01 s [C] Tp/1,1071
+  Tm  =  9,25 s  [C] mesurée sur le spectre JONSWAP (m0/m1), PAS estimée
 
-DÉPASSEMENT   906,5 l/s/m  [906,5 ; 1128,7]   [L] EurOtop 2018 p.115-116
+DÉPASSEMENT   306,2 l/s/m  [306,2 ; 433,5]   [L] EurOtop 2018 p.115-116
               Rc/Hm0 = 0,479                  verdict : NE TIENT PAS
 
-STABILITÉ     Hs admissible 5,938 m  [5,159 ; 5,939]   [L] CIRIA C683 p.567
-              houle subie 6,269 m → marge −0,331 m      verdict : NE TIENT PAS
+STABILITÉ     Hs admissible 5,411 m  [4,839 ; 5,411]   [L] CIRIA C683 p.567
+              houle subie 6,269 m → marge −0,858 m      verdict : NE TIENT PAS
 
 SANS Δ        refusé — « à MESURER sur les agrégats locaux »
 ```
+
+> ⚠️ **Deux réserves qui n'ont pas disparu :** le `Tp` est **déduit d'une
+> régression** (`r² = 0,19`), pas mesuré (D-01) ; et `Tp = 11,09 s` avec
+> `Hm0 = 6,269 m` donne une cambrure `0,50` — un état de mer réel serait
+> probablement **déferlé** avant le pied, la propagation n'est pas faite (F-16).
 
 **Une digue de `Dn50 = 1,50 m` et `Rc = 3 m` ne tient pas sous la houle
 centennale.** Elle tient jusqu'à **5,94 m**. C'est le premier résultat
@@ -732,7 +751,7 @@ Réécrits pour lire la **ligne de code** (`let forme =`) ou le **lien de doc**
 ```text
 tests    158 verts (physics 83 · croisés 5 · vérif code 12 · vérif doc 5 · domain 38 · app 15)
 warnings 0
-démo     DÉPASSEMENT 906,5 l/s/m NE TIENT PAS · STABILITÉ marge −0,331 m NE TIENT PAS
+démo     DÉPASSEMENT 306,2 l/s/m NE TIENT PAS · STABILITÉ marge −0,858 m NE TIENT PAS
 ```
 
 | Vague | État |
@@ -874,7 +893,7 @@ module qui n'existe pas.
 ```text
 tests    173 verts (app 24 · domain 42 · physics 83 · croisés 7 · vérif 12+5)
 warnings 0
-démo     DÉPASSEMENT 906,5 l/s/m NE TIENT PAS · STABILITÉ marge −0,331 m NE TIENT PAS
+démo     DÉPASSEMENT 306,2 l/s/m NE TIENT PAS · STABILITÉ marge −0,858 m NE TIENT PAS
 ```
 
 | Vague | État |
@@ -1920,8 +1939,9 @@ Une propagation linéaire sous-estimerait l'effet. On **évalue** `q(hm0_bas)` e
 ### Ce que ça change, mesuré
 
 ```text
-SANS IC95  : q = 906,5 l/s/m   plage [ 906,5 ; 1128,7]   largeur ×1,25
-AVEC IC95  : q = 906,5 l/s/m   plage [ 726,7 ; 1128,7]   largeur ×1,55
+SANS IC95  : q = 306,2 l/s/m   plage [306,2 ; 433,5]   (encadrement de design)
+AVEC IC95  : q = 306,2 l/s/m   plage [306,2 ; 433,5]   INCHANGÉE depuis F-01 — la
+             sensibilité à Hm0 est un champ à part (`sensibilite_hm0`)
 ```
 
 **La borne basse descend, la haute ne bouge pas** : `q(5,50)` < `q(6,269)`, tandis
@@ -3011,12 +3031,12 @@ pas besoin.
 
 ### ⚠️ Et la valeur de `Tm` du cas de démonstration reste à confirmer
 
-`cas_digue` utilise `Tm = 6,60 s`, déduit de `Tm-1,0 = 7,68 s` par le rapport
-JONSWAP γ=3,3 (`Tm/Tm-1,0 ≈ 0,86`). **C'est une conversion de commodité, pas une
-donnée mesurée** — c'est écrit dans le code.
-
-> ⚠️ Ce n'est pas un chiffre fabriqué : c'est une **conversion documentée**, et
-> elle est signalée comme telle. Mais un `Tm` du spectre de site serait meilleur.
+> ⚠️ **CORRIGÉ au round 77 (D-05).** Ce paragraphe décrivait `Tm = 6,60 s`, déduit
+> de `Tm-1,0 = 7,68 s` par `Tm/Tm-1,0 ≈ 0,86`. **Les deux valeurs étaient fausses :**
+> `7,68` venait d'Arzew (F-10), et `0,86` est faux — JONSWAP γ=3,3 donne `0,9239`.
+>
+> `Tm` est maintenant **mesuré sur le spectre** : `m0/m1 = 9,25 s`, sans aucun
+> rapport supposé.
 
 ## 116. ÉTAT AU 12/11/2026 — fin de round 74
 
@@ -3083,8 +3103,8 @@ c''est une DONNÉE.**
 `cas_digue.rs` portait :
 
 ```text
-| `Tp`      | 8,5 s  | [C] mesure bouismail_2024_01.nc : Hs ≥ 2 m → Tp moyen 8,51 s |
-| `Tm-1,0`  | 7,68 s | [C] Tp/1,1071, rapport JONSWAP mesuré à γ = 3,3              |
+| `Tp`      | **11,09 s** | `[C]` `tp_at_return_level.100` — **loi de puissance r² = 0,19**, DÉDUIT (D-01) |
+| `Tm-1,0`  | **10,01 s** | `[C]` `Tp/1,1071`, rapport JONSWAP `γ = 3,3` (test V2-16) |
 ```
 
 ### Ce que le fichier contient réellement pour Bou-Ismail
@@ -3245,4 +3265,46 @@ restauré  : ok
 tests    263 verts · 0 warning VÉRIFIÉ
 test d'exclusivité : écrit, restreint ET VÉRIFIÉ PAR INJECTION
 audit données : D-01 ✅ · D-05 ✅ · reste D-02, D-03, D-04, D-06, D-07, D-09 + mineurs
+```
+## 127. D-09 — LES BLOCS « RÉSULTAT FINAL » D''ETAT.md ÉTAIENT PÉRIMÉS
+
+`ETAT.md` publiait, dans un bloc intitulé **« résultat final »** :
+
+```text
+Tm-1,0 = 7,68 s [C] Tp = 8,5 s mesuré en 2024
+DÉPASSEMENT   906,5 l/s/m  [906,5 ; 1128,7]
+STABILITÉ     Hs admissible 5,938 m   marge −0,331 m
+```
+
+Le code produit maintenant `306,2 l/s/m`, `5,411 m`, `−0,858 m`. **Facteur 3 sur `q`,
+marge plus que doublée** — et aucune mention de péremption.
+
+**Mis à jour**, avec la liste des quatre causes (F-10, D-03, D-04, F-13, D-05).
+
+### ⚠️ Les valeurs périmées LÉGITIMES sont conservées
+
+Les blocs `AVANT / APRÈS` (rounds 71-77) citent `906,5` et `−0,331` **comme
+sujet** : c''est l''histoire de la correction. Les effacer aurait détruit la trace.
+
+> Une documentation doit distinguer **ce qu''elle affirme** de **ce qu''elle
+> raconte**. Le bloc 23 affirmait ; les blocs AVANT/APRÈS racontent.
+
+### ⚠️ Et une faute que j''ai commise en corrigeant
+
+`Set-Content -Encoding UTF8` a **relu le fichier en ANSI et réencodé en UTF-8**,
+doublant chaque accent (`é` → `Ã©`) et ajoutant un BOM. **Le fichier de
+documentation principal a été corrompu** — exactement le défaut D-03 du parseur
+JSON, commis à la main.
+
+Restauré par `git checkout`, refait avec l''outil d''édition. Vérifié : BOM absent
+(`35,32` = `#`), accents intacts.
+
+> **Je ne touche plus un fichier UTF-8 avec PowerShell.**
+
+## 128. ÉTAT AU 12/11/2026 — fin de round 79
+
+```text
+tests    263 verts · 0 warning VÉRIFIÉ
+audit données : D-01 ✅ · D-05 ✅ · D-09 ✅ · reste D-02, D-03, D-04, D-06, D-07 + mineurs
+CAS DE DÉMONSTRATION : documenté avec ses valeurs RÉELLES et ses deux réserves
 ```
