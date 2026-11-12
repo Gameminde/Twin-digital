@@ -602,3 +602,65 @@ cette réanalyse. À traiter comme `[NV]` renforcé.
 
 **Trois limites déclarées :** `Tp` non assimilé · plafond artificiel à 13,51 s
 (bande WAM la plus basse) · « point côtier » = 2-6 km au large, rien au rivage.
+## 25. Le filet croisé — V2-10 à V2-14
+
+`crates/physics/tests/verification_croisee.rs`, **5 tests** qui comparent deux
+chemins de calcul indépendants pour la même grandeur.
+
+| Test | Ce qu'il compare |
+| --- | --- |
+| **V2-10** | `ξm-1,0` de `eurotop` **vs** `stabilite` — *c'est LE test qui aurait attrapé le facteur `g`* |
+| V2-11 | `Lm-1,0` sous-entendu par `eurotop`, `stabilite` et la référence `g·T²/(2π)` |
+| V2-12 | `c = gT/2π` cohérente entre `houle` et la forme analytique |
+| V2-13 | `cambrure` de `spectre` **vs** `stabilite` |
+| V2-14 | documente le rapport `g` du bug historique |
+
+**Mutation-testé :** réintroduire le `g` en trop fait échouer V2-10 avec :
+
+```text
+eurotop dit 1.606161077, stabilite dit 0.163782849 — rapport 9.8066
+```
+
+Le test ne dit pas seulement « ça a cassé » : il **nomme `g`**. C'est un
+diagnostic, pas une alarme.
+
+### La règle posée
+
+> **Toute grandeur calculée par deux modules différents doit être comparée par un
+> test.** Ce n'est pas une redondance à supprimer — c'est un test croisé.
+
+Quand deux chemins divergent, l'un des deux a tort, et le **rapport entre eux**
+désigne souvent la faute. Ici : `9,8066`.
+
+### Et la leçon qui va avec
+
+Un test de vérification peut porter **la même erreur que le code**. C'est arrivé
+deux fois aujourd'hui :
+- le script Python de `ξ` du Lead répétait le `g` en trop ;
+- V2-11 a d'abord écrit `L = H·(tanα/ξ)²` au lieu de `L = H·(ξ/tanα)²` (facteur 156).
+
+**Une vérification qui répète l'erreur ne vérifie rien.** La seule indépendance
+qui compte est celle qui passe par un **autre chemin de calcul**, pas par la même
+formule retapée.
+
+## 26. État au 12/11/2026 — fin de round 30
+
+```text
+tests       151 verts (physics 81 + croisés 5 + vérif 12 · domain 38 · app 15)
+warnings    0
+working tree  propre
+commit       test(physics): verification croisee V2-10 a V2-14
+```
+
+| Vague | État |
+| --- | --- |
+| 0 documents · 1 houle · 2 structures · 3 domaine | ✅ closes |
+| **4 interface egui** | ⏳ en cours — audit de lecture en attente |
+| 5 3D wgpu | ⏳ `I_3d_wgpu_2026.md` prêt |
+| 6 validation bassin | ⏳ `PLAN_TEST_BASSIN.md` prêt — bloquée B1/B2 |
+| 7 sablette, barrage, dessalement | reportées |
+
+**Écart connu :** l'audit de rattrapage `docs/audits/AUDIT_RATTRAPAGE_VAGUES_1_2_3.md`
+**n'a jamais été livré**. Un audit de vérification des formules (`AUDIT_FORMULES_12_NOV.md`)
+est relancé avec une méthode explicite : formule du document **vs** formule du code,
+symbole par symbole, sur au moins 20 fonctions.
