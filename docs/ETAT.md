@@ -3860,3 +3860,52 @@ tests    267 verts · 0 warning VÉRIFIÉ
 audit clôture : C-01 ✅ réfuté par la mesure · C-08 ✅ corrigé · C-02 documenté
 reste : C-04 (signature Morison), C-09/C-10 (tests), C-15 (banc CLASH) + mineurs
 ```
+## 152. C-15 — LE BANC CLASH SE REPRODUIT EXACTEMENT. L''AUDITEUR SE TROMPAIT.
+
+L''audit de clôture : *« le banc CLASH publié (dispersion 1,232 décade, 67,8 %
+dans ×10) ne se reproduit pas chez moi (1,326 / 33 %) »*. **Logique : les deux
+chiffres ne peuvent pas être justes.**
+
+### Vérifié : le banc Rust est juste
+
+```text
+cargo run -p lem-domain --example validation_clash
+  n=6057  biais=-0.0205  dispersion=1.2324  fact10=67.8 %
+```
+
+### Et reproduit par une réimplémentation INDÉPENDANTE
+
+`scripts/validation_clash_independante.py` — **ne lit pas le code Rust**, réimplémente
+EurOtop 5.10/5.11 depuis la formule documentée :
+
+```text
+  lignes utilisees : 6057
+  biais      = -0.0205  (x0.95)
+  dispersion = 1.2324 decades
+  facteur 10 = 67.8 %
+  -> IDENTIQUE
+```
+
+### Les deux pièges — que j''ai commis moi-même en cherchant
+
+1. **`min` et non `max`.** L''éq. 5.11 est un **plafond**. Avec `max`, le biais
+   passe de `-0,02` à **`+1,286`** (facteur **19** trop haut). C''est la faute
+   que j''ai faite en écrivant ma première réimplémentation — et elle produit
+   exactement le genre de chiffre que l''auditeur a obtenu.
+2. **`γf` dépend de `ξ`.** Pour `ξ > 5` : `γf → γf + (ξ−5)(1−γf)/5`, borné à 1.
+   L''oublier décale la dispersion sur les houles courtes et raides.
+
+Les deux sont maintenant écrites **dans le script**, en tête.
+
+> **Un chiffre publié se défend par une réimplémentation indépendante, pas par
+> une répétition du même calcul.** Le script est dans `scripts/`, exécutable, et
+> il dit `IDENTIQUE` ou `ECART`.
+
+## 153. ÉTAT AU 12/11/2026 — fin de round 91
+
+```text
+tests    267 verts · 0 warning VÉRIFIÉ
+audit clôture : C-01 ✅ réfuté · C-08 ✅ corrigé · C-15 ✅ reproduit indépendamment
+reste : C-04 (signature Morison), C-09/C-10 (tests), C-02 (réserve) + mineurs
+BANC CLASH : reproductible par scripts/validation_clash_independante.py
+```
