@@ -458,14 +458,24 @@ pub fn calculer_depassement<'a>(
     )
     .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?
     .avec_biais_bassin()
-    .avec_biais(BiaisConnu::DepassementRugueuxSousEstime)
+    .avec_biais(BiaisConnu::DepassementRugueuxSousEstime);
+
     // ⚠️ CONSTAT G-05 DE L'AUDIT DU 12/11/2026 — posé EXPLICITEMENT ici.
     //
     // `avec_biais_bassin()` ne pose plus le biais de la formule EurOtop (il le
     // posait aussi sur Van der Meer, ce qui était faux). On le pose donc ici,
     // où il est vrai : ce résultat-ci sort de `eurotop::surverse_moyenne`, et sa
     // plage a bien été comparée aux 6 057 essais CLASH.
-    .avec_biais(BiaisConnu::PlageNeCouvrePasLaVariabiliteInterOuvrages)
+    //
+    // ⚠️ Et une seule source de vérité : on itère `de_la_formule_eurotop()`
+    // plutôt que d'écrire la constante en dur. C'est le but de cette méthode —
+    // au round 61 elle avait été créée puis **jamais appelée** (constat G-24).
+    // Si un jour un deuxième biais EurOtop s'ajoute, il arrivera ici tout seul.
+    let mut resultat = resultat;
+    for b in BiaisConnu::de_la_formule_eurotop() {
+        resultat = resultat.avec_biais(*b);
+    }
+    let resultat = resultat
     .avec_manque("la houle au pied dépend du coefficient de réflexion de l'ouvrage, non mesuré ici");
 
     // ⚠️ `q` est en **m³/s/m**, le seuil saisi est en **l/s/m**. Comparer

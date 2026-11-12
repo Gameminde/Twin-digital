@@ -253,9 +253,41 @@ pub fn ecrire(
     repertoire: &std::path::Path,
 ) -> std::io::Result<std::path::PathBuf> {
     let rapport = construire(titre, reponse, donnee, horodatage);
-    let chemin = repertoire.join(&rapport.nom_fichier);
+
+    // ⚠️ CONSTAT G-07 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+    //
+    // `std::fs::write` **écrase** un fichier existant en silence. Le nom porte
+    // l'horodatage à la **seconde** : deux exports dans la même seconde, et le
+    // premier disparaît sans un mot. Un rapport d'ingénierie n'est pas un cache
+    // — il ne doit jamais être détruit par accident.
+    //
+    // On cherche un nom libre : `…-00.txt`, puis `…-00-1.txt`, `…-00-2.txt`…
+    // Après 100 tentatives, on rend une erreur plutôt que d'écraser.
+    let base = chemin_sans_extension(&rapport.nom_fichier);
+    let mut chemin = repertoire.join(&rapport.nom_fichier);
+    let mut n = 0_u32;
+    while chemin.exists() {
+        n += 1;
+        if n > 100 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                format!(
+                    "impossible de trouver un nom libre pour « {} » : 100 exports \
+                     dans la même seconde ?",
+                    rapport.nom_fichier
+                ),
+            ));
+        }
+        chemin = repertoire.join(format!("{base}-{n}.txt"));
+    }
+
     std::fs::write(&chemin, rapport.texte.as_bytes())?;
     Ok(chemin)
+}
+
+/// Retire l'extension `.txt` d'un nom de fichier.
+fn chemin_sans_extension(nom: &str) -> String {
+    nom.strip_suffix(".txt").unwrap_or(nom).to_string()
 }
 
 /// Le biais « plage partielle » est-il posé ?
@@ -474,6 +506,45 @@ mod tests {
         assert!(relu.contains("RÉSULTAT"));
         assert!(relu.contains("AVERTISSEMENT"));
         std::fs::remove_file(&chemin).ok();
+    }
+
+    /// **G-07 — un rapport existant n'est JAMAIS écrasé.**
+    ///
+    /// ⚠️ Constat mineur de l'audit du 12/11/2026. `fs::write` **écrase** en
+    /// silence, et le nom ne porte l'horodatage qu'à la **seconde** : deux
+    /// exports dans la même seconde, et le premier disparaît sans un mot.
+    ///
+    /// **Un rapport d'ingénierie n'est pas un cache.** Ce test exporte deux fois
+    /// avec le MÊME horodatage et vérifie que les deux fichiers existent, avec
+    /// des noms distincts.
+    #[test]
+    fn g07_un_rapport_existant_n_est_pas_ecrase() {
+        let dir = std::env::temp_dir().join("lem-test-export-g07");
+        std::fs::create_dir_all(&dir).unwrap();
+        // On nettoie d'abord pour un résultat déterministe.
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            std::fs::remove_file(e.path()).ok();
+        }
+
+        let horo = "2026-11-12T05:00:00";
+        let a = ecrire("collision", &reponse(), None, horo, &dir).unwrap();
+        let b = ecrire("collision", &reponse(), None, horo, &dir).unwrap();
+        let c = ecrire("collision", &reponse(), None, horo, &dir).unwrap();
+
+        assert_ne!(a, b, "deux exports ne doivent pas viser le même fichier");
+        assert_ne!(b, c);
+        assert!(a.exists(), "le premier export doit avoir survécu");
+        assert!(b.exists());
+        assert!(c.exists());
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            3,
+            "trois exports, trois fichiers"
+        );
+
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            std::fs::remove_file(e.path()).ok();
+        }
     }
 
     /// Le biais exposé par `biais_plage_partielle` est bien celui du résultat.

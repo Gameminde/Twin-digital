@@ -2560,3 +2560,51 @@ tests    257 verts · 0 warning
 audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 7/16 MINEURS ✅
 RESTE : 9 MINEURS (G-07, G-08, G-13, G-14, G-16, G-19, G-24, G-25)
 ```
+## 95. G-07 — UN RAPPORT EXISTANT ÉTAIT ÉCRASÉ EN SILENCE
+
+`std::fs::write` **écrase**. Le nom du rapport porte l''horodatage à la
+**seconde** : deux exports dans la même seconde, et le premier disparaît sans un
+mot.
+
+**Un rapport d''ingénierie n''est pas un cache.** On cherche maintenant un nom
+libre (`…-00.txt`, puis `…-00-1.txt`, `…-00-2.txt`…), et après 100 tentatives on
+rend une **erreur** plutôt que d''écraser.
+
+Vérifié : trois exports au même horodatage → **trois fichiers**, aucun perdu.
+
+## 96. G-24 — ET LA MÉTHODE QUE J''AVAIS CRÉÉE PUIS JAMAIS APPELÉE
+
+`de_la_formule_eurotop()` a été créée au round 61 (constat G-05) pour **séparer**
+les biais par nature… et n''a **jamais été appelée** : j''avais posé la constante
+en dur juste après.
+
+C''est exactement le défaut de `rendu::afficher` au round 34, et de
+`incertitude_relative` au round 50 — **troisième occurrence**.
+
+**Corrigé** : `calculer_depassement` itère maintenant `de_la_formule_eurotop()`.
+Une seule source de vérité : si un deuxième biais EurOtop s''ajoute, il arrivera
+là tout seul.
+
+Vérifié : `dépassement 4 biais · plateau=true` / `stabilité 4 biais ·
+plateau=false` — G-05 tient toujours.
+
+## 97. G-13 — LE VERDICT ÉTAIT DUPLIQUÉ
+
+`ResultatAffiche::Ok` portait un champ `verdict: String` **et** la
+`ReponseCalcul` complète. Deux sources pour la même phrase.
+
+**Supprimé.** L''affichage lit `reponse.verdict.libelle()`, l''export lit
+`reponse.verdict`. **Un seul porteur par information** — même règle que pour le
+chiffre (round 56).
+
+⚠️ Et un commentaire de champ était **orphelin** : la doc de l''ancien champ
+`resultat` (supprimé au round 56) déclarait le champ `verdict` qui suivait. Deux
+défauts corrigés d''un coup.
+
+## 98. ÉTAT AU 12/11/2026 — fin de round 65
+
+```text
+tests    258 verts · 0 warning
+audit global : 2 BLOQUANTS ✅ · 9 MAJEURS ✅ · 9/16 MINEURS ✅
+RESTE : 7 MINEURS (G-08, G-14, G-16, G-19, G-25, + mineurs transverses)
+```

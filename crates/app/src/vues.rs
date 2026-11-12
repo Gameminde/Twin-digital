@@ -105,14 +105,6 @@ pub enum ResultatAffiche {
     /// Un résultat exploitable, avec le verdict et les **avertissements de
     /// domaine** (p. ex. `ξm` hors plage, régime critique de Reynolds).
     Ok {
-        /// Le résultat à rendre.
-        ///
-        /// ⚠️ Retiré le 12/11/2026 (round 56) au profit de `reponse` : garder les
-        /// deux aurait dupliqué la même valeur, avec le risque qu'elles
-        /// divergent. **Un seul porteur de chiffre.** L'affichage lit
-        /// `reponse.resultat`.
-        /// Le verdict par rapport au seuil.
-        verdict: String,
         /// Les avertissements à afficher **sous** le chiffre.
         avertissements: Vec<String>,
         /// La réponse COMPLÈTE, conservée pour l'export.
@@ -123,6 +115,12 @@ pub enum ResultatAffiche {
         /// verdict **structuré**.
         ///
         /// L'écran ne doit pas détruire ce que le domaine produit.
+        ///
+        /// Le **verdict** aussi passe par ici : constat **G-13** de l'audit.
+        /// Il existait un champ `verdict: String` qui dupliquait
+        /// `reponse.verdict.libelle()` — deux sources pour la même phrase, avec
+        /// le risque qu'elles divergent. Supprimé. L'affichage lit
+        /// `reponse.verdict.libelle()`, l'export lit `reponse.verdict`.
         reponse: Box<lem_domain::ReponseCalcul<'static>>,
     },
     /// Un calcul refusé, avec la liste des manques.
@@ -277,7 +275,6 @@ impl Choix {
 
         self.dernier = Some(match res {
             Ok(r) => {
-                let verdict = r.verdict.libelle().to_string();
                 let avertissements = match self.question {
                     QuestionUi::Depassement => self.avertissements_de_domaine(),
                     // La stabilité n'a pas d'angle d'incidence dans sa formule :
@@ -286,7 +283,6 @@ impl Choix {
                     QuestionUi::Stabilite => Vec::new(),
                 };
                 ResultatAffiche::Ok {
-                    verdict,
                     avertissements,
                     reponse: Box::new(r),
                 }
@@ -939,14 +935,14 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
         }
         Some(ResultatAffiche::Ok {
             reponse,
-            verdict,
             avertissements,
         }) => {
             // Bloquant nº1 : `rendu::afficher` était défini et **jamais appelé**.
             rendu::afficher(ui, &reponse.resultat);
             ui.add_space(10.0);
+            // ⚠️ G-13 : le verdict n'est plus un champ dupliqué, il est LU ici.
             ui.label(
-                RichText::new(format!("Verdict : {verdict}"))
+                RichText::new(format!("Verdict : {}", reponse.verdict.libelle()))
                     .size(16.0)
                     .color(theme::ACCENT),
             );
@@ -1520,7 +1516,6 @@ mod tests {
         match c.dernier {
             Some(ResultatAffiche::Ok {
                 reponse,
-                verdict,
                 avertissements,
             }) => {
                 assert!(
@@ -1528,7 +1523,11 @@ mod tests {
                     "la réponse doit être présentable"
                 );
                 assert!(reponse.resultat.valeur() > 0.0);
-                assert!(!verdict.is_empty(), "un verdict doit être fourni");
+                // G-13 : le verdict est LU depuis la réponse, plus dupliqué.
+                assert!(
+                    !reponse.verdict.libelle().is_empty(),
+                    "un verdict doit être fourni"
+                );
                 // Sans incidence renseignée, « γβ = 1,0 supposé » doit apparaître :
                 // c'est une information d'ingénieur, pas un détail d'implémentation.
                 assert!(
@@ -1602,8 +1601,9 @@ mod tests {
         // Sans seuil : pas de jugement.
         c.calculer();
         match &c.dernier {
-            Some(ResultatAffiche::Ok { verdict, .. }) => {
-                assert!(verdict.contains("sans seuil"), "verdict : {verdict}")
+            Some(ResultatAffiche::Ok { reponse, .. }) => {
+                let v = reponse.verdict.libelle();
+                assert!(v.contains("sans seuil"), "verdict : {v}")
             }
             _ => panic!("un résultat était attendu"),
         }
@@ -1612,8 +1612,9 @@ mod tests {
         c.entrees.q_admissible_l = Some(0.1);
         c.calculer();
         match &c.dernier {
-            Some(ResultatAffiche::Ok { verdict, .. }) => {
-                assert!(verdict.contains("NE TIENT PAS"), "verdict : {verdict}")
+            Some(ResultatAffiche::Ok { reponse, .. }) => {
+                let v = reponse.verdict.libelle();
+                assert!(v.contains("NE TIENT PAS"), "verdict : {v}")
             }
             _ => panic!("un résultat était attendu"),
         }
@@ -1622,8 +1623,9 @@ mod tests {
         c.entrees.q_admissible_l = Some(1000.0);
         c.calculer();
         match &c.dernier {
-            Some(ResultatAffiche::Ok { verdict, .. }) => {
-                assert!(verdict.contains("TIENT"), "verdict : {verdict}")
+            Some(ResultatAffiche::Ok { reponse, .. }) => {
+                let v = reponse.verdict.libelle();
+                assert!(v.contains("TIENT"), "verdict : {v}")
             }
             _ => panic!("un résultat était attendu"),
         }
