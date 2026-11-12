@@ -51,11 +51,20 @@ pub const ACCENT: Color32 = Color32::from_rgb(0x4a, 0x9e, 0xd8);
 /// était aussi le seul illisible.
 ///
 /// L'audit proposait `#6b7d8f`. Recalcul indépendant (script Python + test Rust) :
-/// `4,29:1` sur FOND mais **3,79:1 sur MODULE** — toujours sous AA. Sa mesure
-/// annonçait « 4,29 partout » ; le fond des modules est plus clair que le panneau,
-/// et le ratio y chute.
+/// `4,29:1` sur `FOND` mais **3,79:1 sur `MODULE`** — donc toujours sous AA. Sa
+/// mesure annonçait « 4,29 partout ».
 ///
-/// `#7d8fa0` mesure **5,46:1** sur FOND et **4,83:1** sur MODULE, et reste
+/// ⚠️ Correction d'un raisonnement faux (relevé par l'audit du 12/11/2026) :
+/// ce commentaire disait « le fond des modules est **plus clair** que le panneau,
+/// et le ratio y chute ». Les deux moitiés étaient bancales : `MODULE`
+/// (`#19222c`) **est** bien plus clair que `FOND` (`#11161d`) — luminances
+/// relatives mesurées 0,01533 contre 0,00782 — mais ce n'est **pas** la cause de
+/// la baisse du ratio. Le texte est lui aussi plus clair que les deux fonds : un
+/// fond qui se rapproche du texte réduit l'écart. La conclusion (3,79:1, sous AA)
+/// était juste, l'explication était fausse. Un commentaire faux qui tombe sur la
+/// bonne conclusion est le plus dangereux : il donne confiance.
+///
+/// `#7d8fa0` mesure **5,46:1** sur `FOND` et **4,83:1** sur `MODULE`, et reste
 /// **1,17× plus terne** que [`TEXTE_SECONDAIRE`] : l'absent ne brille pas, mais il
 /// se lit.
 pub const TEXTE_NON_VERIFIE: Color32 = Color32::from_rgb(0x7d, 0x8f, 0xa0);

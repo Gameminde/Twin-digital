@@ -372,19 +372,32 @@ pub fn surverse_moyenne(talus: &Talus, surete: NiveauSurete) -> Result<f64, Erre
     let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
     let gf = talus.revetement.gamma_f();
     let gb = talus.gamma_b;
+    let gbe = talus.gamma_beta;
 
     let c_qm = surete.c_qm();
     let c_qe = surete.c_qe();
 
-    // Éq. 5.10.
-    let denominateur = xi * talus.hm0 * gb * gf;
+    // Éq. 5.10 `[E]` p.115 :
+    //
+    //     q/√(g·Hm0³) = (0,023/√tanα)·γb·ξm-1,0 · exp[−(2,7·Rc/(ξm-1,0·Hm0·γb·γf·γβ·γv))^1,3]
+    //
+    // ⚠️ `γβ` figure **deux fois** : dans le facteur multiplicatif (`γb·ξm-1,0`,
+    // sans γβ — vérifié sur l'image p.115, seul `γb` y est) et dans le
+    // dénominateur de l'exponentielle (`…·γb·γf·γβ·γv`).
+    //
+    // ⚠️ ERREUR CORRIGÉE LE 12/11/2026 : `γβ` était appliqué à `run_up_2pct`
+    // mais **PAS** à `surverse_moyenne`. Le dépassement — la fonction qui compte
+    // — ignorait l'obliquité. Une interface affichait alors « incidence 45°
+    // appliquée : γβ = 0,720 » sous un chiffre insensible à l'angle.
+    let denominateur = xi * talus.hm0 * gb * gf * gbe;
     let exposant = (c_qe * talus.rc / denominateur).powf(EXPOSANT_OVERTOPPING);
     let q_normalise = (c_qm / talus.tan_alpha.sqrt()) * gb * xi * (-exposant).exp();
 
-    // Éq. 5.11 — plafond. γ* = 1,0 pour un ouvrage à crête horizontale simple.
+    // Éq. 5.11 — plafond. `γ* = 1,0` pour un ouvrage à crête horizontale simple.
+    // Le dénominateur comporte `γf·γβ·γ*` `[E]` p.116.
     let c_qm_max = surete.c_qm_max();
     let c_qe_max = surete.c_qe_max();
-    let exposant_max = (c_qe_max * talus.rc / (talus.hm0 * gf)).powf(EXPOSANT_OVERTOPPING);
+    let exposant_max = (c_qe_max * talus.rc / (talus.hm0 * gf * gbe)).powf(EXPOSANT_OVERTOPPING);
     let plafond = c_qm_max * (-exposant_max).exp();
 
     let q_norm = q_normalise.min(plafond);

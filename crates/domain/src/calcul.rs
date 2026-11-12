@@ -57,6 +57,16 @@ pub struct EntreesTalus {
     pub permeabilite: Option<f64>,
     /// Débit de dépassement admissible (m³/s/m), pour juger.
     pub q_admissible: Option<f64>,
+    /// Angle d'incidence de la houle (radians). `None` = attaque normale.
+    ///
+    /// ⚠️ **Ajouté le 12/11/2026 après audit.** Ce champ manquait, et c'est le
+    /// genre de manque qui produit un mensonge : l'interface a d'abord affiché
+    /// « incidence 45° appliquée : γβ = 0,720 » sous un chiffre calculé avec
+    /// `γβ = 1,0` en dur. Le défaut corrigé dans `eurotop.rs` s'était déplacé
+    /// d'un cran vers l'interface.
+    ///
+    /// `γβ` entre dans les équations 5.1 **et** 5.2 `[E]` p.107.
+    pub incidence_rad: Option<f64>,
 }
 
 /// Le verdict d'un calcul.
@@ -215,10 +225,15 @@ pub fn calculer_depassement<'a>(
         // un paramètre à mesurer. Tout autre choix exigerait une donnée d'essai.
         revetement: eurotop::Revetement::Lisse,
         gamma_b: 1.0, // pas de berme
-        // Attaque normale : `γβ = 1,0`. Pour une incidence oblique, appeler
-        // `eurotop::gamma_beta(angle)` — champ ajouté le 12/11/2026 après audit :
-        // il manquait alors que l'équation 5.1 le comporte.
-        gamma_beta: 1.0,
+        // `γβ` est calculé depuis l'angle d'incidence — il n'est plus figé à 1.
+        //
+        // ⚠️ Sans cette ligne, l'interface pouvait annoncer « γβ = 0,720
+        // appliqué » sous un chiffre calculé avec `γβ = 1,0`. C'était un
+        // mensonge d'un cran au-dessus de celui corrigé dans `eurotop.rs`.
+        gamma_beta: match e.incidence_rad {
+            None => 1.0,
+            Some(b) => eurotop::gamma_beta(b.to_degrees()),
+        },
     };
 
     let q = eurotop::surverse_moyenne(&cas, surete).map_err(|err| {
@@ -353,9 +368,54 @@ mod tests {
             sd: Some(2.0),
             permeabilite: Some(0.4),
             q_admissible: None,
+            // Attaque normale dans le cas de test.
+            incidence_rad: None,
         }
     }
 
+    /// **B2 — une incidence oblique doit RÉELLEMENT changer le résultat.**
+    ///
+    /// ⚠️ Test ajouté après l'audit du 12/11/2026 : l'interface affichait
+    /// « incidence 45° appliquée : γβ = 0,720 » sous un chiffre calculé avec
+    /// `γβ = 1,0` en dur. Ce test vérifie que l'angle **traverse** jusqu'au
+    /// calcul — sinon le message resterait un mensonge.
+    #[test]
+    fn une_incidence_oblique_change_le_depassement() {
+        let mut normal = entrees_completes();
+        let mut oblique = entrees_completes();
+        oblique.incidence_rad = Some(45.0_f64.to_radians());
+
+        let q_normal =
+            calculer_depassement(&normal, eurotop::NiveauSurete::Moyenne).unwrap().q_calcule.unwrap();
+        let q_oblique =
+            calculer_depassement(&oblique, eurotop::NiveauSurete::Moyenne).unwrap().q_calcule.unwrap();
+
+        assert!(
+            q_oblique != q_normal,
+            "l'incidence ne change pas le résultat : {q_oblique} = {q_normal}"
+        );
+
+        // ⚠️ `γβ` n'agit PAS comme un simple facteur multiplicatif dans
+        // l'équation 5.10 : il multiplie le terme `γb·ξm-1,0` **et** figure au
+        // dénominateur de l'exponentielle `Rc/(ξ·Hm0·γb·γf·γβ·γv)`.
+        //
+        // Une première version de ce test attendait `q_oblique/q_normal = γβ`
+        // (0,720) et échouait sur **0,170**. Le code avait raison : à 45°, le
+        // dépassement chute de **83 %**, pas de 28 %. L'exponentielle amplifie
+        // l'effet.
+        let rapport = q_oblique / q_normal;
+        assert!(
+            rapport < 0.72,
+            "à 45°, le dépassement doit chuter de PLUS que γβ = 0,72 : rapport {rapport:.4}"
+        );
+        assert!(rapport < 1.0, "une houle oblique doit MOINS déborder, pas plus");
+
+        // Et l'effet doit être chiffrable : entre 5 % et 99 % de réduction.
+        assert!(
+            (0.01..0.95).contains(&rapport),
+            "rapport {rapport:.4} hors de l'ordre de grandeur attendu"
+        );
+    }
     /// **Un calcul complet doit produire un résultat présentable.**
     #[test]
     fn un_depassement_complet_produit_un_resultat() {

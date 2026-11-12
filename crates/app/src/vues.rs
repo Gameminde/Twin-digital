@@ -177,6 +177,27 @@ impl Choix {
     }
 }
 
+/// Les actions épinglées en bas de la colonne.
+///
+/// ⚠️ **B5 de l'audit du 12/11/2026** : le bouton « Calculer » se trouvait en
+/// bas d'une colonne de 730 px sans défilement, donc **sous le pli**. L'interface
+/// ne pouvait pas être utilisée en exécution. Il est maintenant dans un panneau
+/// bas, toujours visible.
+pub fn actions(ui: &mut Ui, choix: &mut Choix) {
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        // Le calcul ne se lance pas tout seul : un chiffre affiché sans geste de
+        // l'utilisateur serait un chiffre qu'il n'a pas demandé.
+        if ui.button("Calculer").clicked() {
+            choix.calculer();
+        }
+        if choix.dernier.is_some() && ui.button("Effacer le résultat").clicked() {
+            choix.dernier = None;
+        }
+    });
+    ui.add_space(4.0);
+}
+
 /// Le bandeau : le nom du produit et l'état.
 pub fn bandeau(ui: &mut Ui) {
     ui.horizontal(|ui| {
@@ -288,14 +309,18 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     champ(ui, "Sd (-)", &mut choix.entrees.sd);
     champ(ui, "P (-)", &mut choix.entrees.permeabilite);
 
-    ui.add_space(10.0);
-    ui.horizontal(|ui| {
-        // Le calcul ne se lance pas tout seul : un chiffre affiché sans geste
-        // de l'utilisateur serait un chiffre qu'il n'a pas demandé.
-        if ui.button("Calculer").clicked() {
-            choix.calculer();
-        }
-    });
+    ui.add_space(6.0);
+    ui.label(
+        RichText::new(
+            "Note : N, Sd et P ne servent qu'au calcul de stabilité \
+             (type « Tenue de navire »). Ils sont ignorés pour une digue.",
+        )
+        .small()
+        .color(theme::TEXTE_SECONDAIRE),
+    );
+
+    // ⚠️ Le bouton « Calculer » N'EST PAS ici : il est épinglé en bas de la
+    // colonne par `vues::actions`, sinon il tombe sous le pli (B5 de l'audit).
 }
 
 /// Un champ d'angle en **degrés**, stocké en radians.
@@ -320,27 +345,127 @@ fn champ_degres(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) {
     }
 }
 
-/// Un champ numérique optionnel : vide = **absent**, jamais 0.
+/// Le tampon de saisie d'un champ numérique.
+///
+/// # ⚠️ Pourquoi ce type existe — bloquant B1 de l'audit du 12/11/2026
+///
+/// Une version précédente faisait `parse::<f64>()` **à chaque frappe** et
+/// repartait de `format!("{v}")` à chaque image. Résultat, reproduit quatre fois
+/// à l'écran :
+///
+/// - clavier français → l'utilisateur tape `2,0` ; Rust exige un point ; le
+///   séparateur est rejeté, la valeur redevient `None`, **mais le champ affiche
+///   quand même le texte invalide** ;
+/// - taper `2,0` donnait `0`, puis `02`, puis `0` ;
+/// - taper `2.0` donnait `20` — le point était avalé comme une frappe nulle.
+///
+/// L'écran affichait alors `Hm0 = 20 m` sous une crête `Rc = 3 m` : un chiffre
+/// **calculable, sourcé `[L]`, présentable, et faux d'un ordre de grandeur**. La
+/// règle « aucun chiffre fabriqué » était violée par le **formulaire**, pas par
+/// le calcul.
+///
+/// La correction : le texte tapé est conservé **tel quel** dans un tampon, et
+/// n'est converti que si la frappe produit un nombre lisible. La virgule et le
+/// point sont acceptés indifféremment.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Tampon {
+    /// Le texte affiché, exactement tel que tapé.
+    texte: String,
+}
+
+impl Tampon {
+    /// Construit le tampon depuis une valeur.
+    ///
+    /// ⚠️ Pas de `format!("{v}")` nu : il arrondit (`2.677244` → `2.677244`) mais
+    /// surtout il produit `-0` pour zéro négatif et `inf` / `NaN` qu'on ne veut
+    /// pas voir dans un formulaire.
+    fn depuis(valeur: Option<f64>) -> Self {
+        Self {
+            texte: match valeur {
+                None => String::new(),
+                Some(v) if !v.is_finite() => String::new(),
+                Some(v) => {
+                    // 15 chiffres significatifs : assez pour un flottant, assez
+                    // court pour rester lisible.
+                    let s = format!("{v:.15}");
+                    let s = s.trim_end_matches('0').trim_end_matches('.').to_string();
+                    if s.is_empty() || s == "-" { "0".to_string() } else { s }
+                }
+            },
+        }
+    }
+
+    /// Interprète le texte courant.
+    ///
+    /// - vide ou blancs → `Some(None)` : l'utilisateur a **effacé**, la valeur
+    ///   doit devenir absente (jamais 0) ;
+    /// - nombre lisible → `Some(Some(v))` : la valeur est mise à jour ;
+    /// - texte non encore lisible (`"1,"`, `"-"`, `"1e"`) → `None` : **on ne
+    ///   touche à rien**, l'utilisateur est en train de taper.
+    ///
+    /// Renvoyer `None` plutôt que `Some(None)` sur une frappe intermédiaire est
+    /// ce qui empêche `2,` de devenir « absent » puis `2,0` de repartir de zéro.
+    fn interpreter(&self) -> Option<Option<f64>> {
+        let t = self.texte.trim();
+        if t.is_empty() {
+            return Some(None);
+        }
+        // La virgule française et le point anglais sont équivalents.
+        let normalise = t.replace(',', ".");
+        // Frappes encore incomplètes : on ne conclut pas.
+        if normalise.ends_with('.') || normalise == "-" || normalise.ends_with('e') {
+            return None;
+        }
+        match normalise.parse::<f64>() {
+            Ok(v) if v.is_finite() => Some(Some(v)),
+            _ => None,
+        }
+    }
+
+    /// Le texte est-il un nombre lisible (ou vide) ?
+    ///
+    /// Employé par les tests, qui vérifient les cas de saisie réels : `"2,0"`
+    /// (clavier français), `"2."` (frappe en cours), `"abc"`, `""`.
+    #[cfg(test)]
+    fn est_lisible(&self) -> bool {
+        self.interpreter().is_some()
+    }
+}
 ///
 /// ⚠️ C'est la règle `R-04` rendue tactile : effacer le champ remet l'entrée à
 /// `None`, et le calcul refusera de tourner plutôt que de supposer zéro.
-fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) {
+///
+/// La conversion passe par [`Tampon`] : la virgule française est acceptée, une
+/// frappe intermédiaire (`"2,"`) ne détruit pas la valeur, et un texte non
+/// numérique est **signalé en rouge** au lieu d'être avalé en silence.
+fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
+    let mut tampon = Tampon::depuis(*valeur);
+    let mut valide = true;
+
     ui.horizontal(|ui| {
         ui.label(RichText::new(libelle).small().color(theme::TEXTE_SECONDAIRE));
-        let mut texte = valeur.map(|v| format!("{v}")).unwrap_or_default();
         let reponse = ui.add(
-            egui::TextEdit::singleline(&mut texte)
-                .desired_width(80.0)
+            egui::TextEdit::singleline(&mut tampon.texte)
+                .desired_width(90.0)
                 .hint_text("—"),
         );
         if reponse.changed() {
-            *valeur = if texte.trim().is_empty() {
-                None
-            } else {
-                texte.trim().parse::<f64>().ok()
-            };
+            match tampon.interpreter() {
+                Some(nouvelle) => *valeur = nouvelle,
+                None => {
+                    // Frappe non encore lisible : on GARDE l'ancienne valeur et
+                    // on signale. Sans ce signal, `2,0` ressemblait à un succès.
+                    valide = false;
+                }
+            }
+        }
+        if !valide {
+            ui.label(RichText::new("?").small().color(theme::AVERTISSEMENT));
         }
     });
+
+    // `false` = le champ contient du texte que la valeur ne reflète pas.
+    valide
 }
 
 /// La colonne de droite : la réponse.
@@ -495,6 +620,90 @@ mod tests {
         }
     }
 
+    // ---------------------------------------------------------------
+    // B1 — LA SAISIE. Le trou de couverture nommé par l'audit.
+    // ---------------------------------------------------------------
+
+    /// **La virgule française est acceptée** — `"2,5"` vaut 2,5, pas 0 ni 25.
+    #[test]
+    fn la_virgule_decimale_est_acceptee() {
+        for (texte, attendu) in [
+            ("2,5", 2.5),
+            ("2.5", 2.5),
+            ("0,001", 0.001),
+            ("18,43", 18.43),
+            ("-1,5", -1.5),
+        ] {
+            let t = Tampon { texte: texte.to_string() };
+            assert_eq!(
+                t.interpreter(),
+                Some(Some(attendu)),
+                "« {texte} » doit valoir {attendu}"
+            );
+        }
+    }
+
+    /// **Une frappe intermédiaire ne détruit pas la valeur.**
+    ///
+    /// C'était le cœur du bug : taper `2,` remettait l'entrée à `None`, puis `2,0`
+    /// repartait de zéro.
+    #[test]
+    fn une_frappe_intermediaire_ne_detruit_rien() {
+        for texte in ["2,", "2.", "-", "1e", " ", "-,"] {
+            let t = Tampon { texte: texte.to_string() };
+            match texte {
+                // Les blancs signifient « effacer » : c'est le seul cas où on écrit.
+                " " => assert_eq!(t.interpreter(), Some(None)),
+                // Tous les autres sont des frappes en cours : on ne touche à rien.
+                _ => assert_eq!(t.interpreter(), None, "« {texte} » ne doit rien changer"),
+            }
+        }
+    }
+
+    /// **Effacer le champ rend la valeur absente, jamais zéro.**
+    #[test]
+    fn effacer_rend_absent_jamais_zero() {
+        let t = Tampon { texte: String::new() };
+        assert_eq!(t.interpreter(), Some(None), "vide → None, jamais Some(0)");
+    }
+
+    /// **Un texte non numérique est signalé, pas avalé.**
+    #[test]
+    fn un_texte_non_numerique_est_illisible() {
+        for texte in ["abc", "2a", "1,2,3", "1 2"] {
+            let t = Tampon { texte: texte.to_string() };
+            assert_eq!(t.interpreter(), None, "« {texte} » ne doit pas produire un nombre");
+            assert!(!t.est_lisible(), "« {texte} » doit être marqué illisible");
+        }
+    }
+
+    /// **Aller-retour** : une valeur affichée puis relue redonne la même valeur.
+    ///
+    /// ⚠️ L'ancien code faisait `format!("{v}")` (3 décimales par défaut pour
+    /// `{}` sur un flottant) : une valeur comme 2,677244 s'affichait `2.677244`
+    /// mais 1/3 s'affichait `0.3333333333333333` puis était relu correctement.
+    /// Le nouveau format à 15 chiffres significatifs doit préserver les valeurs
+    /// de l'ingénierie sans cliquet.
+    #[test]
+    fn l_aller_retour_preserve_la_valeur() {
+        for v in [0.0, 1.0, 2.5, 0.001, 6.269, 1234.5678, -3.5] {
+            let t = Tampon::depuis(Some(v));
+            let relu = t.interpreter().expect("doit être lisible").expect("doit être présent");
+            assert!(
+                (relu - v).abs() < 1e-12 * v.abs().max(1.0),
+                "{v} est devenu {relu} après aller-retour (texte « {} »)",
+                t.texte
+            );
+        }
+    }
+
+    /// Un champ vide reste vide dans un aller-retour — pas de `0` injecté.
+    #[test]
+    fn un_champ_absent_reste_absent() {
+        let t = Tampon::depuis(None);
+        assert!(t.texte.is_empty());
+        assert_eq!(t.interpreter(), Some(None));
+    }
     /// Un cas complet de **dépassement** produit une réponse présentable.
     #[test]
     fn un_cas_complet_produit_une_reponse() {

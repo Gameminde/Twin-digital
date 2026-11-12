@@ -50,6 +50,10 @@ fn main() {
         sd: Some(2.0),
         permeabilite: Some(0.4),
         q_admissible: Some(0.001), // 1 l/s/m
+        // Houle arrivant de face : la station de Bou-Ismail est exposée au N/NO,
+        // et la digue est supposée perpendiculaire. `[NV]` tant que l'orientation
+        // de l'ouvrage n'est pas relevée sur site.
+        incidence_rad: None,
     };
 
     println!("=== CAS : digue en enrochement, Bou-Ismail, houle de retour 100 ans ===");

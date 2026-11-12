@@ -107,12 +107,34 @@ impl eframe::App for App {
         // `Panel::left` réserve une largeur explicite ; `CentralPanel` absorbe
         // tout le reste. Plus aucune largeur implicite.
         // ⚠️ egui 0.37 : `default_size`, pas `default_width`. La méthode a été
-        // renommée quand `Panel` a remplacé `SidePanel`. Vérifié dans
-        // `egui-0.37.0/src/containers/panel.rs:372`.
+        // renommée quand le panneau latéral a été renommé lui aussi.
+        //
+        // Chemins VÉRIFIÉS le 12/11/2026 dans le registre cargo :
+        //   - `egui-0.37.0/src/containers/panel.rs:207` → `pub struct Panel`
+        //     (défini DANS egui, pas réexporté d'eframe) ;
+        //   - `egui-0.37.0/src/containers/panel.rs:372` → `pub fn default_size` ;
+        //   - `egui-0.37.0/src/lib.rs:483` réexporte `Panel` depuis `containers`.
+        // L'audit du 12/11/2026 contestait ces deux points ; la vérification
+        // leur donne raison. Les chemins sont écrits ici pour qu'on ne les
+        // rediscute plus sans ouvrir les fichiers.
+        //
+        // ⚠️ B5 de l'audit du 12/11/2026 : la colonne gauche faisait ~730 px pour
+        // 760 disponibles, et le bouton « Calculer » tombait SOUS LE PLI sans
+        // aucun défilement. L'interface était inutilisable en exécution.
+        // Correction : `ScrollArea` sur la colonne, et bouton épinglé en bas.
         egui::Panel::left("choix")
             .resizable(true)
-            .default_size(360.0)
-            .show(ui, |ui| vues::colonne_choix(ui, &mut self.choix));
+            .default_size(380.0)
+            .show(ui, |ui| {
+                // Le bouton d'action est dans un panneau bas : il reste visible
+                // quel que soit le défilement des champs.
+                egui::Panel::bottom("actions").show(ui, |ui| {
+                    vues::actions(ui, &mut self.choix);
+                });
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    vues::colonne_choix(ui, &mut self.choix);
+                });
+            });
 
         egui::CentralPanel::default().show(ui, |ui| vues::resultat(ui, &self.choix));
     }
@@ -136,7 +158,7 @@ fn main() -> eframe::Result<()> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1400.0, 900.0])
+            .with_inner_size([1400.0, 940.0])
             .with_min_inner_size([900.0, 600.0])
             .with_title("LEM — Plateforme d'études maritimes"),
         ..Default::default()
