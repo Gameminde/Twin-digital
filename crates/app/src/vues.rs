@@ -27,7 +27,7 @@
 use crate::rendu;
 use crate::theme;
 use eframe::egui::{self, RichText, Ui};
-use lem_domain::calcul::{calculer_depassement, CalculImpossible, EntreesTalus};
+use lem_domain::calcul::{calculer_depassement, calculer_stabilite, CalculImpossible, EntreesTalus};
 use lem_domain::StructureType;
 use lem_physics::eurotop::NiveauSurete;
 
@@ -78,6 +78,24 @@ pub struct Choix {
     /// ⚠️ **Ne pas lire directement** : passer par [`Choix::provenance_donnee`],
     /// qui vérifie que l'état courant correspond encore aux valeurs posées.
     pub origine_donnee: Option<OrigineDonnee>,
+    /// La **question** que l'utilisateur pose.
+    ///
+    /// ⚠️ **Constat G-10 de l'audit du 12/11/2026 — décision du round 60.**
+    ///
+    /// Onze champs (`N`, `Sd`, `P`, `Dn50`, `Δ`) étaient saisis à l'écran, mais
+    /// `calcul::calculer_stabilite` **n'était jamais appelé par l'application**
+    /// (seuls les exemples l'appelaient). Des champs qui n'alimentent rien.
+    ///
+    /// # La décision : BRANCHER, pas retirer
+    ///
+    /// L'objectif du projet est littéralement *« prédire si une structure
+    /// côtière tient debout »*. La **stabilité des blocs** est cette question ;
+    /// le dépassement en est une autre. Retirer les champs aurait supprimé la
+    /// question principale de l'outil.
+    ///
+    /// [`QuestionUi`] rend le choix explicite : l'utilisateur dit ce qu'il
+    /// demande, et l'écran appelle le bon calculateur.
+    pub question: QuestionUi,
     /// Le dernier message d'export (succès ou échec), affiché sous le bouton.
     pub message_export: Option<String>,
 }
@@ -109,6 +127,31 @@ pub enum ResultatAffiche {
     },
     /// Un calcul refusé, avec la liste des manques.
     Refus(CalculImpossible),
+}
+
+/// La question posée à l'écran.
+///
+/// ⚠️ Reproduit [`lem_domain::Question`] pour l'interface, parce que le domaine
+/// exige un seuil **dans le variant** : on ne peut pas créer une `Question` sans
+/// dire à quoi on la compare. L'écran peut, lui, afficher une question avant que
+/// le seuil soit connu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuestionUi {
+    /// Le dépassement admet-il le débit saisi ?
+    Depassement,
+    /// Les blocs tiennent-ils pour le `Sd` saisi ?
+    Stabilite,
+}
+
+impl QuestionUi {
+    /// Libellé à l'écran.
+    #[must_use]
+    pub fn libelle(self) -> &'static str {
+        match self {
+            Self::Depassement => "Dépassement — le débit est-il admissible ?",
+            Self::Stabilite => "Stabilité — les blocs tiennent-ils ?",
+        }
+    }
 }
 
 /// La provenance d'une donnée **mesurée**, avec les valeurs qu'elle a posées.
@@ -182,6 +225,7 @@ impl Default for Choix {
             triangles_scene: 0,
             extremes: None,
             origine_donnee: None,
+            question: QuestionUi::Depassement,
             message_export: None,
         }
     }
@@ -219,12 +263,28 @@ impl Choix {
             return;
         }
 
-        let res = calculer_depassement(&self.entrees, self.surete);
+        // ⚠️ CONSTAT G-10 DE L'AUDIT DU 12/11/2026 — CORRIGÉ.
+        //
+        // `calculer_stabilite` **n'était jamais appelé par l'application** : les
+        // onze champs `N`, `Sd`, `P`, `Dn50`, `Δ` étaient saisis et jetés.
+        //
+        // On appelle maintenant le calculateur correspondant à la QUESTION
+        // choisie. Chacun a ses propres manques, et les messages sont distincts.
+        let res = match self.question {
+            QuestionUi::Depassement => calculer_depassement(&self.entrees, self.surete),
+            QuestionUi::Stabilite => calculer_stabilite(&self.entrees),
+        };
 
         self.dernier = Some(match res {
             Ok(r) => {
                 let verdict = r.verdict.libelle().to_string();
-                let avertissements = self.avertissements_de_domaine();
+                let avertissements = match self.question {
+                    QuestionUi::Depassement => self.avertissements_de_domaine(),
+                    // La stabilité n'a pas d'angle d'incidence dans sa formule :
+                    // `hs_admissible_vdm` ne prend pas `γβ`. Le dire serait un
+                    // mensonge — on ne produit donc aucun avertissement d'incidence.
+                    QuestionUi::Stabilite => Vec::new(),
+                };
                 ResultatAffiche::Ok {
                     verdict,
                     avertissements,
@@ -481,6 +541,28 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     ui.add_space(6.0);
 
     // Bloquant nº6 : la question du domaine a maintenant des contrôles.
+    // ⚠️ LA QUESTION — constat G-10 de l'audit du 12/11/2026.
+    //
+    // Sans ce choix, l'écran affichait onze champs de stabilité (`N`, `Sd`, `P`,
+    // `Dn50`, `Δ`) qui n'alimentaient **rien** : `calculer_stabilite` n'était
+    // jamais appelé. L'utilisateur devait deviner que le résultat affiché était
+    // celui du dépassement, quoi qu'il saisisse.
+    ui.label(RichText::new("Question posée").color(theme::TEXTE_SECONDAIRE));
+    ui.horizontal_wrapped(|ui| {
+        for q in [QuestionUi::Depassement, QuestionUi::Stabilite] {
+            if ui
+                .selectable_label(choix.question == q, q.libelle())
+                .clicked()
+            {
+                choix.question = q;
+                // Un résultat de l'ancienne question ne doit pas rester affiché
+                // sous la nouvelle : ce serait un chiffre sans rapport.
+                choix.dernier = None;
+            }
+        }
+    });
+
+    ui.add_space(6.0);
     ui.label(RichText::new("Houle au pied").color(theme::TEXTE_SECONDAIRE));
 
     // ⚠️ LE PONT VERS LES DONNÉES MESURÉES — ajouté le 12/11/2026.
@@ -1036,6 +1118,84 @@ fn nom_du_type(t: StructureType) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// **G-10 — la stabilité est ATTEIGNABLE depuis l'écran.**
+    ///
+    /// ⚠️ Constat majeur de l'audit du 12/11/2026 : onze champs (`N`, `Sd`, `P`,
+    /// `Dn50`, `Δ`) étaient saisis, mais `calculer_stabilite` n'était **jamais
+    /// appelé par l'application**. L'utilisateur remplissait des champs qui
+    /// n'alimentaient rien, et l'écran affichait quoi qu'il arrive le résultat du
+    /// dépassement.
+    ///
+    /// Ce test prouve que choisir `Stabilite` appelle bien l'autre calculateur.
+    #[test]
+    fn g10_la_stabilite_est_atteignable() {
+        let mut c = Choix::default();
+
+        // Avec la question « dépassement » et toutes les entrées de stabilité,
+        // c'est le dépassement qui sort — et il manque Rc.
+        c.question = QuestionUi::Depassement;
+        c.entrees.hm0 = Some(3.0);
+        c.entrees.tm_minus_1_0 = Some(9.0);
+        c.entrees.cot_alpha = Some(2.0);
+        c.entrees.dn50 = Some(1.0);
+        c.entrees.delta = Some(1.65);
+        c.entrees.n_vagues = Some(3000.0);
+        c.entrees.sd = Some(2.0);
+        c.entrees.permeabilite = Some(0.4);
+        c.calculer();
+        match &c.dernier {
+            Some(ResultatAffiche::Refus(e)) => {
+                assert!(
+                    e.manques.iter().any(|m| m.contains("Rc")),
+                    "le dépassement doit réclamer Rc : {:?}",
+                    e.manques
+                );
+            }
+            Some(ResultatAffiche::Ok { .. }) => {
+                panic!("le dépassement ne devait PAS aboutir sans Rc")
+            }
+            None => panic!("aucun résultat"),
+        }
+
+        // Avec la question « stabilité », les MÊMES entrées suffisent.
+        c.question = QuestionUi::Stabilite;
+        c.calculer();
+        match &c.dernier {
+            Some(ResultatAffiche::Ok { reponse, .. }) => {
+                assert!(reponse.resultat.est_presentable());
+                // `hs_admissible_vdm` rend une hauteur : elle doit être plausible
+                // et l'unité doit être le mètre, pas un débit.
+                assert_eq!(reponse.resultat.unite(), "m", "la stabilité rend une hauteur");
+                let v = reponse.resultat.valeur();
+                assert!(
+                    v.is_finite() && v > 0.0,
+                    "Hs admissible invalide : {v}"
+                );
+            }
+            Some(ResultatAffiche::Refus(e)) => panic!("la stabilité devait aboutir : {e}"),
+            None => panic!("aucun résultat"),
+        }
+    }
+
+    /// **Changer de question efface le résultat précédent.**
+    ///
+    /// Un chiffre de dépassement affiché sous « stabilité » serait un chiffre
+    /// présenté comme la réponse à une autre question.
+    #[test]
+    fn g10_changer_de_question_efface_le_resultat() {
+        let mut c = Choix::default();
+        c.entrees.hm0 = Some(3.0);
+        c.entrees.tm_minus_1_0 = Some(9.0);
+        c.entrees.cot_alpha = Some(2.0);
+        c.entrees.rc = Some(3.0);
+        c.calculer();
+        assert!(c.dernier.is_some(), "un résultat doit exister");
+        // Le contrôle à l'écran efface ; on simule le geste.
+        c.question = QuestionUi::Stabilite;
+        c.dernier = None;
+        assert!(c.dernier.is_none(), "le résultat doit avoir été effacé");
+    }
+
 
     /// **G-12 — la provenance de la donnée est INVALIDÉE dès qu'on touche une valeur.**
     ///

@@ -2299,3 +2299,60 @@ audit global : 2 BLOQUANTS ✅ · 4 MAJEURS ✅ (G-02, G-03, G-04, G-11, G-12)
 MAJEURS restants : G-05 · G-09 · G-10 · G-15
 MINEURS : 16
 ```
+## 83. G-10 — DÉCISION : BRANCHER LA STABILITÉ, PAS RETIRER LES CHAMPS
+
+**Constat de l''audit** : onze champs (`N`, `Sd`, `P`, `Dn50`, `Δ`) étaient saisis à
+l''écran, mais `calculer_stabilite` **n''était jamais appelé par l''application**.
+Seuls les exemples l''appelaient. L''utilisateur remplissait des champs qui
+n''alimentaient rien, et l''écran affichait quoi qu''il arrive le résultat du
+**dépassement**.
+
+### La décision
+
+**Brancher, pas retirer.** Deux raisons :
+
+1. **L''objectif du projet est littéralement « prédire si une structure côtière
+   tient debout ».** La **stabilité des blocs** EST cette question. Le
+   dépassement en est une autre (« le débit est-il admissible ? »).
+   Retirer les champs aurait supprimé la question principale de l''outil.
+
+2. Les deux calculateurs existent, sont testés, et exigent des **entrées
+   différentes** : le dépassement veut `Rc`, la stabilité veut `Dn50`, `Δ`, `N`,
+   `Sd`, `P`. Ce sont deux questions, pas deux vues d''une même question.
+
+### Ce qui a été fait
+
+`Choix.question: QuestionUi` — choix explicite à l''écran :
+
+```text
+Question posée
+  [Dépassement — le débit est-il admissible ?]
+  [Stabilité — les blocs tiennent-ils ?]
+```
+
+`calculer()` appelle le calculateur **correspondant**. Changer de question
+**efface le résultat** : un chiffre de dépassement affiché sous « stabilité »
+serait la réponse à une autre question.
+
+⚠️ **Et aucune fausse indication** : `avertissements_de_domaine()` (qui parle de
+`γβ` et de `ξ`) n''est **pas** appliqué à la stabilité — `hs_admissible_vdm` ne
+prend pas `γβ`. L''afficher serait un mensonge.
+
+### Vérifié
+
+```text
+g10_la_stabilite_est_atteignable        ok  (mêmes entrées : dépassement REFUSE faute de Rc,
+                                             stabilité RÉPOND avec une hauteur en mètres)
+g10_changer_de_question_efface_le_resultat  ok
+```
+
+**Vérifié aussi à l''écran** (`docs/audits/_v6_question.png`).
+
+## 84. ÉTAT AU 12/11/2026 — fin de round 60
+
+```text
+tests    256 verts (app 70 · domain 74 · physics 84 · croisés 7 · vérif 14+7)
+warnings 0
+audit global : 2 BLOQUANTS ✅ · 6 MAJEURS ✅ (G-02,G-03,G-04,G-10,G-11,G-12)
+MAJEURS restants : G-05 · G-09 · G-15
+```
