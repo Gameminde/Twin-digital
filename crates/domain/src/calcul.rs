@@ -56,7 +56,7 @@ pub struct EntreesTalus {
     /// Perméabilité notionnelle `P` (-), dans `[0,1 ; 0,6]`.
     pub permeabilite: Option<f64>,
     /// Débit de dépassement admissible (m³/s/m), pour juger.
-    pub q_admissible: Option<f64>,
+    pub q_admissible_l: Option<f64>,
     /// Angle d'incidence de la houle (radians). `None` = attaque normale.
     ///
     /// ⚠️ **Ajouté le 12/11/2026 après audit.** Ce champ manquait, et c'est le
@@ -261,10 +261,16 @@ pub fn calculer_depassement<'a>(
     .avec_biais(BiaisConnu::DepassementRugueuxSousEstime)
     .avec_manque("la houle au pied dépend du coefficient de réflexion de l'ouvrage, non mesuré ici");
 
-    let verdict = match e.q_admissible {
+    // ⚠️ `q` est en **m³/s/m**, le seuil saisi est en **l/s/m**. Comparer
+    // directement comparait 0,0009 avec 1,0 : le verdict aurait été « TIENT »
+    // pour un dépassement 1000× supérieur au seuil. Le champ s'appelle
+    // `q_admissible_l` pour que l'unité soit dans le NOM, pas dans un commentaire.
+    const LITRES_PAR_M3: f64 = 1000.0;
+    let verdict = match e.q_admissible_l {
         None => Verdict::SansSeuil,
-        Some(seuil) => {
-            if q <= seuil {
+        Some(seuil_l_par_m) => {
+            let q_l_par_m = q * LITRES_PAR_M3;
+            if q_l_par_m <= seuil_l_par_m {
                 Verdict::Tient
             } else {
                 Verdict::NeTientPas
@@ -367,7 +373,7 @@ mod tests {
             n_vagues: Some(3000.0),
             sd: Some(2.0),
             permeabilite: Some(0.4),
-            q_admissible: None,
+            q_admissible_l: None,
             // Attaque normale dans le cas de test.
             incidence_rad: None,
         }
@@ -456,18 +462,32 @@ mod tests {
     fn le_verdict_bascule_au_seuil() {
         let mut e = entrees_completes();
         let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap();
-        let q = r.q_calcule.unwrap();
+        let q_m3 = r.q_calcule.unwrap();
+        // ⚠️ Le seuil est en **l/s/m**, `q` en **m³/s/m**. Un test qui comparait
+        // les deux sans conversion validait un verdict faux d'un facteur 1000.
+        let q_l = q_m3 * 1000.0;
 
-        e.q_admissible = Some(q * 2.0);
+        // Seuil à 2× le dépassement → TIENT.
+        e.q_admissible_l = Some(q_l * 2.0);
         assert_eq!(
             calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap().verdict,
             Verdict::Tient
         );
 
-        e.q_admissible = Some(q * 0.5);
+        // Seuil à 0,5× le dépassement → NE TIENT PAS.
+        e.q_admissible_l = Some(q_l * 0.5);
         assert_eq!(
             calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap().verdict,
             Verdict::NeTientPas
+        );
+
+        // Et le seuil doit être lu en l/s/m, pas en m³/s/m : avec un seuil de
+        // 1 l/s/m sur un dépassement de ~20 l/s/m, la digue NE TIENT PAS.
+        e.q_admissible_l = Some(1.0);
+        assert_eq!(
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap().verdict,
+            Verdict::NeTientPas,
+            "un seuil de 1 l/s/m doit être dépassé par {q_l:.2} l/s/m"
         );
     }
 

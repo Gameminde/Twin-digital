@@ -795,3 +795,90 @@ cicatrices du plan  0 restante
 | 0 documents · 1 houle · 2 structures · 3 domaine | ✅ closes |
 | **4 interface egui** | ⏳ + audit de lecture en attente |
 | 5 3D wgpu · 6 validation bassin · 7 domaines reportés | préparées / bloquées |
+## 32. L'audit de la vague 4 — verdict NON, puis corrections
+
+`docs/audits/AUDIT_VAGUE_4_UI.md` (221 lignes, 2 captures, `refonte-ui`). Il a
+**piloté l''interface à la souris et au clavier**, pas seulement lu le code.
+
+### Le défaut qui violait la règle non négociable
+
+**On ne pouvait pas saisir un décimal.** `champ()` faisait `parse::<f64>()` à
+chaque frappe ; Rust exige un point, un clavier français envoie une virgule ; le
+séparateur était rejeté, la valeur redevenait `None`, **et le champ affichait
+quand même le texte invalide**. Reproduit 4 fois.
+
+Taper `2.0` donnait `20`. Taper `2,0` donnait `0`, puis `02`, puis `0`.
+
+**L''écran affichait `Hm0 = 20 m` sous une crête `Rc = 3 m`** : calculable, sourcé
+`[L]`, présentable — **et faux d''un ordre de grandeur**. La règle « aucun chiffre
+fabriqué » était violée par le **formulaire**, pas par le calcul.
+
+Corrigé par un type `Tampon` : virgule et point acceptés, frappes intermédiaires
+(`"2,"`) préservées, texte illisible **signalé en ambre** au lieu d''être avalé.
+**6 tests** couvrent `"2,0"`, `"2."`, `"abc"`, `""`, `"0"` — le trou de couverture
+nommé par l''audit.
+
+### `γβ` annoncé, jamais appliqué
+
+L''interface affichait *« incidence 45° appliquée : γβ = 0,720 »* sous un chiffre
+calculé avec `gamma_beta: 1.0` en dur. Le mensonge corrigé dans `eurotop.rs`
+s''était **déplacé d''un cran vers l''interface**.
+
+Et en creusant : **`surverse_moyenne` n''appliquait pas `γβ` non plus** — seule la
+fonction de run-up l''avait. Le dépassement, celle qui compte, ignorait
+l''obliquité.
+
+Corrigé dans **toute la chaîne** : `EntreesTalus::incidence_rad` → `calcul.rs` →
+`eurotop::gamma_beta` → équations 5.10 **et** 5.11. Vérifié par test : à 45°, `q`
+chute de **83 %**, pas de 28 % — l''exponentielle amplifie l''effet.
+
+### Les autres bloquants
+
+| Bloquant | Correction |
+| --- | --- |
+| **B5** bouton sous le pli | `ScrollArea` + bouton épinglé en `Panel::bottom` |
+| **B4** aucun champ de seuil | `q_admissible_l`, avec trois boutons de seuils usuels |
+| **B6** commentaire WCAG inversé | explication refaite avec les luminances mesurées |
+| **B7** chemin `panel.rs` contesté | **vérifié : l''audit se trompait** — `Panel` est bien défini dans `egui-0.37.0/src/containers/panel.rs:207`, `default_size` à la l.372 |
+
+### ⚠️ Et un bug d''unités trouvé en branchant le seuil
+
+`q` est en **m³/s/m**, le seuil saisi en **l/s/m**. La comparaison directe valait
+`0,0009 <= 1,0` → verdict « TIENT » pour un dépassement **1000× supérieur au
+seuil**. Le champ s''appelle maintenant `q_admissible_l` : **l''unité est dans le
+nom, pas dans un commentaire**.
+
+## 33. DÉCISION PRODUIT — un seul type est calculable
+
+Elle bloquait la clôture de la vague 4. Trancher était ma responsabilité.
+
+| Type | Question du domaine | Module disponible ? |
+| --- | --- | --- |
+| **`Protection`** | la digue tient-elle sous cet état de mer ? | ✅ **seul type calculable** |
+| `Port` | quelle **agitation** dans le bassin, quelle tenue à quai ? | ❌ modèles de bassin absents |
+| `Navire` | quels **mouvements 6 DOF**, quel amarrage ? | ❌ aucun module 6 DOF |
+| `Sablette` · `Barrage` · `Dessalement` | — | ❌ reportés vague 7 |
+
+**Le raisonnement faux corrigé :** un module physique disponible n''est pas la
+question du type. `Navire` pointait vers `calculer_stabilite` (Van der Meer, une
+formule de **talus**) avec un commentaire qui justifiait *« un duc-d''albe : tenue
+des blocs »* — or un duc-d''albe est `Protection`, pas `Navire`. Le commentaire
+**réécrivait le sens du variant** pour excuser le code.
+
+Chaque type non calculable donne maintenant **sa raison propre** : `Port` et
+`Navire` ne disent pas « reporté vague 7 » — ce n''est pas un report, c''est un
+module qui n''existe pas.
+
+## 34. État au 12/11/2026 — fin de round 34
+
+```text
+tests    173 verts (app 24 · domain 42 · physics 83 · croisés 7 · vérif 12+5)
+warnings 0
+démo     DÉPASSEMENT 906,5 l/s/m NE TIENT PAS · STABILITÉ marge −0,331 m NE TIENT PAS
+```
+
+| Vague | État |
+| --- | --- |
+| 0 documents · 1 houle · 2 structures · 3 domaine | ✅ closes |
+| **4 interface egui** | ⏳ 6 bloquants sur 7 corrigés · **B3 et B4 tranchés** · reste la vérification écran |
+| 5 3D wgpu · 6 validation bassin · 7 domaines reportés | préparées / bloquées |

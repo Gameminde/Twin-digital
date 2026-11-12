@@ -49,7 +49,7 @@ fn main() {
         n_vagues: Some(3000.0),
         sd: Some(2.0),
         permeabilite: Some(0.4),
-        q_admissible: Some(0.001), // 1 l/s/m
+        q_admissible_l: Some(1.0), // 1 l/s/m : seuil « piéton » usuel
         // Houle arrivant de face : la station de Bou-Ismail est exposée au N/NO,
         // et la digue est supposée perpendiculaire. `[NV]` tant que l'orientation
         // de l'ouvrage n'est pas relevée sur site.

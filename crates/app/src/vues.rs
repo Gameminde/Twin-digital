@@ -87,33 +87,33 @@ impl Choix {
     /// ⚠️ Ne produit **jamais** de chiffre inventé : si une entrée manque, le
     /// résultat est [`ResultatAffiche::Refus`] et l'écran liste les manques.
     ///
-    /// # Quel calculateur pour quel type ?
+    /// # Décision du 12/11/2026 — un seul type calcule
     ///
-    /// | Type | Calculateur | Pourquoi |
-    /// | --- | --- | --- |
-    /// | `Protection` | `calculer_depassement` | une digue : `q` d'abord |
-    /// | `Port` | `calculer_depassement` | même physique de talus |
-    /// | `Navire` | `calculer_stabilite` | un duc-d'albe : tenue des blocs |
+    /// Une version précédente envoyait `Navire` vers `calculer_stabilite`
+    /// (Van der Meer, une formule de **talus**), avec un commentaire qui
+    /// justifiait « un duc-d'albe : tenue des blocs ». C'était un commentaire qui
+    /// **réécrivait le sens du variant** pour excuser le code : un duc-d'albe est
+    /// `Protection` (`cas.rs`), pas `Navire`.
     ///
-    /// ⚠️ Ce choix est **provisoire** : `Port` devrait un jour interroger
-    /// l'agitation dans le bassin, et `Navire` les 6 degrés de liberté
-    /// (`docs/SPEC_DOMAINE.md` §2.1). Aucun des deux n'existe en v1.
+    /// `cas::StructureType::est_calculable()` répond maintenant : seul
+    /// `Protection` a une question couverte par les modules existants. Tout autre
+    /// type est refusé **avec la raison du domaine**, pas avec un message générique.
     pub fn calculer(&mut self) {
-        let res = match self.type_structure {
-            StructureType::Protection | StructureType::Port => {
-                calculer_depassement(&self.entrees, self.surete)
-            }
-            StructureType::Navire => calculer_stabilite(&self.entrees),
-            _ => {
-                self.dernier = Some(ResultatAffiche::Refus(CalculImpossible {
-                    manques: vec![format!(
-                        "{:?} n'est pas calculable en v1 — voir la raison dans la liste",
-                        self.type_structure
-                    )],
-                }));
-                return;
-            }
-        };
+        if !self.type_structure.est_calculable() {
+            let raison = self
+                .type_structure
+                .raison_indisponibilite()
+                .unwrap_or("raison non documentée");
+            self.dernier = Some(ResultatAffiche::Refus(CalculImpossible {
+                manques: vec![format!(
+                    "{} n'est pas calculable en v1 : {raison}",
+                    nom_du_type(self.type_structure)
+                )],
+            }));
+            return;
+        }
+
+        let res = calculer_depassement(&self.entrees, self.surete);
 
         self.dernier = Some(match res {
             Ok(r) => {
@@ -309,6 +309,21 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     champ(ui, "Sd (-)", &mut choix.entrees.sd);
     champ(ui, "P (-)", &mut choix.entrees.permeabilite);
 
+    // ⚠️ B4 de l'audit du 12/11/2026 : sans seuil, le verdict restait
+    // `SansSeuil` à perpétuité. Or `REFERENCE.md` §21 : une question
+    // d'ingénierie est **toujours une comparaison à un seuil**.
+    ui.add_space(6.0);
+    ui.label(RichText::new("Seuil admissible").color(theme::TEXTE_SECONDAIRE));
+    champ(ui, "q admis (l/s/m)", &mut choix.entrees.q_admissible_l);
+    for (libelle, valeur) in SEUILS_Q {
+        if ui
+            .small_button(format!("{libelle} ({valeur} l/s/m)"))
+            .clicked()
+        {
+            choix.entrees.q_admissible_l = Some(*valeur);
+        }
+    }
+
     ui.add_space(6.0);
     ui.label(
         RichText::new(
@@ -322,6 +337,18 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     // ⚠️ Le bouton « Calculer » N'EST PAS ici : il est épinglé en bas de la
     // colonne par `vues::actions`, sinon il tombe sous le pli (B5 de l'audit).
 }
+
+/// Les seuils de dépassement usuels, en **l/s/m**.
+///
+/// `[NV]` — ce sont des valeurs de pratique courante, pas des constantes du
+/// manuel. EurOtop 2018 cite des ordres de grandeur (`[L]` p.26) : piéton
+/// ~0,1 l/s/m · véhicule ~10 l/s/m · dommage structurel ~50 l/s/m. Le LEM ne les
+/// impose pas : il les propose comme **points de départ** modifiables.
+const SEUILS_Q: &[(&str, f64)] = &[
+    ("piéton", 0.1),
+    ("véhicule", 10.0),
+    ("structure", 50.0),
+];
 
 /// Un champ d'angle en **degrés**, stocké en radians.
 ///
@@ -738,17 +765,23 @@ mod tests {
         }
     }
 
-    /// **Le calcul de stabilité est maintenant atteignable depuis l'écran.**
+    /// **`Navire` est refusé avec la raison du domaine**, pas avec un calcul de talus.
     ///
-    /// ⚠️ Avant le 12/11/2026, l'écran n'exposait ni `N`, ni `Sd`, ni `P` : le
-    /// calcul de stabilité était donc **toujours refusé**, faute de pouvoir
-    /// renseigner ses entrées. Ce test prouve qu'il est atteignable.
+    /// ⚠️ Ce test remplace `la_stabilite_est_atteignable_depuis_l_ecran`, qui
+    /// construisait un `Choix { type_structure: Navire }` pour vérifier qu'un
+    /// calcul de **talus** sortait. C'était le symptôme d'un mauvais `match`
+    /// encodé comme garantie — exactement ce que l'audit du 12/11/2026 a relevé.
+    ///
+    /// Décision : `Navire` = « mouvements 6 DOF, amarrage ». Aucun module 6 DOF
+    /// n'existe. Van der Meer ne répond pas à cette question.
     #[test]
-    fn la_stabilite_est_atteignable_depuis_l_ecran() {
+    fn navire_est_refuse_avec_sa_raison() {
         let mut c = Choix {
             type_structure: StructureType::Navire,
             ..Choix::default()
         };
+        // Même avec TOUTES les entrées d'un talus renseignées, le refus tient :
+        // le problème n'est pas la saisie, c'est la question.
         c.entrees.hm0 = Some(3.0);
         c.entrees.tm_minus_1_0 = Some(12.0);
         c.entrees.cot_alpha = Some(2.0);
@@ -760,24 +793,63 @@ mod tests {
         c.calculer();
 
         match c.dernier {
-            Some(ResultatAffiche::Ok { resultat, .. }) => {
-                assert!(resultat.est_presentable());
-                // `Hs` admissible ≈ 3,033 m pour Dn50 = 1 m.
-                //
-                // ⚠️ Une première version attendait 2,677 m : c'était la valeur
-                // de l'équation 5.136 (**déferlante**). Or ici
-                // `ξ = 4,328 > ξcr = 3,768` → branche **glissante** (éq. 5.137),
-                // qui donne `Ns = 1,8379` et `Hs = 3,0325 m`.
-                // Le code avait raison ; c'est la vérification qui avait choisi
-                // la mauvaise branche.
+            Some(ResultatAffiche::Refus(e)) => {
+                let motif = &e.manques[0];
                 assert!(
-                    (resultat.valeur() - 3.0325).abs() < 0.01,
-                    "Hs admissible = {:.4} m, attendu ≈ 3,0325 m (branche glissante)",
-                    resultat.valeur()
+                    motif.contains("pas calculable"),
+                    "le refus doit dire que c'est non calculable : {motif}"
+                );
+                assert!(
+                    motif.contains("6"),
+                    "la raison doit mentionner les 6 degrés de liberté : {motif}"
                 );
             }
-            Some(ResultatAffiche::Refus(e)) => panic!("refus inattendu : {e}"),
-            None => panic!("aucun résultat produit"),
+            Some(ResultatAffiche::Ok { .. }) => {
+                panic!("`Navire` ne doit PAS produire un résultat de talus")
+            }
+            None => panic!("un refus était attendu"),
+        }
+    }
+
+    /// **Le dépassement avec un seuil produit enfin un verdict de tenue.**
+    ///
+    /// B4 de l'audit : sans champ de seuil, le verdict restait `SansSeuil` à
+    /// perpétuité — la question d'ingénierie n'avait pas de réponse.
+    #[test]
+    fn avec_un_seuil_le_verdict_juge() {
+        let mut c = Choix::default();
+        c.entrees.hm0 = Some(2.0);
+        c.entrees.tm_minus_1_0 = Some(5.4545);
+        c.entrees.cot_alpha = Some(3.0);
+        c.entrees.rc = Some(3.0);
+
+        // Sans seuil : pas de jugement.
+        c.calculer();
+        match &c.dernier {
+            Some(ResultatAffiche::Ok { verdict, .. }) => {
+                assert!(verdict.contains("sans seuil"), "verdict : {verdict}")
+            }
+            _ => panic!("un résultat était attendu"),
+        }
+
+        // Avec un seuil très bas : la digue NE TIENT PAS.
+        c.entrees.q_admissible_l = Some(0.1);
+        c.calculer();
+        match &c.dernier {
+            Some(ResultatAffiche::Ok { verdict, .. }) => {
+                assert!(verdict.contains("NE TIENT PAS"), "verdict : {verdict}")
+            }
+            _ => panic!("un résultat était attendu"),
+        }
+
+        // Avec un seuil très haut : elle TIENT.
+        c.entrees.q_admissible_l = Some(1000.0);
+        c.calculer();
+        match &c.dernier {
+            Some(ResultatAffiche::Ok { verdict, .. }) => {
+                assert!(verdict.contains("TIENT"), "verdict : {verdict}")
+            }
+            _ => panic!("un résultat était attendu"),
         }
     }
 

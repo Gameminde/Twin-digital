@@ -40,21 +40,43 @@ impl StructureType {
     /// ⚠️ Ce n'est **pas** une limitation du logiciel à cacher : c'est une
     /// information à **afficher**. L'interface doit dire « non disponible » plutôt
     /// que de laisser croire que le calcul existe.
+    ///
+    /// # Décision du 12/11/2026 — un seul type calculable
+    ///
+    /// Une version précédente déclarait `Port` et `Navire` calculables, parce que
+    /// `crates/physics` sait faire EurOtop, Morison et Van der Meer. C'était une
+    /// erreur de raisonnement : **un module physique disponible n'est pas la
+    /// question du type**.
+    ///
+    /// | Type | Question du domaine | Module disponible ? |
+    /// | --- | --- | --- |
+    /// | `Protection` | la digue tient-elle sous cet état de mer ? | ✅ EurOtop + Van der Meer + Morison |
+    /// | `Port` | quelle **agitation** dans le bassin, quelle tenue à quai ? | ❌ modèles de bassin absents |
+    /// | `Navire` | quels **mouvements 6 DOF**, quel amarrage ? | ❌ aucun module 6 DOF |
+    /// | `Sablette` | transport sédimentaire, affouillement | ❌ reporté vague 7 |
+    /// | `Barrage` | charge hydraulique, stabilité d'ouvrage | ❌ reporté vague 7 |
+    /// | `Dessalement` | dispersion de saumure | ❌ reporté vague 7 |
+    ///
+    /// Le cas `vues::Choix::calculer` qui faisait pointer `Navire` vers
+    /// `calculer_stabilite` (Van der Meer, une formule de **talus**) était
+    /// précisément le symptôme : le type était déclaré calculable, et l'écran
+    /// répondait avec un calcul qui n'était pas la question.
     #[must_use]
     pub fn est_calculable(self) -> bool {
-        matches!(self, Self::Port | Self::Protection | Self::Navire)
+        matches!(self, Self::Protection)
     }
 
     /// Les modules physiques qui servent ce type.
     #[must_use]
     pub fn modules(self) -> &'static [&'static str] {
         match self {
-            Self::Port => &["houle", "eurotop", "morison", "stabilite"],
+            // Seul type dont la question est couverte par les modules existants.
             Self::Protection => &["houle", "eurotop", "morison", "stabilite"],
-            Self::Navire => &["houle", "cinematique", "morison"],
-            Self::Sablette => &[],
-            Self::Barrage => &[],
-            Self::Dessalement => &[],
+            // Les modules ci-dessous SERVIRONT un jour à ces types, mais aucun ne
+            // répond à la question du type (voir `est_calculable`).
+            Self::Port => &[],
+            Self::Navire => &[],
+            Self::Sablette | Self::Barrage | Self::Dessalement => &[],
         }
     }
 
@@ -78,7 +100,17 @@ impl StructureType {
                 "dispersion de saumure (densité, flottabilité) : aucune source acquise — \
                  reporté à la vague 7",
             ),
-            Self::Port | Self::Protection | Self::Navire => None,
+            Self::Protection => None,
+            Self::Port => Some(
+                "agitation dans un bassin portuaire et tenue des navires à quai : \
+                 aucune source de diffraction/réfraction acquise — la vague 5 (3D) \
+                 et un modèle d'agitation restent à construire",
+            ),
+            Self::Navire => Some(
+                "mouvements 6 degrés de liberté et amarrage : aucun module 6 DOF \
+                 dans crates/physics. Morison donne une FORCE sur un cylindre, pas \
+                 un mouvement de navire — une digue n'est pas un navire",
+            ),
         }
     }
 }
@@ -327,14 +359,68 @@ mod tests {
         )
     }
 
-    /// **Les trois types calculables sont acceptés.**
+    /// **Un seul type est calculable** — décision du 12/11/2026.
+    ///
+    /// ⚠️ Une version précédente de ce test affirmait que `Port` et `Navire`
+    /// étaient calculables. C'était vrai du point de vue des **modules
+    /// disponibles**, faux du point de vue des **questions** : EurOtop calcule le
+    /// dépassement d'un talus, pas l'agitation d'un bassin ni les mouvements d'un
+    /// navire.
     #[test]
-    fn les_types_calculables_sont_acceptes() {
-        for t in [StructureType::Port, StructureType::Protection, StructureType::Navire] {
-            assert!(t.est_calculable(), "{t:?} devrait être calculable");
-            assert!(t.raison_indisponibilite().is_none());
-            assert!(!t.modules().is_empty(), "{t:?} doit nommer ses modules");
+    fn un_seul_type_est_calculable() {
+        let calculables: Vec<_> = [
+            StructureType::Port,
+            StructureType::Protection,
+            StructureType::Navire,
+            StructureType::Sablette,
+            StructureType::Barrage,
+            StructureType::Dessalement,
+        ]
+        .into_iter()
+        .filter(|t| t.est_calculable())
+        .collect();
+
+        assert_eq!(
+            calculables,
+            vec![StructureType::Protection],
+            "seule `Protection` a une question couverte par les modules existants"
+        );
+
+        // Et ce type nomme bien ses modules.
+        assert!(!StructureType::Protection.modules().is_empty());
+        assert!(StructureType::Protection.raison_indisponibilite().is_none());
+    }
+
+    /// **Chaque type non calculable donne sa raison, et elle est honnête.**
+    ///
+    /// `Port` et `Navire` ne doivent **pas** être présentés comme « reportés
+    /// vague 7 » : ce n'est pas un report, c'est un module qui n'existe pas.
+    #[test]
+    fn chaque_type_indisponible_donne_sa_raison() {
+        for t in [
+            StructureType::Port,
+            StructureType::Navire,
+            StructureType::Sablette,
+            StructureType::Barrage,
+            StructureType::Dessalement,
+        ] {
+            assert!(!t.est_calculable(), "{t:?} ne doit pas être calculable");
+            let r = t
+                .raison_indisponibilite()
+                .unwrap_or_else(|| panic!("{t:?} doit donner une raison"));
+            assert!(r.len() > 30, "la raison de {t:?} est trop vague : {r}");
+            assert!(t.modules().is_empty(), "{t:?} ne doit nommer aucun module");
         }
+
+        // `Port` et `Navire` disent ce qui MANQUE, pas « vague 7 ».
+        let port = StructureType::Port.raison_indisponibilite().unwrap();
+        assert!(port.contains("agitation"), "raison de Port : {port}");
+        let navire = StructureType::Navire.raison_indisponibilite().unwrap();
+        assert!(navire.contains("6"), "raison de Navire : {navire}");
+        assert!(
+            navire.contains("Morison"),
+            "la raison doit dire pourquoi Morison ne suffit pas : {navire}"
+        );
     }
 
     /// **Les trois types reportés sont nommés mais refusés, avec leur raison.**
