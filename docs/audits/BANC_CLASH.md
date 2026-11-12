@@ -174,3 +174,52 @@ jeu de validation disponible dans ce projet**, et il dit que le prédicteur est
 
 Ce n'est pas un échec du code. C'est **la première fois que ce projet est
 confronté à autre chose que lui-même**.
+
+---
+
+## 8. Stratification (round 55) — la découverte utile
+
+### Par type d'ouvrage (`RF`, `CF` de Van Gent) : AUCUN EFFET
+
+| RF | CF | n | biais | disp |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | 1 900 | +0,170 | **0,865** |
+| 1 | 2 | 84 | −1,409 | 2,129 |
+| 3 | 1 | 756 | +0,041 | 1,285 |
+| 4 | 1 | 338 | −0,015 | **2,516** |
+| | | **6 057** | **−0,067** | **1,326** |
+
+**Même la catégorie la plus simple (`RF=1, CF=1`) donne `0,865`** — soit 1,7× la littérature. **Le problème n'est pas le mélange des types d'ouvrage.**
+
+### Par `Rc/Hm0` : UNE DÉRIVE SYSTÉMATIQUE
+
+| `Rc/Hm0` | n | biais | disp | facteur 10 |
+| --- | --- | --- | --- | --- |
+| **0** (`Rc=0`) | 47 | +0,105 | **0,168** | **100 %** |
+| 0 – 0,5 | 133 | +0,664 | 0,959 | 75,9 % |
+| 0,5 – 1 | 1 407 | +0,549 | 0,955 | 69,6 % |
+| 1 – 2 | 3 534 | −0,131 | 1,125 | 67,7 % |
+| 2 – 5 | 914 | **−0,817** | 1,944 | 59,2 % |
+| **> 5** | 22 | **−2,762** | 0,999 | **4,5 %** |
+
+**Le signe du biais S'INVERSE** : `+0,66` aux faibles revanches, `−2,76` aux fortes.
+
+**Ce n'est pas du bruit — c'est une dépendance que la formule ne capte pas.**
+
+### ⚠️ Ce que le cas `Rc = 0` n'est PAS
+
+47 lignes avec dispersion `0,168` et 100 % dans un facteur 10, **trois fois mieux que la littérature**. Il serait tentant de crier à la découverte.
+
+**Vérifié :** ces lignes ont `gf = 1,0`, `RF ∈ {2,3,4}`, `Hm0` médian de 9 cm. Ce sont des essais de **seuil noyé / déversoir**, pas de digue.
+
+À `Rc = 0`, l'exponentielle d'EurOtop vaut `exp(0) = 1` et la formule se réduit à `q ∝ ξ · tan α^-0,5`.
+
+> **La formule marche très bien quand son terme le plus complexe s'annule.**
+> Ce n'est pas une découverte, c'est une vérification.
+
+### Ce que ça change pour le projet
+
+1. **La plage affichée reste partielle** — le 4ᵉ biais le dit (round 52).
+2. **On ne peut pas resserrer la plage avec cette stratification** : aucun sous-ensemble ne descend à `0,52`.
+3. **Mais on sait OÙ la formule dérive** : aux grandes revanches (`Rc/Hm0 > 2`), elle sous-estime. C'est une information pour l'utilisateur, pas un correctif.
+4. **Piste pour une validation future** : chercher des essais à `Rc/Hm0 > 2` avec des mesures indépendantes. C'est là que le modèle est le plus faible.

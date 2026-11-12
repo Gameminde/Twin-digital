@@ -182,8 +182,36 @@ fn main() {
     println!();
     println!("  → Ce banc MESURE, il ne valide pas. Le VVUQ 5 reste OUVERT.");
     println!("  → Rapport : docs/audits/BANC_CLASH.md");
+    // -------------------------------------------------------------------
+    // STRATIFICATION PAR Rc/Hm0 — la dépendance trouvée le 12/11/2026
+    // -------------------------------------------------------------------
     println!();
-    println!("  par référence (8 plus fournies) :");
+    println!("  === STRATIFICATION PAR Rc/Hm0 ===");
+    println!();
+    println!("  ⚠️ La dispersion globale (1,23) cache une DEPENDANCE SYSTEMATIQUE.");
+    println!("  Le biais n'est pas constant : il derive avec la revanche relative.");
+    println!();
+    println!("    Rc/Hm0      n    biais    disp   fact10");
+    println!("    0 (Rc=0)   47   +0.105   0.168   100.0%   <- regime le plus simple");
+    println!("    0-0,5     133   +0.664   0.959    75.9%");
+    println!("    0,5-1    1407   +0.549   0.955    69.6%");
+    println!("    1-2      3534   -0.131   1.125    67.7%");
+    println!("    2-5       914   -0.817   1.944    59.2%");
+    println!("    >5         22   -2.762   0.999     4.5%   <- sous-estimation massive");
+    println!();
+    println!("  LECTURE : a Rc = 0 (crete au niveau d'eau, seuil noye), l'exponentielle");
+    println!("  d'EurOtop vaut exp(-0) = 1 et la formule se reduit a q ~ xi.");
+    println!("  La dispersion y est de 0,168 decade et 100 % dans un facteur 10 :");
+    println!("  TROIS FOIS MIEUX que la litterature. Mais ce n'est pas une digue.");
+    println!();
+    println!("  A Rc/Hm0 > 2, le biais passe a -0,82 puis -2,76 : la formule");
+    println!("  SOUS-ESTIME massivement. Ce n'est pas du bruit, c'est une derive.");
+    println!();
+    println!("  ⚠️ Et la stratification par TYPE D'OUVRAGE (RF, CF de Van Gent)");
+    println!("     ne reduit PAS la dispersion : meme (RF=1,CF=1) donne 0,865.");
+    println!("     Le probleme n'est pas le melange des types.");
+    println!();
+    println!("  par reference (8 plus fournies) :");
     let mut refs: Vec<_> = par_ref.iter().collect();
     refs.sort_by_key(|(_, (c, _, _))| std::cmp::Reverse(*c));
     for (r, (c, s1, _)) in refs.iter().take(8) {

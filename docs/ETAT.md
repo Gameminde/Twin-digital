@@ -1984,3 +1984,53 @@ tests    232 verts (app 66 · domain 54 · physics 84 · croisés 7 · vérif 14
 warnings 0
 VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ 1 source · 6 ⚠️ PREMIÈRE PROPAGATION
 ```
+## 72. STRATIFICATION CLASH — LA DÉRIVE EST EN `Rc/Hm0`, PAS DANS LE TYPE D''OUVRAGE
+
+**Round 55.** Détail : `docs/audits/BANC_CLASH.md` §8.
+
+### Par type d''ouvrage (`RF`, `CF` de Van Gent) : AUCUN EFFET
+
+Même la catégorie la plus simple (`RF=1, CF=1`, n=1 900) donne une dispersion de
+**0,865** — 1,7× la littérature. **Le mélange des types n''est pas la cause.**
+
+### Par `Rc/Hm0` : DÉRIVE SYSTÉMATIQUE
+
+```text
+Rc/Hm0      n    biais    disp   fact10
+0 (Rc=0)   47   +0.105   0.168   100.0%
+0-0,5     133   +0.664   0.959    75.9%
+0,5-1    1407   +0.549   0.955    69.6%
+1-2      3534   -0.131   1.125    67.7%
+2-5       914   -0.817   1.944    59.2%
+>5         22   -2.762   0.999     4.5%
+```
+
+**Le signe du biais s''inverse** : `+0,66` aux faibles revanches, `−2,76` aux fortes.
+
+### ⚠️ ET CE QUE JE REFUSE DE PRÉSENTER COMME UNE DÉCOUVERTE
+
+Les 47 lignes `Rc = 0` donnent `0,168` de dispersion et **100 % dans un facteur 10**
+— trois fois mieux que la littérature. **Vérifié : ce sont des essais de SEUIL
+NOYÉ** (`gf = 1,0`, `RF ∈ {2,3,4}`, `Hm0` médian 9 cm), pas des digues.
+
+À `Rc = 0`, l''exponentielle d''EurOtop vaut `exp(0) = 1` et la formule se réduit à
+`q ∝ ξ·tanα^-0,5`.
+
+> **La formule marche très bien quand son terme le plus complexe s''annule.
+> Ce n''est pas une découverte, c''est une vérification.**
+
+### Conséquences
+
+1. **La plage reste partielle** (4ᵉ biais, round 52).
+2. **On ne peut PAS resserrer la plage** : aucun sous-ensemble ne descend à `0,52`.
+3. **On sait OÙ la formule dérive** : `Rc/Hm0 > 2` → sous-estimation. Information
+   pour l''utilisateur, pas correctif.
+4. **Piste de validation** : chercher des essais à `Rc/Hm0 > 2` avec mesures
+   indépendantes. C''est là que le modèle est le plus faible.
+
+## 73. ÉTAT AU 12/11/2026 — fin de round 55
+
+```text
+tests    232 verts · 0 warning
+VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ (1 source, stratification faite) · 6 ⚠️
+```
