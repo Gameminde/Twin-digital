@@ -56,6 +56,9 @@ fn main() {
         incidence_rad: None,
         // Profondeur non renseignee : l'apercu de houle ne s'affichera pas.
         profondeur_m: None,
+        // IC95 de Hs100 issu du POT 41,73 ans (data/houle/extremes_results.json).
+        // ⚠️ Ce n'est PAS une valeur inventee : elle vient de la donnee mesuree.
+        hm0_ic95: Some((5.50, 6.91)),
     };
 
     println!("=== CAS : digue en enrochement, Bou-Ismail, houle de retour 100 ans ===");

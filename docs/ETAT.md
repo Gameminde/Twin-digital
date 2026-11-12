@@ -1898,3 +1898,89 @@ VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ partiel (refus + monotonie faits ; mutation 
 **B1** (essais du LEM existent-ils ?) · **B2** (tenue de navire dans le périmètre ?)
 · **B3** (matériel cible) · **B4** (échéance/budget) · et la question qui les
 englobe : **à qui sert l''outil en premier** — dimensionner, ou prouver ?
+## 69. UQ — NIVEAU VVUQ 6, PREMIÈRE PROPAGATION RÉELLE
+
+**Ajouté le 12/11/2026, round 54.**
+
+### Le principe
+
+La plage sous `q` ne contenait que l''incertitude des **coefficients** EurOtop.
+Elle ignorait que `Hm0` est lui-même **estimé** : Bou-Ismail `Hs100 = 6,269 m`,
+`IC95 [5,50 ; 6,91]`, POT 41,73 ans, 542 pics.
+
+`EntreesTalus::hm0_ic95` porte maintenant cet intervalle. La plage finale est
+l''**enveloppe** des deux sources : coefficients **et** donnée d''entrée.
+
+### ⚠️ Pourquoi une évaluation aux bornes, pas une dérivée
+
+EurOtop 5.10 est **fortement non linéaire** : `q ∝ exp[−(Rc/(ξ·Hm0·…))^1,3]`.
+Une propagation linéaire sous-estimerait l''effet. On **évalue** `q(hm0_bas)` et
+`q(hm0_haut)` — deux appels de plus, aucune approximation.
+
+### Ce que ça change, mesuré
+
+```text
+SANS IC95  : q = 906,5 l/s/m   plage [ 906,5 ; 1128,7]   largeur ×1,25
+AVEC IC95  : q = 906,5 l/s/m   plage [ 726,7 ; 1128,7]   largeur ×1,55
+```
+
+**La borne basse descend, la haute ne bouge pas** : `q(5,50)` < `q(6,269)`, tandis
+que la borne haute reste dominée par le design. **La plage devient asymétrique** —
+ce qu''elle doit être.
+
+### ⚠️ Et le `debug_assert!` du round 44 est tombé
+
+Il exigeait que `q` coïncide avec **l''une** des bornes. Vrai tant que la plage ne
+contenait que les deux évaluations d''EurOtop. **Faux depuis l''UQ.** Remplacé par
+l''invariant qui tient : `q_bas ≤ q ≤ q_haut`.
+
+**Le garde-fou avait raison de tomber** : il signalait un changement de nature.
+
+## 70. ⚠️⚠️ J''AI REFET LE PIÈGE `Tp`/`Tm-1,0` — DANS L''INTERFACE
+
+Le bouton « Bou-Ismail » remplissait `tm_minus_1_0` avec `tp_at_return_level` du
+JSON — **un `Tp`**.
+
+C''est **exactement** le piège documenté cinq fois dans le projet
+(`eurotop.rs:26`, `spectre.rs:21`, `vues.rs:302`, `REFERENCE.md:371`, test V2-16)
+— et celui que je venais de corriger au round 44 dans `mer_depuis_entrees`.
+
+### Mesure de l''erreur
+
+```text
+Tp100      = 11,0864 s
+Tm-1,0     = 10,0143 s   (rapport 1,1071 = JONSWAP γ=3,3)
+q SANS conversion : 1923,4 l/s/m
+q AVEC conversion : 1589,4 l/s/m     ← 21 % d''écart
+```
+
+**21 % d''erreur sur le dépassement**, pour une conversion oubliée.
+
+### La correction
+
+Le bouton construit le spectre à `Tp` **connue**, puis lit **sa** `Tm-1,0` :
+
+```rust
+Spectre::jonswap(hs, 1.0/tp, 3.3).map(|s| s.tm_minus_1_0())
+```
+
+Et la provenance affichée le dit : *« Tm-1,0 déduite de Tp=11,09 s (rapport
+JONSWAP γ=3,3) »*.
+
+### La leçon, et elle est dure
+
+**J''ai corrigé ce piège dans un module et je l''ai reproduit dans un autre trois
+rounds plus tard.** Le piège n''est pas dans le code — il est dans **la facilité
+qu''il y a à prendre une période pour une autre** quand elles portent des noms
+proches.
+
+`tp` et `tm_minus_1_0` ne se ressemblent pas assez pour que l''œil les distingue.
+Une conversion explicite **et affichée** est la seule protection.
+
+## 71. ÉTAT AU 12/11/2026 — fin de round 54
+
+```text
+tests    232 verts (app 66 · domain 54 · physics 84 · croisés 7 · vérif 14+7)
+warnings 0
+VVUQ     1 ✅ · 2 ✅ · 3 ⚠️ · 4 s.o. · 5 ⏳ 1 source · 6 ⚠️ PREMIÈRE PROPAGATION
+```

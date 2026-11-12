@@ -76,6 +76,19 @@ pub struct EntreesTalus {
     ///
     /// `None` = inconnue. Jamais `0`.
     pub profondeur_m: Option<f64>,
+
+    /// Intervalle de confiance à 95 % sur `Hm0` (m), si connu.
+    ///
+    /// ⚠️ **Ajouté le 12/11/2026 — niveau VVUQ 6 (UQ).**
+    ///
+    /// Jusqu'ici la plage affichée sous `q` ne contenait que l'incertitude des
+    /// **coefficients** EurOtop. Elle ignorait que `Hm0` lui-même est estimé :
+    /// pour Bou-Ismail, `Hs100 = 6,269 m` avec `IC95 [5,50 ; 6,91]` sur un
+    /// ajustement POT de 41,73 ans et 542 pics.
+    ///
+    /// Propager cet intervalle est **la seule façon** de rendre la plage honnête
+    /// sans inventer un coefficient.
+    pub hm0_ic95: Option<(f64, f64)>,
 }
 
 /// Le verdict d'un calcul.
@@ -314,17 +327,68 @@ pub fn calculer_depassement<'a>(
     } else {
         (q_design, q_moyenne)
     };
+    // -------------------------------------------------------------------
+    // UQ — PROPAGATION DE L'IC95 SUR `Hm0` (niveau VVUQ 6)
+    // -------------------------------------------------------------------
+    //
+    // ⚠️ Jusqu'ici la plage ne contenait que l'incertitude des COEFFICIENTS
+    // EurOtop. Elle ignorait que `Hm0` est lui-même estimé : pour Bou-Ismail,
+    // `Hs100 = 6,269 m` avec `IC95 [5,50 ; 6,91]` sur un ajustement POT de
+    // 41,73 ans et 542 pics.
+    //
+    // # Pourquoi une évaluation aux bornes, pas une dérivée
+    //
+    // EurOtop 5.10 est **fortement non linéaire** : `q ∝ exp[−(Rc/(ξ·Hm0·…))^1,3]`.
+    // Une propagation linéaire (dérivée partielle) sous-estimerait l'effet. On
+    // **évalue** `q` aux deux bornes de `Hm0` — deux appels de plus, pas
+    // d'approximation.
+    //
+    // # Ce que ça change
+    //
+    // `q` dépend de `Hm0` par l'exposant ET par le préfacteur. Un `Hm0` plus
+    // grand augmente `q` par les deux voies. La plage devient donc **asymétrique**,
+    // ce qu'elle doit être.
+    let (q_bas, q_haut) = match e.hm0_ic95 {
+        None => (q_bas, q_haut),
+        Some((hm0_bas, hm0_haut)) => {
+            let q_a = |h: f64| -> Option<f64> {
+                let mut cas = cas;
+                cas.hm0 = h;
+                eurotop::surverse_moyenne(&cas, surete).ok()
+            };
+            match (q_a(hm0_bas), q_a(hm0_haut)) {
+                (Some(qb), Some(qh)) => {
+                    // La plage finale est l'ENVELOPPE des deux sources
+                    // d'incertitude : coefficients ET donnée d'entrée.
+                    (q_bas.min(qb).min(qh), q_haut.max(qb).max(qh))
+                }
+                // Si l'évaluation aux bornes échoue (borne hors domaine), on
+                // garde la plage des coefficients : on ne fabrique pas de borne.
+                _ => (q_bas, q_haut),
+            }
+        }
+    };
+
     let plage = Plage::new(q_bas, q_haut, 0.68)
         .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
 
-    // ⚠️ Et `q` doit effectivement être l'une des deux bornes. Si ce n'est pas le
-    // cas, c'est une erreur de programmation (la branche `NiveauSurete` a changé
-    // sans mettre à jour ce bloc). On le signale au lieu de le laisser filer.
+    // ⚠️ `q` doit être DANS la plage, et non plus SUR un bord.
+    //
+    // Un `debug_assert!` du round 44 exigeait que `q` coïncide avec l'une des
+    // bornes — vrai tant que la plage ne contenait que les deux évaluations
+    // d'EurOtop. **Faux depuis l'UQ du round 54** : quand l'IC95 sur `Hm0` est
+    // propagé, les bornes sont élargies et `q` (évalué au `Hm0` central) tombe
+    // à l'intérieur.
+    //
+    // C'est le garde-fou qui avait raison de tomber : il signalait un changement
+    // de nature de la plage. On le remplace par l'invariant qui tient maintenant.
     debug_assert!(
-        (q - q_bas).abs() < 1e-9 * q_bas.abs().max(1.0)
-            || (q - q_haut).abs() < 1e-9 * q_haut.abs().max(1.0),
-        "q = {q} n'est ni la borne basse ({q_bas}) ni la haute ({q_haut}) : \
-         le niveau de sûreté transmis ne correspond à aucune des deux évaluations"
+        q_bas <= q_haut,
+        "plage inversée : bas = {q_bas} > haut = {q_haut}"
+    );
+    debug_assert!(
+        q >= q_bas * (1.0 - 1e-9) && q <= q_haut * (1.0 + 1e-9),
+        "q = {q} sort de sa propre plage [{q_bas} ; {q_haut}]"
     );
 
     let resultat = Resultat::new(
@@ -447,6 +511,7 @@ mod tests {
             sd: Some(2.0),
             permeabilite: Some(0.4),
             q_admissible_l: None,
+            hm0_ic95: None,
             // Attaque normale dans le cas de test.
             incidence_rad: None,
             profondeur_m: None,
@@ -653,6 +718,78 @@ mod tests {
             a > b && b >= c,
             "q doit décroître avec l'incidence et plafonner à 45° : \
              {a:.4e} -> {b:.4e} -> {c:.4e}"
+        );
+    }
+
+    /// **UQ — l'IC95 sur `Hm0` élargit RÉELLEMENT la plage, et seulement vers le bas.**
+    ///
+    /// ⚠️ Niveau VVUQ 6. Avant ce test, la plage ne contenait que l'incertitude
+    /// des **coefficients** EurOtop ; elle ignorait que `Hm0` est lui-même estimé
+    /// (`Hs100 = 6,269 m`, `IC95 [5,50 ; 6,91]`, POT 41,73 ans).
+    ///
+    /// # Ce que le test vérifie
+    ///
+    /// 1. sans IC95, `q` est **sur** la borne basse (la plage des coefficients) ;
+    /// 2. avec IC95, la borne basse **descend** (`q(5,50)` < `q(6,269)`) ;
+    /// 3. la borne haute **ne descend pas** (elle reste dominée par le design) ;
+    /// 4. la plage reste **valide** (bas ≤ valeur ≤ haut).
+    ///
+    /// # Et ce qu'il ne prétend pas
+    ///
+    /// Il ne dit pas que la plage est « juste ». Il dit qu'elle **contient
+    /// maintenant l'incertitude de l'entrée**, ce qui est le minimum.
+    #[test]
+    fn uq_l_ic95_sur_hm0_elargit_la_plage_vers_le_bas() {
+        let sans = {
+            let mut e = entrees_completes();
+            e.hm0 = Some(6.269);
+            e.tm_minus_1_0 = Some(7.68);
+            e.hm0_ic95 = None;
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap()
+        };
+        let avec = {
+            let mut e = entrees_completes();
+            e.hm0 = Some(6.269);
+            e.tm_minus_1_0 = Some(7.68);
+            e.hm0_ic95 = Some((5.50, 6.91));
+            calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).unwrap()
+        };
+
+        let (ps, pa) = (sans.resultat.plage(), avec.resultat.plage());
+
+        // 1. Sans IC95, la valeur EST la borne basse (plage = coefficients).
+        assert!(
+            (sans.resultat.valeur() - ps.min).abs() < 1e-9 * ps.min.max(1.0),
+            "sans IC95, q doit être la borne basse : q = {}, min = {}",
+            sans.resultat.valeur(),
+            ps.min
+        );
+
+        // 2. Avec IC95, la borne basse DESCEND.
+        assert!(
+            pa.min < ps.min,
+            "la borne basse doit descendre avec l'IC95 : {} vs {}",
+            pa.min,
+            ps.min
+        );
+
+        // 3. La borne haute ne descend pas.
+        assert!(
+            pa.max >= ps.max * (1.0 - 1e-9),
+            "la borne haute ne doit pas descendre : {} vs {}",
+            pa.max,
+            ps.max
+        );
+
+        // 4. La plage reste valide.
+        assert!(!avec.resultat.incoherence_interne());
+
+        // 5. Et l'effet est CHIFFRÉ : la largeur relative croît sensiblement.
+        let l_sans = ps.max / ps.min;
+        let l_avec = pa.max / pa.min;
+        assert!(
+            l_avec > l_sans * 1.15,
+            "l'élargissement doit être visible : x{l_sans:.2} -> x{l_avec:.2}"
         );
     }
 }

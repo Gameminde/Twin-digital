@@ -336,10 +336,29 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                 if ui.small_button(label).clicked() {
                     if let Some(site) = extremes.site(id) {
                         // Retour 100 ans : le cas de dimensionnement courant.
-                        if let (Some(&hs), Some(&tp)) = (site.hs.get(&100), site.tp.get(&100)) {
+                        if let Some(&hs) = site.hs.get(&100) {
                             choix.entrees.hm0 = Some(hs);
-                            choix.entrees.tm_minus_1_0 = Some(tp);
-                            choix.provenance_donnee = Some(site.provenance(100));
+                            // ⚠️⚠️ `tp_at_return_level` du JSON est un **Tp**, PAS un
+                            // `Tm-1,0`. Le remplir tel quel dans `tm_minus_1_0` est
+                            // EXACTEMENT le piège que le projet documente cinq fois
+                            // (10,7 % d'erreur sur ξ, donc sur le run-up et `q`).
+                            //
+                            // On convertit par le rapport JONSWAP mesuré : pour
+                            // γ = 3,3, `Tp/Tm-1,0 = 1,1071` (test V2-16). On construit
+                            // le spectre à `Tp` connue, puis on lit SA `Tm-1,0`.
+                            choix.entrees.tm_minus_1_0 = site.tp.get(&100).and_then(|&tp| {
+                                // `fp = 1/Tp` → spectre → `Tm-1,0` du spectre.
+                                lem_physics::spectre::Spectre::jonswap(hs.max(0.01), 1.0 / tp, 3.3)
+                                    .ok()
+                                    .map(|s| s.tm_minus_1_0())
+                            });
+                            // L'IC95 entre aussi (niveau VVUQ 6).
+                            choix.entrees.hm0_ic95 = site.hs_ic95.get(&100).copied();
+                            choix.provenance_donnee = Some(format!(
+                                "{} · Tm-1,0 déduite de Tp={:.2} s (rapport JONSWAP γ=3,3)",
+                                site.provenance(100),
+                                site.tp.get(&100).copied().unwrap_or(f64::NAN)
+                            ));
                         }
                     }
                 }
