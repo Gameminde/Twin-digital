@@ -1100,6 +1100,111 @@ mod tests {
         assert!(e.raison.contains("MESURÉE"), "le message doit exiger une mesure");
     }
 
+    /// **Les TROIS garde-fous de `hudson_masse50` refusent zéro, négatif et
+    /// non-fini — pour `KD`, `Δ` et `cotα` indistinctement.**
+    ///
+    /// # ⚠️⚠️ Ce test ferme les 7 mutants survivants de la mesure du 13/11/2026
+    ///
+    /// `cargo-mutants` sur `stabilite.rs` (run du 13/11 04:55) : 33 mutants,
+    /// 26 attrapés, **7 survivants**. Les sept étaient dans les garde-fous de
+    /// `hudson_masse50`, et **pas un seul ailleurs** :
+    ///
+    /// ```text
+    /// :139:29  replace && with ||    (garde KD)
+    /// :139:39  replace >  with >=    (garde KD)
+    /// :148:45  replace >  with <     (garde Δ)
+    /// :148:45  replace >  with >=    (garde Δ)
+    /// :158:8   delete !              (garde cotα)
+    /// :158:36  replace && with ||    (garde cotα)
+    /// :158:53  replace >  with ==    (garde cotα)
+    /// ```
+    ///
+    /// # Pourquoi ils survivaient
+    ///
+    /// Le seul test de garde existant ci-dessus n'essaie **que `delta = 0.0`**.
+    /// Il ne touche ni `KD`, ni `cotα`, et il n'essaie jamais `NaN` ni l'infini —
+    /// précisément ce que le `&&` de chaque garde existe pour attraper.
+    ///
+    /// | Mutant | Ce qu'il laisserait passer |
+    /// |---|---|
+    /// | `&& → \|\|` | un négatif (`is_finite` vrai, `> 0` faux : `vrai \|\| faux` = vrai) |
+    /// | `> → >=` | `KD = 0`, `Δ = 0`, `cotα = 0` |
+    /// | `> → <` | tout `KD` **positif**, et laisse passer les négatifs |
+    /// | `> → ==` | tout sauf exactement zéro |
+    /// | `delete !` | refuse tout `KD` valide, accepte tout `KD` invalide |
+    ///
+    /// Un `KD`, un `Δ` ou un `cotα` nul donne `W50 = inf`. Un `inf` traversé
+    /// jusqu'au domaine rend un verdict qui n'a aucun sens.
+    #[test]
+    fn les_trois_garde_fous_de_hudson_refusent_zero_negatif_et_non_fini() {
+        // `0.0` distingue `>` de `>=` ; un négatif tue `delete !` et `> → <` ;
+        // `NaN` et l'infini tuent `&& → \|\|`.
+        let invalides: [(&str, f64); 5] = [
+            ("zéro", 0.0),
+            ("négatif", -1.0),
+            ("NaN", f64::NAN),
+            ("+infini", f64::INFINITY),
+            ("-infini", f64::NEG_INFINITY),
+        ];
+
+        // --- KD ---
+        for (nom, valeur) in invalides {
+            let mut cas = cas_hudson(ConventionHudson::Spm1977, 4.0);
+            cas.kd = valeur;
+            let e = hudson_masse50(&cas).unwrap_err();
+            assert_eq!(e.grandeur, "KD", "KD {nom} ({valeur}) : mauvaise grandeur nommée");
+        }
+
+        // --- Delta ---
+        for (nom, valeur) in invalides {
+            let mut cas = cas_hudson(ConventionHudson::Spm1977, 4.0);
+            cas.delta = valeur;
+            let e = hudson_masse50(&cas).unwrap_err();
+            assert_eq!(e.grandeur, "delta", "Δ {nom} ({valeur}) : mauvaise grandeur nommée");
+        }
+
+        // --- cot alpha ---
+        for (nom, valeur) in invalides {
+            let mut cas = cas_hudson(ConventionHudson::Spm1977, 4.0);
+            cas.cot_alpha = valeur;
+            let e = hudson_masse50(&cas).unwrap_err();
+            assert_eq!(
+                e.grandeur, "cot_alpha",
+                "cotα {nom} ({valeur}) : mauvaise grandeur nommée"
+            );
+        }
+
+        // --- Une valeur VALIDE passe. C'est le contrôle qui tue `delete !`. ---
+        let valide = cas_hudson(ConventionHudson::Spm1977, 4.0);
+        assert!(
+            hudson_masse50(&valide).is_ok(),
+            "un cas valide (KD = 4, Δ = 1,65, cotα = 1,5) doit être ACCEPTÉ — \
+             si ce test tombe, un garde-fou refuse tout (mutant `delete !`)"
+        );
+
+        // La plus petite valeur strictement positive reste acceptée : le garde-fou
+        // est `> 0.0`, pas un plancher arbitraire.
+        let mut minuscule = cas_hudson(ConventionHudson::Spm1977, 1e-9);
+        minuscule.delta = 1e-9;
+        minuscule.cot_alpha = 1e-9;
+        assert!(
+            hudson_masse50(&minuscule).is_ok(),
+            "des valeurs positives minuscules doivent rester acceptées — \
+             le garde-fou est `> 0.0`, pas un plancher arbitraire"
+        );
+
+        // `hudson_masse50_kg` porte les mêmes garde-fous : on vérifie qu'il
+        // refuse aussi, sinon un mutant migrerait d'une fonction à l'autre.
+        for (nom, valeur) in invalides {
+            let mut cas = cas_hudson(ConventionHudson::Spm1977, 4.0);
+            cas.kd = valeur;
+            assert!(
+                hudson_masse50_kg(&cas).is_err(),
+                "hudson_masse50_kg doit refuser KD {nom} ({valeur}) comme hudson_masse50"
+            );
+        }
+    }
+
     /// `Dn50 = (M50/ρr)^(1/3)` : vérifié en aller-retour.
     #[test]
     fn dn50_est_la_racine_cubique() {

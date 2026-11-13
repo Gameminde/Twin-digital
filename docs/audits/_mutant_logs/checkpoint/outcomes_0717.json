@@ -1,0 +1,1409 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 188.0161008,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 19.0912585,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:80:9: replace ConventionHudson::hauteur -> f64 with 0.0",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "ConventionHudson::hauteur",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 75,
+                "column": 5
+              },
+              "end": {
+                "line": 84,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 80,
+              "column": 9
+            },
+            "end": {
+              "line": 83,
+              "column": 10
+            }
+          },
+          "replacement": "0.0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_80_col_9.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_80_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 342.1323742,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.4316424,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:80:9: replace ConventionHudson::hauteur -> f64 with 1.0",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "ConventionHudson::hauteur",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 75,
+                "column": 5
+              },
+              "end": {
+                "line": 84,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 80,
+              "column": 9
+            },
+            "end": {
+              "line": 83,
+              "column": 10
+            }
+          },
+          "replacement": "1.0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_80_col_9_001.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_80_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 267.9959283,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.1064525,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:80:9: replace ConventionHudson::hauteur -> f64 with -1.0",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "ConventionHudson::hauteur",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 75,
+                "column": 5
+              },
+              "end": {
+                "line": 84,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 80,
+              "column": 9
+            },
+            "end": {
+              "line": 83,
+              "column": 10
+            }
+          },
+          "replacement": "-1.0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_80_col_9_002.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_80_col_9_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 161.9581202,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.3736486,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:82:35: replace * with + in ConventionHudson::hauteur",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "ConventionHudson::hauteur",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 75,
+                "column": 5
+              },
+              "end": {
+                "line": 84,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 82,
+              "column": 35
+            },
+            "end": {
+              "line": 82,
+              "column": 36
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_82_col_35.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_82_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 147.7297212,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.7422108,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:82:35: replace * with / in ConventionHudson::hauteur",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "ConventionHudson::hauteur",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 75,
+                "column": 5
+              },
+              "end": {
+                "line": 84,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 82,
+              "column": 35
+            },
+            "end": {
+              "line": 82,
+              "column": 36
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_82_col_35_001.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_82_col_35_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 169.6563501,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.2267416,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:94:5: replace densite_relative -> f64 with 0.0",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "densite_relative",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 87,
+                "column": 1
+              },
+              "end": {
+                "line": 95,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 94,
+              "column": 5
+            },
+            "end": {
+              "line": 94,
+              "column": 31
+            }
+          },
+          "replacement": "0.0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_94_col_5.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_94_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 230.8330071,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.6389043,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:94:5: replace densite_relative -> f64 with 1.0",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "densite_relative",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 87,
+                "column": 1
+              },
+              "end": {
+                "line": 95,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 94,
+              "column": 5
+            },
+            "end": {
+              "line": 94,
+              "column": 31
+            }
+          },
+          "replacement": "1.0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_94_col_5_001.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_94_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 214.3378779,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.7347185,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:94:5: replace densite_relative -> f64 with -1.0",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "densite_relative",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 87,
+                "column": 1
+              },
+              "end": {
+                "line": 95,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 94,
+              "column": 5
+            },
+            "end": {
+              "line": 94,
+              "column": 31
+            }
+          },
+          "replacement": "-1.0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_94_col_5_002.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_94_col_5_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 190.0429412,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.0542849,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:94:26: replace - with + in densite_relative",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "densite_relative",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 87,
+                "column": 1
+              },
+              "end": {
+                "line": 95,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 94,
+              "column": 26
+            },
+            "end": {
+              "line": 94,
+              "column": 27
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_94_col_26.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_94_col_26.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 196.0959938,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.2255501,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:94:26: replace - with / in densite_relative",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "densite_relative",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 87,
+                "column": 1
+              },
+              "end": {
+                "line": 95,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 94,
+              "column": 26
+            },
+            "end": {
+              "line": 94,
+              "column": 27
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_94_col_26_001.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_94_col_26_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 184.9041623,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.4202709000000002,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:94:16: replace / with % in densite_relative",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "densite_relative",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 87,
+                "column": 1
+              },
+              "end": {
+                "line": 95,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 94,
+              "column": 16
+            },
+            "end": {
+              "line": 94,
+              "column": 17
+            }
+          },
+          "replacement": "%",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_94_col_16.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_94_col_16.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 178.6596958,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.0753817,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:94:16: replace / with * in densite_relative",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "densite_relative",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 87,
+                "column": 1
+              },
+              "end": {
+                "line": 95,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 94,
+              "column": 16
+            },
+            "end": {
+              "line": 94,
+              "column": 17
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_94_col_16_001.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_94_col_16_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 171.1579219,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.1670317,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:128:5: replace hudson_masse50 -> Result<f64, ErreurDomaine> with Ok(0.0)",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 128,
+              "column": 5
+            },
+            "end": {
+              "line": 171,
+              "column": 86
+            }
+          },
+          "replacement": "Ok(0.0)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_128_col_5.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_128_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 176.3707506,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.1481322,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:128:5: replace hudson_masse50 -> Result<f64, ErreurDomaine> with Ok(1.0)",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 128,
+              "column": 5
+            },
+            "end": {
+              "line": 171,
+              "column": 86
+            }
+          },
+          "replacement": "Ok(1.0)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_128_col_5_001.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_128_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 190.8879822,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.9964334,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:128:5: replace hudson_masse50 -> Result<f64, ErreurDomaine> with Ok(-1.0)",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 128,
+              "column": 5
+            },
+            "end": {
+              "line": 171,
+              "column": 86
+            }
+          },
+          "replacement": "Ok(-1.0)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_128_col_5_002.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_128_col_5_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 179.9778894,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.7369884,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:130:8: delete ! in hudson_masse50",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 130,
+              "column": 8
+            },
+            "end": {
+              "line": 130,
+              "column": 9
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_130_col_8.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_130_col_8.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 155.8759222,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.1765616,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:130:29: replace && with || in hudson_masse50",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 130,
+              "column": 29
+            },
+            "end": {
+              "line": 130,
+              "column": 31
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_130_col_29.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_130_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 176.9367681,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.9822303,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:130:39: replace > with == in hudson_masse50",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 130,
+              "column": 39
+            },
+            "end": {
+              "line": 130,
+              "column": 40
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_130_col_39.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_130_col_39.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 177.393516,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.0995641,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:130:39: replace > with < in hudson_masse50",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 130,
+              "column": 39
+            },
+            "end": {
+              "line": 130,
+              "column": 40
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_130_col_39_001.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_130_col_39_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 182.6961777,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.2320028,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:130:39: replace > with >= in hudson_masse50",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 130,
+              "column": 39
+            },
+            "end": {
+              "line": 130,
+              "column": 40
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_130_col_39_002.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_130_col_39_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 171.9252589,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.0353794,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/physics/src/stabilite.rs:139:8: delete ! in hudson_masse50",
+          "package": "lem-physics",
+          "file": "crates/physics/src/stabilite.rs",
+          "function": {
+            "function_name": "hudson_masse50",
+            "return_type": "-> Result<f64, ErreurDomaine>",
+            "span": {
+              "start": {
+                "line": 114,
+                "column": 1
+              },
+              "end": {
+                "line": 172,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 139,
+              "column": 8
+            },
+            "end": {
+              "line": 139,
+              "column": 9
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__physics__src__stabilite.rs_line_139_col_8.log",
+      "diff_path": "diff/crates__physics__src__stabilite.rs_line_139_col_8.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 180.643211,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.0276374,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\youcef cheriet\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=lem-physics@0.1.0"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 21,
+  "missed": 0,
+  "caught": 21,
+  "timeout": 0,
+  "unviable": 0,
+  "success": 0,
+  "start_time": "2026-11-13T04:55:56.5647172Z",
+  "end_time": null,
+  "cargo_mutants_version": "27.1.0"
+}
