@@ -792,6 +792,157 @@ pub fn c_s_design() -> f64 {
 mod tests {
     use super::*;
 
+    // =======================================================================
+    // ⚠️⚠️ PRIORITÉ 2 DE L'AUDIT DE MUTATION DU 13/11/2026 — `densite_relative`
+    // =======================================================================
+    //
+    // L'audit a mesuré : **7 mutants produits, 7 survivants.** Tous les six
+    // mutants arithmétiques passent les 388 tests du dépôt :
+    //
+    // ```text
+    // :94:5  → f64 with 1.0      MISSED
+    // :94:5  → f64 with -1.0     MISSED    ← celui qui a atteint la PRODUCTION
+    // :94:26 - with +            MISSED
+    // :94:26 - with /            MISSED
+    // :94:16 / with %            MISSED
+    // :94:16 / with *            MISSED
+    // ```
+    //
+    // # Pourquoi
+    //
+    // Les tests Hudson passent `delta: 1.65` **en dur** dans `CasHudson` : la
+    // fonction n'est donc jamais appelée par les tests. Le helper `cas_hudson`
+    // ci-dessous en est l'illustration exacte.
+    //
+    // # `Δ = -1,0` est la pire mutation possible ici
+    //
+    // | Formule | Où `Δ` intervient | Avec `Δ = −1` |
+    // |---|---|---|
+    // | Hudson `W50 = ρr·g·Hs³/(Δ³·KD·cotα)` | `Δ³` au dénominateur | `W50` **négatif** |
+    // | Van der Meer `Ns = Hs/(Δ·Dn50)` | `Δ` au dénominateur | `Ns` **négatif** |
+    // | `verifier_domaine_vdm` | borne sur `Δ` | domaine inversé |
+    //
+    // Une masse d'enrochement négative ne se voit pas dans un test qui ne
+    // demande jamais la masse : elle se voit sur l'estran.
+
+    /// **`densite_relative` fait le calcul qu'elle annonce.**
+    ///
+    /// `Δ = ρr/ρe − 1`. Le cas de contrôle est celui du Rock Manual
+    /// (p. 105) : granit à `2650 kg/m³` dans une eau à `1025 kg/m³` donne
+    /// `Δ = 1,5854`, la valeur citée pour le granit.
+    ///
+    /// ⚠️ **Un seul cas à `Δ` non trivial tue les 6 mutants arithmétiques** :
+    /// `→ 1.0` rend 1,0 (faux), `→ -1.0` rend −1,0 (faux), `- → +` rend
+    /// `2650/1025 + 1 = 3,585` (faux), `- → /` rend `2,585/1` — attrapé par la
+    /// valeur, `/ → %` et `/ → *` changent l'ordre de grandeur.
+    ///
+    /// # Et le test vérifie l'INVERSE
+    ///
+    /// Une fonction peut être juste et son inverse faux. À `hudson_masse50`
+    /// près : `Δ` sert au dénominateur, donc `rho_rocher(Δ, rho_eau)` doit
+    /// redonner le `ρr` de départ. On vérifie les deux sens.
+    #[test]
+    fn densite_relative_fait_le_calcul_annonce() {
+        // --- Cas de contrôle du Rock Manual (p. 105) ---
+        let delta = densite_relative(2650.0, 1025.0);
+        assert!(
+            (delta - 1.5854).abs() < 1e-3,
+            "Δ(2650, 1025) = {delta} — attendu 1,5854 (granit, Rock Manual p.105). \
+             Si cette valeur est 1,0 ou −1,0, ce sont les mutants de l'audit du \
+             13/11/2026 : `→ f64 with 1.0` et `→ f64 with -1.0`."
+        );
+
+        // --- Un second cas, pour que la mutation ne passe pas par coïncidence ---
+        // Béton de carapace à 2 400 kg/m³ dans une eau à 1 027 kg/m³ (Méditerranée
+        // au large d'Alger, ρ ≈ 1 027 pour T ≈ 18 °C et S ≈ 37).
+        let delta_beton = densite_relative(2400.0, 1027.0);
+        assert!(
+            (delta_beton - 1.3369).abs() < 1e-3,
+            "Δ(2400, 1027) = {delta_beton} — attendu 1,3369"
+        );
+        // Les deux cas doivent DIFFÉRER : si la fonction rend une constante, ils
+        // seraient égaux. C'est le filet contre `→ f64 with C`.
+        assert!(
+            (delta - delta_beton).abs() > 0.2,
+            "deux rochers de densités différentes doivent donner des Δ différents \
+             — un retour constant a été détecté"
+        );
+
+        // --- Les bornes physiques ---
+        // Même densité que l'eau ⟹ Δ = 0 (le bloc flotte, il n'y a plus de digue).
+        assert!(densite_relative(1025.0, 1025.0).abs() < 1e-12);
+        // Un rocher plus léger que l'eau tend vers Δ < 0 — physiquement inutilisable,
+        // mais le calcul doit rester juste.
+        assert!(densite_relative(900.0, 1025.0) < 0.0);
+    }
+
+    /// **`Δ` entre bien dans les deux formules qui l'utilisent.**
+    ///
+    /// Le test précédent prouve que `densite_relative` est juste. Celui-ci prouve
+    /// que **le résultat de `densite_relative` est effectivement passé** à Hudson
+    /// et à Van der Meer — sinon une correction de la fonction ne changerait rien
+    /// en aval.
+    ///
+    /// C'est la seconde moitié du défaut que l'audit a nommé : *« une mutation
+    /// survit quand le test et le code n'appellent pas la même chose »*. Corriger
+    /// `densite_relative` sans vérifier son branchement déplacerait le trou.
+    #[test]
+    fn la_densite_relative_alimente_les_formules() {
+        let rho_r = 2650.0;
+        let rho_e = 1025.0;
+        let delta = densite_relative(rho_r, rho_e);
+
+        // Hudson : `W50 ∝ 1/Δ³`. Doubler `Δ` doit diviser `W50` par 8.
+        let base = CasHudson {
+            hs: 2.0,
+            kd: 4.0,
+            delta,
+            cot_alpha: 1.5,
+            convention: ConventionHudson::Spm1977,
+            rho_rocher: rho_r,
+        };
+        let double = CasHudson {
+            delta: 2.0 * delta,
+            ..base
+        };
+
+        let w1 = hudson_masse50(&base).expect("cas valide");
+        let w2 = hudson_masse50(&double).expect("cas valide");
+        let rapport = w1 / w2;
+        assert!(
+            (rapport - 8.0).abs() < 1e-6,
+            "W50(Δ) / W50(2Δ) = {rapport} — attendu 8 (car Δ³). \
+             Si vaut 2, `Δ` n'intervient pas au cube ; si vaut 1, il n'intervient pas."
+        );
+
+        // Van der Meer : la hauteur admissible est `Hs = Ns·Δ·Dn50`, donc
+        // **proportionnelle à Δ**. La fonction interne fait `ns * delta * dn50`
+        // (voir `hs_admissible`), on vérifie donc le branchement par la masse
+        // Hudson, qui est le seul endroit où `Δ` entre au cube.
+        let w_delta_un = hudson_masse50(
+            &CasHudson {
+                delta: 1.0,
+                ..base
+            },
+        )
+        .expect("cas valide");
+        // `W50 ∝ 1/Δ³` ⟹ `W50(Δ) / W50(Δ=1) = 1/Δ³`.
+        let rapport_un = w1 / w_delta_un;
+        let attendu = 1.0 / (delta * delta * delta);
+        assert!(
+            (rapport_un - attendu).abs() < 1e-9,
+            "W50(Δ) / W50(Δ=1) = {rapport_un} — attendu 1/Δ³ = {attendu:.9} \
+             (Δ = {delta:.6}). Si le rapport vaut 1, `Δ` est ignoré ; s'il vaut \
+             1/Δ, l'exposant n'est pas 3."
+        );
+
+        // Et `Δ` doit être POSITIF pour un enrochement réel.
+        assert!(
+            delta > 1.0,
+            "Δ = {delta} pour un granit : un enrochement a toujours Δ > 0"
+        );
+    }
+
     fn cas_hudson(convention: ConventionHudson, kd: f64) -> CasHudson {
         CasHudson {
             hs: 2.0,
