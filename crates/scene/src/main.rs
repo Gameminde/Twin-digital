@@ -52,6 +52,18 @@ struct App {
     en_cours: bool,
     vitesse: f64,
 
+    /// Niveau d'eau au-dessus du zéro hydrographique (m ZH).
+    ///
+    /// Entrée **distincte** de la houle : c'est elle qui règle le tirant d'eau
+    /// de la maquette, donc la houle relative. Les essais de la campagne
+    /// couvrent deux familles (pleine mer jusqu'à +0,90, basse mer jusqu'à
+    /// −0,51) ; ignorer ce paramètre reviendrait à ne simuler qu'une seule
+    /// famille.
+    niveau_eau_m: f64,
+
+    /// L'essai de la campagne actuellement chargé, si un bouton a été cliqué.
+    essai_actif: Option<&'static str>,
+
     // --- Mise en cache du champ ---
     //
     // Reconstruire le champ à chaque image coûterait 64 résolutions de
@@ -94,6 +106,9 @@ impl Default for App {
             instant: 0.0,
             en_cours: true,
             vitesse: 1.0,
+            // A-6 est le cas de contrôle de la loi de Froude (Hs 9,60 · Tp 14,20).
+            niveau_eau_m: 0.87,
+            essai_actif: Some("A-6"),
             champ: None,
             champ_valide_pour: None,
             cadrage: Cadrage::default(),
