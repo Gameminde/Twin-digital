@@ -91,7 +91,7 @@ impl ConventionHudson {
 /// **aucune valeur par défaut**.
 #[must_use]
 pub fn densite_relative(rho_rocher: f64, rho_eau: f64) -> f64 {
-    rho_rocher / rho_eau - 1.0
+    -1.0 /* ~ changed by cargo-mutants ~ */
 }
 
 /// Un cas d'étude Hudson.
