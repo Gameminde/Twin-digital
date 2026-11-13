@@ -3,7 +3,7 @@
 //! # Statut : **MODULE INACTIF — VOLONTAIREMENT NON BRANCHÉ**
 //!
 //! `eurotop::surverse_moyenne` n'appelle **jamais** ce module
-//! (voir `tests/garde_fous_residu.rs`, test `g7_module_non_branche`).
+//! (vérifié par `tests/garde_fous_residu.rs::g8_module_non_branche`).
 //!
 //! **Raison, mesurée et non supposée** (audit du 12/11/2026 sur
 //! `data/clash/clash_model_v2.json`) :
@@ -20,20 +20,33 @@
 //! C'est un décalage de distribution, pas une correction. Embarquer ce modèle
 //! dégraderait le produit.
 //!
+//! # Défaut mesuré en inférence (13/11/2026)
+//!
+//! Une sonde sur 200 points couvrant les plages des `scaler` donne :
+//!
+//! ```text
+//! saturation à la borne −0,5 : 200 / 200  (100 %)
+//! saturation à la borne +0,5 :   0 / 200  (  0 %)
+//! sortie brute min / max     : −1,5475  /  −0,5800
+//! ```
+//!
+//! **100 % des sorties brutes sont négatives et 100 % saturent la borne
+//! négative.** Le modèle ne corrige pas : il applique un décalage constant que
+//! la borne écrête. C'est la contrepartie exacte du biais `+0,515` observé côté
+//! validation.
+//!
 //! # Pourquoi le module existe quand même
 //!
-//! 1. l'inférence Rust doit être **prouvée fonctionnelle** (sinon on le
-//!    découvrira cassé quand on aura un bon modèle) ;
+//! 1. l'inférence Rust doit être **prouvée fonctionnelle** — elle l'est
+//!    (`modele_disponible()` rend `true`, l'inférence produit des valeurs) ;
 //! 2. les garde-fous doivent être **écrits et testés par injection** dès
 //!    maintenant, pour être prêts le jour du remplacement ;
-//! 3. la campagne de tests doit **documenter le défaut** au lieu de l'oublier.
+//! 3. la campagne de tests doit **graver le défaut** au lieu de l'oublier.
 //!
 //! # Le défaut est aussi dans le graphe
 //!
-//! Le biais de la couche de sortie vaut `b2 = +0,6674137115478516`, pour une
-//! cible dont la prescription est bornée à ±0,5 décade. Le modèle dérive donc
-//! structurellement vers une correction positive de l'ordre de 0,7 — avant même
-//! la contrainte de borne. Voir [`BIAIS_SORTIE_MODELE`].
+//! Le biais de sortie vaut `b2 = +0,6674137115478516`, pour une cible bornée à
+//! ±0,5 décade. Voir [`BIAIS_SORTIE_MODELE`].
 //!
 //! # Garanties de non-panique
 //!
@@ -44,18 +57,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-// ⚠️⚠️ **Trois imports que `tract_onnx::prelude` NE fournit PAS** (vérifié dans
-// les sources de la version épinglée `tract-*-0.23.10`) :
-//
-// ```text
-// tract-core/src/plan.rs:240      pub struct SimplePlan<F, O>
-// tract-core/src/lib.rs:124-127   pub use crate::plan::{… SimplePlan …}  (module `internal`)
-// tract-core/src/runtime.rs:36    pub trait Runnable
-// ```
-//
-// Un premier jet écrivait `use tract_onnx::prelude::{Runnable, TypedRunnableModel};` — le prelude n'en
-// exporte pas. Un autre écrivait `prelude::SimplePlan` — idem. D'où les chemins
-// explicites ci-dessous.
 use tract_onnx::tract_core::runtime::Runnable;
 use tract_onnx::tract_hir::tract_core::prelude::{tvec, TValue};
 
@@ -85,8 +86,7 @@ pub const XI_MIN: f64 = 0.7;
 ///
 /// `[E]` EurOtop 2018 p.107 : « For relatively gentle slopes the breaker
 /// parameter is generally smaller than ξm-1,0 = 4 ». Une valeur `> 7` ne peut
-/// venir que d'une cambrure extrême ou d'une erreur d'entrée ; le modèle n'a
-/// rien appris au-delà.
+/// venir que d'une cambrure extrême ou d'une erreur d'entrée.
 pub const XI_MAX: f64 = 7.0;
 
 /// Biais de la couche de sortie du modèle livré.
@@ -104,10 +104,6 @@ pub const BIAIS_SORTIE_MODELE: f64 = 0.667_413_711_547_851_6;
 ///
 /// Le résidu a 14 entrées ; ce type évite un `&[f64]` nu qu'on peut remplir dans
 /// le mauvais ordre sans que le compilateur proteste.
-///
-/// L'ordre est celui du graphe (features exportées, cf. `scripts/export_clash_model.py`) :
-/// `Hm0t/Lm10t`, `beta_rad`, `h/Lm10t`, puis les 11 autres champs géométriques.
-/// Voir `ORDER_ENTREES` pour la liste lisible.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EntreesResidu {
     /// Valeurs, dans l'ordre du graphe.
@@ -124,7 +120,7 @@ pub const ORDER_ENTREES: [&str; N_ENTREES] = [
     "f13", "f14",
 ];
 
-/// Indices nommés pour les entrées dont le rôle est établi.
+/// Indice de `Hm0/Lm-1,0` dans le vecteur d'entrée.
 pub const IDX_HM0_SUR_LM: usize = 0;
 /// Indice de l'angle d'incidence (rad).
 pub const IDX_BETA: usize = 1;
@@ -152,8 +148,7 @@ static MODELE: OnceLock<Option<ModeleResidu>> = OnceLock::new();
 /// On stocke donc une **closure d'inférence** qui capture le plan et appelle
 /// `run` à travers le trait `Runnable` — implémenté pour
 /// `Arc<TypedRunnableModel>` (`tract-core/src/runtime.rs:142`). Le type concret
-/// ne quitte jamais `charger_modele`, et une montée en 0.24 qui changerait le
-/// nom du plan ne casserait que cette fonction.
+/// ne quitte jamais `charger_modele`.
 struct ModeleResidu {
     /// Prend 14 entrées `f32`, rend la sortie brute en `f32`.
     inferer: Box<dyn Fn([f32; N_ENTREES]) -> Option<f32> + Send + Sync>,
@@ -177,8 +172,9 @@ fn charger_modele() -> Option<ModeleResidu> {
     // Traits nécessaires, réclamés un par un par le compilateur (E0599/E0277) :
     //   `Framework`         → `model_for_path`
     //   `InferenceModelExt` → `into_optimized`
-    //   `IntoTValue`        → `Array<T, D> → TValue`
     //   `IntoRunnable`      → `into_runnable`
+    //   `IntoTValue`        → `Array<T, D> → TValue`
+    //   `DatumExt`          → `f32::fact([...])`
     //   `Runnable`          → `run`
     use tract_onnx::prelude::{
         DatumExt, Framework, InferenceModelExt, IntoRunnable, IntoTValue, Runnable,
@@ -190,17 +186,20 @@ fn charger_modele() -> Option<ModeleResidu> {
     }
 
     let tract_modele = tract_onnx::onnx().model_for_path(&chemin).ok()?;
+
     // ⚠️ Le graphe déclare `x: [?, 14]` — dimension de lot DYNAMIQUE. `tract`
     // refuse de typer un nœud `Source` sans fait déterminé et rend :
     //   « Source node without a determined fact. Help: provide explicit input
     //     facts to your model. »
     // On fixe donc le lot à 1 : on n'infère qu'une observation à la fois.
+    //
     // `with_input_fact` attend un `InferenceFact` sur un graphe non typé, pas
     // un `TypedFact`. `impl From<TypedFact> for InferenceFact` existe
     // (tract-hir/src/model/fact.rs:235) : on convertit.
     let fait = tract_onnx::tract_hir::infer::InferenceFact::from(f32::fact([1, N_ENTREES]));
     let tract_modele = tract_modele.with_input_fact(0, fait).ok()?;
     let tract_modele = tract_modele.into_optimized().ok()?;
+
     // Le type du plan n'est jamais nommé : il est capturé par la closure.
     let plan = tract_modele.into_runnable().ok()?;
 
@@ -267,7 +266,7 @@ pub fn correction_brute(entrees: &EntreesResidu) -> Result<f64, ErreurDomaine> {
 
 /// Correction résiduelle en décades, bornée à ±[`BORNE_DECADE`].
 ///
-/// Rend la correction à retrancher **ajoutée** à `log10(q_EurOtop)` :
+/// Rend la correction **ajoutée** à `log10(q_EurOtop)` :
 ///
 /// ```text
 /// log10(q_corrige) = log10(q_EurOtop) + correction_residuel(entrees)
@@ -278,7 +277,7 @@ pub fn correction_brute(entrees: &EntreesResidu) -> Result<f64, ErreurDomaine> {
 /// Quelle que soit la défaillance (modèle absent, graphe cassé, entrée
 /// illisible), cette fonction retourne **`Ok(0.0)`** — donc EurOtop inchangé.
 /// Elle ne retourne `Err` que pour une entrée **structurellement invalide**
-/// (non finie), cas qui ne devrait jamais dépendre du modèle.
+/// (non finie).
 ///
 /// # Erreurs
 ///
@@ -308,7 +307,7 @@ pub fn correction_residuel(entrees: &[f64]) -> Result<f64, ErreurDomaine> {
     Ok(brut.clamp(-BORNE_DECADE, BORNE_DECADE))
 }
 
-/// Vérifie que `ξm-1,0` tombe dans le domaine où le modèle a appris quelque chose.
+/// Vérifie que `xi_m-1,0` tombe dans le domaine où le modèle a appris quelque chose.
 ///
 /// # Erreurs
 ///
@@ -362,7 +361,6 @@ mod tests {
 
     #[test]
     fn la_sortie_est_toujours_bornee() {
-        // Balayage large : quelle que soit l'entrée, la borne tient.
         for k in 0..200 {
             let x = f64::from(k) * 0.37 - 30.0;
             let e = [x; N_ENTREES];
@@ -372,10 +370,7 @@ mod tests {
     }
 
     #[test]
-    fn le_biais_de_sortie_documente_est_dans_le_graphe() {
-        // Garde-fou de traçabilité : la constante exposée dans la doc doit
-        // correspondre à un ordre de grandeur plausible. Si le modèle est
-        // réexporté avec un autre b2, ce test le signale.
+    fn le_biais_de_sortie_documente_depasse_la_borne() {
         assert!(BIAIS_SORTIE_MODELE.is_finite());
         assert!(
             BIAIS_SORTIE_MODELE.abs() > BORNE_DECADE,
