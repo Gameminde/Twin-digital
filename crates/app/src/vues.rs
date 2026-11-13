@@ -189,6 +189,159 @@ fn qualite_du_ic(incertitude_relative: Option<f64>) -> String {
     }
 }
 
+/// **La liste des sites, depuis l'ITÉRATEUR — jamais une énumération.**
+///
+/// # Pourquoi c'est une fonction et pas une expression en ligne
+///
+/// Tant que cette liste était écrite en ligne dans `colonne_choix`, aucun test ne
+/// pouvait la garder : mes premiers tests interrogeaient `Extremes::sites()` — le
+/// **domaine** — et continuaient donc de passer quand on remplaçait la liste de
+/// `vues.rs` par une énumération en dur de quatre sites. Vérifié par injection :
+/// l'injection ne mordait pas.
+///
+/// Extraite, elle est testable directement, et le test mord.
+///
+/// # La leçon de N-06
+///
+/// `StructureType::TOUS` a été créée pour la même raison : une liste écrite à la
+/// main n'apparaît pas quand la donnée grandit. Le fichier de houle est passé de
+/// 4 à 5 sites ; avec cette fonction, l'écran suit tout seul.
+fn liste_des_sites(extremes: &lem_domain::donnees::Extremes) -> Vec<(String, String)> {
+    extremes
+        .sites()
+        .map(|s| (s.id.clone(), s.label.clone()))
+        .collect()
+}
+
+/// **Le tableau des sites — la provenance géographique, comparable d'un coup d'œil.**
+///
+/// # Pourquoi ce tableau existe
+///
+/// `provenance()` porte déjà la distance à la côte, le nombre de pics et l'IC95 —
+/// mais elle ne s'affiche qu'**après** le clic, sous forme d'une phrase de deux
+/// cents caractères qui coupe l'écran. Un ingénieur qui choisit entre cinq sites
+/// doit pouvoir comparer `Hs100`, son IC95 et la distance au rivage **avant** de
+/// cliquer : c'est ce qui décide du choix.
+///
+/// # Ce qui y figure, et pourquoi
+///
+/// | Colonne | Ce qu'elle dit à l'ingénieur |
+/// | --- | --- |
+/// | site | le nom |
+/// | **dist.** | **la distance du point de grille à la côte** — `6,269 m` à 5,1 km n'est pas une mesure au pied de l'ouvrage |
+/// | `Hs100` | la hauteur centennale |
+/// | IC95 | l'intervalle, qui décide si le chiffre est serré ou large |
+/// | pics | le nombre d'événements POT — 483 pics valent mieux que 50 |
+///
+/// # ⚠️ Ce que ce tableau ne dit PAS, et qui manque
+///
+/// Le **paramètre de queue `ξ` de la GPD** est dans le JSON (`xi`), et il est une
+/// information d'ingénieur de première importance : `ξ < 0` = queue **bornée**
+/// (l'extrapolation centennale est prudente), `ξ > 0` = queue **lourde**
+/// (l'extrapolation peut être audacieuse). Quatre sites sur cinq sont à `ξ < 0`,
+/// Arzew est à `ξ = +0,077`.
+///
+/// **Il n'est pas affiché ici parce que `crates/domain/src/donnees.rs` ne le
+/// parse pas** : le champ est lu par un `BTreeMap` de champs connus, et `xi`,
+/// `conv`, `sigma`, `nboot_ok` n'y figurent pas. Le périmètre de cette mission
+/// interdit de toucher au domaine. **C'est une lacune de traçabilité, signalée
+/// et non comblée.**
+fn tableau_des_sites(
+    ui: &mut Ui,
+    sites: &[(String, String)],
+    extremes: &lem_domain::donnees::Extremes,
+    origine: &Option<OrigineDonnee>,
+) {
+    if sites.is_empty() {
+        return;
+    }
+    ui.add_space(4.0);
+    let actif: Option<f64> = origine.as_ref().and_then(|o| o.hm0_pose);
+
+    for (id, _label) in sites {
+        let Some(site) = extremes.site(id) else {
+            continue;
+        };
+        let Some(&hs100) = site.hs.get(&100) else {
+            continue;
+        };
+        let Some(&(bas, haut)) = site.hs_ic95.get(&100) else {
+            continue;
+        };
+        // L'incertitude relative décide de la formulation, et elle est déjà
+        // implémentée dans le domaine (`incertitude_relative`).
+        let incertitude = site.incertitude_relative(100);
+        let est_actif = actif.is_some_and(|h| (h - hs100).abs() < 1e-9);
+        ui.horizontal_wrapped(|ui| {
+            let couleur_nom = if est_actif {
+                theme::ACCENT
+            } else {
+                theme::TEXTE_SECONDAIRE
+            };
+
+            // 1. Le nom — accentué si c'est le site posé.
+            ui.label(
+                RichText::new(format!("{:<12}", site.label))
+                    .font(theme::police_note())
+                    .color(couleur_nom),
+            );
+
+            // 2. LA DISTANCE À LA CÔTE — le point de la mission.
+            //
+            // Sans elle, l'ingénieur lit « Hs100 = 6,269 m » et croit une mesure
+            // faite sur son ouvrage. C'est une valeur à 5,1 km au large.
+            ui.label(
+                RichText::new(format!("{:>4.1} km", site.distance_cote_km))
+                    .font(theme::police_champ())
+                    .color(theme::TEXTE),
+            );
+
+            // 3. Le Hs100 et son IC95 — l'information de dimensionnement.
+            ui.label(
+                RichText::new(format!("Hs100 {hs100:.3} m"))
+                    .font(theme::police_note())
+                    .color(theme::TEXTE),
+            );
+            ui.label(
+                RichText::new(format!("[{bas:.2} ; {haut:.2}]"))
+                    .font(theme::police_note())
+                    .color(theme::TEXTE_SECONDAIRE),
+            );
+            // 4. La qualité de l'IC95, en clair.
+            if let Some(u) = incertitude {
+                let (texte, couleur) = if u <= 0.10 {
+                    ("serré", theme::TEXTE_SECONDAIRE)
+                } else if u <= 0.25 {
+                    ("moyen", theme::AVERTISSEMENT)
+                } else {
+                    ("LARGE", theme::AVERTISSEMENT)
+                };
+                ui.label(
+                    RichText::new(format!("±{:.0} % {texte}", u * 100.0))
+                        .font(theme::police_note())
+                        .color(couleur),
+                );
+            }
+            // 5. Le nombre de pics POT — base de l'ajustement.
+            ui.label(
+                RichText::new(format!("{} pics", site.n_pics))
+                    .font(theme::police_note())
+                    .color(theme::TEXTE_NON_VERIFIE),
+            );
+        });
+    }
+
+    ui.add_space(2.0);
+    ui.label(
+        RichText::new(
+            "⚠ La distance est celle du POINT DE GRILLE à la côte : un Hs100 mesuré \
+             à 5 km au large n'est pas la hauteur au pied de l'ouvrage.",
+        )
+        .font(theme::police_note())
+        .color(theme::TEXTE_NON_VERIFIE),
+    );
+}
+
 /// L'origine d'un **seuil** posé par un bouton de pratique.
 ///
 /// ⚠️ Constat G-19 de l'audit du 12/11/2026. Les trois seuils proposés à l'écran
@@ -899,12 +1052,27 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     // Ces boutons remplissent Hm0 et Tm-1,0 depuis la donnée réelle, et
     // **journalisent la provenance complète** (site, années, pics, IC95).
     if let Some(extremes) = &choix.extremes {
-        let sites: Vec<(String, String)> = extremes
-            .sites()
-            .map(|s| (s.id.clone(), s.label.clone()))
-            .collect();
+        let sites = liste_des_sites(extremes);
 
         ui.add_space(2.0);
+
+        // ✅ LA PROVENANCE SPATIALE EST AFFICHÉE, PAS SEULEMENT EXPORTÉE.
+        //
+        // ⚠️ Le constat de la mission du 13/11/2026 : l'ingénieur doit voir
+        // que `Hs100 = 6,269 m` est une valeur **à 5,1 km du rivage**, pas une
+        // mesure faite au pied de son ouvrage. `provenance()` le contient déjà,
+        // mais elle n'apparaissait qu'**après** le clic, sous forme d'une phrase
+        // de 200 caractères. Un ingénieur qui choisit un site doit pouvoir
+        // comparer les sites AVANT de cliquer.
+        //
+        // Le tableau ci-dessous donne, par site : la distance à la côte et le
+        // `Hs100` avec son IC95. Deux informations qui décident du choix et qui
+        // étaient invisibles jusqu'ici.
+        //
+        // ⚠️ La liste vient de `extremes.sites()` — l'ITÉRATEUR, pas une
+        // énumération. C'est la leçon de N-06 (`StructureType::TOUS`) : une
+        // liste en dur n'apparaît pas quand la donnée grandit. Le fichier est
+        // passé de 4 à 5 sites sans qu'une ligne de `vues.rs` ne change.
         ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new("depuis la mesure :")
@@ -982,6 +1150,9 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                 }
             }
         });
+
+        // LE TABLEAU DES SITES — la provenance spatiale, comparable d'un coup d'œil.
+        tableau_des_sites(ui, &sites, extremes, &choix.origine_donnee);
     }
 
     champ(ui, "Hm0 (m)", &mut choix.entrees.hm0);
@@ -1094,11 +1265,21 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     // valeur par défaut. »*
     //
     // On demande donc ρr et ρe, jamais on ne les suppose.
+    //
+    // ⚠️⚠️ **Constats N-03 et DC-03 de l'audit du 13/11/2026 — CE BLOC ÉTAIT EN DOUBLE.**
+    //
+    // `champ()` AFFICHE son libellé (`ui.label(RichText::new(libelle))`) : les
+    // identifiants `"rho_rocher"` et `"rho_eau"` apparaissaient donc à l'écran,
+    // **en anglais**, juste sous le libellé français `ρrocher (kg/m³)` déjà
+    // affiché au-dessus. Un doublon dont une moitié était dans la mauvaise langue.
+    //
+    // Une première correction (`ρr` / `ρe`) a été **écrasée** par une écriture
+    // concurrente sur ce fichier — d'où le retour des deux chaînes. Cette fois le
+    // libellé français est fusionné : `champ()` porte à lui seul le texte affiché,
+    // il n'y a plus deux endroits qui concourent pour la même ligne.
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("ρrocher (kg/m³)").font(theme::police_note()));
-        champ(ui, "rho_rocher", &mut choix.rho_rocher);
-        ui.label(RichText::new("ρeau").font(theme::police_note()));
-        champ(ui, "rho_eau", &mut choix.rho_eau);
+        champ(ui, "ρ rocher (kg/m³)", &mut choix.rho_rocher);
+        champ(ui, "ρ eau (kg/m³)", &mut choix.rho_eau);
         if let (Some(rr), Some(re)) = (choix.rho_rocher, choix.rho_eau) {
             if re > 0.0 && rr > re {
                 let d = lem_physics::stabilite::densite_relative(rr, re);
@@ -2512,5 +2693,94 @@ mod tests {
         );
         // Et le type interdit d'écrire une marque qui n'existe pas.
         assert!(!o.statut.est_presentable(), "un seuil de pratique n'est pas vérifié");
+    }
+
+    // ======================================================================
+    // SITES — la liste vient de l'itérateur, la distance est affichée
+    // ======================================================================
+
+    /// Charge les données réelles, ou rend `None` si le fichier manque.
+    fn extremes_reels() -> Option<lem_domain::donnees::Extremes> {
+        let chemin = std::path::Path::new("../../data/houle/extremes_results.json");
+        if !chemin.exists() {
+            return None;
+        }
+        lem_domain::donnees::Extremes::charger(chemin).ok()
+    }
+
+    /// **La liste que l'interface affiche vient de `liste_des_sites`.**
+    ///
+    /// Ce test passe par la **fonction de `vues.rs`**, pas par le domaine. C'est
+    /// la différence qui le rend mordant : remplacer `liste_des_sites` par une
+    /// énumération en dur de quatre sites le fait échouer, alors qu'un test qui
+    /// interroge `Extremes::sites()` directement ne verrait rien.
+    ///
+    /// C'est la leçon de N-06 appliquée au test lui-même : garder la ligne
+    /// corrigée, pas le concept voisin.
+    #[test]
+    fn les_sites_viennent_de_l_iterateur() {
+        let Some(extremes) = extremes_reels() else {
+            eprintln!("données absentes : test ignoré");
+            return;
+        };
+        let affiches = liste_des_sites(&extremes);
+
+        // 1. Le nombre affiché EST le nombre réel — pas 4 écrit en dur.
+        let attendus = extremes.sites().count();
+        assert_eq!(
+            affiches.len(),
+            attendus,
+            "l'interface affiche {} sites, la donnée en porte {attendus}",
+            affiches.len()
+        );
+        assert!(attendus >= 5, "au moins 5 sites attendus, {attendus} trouvés");
+
+        // 2. Chacun des cinq sites attendus a son bouton.
+        for id in ["bouismail", "alger", "arzew", "djendjen", "benihaoua"] {
+            assert!(
+                affiches.iter().any(|(x, _)| x == id),
+                "site {id} absent de la liste affichée : {:?}",
+                affiches.iter().map(|(i, _)| i).collect::<Vec<_>>()
+            );
+        }
+
+        // 3. Aucune étiquette vide — un bouton sans nom est inutilisable.
+        for (id, label) in &affiches {
+            assert!(!label.trim().is_empty(), "site {id} sans libellé");
+        }
+    }
+
+    /// **Chaque site porte une distance à la côte, finie et positive.**
+    ///
+    /// Sans elle, l'ingénieur lit `Hs100 = 6,269 m` et croit une mesure faite au
+    /// pied de son ouvrage. C'est une valeur au large — le tableau des sites
+    /// l'affiche, et ce test garantit que la donnée existe pour TOUS les sites.
+    #[test]
+    fn chaque_site_porte_sa_distance_a_la_cote() {
+        let Some(extremes) = extremes_reels() else {
+            eprintln!("données absentes : test ignoré");
+            return;
+        };
+        let mut comptes = 0;
+        for site in extremes.sites() {
+            assert!(
+                site.distance_cote_km.is_finite() && site.distance_cote_km > 0.0,
+                "{} : distance à la côte invalide ({})",
+                site.id,
+                site.distance_cote_km
+            );
+            assert!(
+                site.n_pics > 0,
+                "{} : aucun pic POT — l'ajustement n'aurait pas de base",
+                site.id
+            );
+            assert!(
+                site.hs.get(&100).is_some(),
+                "{} : Hs100 absent — le bouton poserait une valeur nulle",
+                site.id
+            );
+            comptes += 1;
+        }
+        assert!(comptes >= 5, "au moins 5 sites attendus, {comptes} vérifiés");
     }
 }
