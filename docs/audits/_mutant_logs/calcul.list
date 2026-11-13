@@ -1,0 +1,61 @@
+﻿crates/domain/src/calcul.rs:188:9: replace ProvenanceEntrees::entrees_non_verifiees -> Vec<&'static str> with vec![]
+crates/domain/src/calcul.rs:188:9: replace ProvenanceEntrees::entrees_non_verifiees -> Vec<&'static str> with vec![""]
+crates/domain/src/calcul.rs:188:9: replace ProvenanceEntrees::entrees_non_verifiees -> Vec<&'static str> with vec!["xyzzy"]
+crates/domain/src/calcul.rs:203:39: delete ! in ProvenanceEntrees::entrees_non_verifiees
+crates/domain/src/calcul.rs:240:9: replace Sensibilite::valeur -> Option<&SensibiliteHm0> with None
+crates/domain/src/calcul.rs:240:9: replace Sensibilite::valeur -> Option<&SensibiliteHm0> with Some(Box::leak(Box::new(Default::default())))
+crates/domain/src/calcul.rs:241:13: delete match arm Self::Calculee(s) in Sensibilite::valeur
+crates/domain/src/calcul.rs:290:9: replace Verdict::libelle -> &'static str with ""
+crates/domain/src/calcul.rs:290:9: replace Verdict::libelle -> &'static str with "xyzzy"
+crates/domain/src/calcul.rs:355:9: replace CalculImpossible::nouveau -> Self with Default::default()
+crates/domain/src/calcul.rs:361:9: replace <impl core::fmt::Display for CalculImpossible>::fmt -> core::fmt::Result with Ok(Default::default())
+crates/domain/src/calcul.rs:378:5: replace manques_depassement -> Vec<String> with vec![]
+crates/domain/src/calcul.rs:378:5: replace manques_depassement -> Vec<String> with vec![String::new()]
+crates/domain/src/calcul.rs:378:5: replace manques_depassement -> Vec<String> with vec!["xyzzy".into()]
+crates/domain/src/calcul.rs:399:5: replace manques_stabilite -> Vec<String> with vec![]
+crates/domain/src/calcul.rs:399:5: replace manques_stabilite -> Vec<String> with vec![String::new()]
+crates/domain/src/calcul.rs:399:5: replace manques_stabilite -> Vec<String> with vec!["xyzzy".into()]
+crates/domain/src/calcul.rs:454:5: replace calculer_depassement -> Result<ReponseCalcul<'a>, CalculImpossible> with Ok(Default::default())
+crates/domain/src/calcul.rs:455:8: delete ! in calculer_depassement
+crates/domain/src/calcul.rs:468:24: replace / with % in calculer_depassement
+crates/domain/src/calcul.rs:468:24: replace / with * in calculer_depassement
+crates/domain/src/calcul.rs:518:20: delete ! in calculer_depassement
+crates/domain/src/calcul.rs:575:67: replace <= with > in calculer_depassement
+crates/domain/src/calcul.rs:599:51: replace && with || in calculer_depassement
+crates/domain/src/calcul.rs:599:56: replace > with == in calculer_depassement
+crates/domain/src/calcul.rs:599:56: replace > with < in calculer_depassement
+crates/domain/src/calcul.rs:599:56: replace > with >= in calculer_depassement
+crates/domain/src/calcul.rs:600:62: replace || with && in calculer_depassement
+crates/domain/src/calcul.rs:600:35: replace || with && in calculer_depassement
+crates/domain/src/calcul.rs:600:12: delete ! in calculer_depassement
+crates/domain/src/calcul.rs:600:38: delete ! in calculer_depassement
+crates/domain/src/calcul.rs:600:73: replace > with == in calculer_depassement
+crates/domain/src/calcul.rs:600:73: replace > with < in calculer_depassement
+crates/domain/src/calcul.rs:600:73: replace > with >= in calculer_depassement
+crates/domain/src/calcul.rs:607:34: replace || with && in calculer_depassement
+crates/domain/src/calcul.rs:607:24: replace < with == in calculer_depassement
+crates/domain/src/calcul.rs:607:24: replace < with > in calculer_depassement
+crates/domain/src/calcul.rs:607:24: replace < with <= in calculer_depassement
+crates/domain/src/calcul.rs:607:49: replace > with == in calculer_depassement
+crates/domain/src/calcul.rs:607:49: replace > with < in calculer_depassement
+crates/domain/src/calcul.rs:607:49: replace > with >= in calculer_depassement
+crates/domain/src/calcul.rs:752:27: replace * with + in calculer_depassement
+crates/domain/src/calcul.rs:752:27: replace * with / in calculer_depassement
+crates/domain/src/calcul.rs:794:5: replace juger -> Verdict with Default::default()
+crates/domain/src/calcul.rs:797:52: replace || with && in juger
+crates/domain/src/calcul.rs:797:30: replace || with && in juger
+crates/domain/src/calcul.rs:797:8: delete ! in juger
+crates/domain/src/calcul.rs:797:33: delete ! in juger
+crates/domain/src/calcul.rs:797:61: replace < with == in juger
+crates/domain/src/calcul.rs:797:61: replace < with > in juger
+crates/domain/src/calcul.rs:797:61: replace < with <= in juger
+crates/domain/src/calcul.rs:800:17: replace <= with > in juger
+crates/domain/src/calcul.rs:827:5: replace construire_resultat_selon_entrees -> Result<Resultat<'static>, CalculImpossible> with Ok(Default::default())
+crates/domain/src/calcul.rs:861:5: replace calculer_stabilite -> Result<ReponseCalcul<'a>, CalculImpossible> with Ok(Default::default())
+crates/domain/src/calcul.rs:862:8: delete ! in calculer_stabilite
+crates/domain/src/calcul.rs:952:19: replace < with == in calculer_stabilite
+crates/domain/src/calcul.rs:952:19: replace < with > in calculer_stabilite
+crates/domain/src/calcul.rs:952:19: replace < with <= in calculer_stabilite
+crates/domain/src/calcul.rs:957:19: replace < with == in calculer_stabilite
+crates/domain/src/calcul.rs:957:19: replace < with > in calculer_stabilite
+crates/domain/src/calcul.rs:957:19: replace < with <= in calculer_stabilite

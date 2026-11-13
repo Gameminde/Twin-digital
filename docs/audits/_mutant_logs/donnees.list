@@ -1,0 +1,156 @@
+﻿crates/domain/src/donnees.rs:180:9: replace SiteExtremes::provenance -> String with String::new()
+crates/domain/src/donnees.rs:180:9: replace SiteExtremes::provenance -> String with "xyzzy".into()
+crates/domain/src/donnees.rs:216:9: replace SiteExtremes::incertitude_relative -> Option<f64> with None
+crates/domain/src/donnees.rs:216:9: replace SiteExtremes::incertitude_relative -> Option<f64> with Some(0.0)
+crates/domain/src/donnees.rs:216:9: replace SiteExtremes::incertitude_relative -> Option<f64> with Some(1.0)
+crates/domain/src/donnees.rs:216:9: replace SiteExtremes::incertitude_relative -> Option<f64> with Some(-1.0)
+crates/domain/src/donnees.rs:218:15: replace <= with > in SiteExtremes::incertitude_relative
+crates/domain/src/donnees.rs:221:27: replace / with % in SiteExtremes::incertitude_relative
+crates/domain/src/donnees.rs:221:27: replace / with * in SiteExtremes::incertitude_relative
+crates/domain/src/donnees.rs:221:20: replace - with + in SiteExtremes::incertitude_relative
+crates/domain/src/donnees.rs:221:20: replace - with / in SiteExtremes::incertitude_relative
+crates/domain/src/donnees.rs:221:34: replace * with + in SiteExtremes::incertitude_relative
+crates/domain/src/donnees.rs:221:34: replace * with / in SiteExtremes::incertitude_relative
+crates/domain/src/donnees.rs:232:9: replace Extremes::charger -> Result<Self, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:248:9: replace Extremes::depuis_json -> Result<Self, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:268:9: replace Extremes::sites -> impl Iterator<Item =&SiteExtremes> with ::std::iter::empty()
+crates/domain/src/donnees.rs:268:9: replace Extremes::sites -> impl Iterator<Item =&SiteExtremes> with ::std::iter::once(Box::leak(Box::new(Default::default())))
+crates/domain/src/donnees.rs:274:9: replace Extremes::site -> Option<&SiteExtremes> with None
+crates/domain/src/donnees.rs:274:9: replace Extremes::site -> Option<&SiteExtremes> with Some(Box::leak(Box::new(Default::default())))
+crates/domain/src/donnees.rs:280:9: replace Extremes::len -> usize with 0
+crates/domain/src/donnees.rs:280:9: replace Extremes::len -> usize with 1
+crates/domain/src/donnees.rs:286:9: replace Extremes::is_empty -> bool with true
+crates/domain/src/donnees.rs:286:9: replace Extremes::is_empty -> bool with false
+crates/domain/src/donnees.rs:292:9: replace SiteExtremes::depuis_json -> Result<Self, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:341:37: replace == with != in SiteExtremes::depuis_json
+crates/domain/src/donnees.rs:420:17: delete match arm Json::Bool(b) in SiteExtremes::depuis_json
+crates/domain/src/donnees.rs:432:9: replace SiteExtremes::tableau_par_retour -> Result<BTreeMap<u32, f64>, ErreurDonnees> with Ok(BTreeMap::new())
+crates/domain/src/donnees.rs:432:9: replace SiteExtremes::tableau_par_retour -> Result<BTreeMap<u32, f64>, ErreurDonnees> with Ok(BTreeMap::from_iter([(0, 0.0)]))
+crates/domain/src/donnees.rs:432:9: replace SiteExtremes::tableau_par_retour -> Result<BTreeMap<u32, f64>, ErreurDonnees> with Ok(BTreeMap::from_iter([(0, 1.0)]))
+crates/domain/src/donnees.rs:432:9: replace SiteExtremes::tableau_par_retour -> Result<BTreeMap<u32, f64>, ErreurDonnees> with Ok(BTreeMap::from_iter([(0, -1.0)]))
+crates/domain/src/donnees.rs:432:9: replace SiteExtremes::tableau_par_retour -> Result<BTreeMap<u32, f64>, ErreurDonnees> with Ok(BTreeMap::from_iter([(1, 0.0)]))
+crates/domain/src/donnees.rs:432:9: replace SiteExtremes::tableau_par_retour -> Result<BTreeMap<u32, f64>, ErreurDonnees> with Ok(BTreeMap::from_iter([(1, 1.0)]))
+crates/domain/src/donnees.rs:432:9: replace SiteExtremes::tableau_par_retour -> Result<BTreeMap<u32, f64>, ErreurDonnees> with Ok(BTreeMap::from_iter([(1, -1.0)]))
+crates/domain/src/donnees.rs:469:9: replace <impl core::fmt::Display for ErreurDonnees>::fmt -> core::fmt::Result with Ok(Default::default())
+crates/domain/src/donnees.rs:497:9: replace Json::analyser -> Result<Self, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:505:18: replace != with == in Json::analyser
+crates/domain/src/donnees.rs:515:9: replace Json::comme_objet -> Option<&BTreeMap<String, Json>> with None
+crates/domain/src/donnees.rs:515:9: replace Json::comme_objet -> Option<&BTreeMap<String, Json>> with Some(Box::leak(Box::new(BTreeMap::new())))
+crates/domain/src/donnees.rs:515:9: replace Json::comme_objet -> Option<&BTreeMap<String, Json>> with Some(Box::leak(Box::new(BTreeMap::from_iter([(String::new(), Default::default())]))))
+crates/domain/src/donnees.rs:515:9: replace Json::comme_objet -> Option<&BTreeMap<String, Json>> with Some(Box::leak(Box::new(BTreeMap::from_iter([("xyzzy".into(), Default::default())]))))
+crates/domain/src/donnees.rs:518:9: replace Json::comme_tableau -> Option<&[Json]> with None
+crates/domain/src/donnees.rs:518:9: replace Json::comme_tableau -> Option<&[Json]> with Some(Vec::leak(Vec::new()))
+crates/domain/src/donnees.rs:518:9: replace Json::comme_tableau -> Option<&[Json]> with Some(Vec::leak(vec![Default::default()]))
+crates/domain/src/donnees.rs:521:9: replace Json::comme_nombre -> Option<f64> with None
+crates/domain/src/donnees.rs:521:9: replace Json::comme_nombre -> Option<f64> with Some(0.0)
+crates/domain/src/donnees.rs:521:9: replace Json::comme_nombre -> Option<f64> with Some(1.0)
+crates/domain/src/donnees.rs:521:9: replace Json::comme_nombre -> Option<f64> with Some(-1.0)
+crates/domain/src/donnees.rs:524:9: replace Json::comme_chaine -> Option<&str> with None
+crates/domain/src/donnees.rs:524:9: replace Json::comme_chaine -> Option<&str> with Some("")
+crates/domain/src/donnees.rs:524:9: replace Json::comme_chaine -> Option<&str> with Some("xyzzy")
+crates/domain/src/donnees.rs:550:9: replace Parseur<'_>::espaces with ()
+crates/domain/src/donnees.rs:551:13: replace && with || in Parseur<'_>::espaces
+crates/domain/src/donnees.rs:550:24: replace < with == in Parseur<'_>::espaces
+crates/domain/src/donnees.rs:550:24: replace < with > in Parseur<'_>::espaces
+crates/domain/src/donnees.rs:550:24: replace < with <= in Parseur<'_>::espaces
+crates/domain/src/donnees.rs:553:22: replace += with -= in Parseur<'_>::espaces
+crates/domain/src/donnees.rs:553:22: replace += with *= in Parseur<'_>::espaces
+crates/domain/src/donnees.rs:558:9: replace Parseur<'_>::valeur -> Result<Json, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:558:28: replace > with == in Parseur<'_>::valeur
+crates/domain/src/donnees.rs:558:28: replace > with < in Parseur<'_>::valeur
+crates/domain/src/donnees.rs:558:28: replace > with >= in Parseur<'_>::valeur
+crates/domain/src/donnees.rs:594:9: replace Parseur<'_>::mot -> Result<(), ErreurDonnees> with Ok(())
+crates/domain/src/donnees.rs:595:22: replace += with -= in Parseur<'_>::mot
+crates/domain/src/donnees.rs:595:22: replace += with *= in Parseur<'_>::mot
+crates/domain/src/donnees.rs:606:9: replace Parseur<'_>::nombre -> Result<Json, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:608:13: replace && with || in Parseur<'_>::nombre
+crates/domain/src/donnees.rs:607:24: replace < with == in Parseur<'_>::nombre
+crates/domain/src/donnees.rs:607:24: replace < with > in Parseur<'_>::nombre
+crates/domain/src/donnees.rs:607:24: replace < with <= in Parseur<'_>::nombre
+crates/domain/src/donnees.rs:611:22: replace += with -= in Parseur<'_>::nombre
+crates/domain/src/donnees.rs:611:22: replace += with *= in Parseur<'_>::nombre
+crates/domain/src/donnees.rs:632:12: delete ! in Parseur<'_>::nombre
+crates/domain/src/donnees.rs:642:9: replace Parseur<'_>::chaine -> Result<String, ErreurDonnees> with Ok(String::new())
+crates/domain/src/donnees.rs:642:9: replace Parseur<'_>::chaine -> Result<String, ErreurDonnees> with Ok("xyzzy".into())
+crates/domain/src/donnees.rs:642:18: replace += with -= in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:642:18: replace += with *= in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:648:22: replace += with -= in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:648:22: replace += with *= in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:650:17: delete match arm b'"' in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:651:17: delete match arm b'\\' in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:686:17: delete match arm 0x00..= 0x7F in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:655:30: replace += with -= in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:655:30: replace += with *= in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:690:30: replace -= with += in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:690:30: replace -= with /= in Parseur<'_>::chaine
+crates/domain/src/donnees.rs:705:9: replace Parseur<'_>::fin_de_sequence_utf8 -> Result<usize, ErreurDonnees> with Ok(0)
+crates/domain/src/donnees.rs:705:9: replace Parseur<'_>::fin_de_sequence_utf8 -> Result<usize, ErreurDonnees> with Ok(1)
+crates/domain/src/donnees.rs:707:13: delete match arm 0x00..= 0x7F in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:708:13: delete match arm 0xC2..= 0xDF in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:709:13: delete match arm 0xE0..= 0xEF in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:710:13: delete match arm 0xF0..= 0xF4 in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:717:28: replace + with - in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:717:28: replace + with * in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:718:16: replace > with == in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:718:16: replace > with < in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:718:16: replace > with >= in Parseur<'_>::fin_de_sequence_utf8
+crates/domain/src/donnees.rs:728:9: replace Parseur<'_>::caractere_unicode -> Result<char, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:731:56: replace != with == in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:731:51: replace + with - in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:731:51: replace + with * in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:736:22: replace += with -= in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:736:22: replace += with *= in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:738:16: delete ! in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:63: replace + with - in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:63: replace + with * in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:37: replace + with - in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:37: replace + with * in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:56: replace << with >> in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:46: replace - with + in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:46: replace - with / in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:70: replace - with + in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:743:70: replace - with / in Parseur<'_>::caractere_unicode
+crates/domain/src/donnees.rs:757:9: replace Parseur<'_>::quatre_hex -> Result<u32, ErreurDonnees> with Ok(0)
+crates/domain/src/donnees.rs:757:9: replace Parseur<'_>::quatre_hex -> Result<u32, ErreurDonnees> with Ok(1)
+crates/domain/src/donnees.rs:759:37: replace + with - in Parseur<'_>::quatre_hex
+crates/domain/src/donnees.rs:759:37: replace + with * in Parseur<'_>::quatre_hex
+crates/domain/src/donnees.rs:761:18: replace += with -= in Parseur<'_>::quatre_hex
+crates/domain/src/donnees.rs:761:18: replace += with *= in Parseur<'_>::quatre_hex
+crates/domain/src/donnees.rs:770:9: replace Parseur<'_>::tableau -> Result<Json, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:770:18: replace += with -= in Parseur<'_>::tableau
+crates/domain/src/donnees.rs:770:18: replace += with *= in Parseur<'_>::tableau
+crates/domain/src/donnees.rs:771:25: replace += with -= in Parseur<'_>::tableau
+crates/domain/src/donnees.rs:771:25: replace += with *= in Parseur<'_>::tableau
+crates/domain/src/donnees.rs:773:25: replace -= with += in Parseur<'_>::tableau
+crates/domain/src/donnees.rs:773:25: replace -= with /= in Parseur<'_>::tableau
+crates/domain/src/donnees.rs:778:9: replace Parseur<'_>::tableau_corps -> Result<Json, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:780:38: replace == with != in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:781:22: replace += with -= in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:781:22: replace += with *= in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:788:17: delete match arm Some(b',') in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:789:17: delete match arm Some(b']') in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:788:40: replace += with -= in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:788:40: replace += with *= in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:790:30: replace += with -= in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:790:30: replace += with *= in Parseur<'_>::tableau_corps
+crates/domain/src/donnees.rs:799:9: replace Parseur<'_>::objet -> Result<Json, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:799:18: replace += with -= in Parseur<'_>::objet
+crates/domain/src/donnees.rs:799:18: replace += with *= in Parseur<'_>::objet
+crates/domain/src/donnees.rs:800:25: replace += with -= in Parseur<'_>::objet
+crates/domain/src/donnees.rs:800:25: replace += with *= in Parseur<'_>::objet
+crates/domain/src/donnees.rs:802:25: replace -= with += in Parseur<'_>::objet
+crates/domain/src/donnees.rs:802:25: replace -= with /= in Parseur<'_>::objet
+crates/domain/src/donnees.rs:807:9: replace Parseur<'_>::objet_corps -> Result<Json, ErreurDonnees> with Ok(Default::default())
+crates/domain/src/donnees.rs:809:38: replace == with != in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:810:22: replace += with -= in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:810:22: replace += with *= in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:815:42: replace != with == in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:820:42: replace != with == in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:823:22: replace += with -= in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:823:22: replace += with *= in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:828:17: delete match arm Some(b',') in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:829:17: delete match arm Some(b'}') in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:828:40: replace += with -= in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:828:40: replace += with *= in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:830:30: replace += with -= in Parseur<'_>::objet_corps
+crates/domain/src/donnees.rs:830:30: replace += with *= in Parseur<'_>::objet_corps

@@ -1,0 +1,226 @@
+﻿crates/physics/src/stabilite.rs:80:9: replace ConventionHudson::hauteur -> f64 with 0.0
+crates/physics/src/stabilite.rs:80:9: replace ConventionHudson::hauteur -> f64 with 1.0
+crates/physics/src/stabilite.rs:80:9: replace ConventionHudson::hauteur -> f64 with -1.0
+crates/physics/src/stabilite.rs:82:35: replace * with + in ConventionHudson::hauteur
+crates/physics/src/stabilite.rs:82:35: replace * with / in ConventionHudson::hauteur
+crates/physics/src/stabilite.rs:94:5: replace densite_relative -> f64 with 0.0
+crates/physics/src/stabilite.rs:94:5: replace densite_relative -> f64 with 1.0
+crates/physics/src/stabilite.rs:94:5: replace densite_relative -> f64 with -1.0
+crates/physics/src/stabilite.rs:94:26: replace - with + in densite_relative
+crates/physics/src/stabilite.rs:94:26: replace - with / in densite_relative
+crates/physics/src/stabilite.rs:94:16: replace / with % in densite_relative
+crates/physics/src/stabilite.rs:94:16: replace / with * in densite_relative
+crates/physics/src/stabilite.rs:128:5: replace hudson_masse50 -> Result<f64, ErreurDomaine> with Ok(0.0)
+crates/physics/src/stabilite.rs:128:5: replace hudson_masse50 -> Result<f64, ErreurDomaine> with Ok(1.0)
+crates/physics/src/stabilite.rs:128:5: replace hudson_masse50 -> Result<f64, ErreurDomaine> with Ok(-1.0)
+crates/physics/src/stabilite.rs:130:8: delete ! in hudson_masse50
+crates/physics/src/stabilite.rs:130:29: replace && with || in hudson_masse50
+crates/physics/src/stabilite.rs:130:39: replace > with == in hudson_masse50
+crates/physics/src/stabilite.rs:130:39: replace > with < in hudson_masse50
+crates/physics/src/stabilite.rs:130:39: replace > with >= in hudson_masse50
+crates/physics/src/stabilite.rs:139:8: delete ! in hudson_masse50
+crates/physics/src/stabilite.rs:139:29: replace && with || in hudson_masse50
+crates/physics/src/stabilite.rs:139:39: replace > with == in hudson_masse50
+crates/physics/src/stabilite.rs:139:39: replace > with < in hudson_masse50
+crates/physics/src/stabilite.rs:139:39: replace > with >= in hudson_masse50
+crates/physics/src/stabilite.rs:148:8: delete ! in hudson_masse50
+crates/physics/src/stabilite.rs:148:32: replace && with || in hudson_masse50
+crates/physics/src/stabilite.rs:148:45: replace > with == in hudson_masse50
+crates/physics/src/stabilite.rs:148:45: replace > with < in hudson_masse50
+crates/physics/src/stabilite.rs:148:45: replace > with >= in hudson_masse50
+crates/physics/src/stabilite.rs:158:8: delete ! in hudson_masse50
+crates/physics/src/stabilite.rs:158:36: replace && with || in hudson_masse50
+crates/physics/src/stabilite.rs:158:53: replace > with == in hudson_masse50
+crates/physics/src/stabilite.rs:158:53: replace > with < in hudson_masse50
+crates/physics/src/stabilite.rs:158:53: replace > with >= in hudson_masse50
+crates/physics/src/stabilite.rs:171:39: replace / with % in hudson_masse50
+crates/physics/src/stabilite.rs:171:39: replace / with * in hudson_masse50
+crates/physics/src/stabilite.rs:171:27: replace * with + in hudson_masse50
+crates/physics/src/stabilite.rs:171:27: replace * with / in hudson_masse50
+crates/physics/src/stabilite.rs:171:23: replace * with + in hudson_masse50
+crates/physics/src/stabilite.rs:171:23: replace * with / in hudson_masse50
+crates/physics/src/stabilite.rs:171:69: replace * with + in hudson_masse50
+crates/physics/src/stabilite.rs:171:69: replace * with / in hudson_masse50
+crates/physics/src/stabilite.rs:171:49: replace * with + in hudson_masse50
+crates/physics/src/stabilite.rs:171:49: replace * with / in hudson_masse50
+crates/physics/src/stabilite.rs:180:5: replace hudson_masse50_kg -> Result<f64, ErreurDomaine> with Ok(0.0)
+crates/physics/src/stabilite.rs:180:5: replace hudson_masse50_kg -> Result<f64, ErreurDomaine> with Ok(1.0)
+crates/physics/src/stabilite.rs:180:5: replace hudson_masse50_kg -> Result<f64, ErreurDomaine> with Ok(-1.0)
+crates/physics/src/stabilite.rs:180:29: replace / with % in hudson_masse50_kg
+crates/physics/src/stabilite.rs:180:29: replace / with * in hudson_masse50_kg
+crates/physics/src/stabilite.rs:189:5: replace diametre_nominal -> Result<f64, ErreurDomaine> with Ok(0.0)
+crates/physics/src/stabilite.rs:189:5: replace diametre_nominal -> Result<f64, ErreurDomaine> with Ok(1.0)
+crates/physics/src/stabilite.rs:189:5: replace diametre_nominal -> Result<f64, ErreurDomaine> with Ok(-1.0)
+crates/physics/src/stabilite.rs:189:8: delete ! in diametre_nominal
+crates/physics/src/stabilite.rs:189:29: replace && with || in diametre_nominal
+crates/physics/src/stabilite.rs:189:39: replace > with == in diametre_nominal
+crates/physics/src/stabilite.rs:189:39: replace > with < in diametre_nominal
+crates/physics/src/stabilite.rs:189:39: replace > with >= in diametre_nominal
+crates/physics/src/stabilite.rs:198:8: delete ! in diametre_nominal
+crates/physics/src/stabilite.rs:198:33: replace && with || in diametre_nominal
+crates/physics/src/stabilite.rs:198:47: replace > with == in diametre_nominal
+crates/physics/src/stabilite.rs:198:47: replace > with < in diametre_nominal
+crates/physics/src/stabilite.rs:198:47: replace > with >= in diametre_nominal
+crates/physics/src/stabilite.rs:207:16: replace / with % in diametre_nominal
+crates/physics/src/stabilite.rs:207:16: replace / with * in diametre_nominal
+crates/physics/src/stabilite.rs:283:5: replace verifier_ns_vdm -> Result<(), ErreurDomaine> with Ok(())
+crates/physics/src/stabilite.rs:335:5: replace verifier_domaine_vdm -> Result<(), ErreurDomaine> with Ok(())
+crates/physics/src/stabilite.rs:369:12: delete ! in verifier_domaine_vdm
+crates/physics/src/stabilite.rs:369:33: replace && with || in verifier_domaine_vdm
+crates/physics/src/stabilite.rs:375:26: replace / with % in verifier_domaine_vdm
+crates/physics/src/stabilite.rs:375:26: replace / with * in verifier_domaine_vdm
+crates/physics/src/stabilite.rs:376:16: replace > with == in verifier_domaine_vdm
+crates/physics/src/stabilite.rs:376:16: replace > with < in verifier_domaine_vdm
+crates/physics/src/stabilite.rs:376:16: replace > with >= in verifier_domaine_vdm
+crates/physics/src/stabilite.rs:388:8: delete ! in verifier_domaine_vdm
+crates/physics/src/stabilite.rs:420:5: replace cambrure_fictive_diagnostic -> f64 with 0.0
+crates/physics/src/stabilite.rs:420:5: replace cambrure_fictive_diagnostic -> f64 with 1.0
+crates/physics/src/stabilite.rs:420:5: replace cambrure_fictive_diagnostic -> f64 with -1.0
+crates/physics/src/stabilite.rs:420:28: replace / with % in cambrure_fictive_diagnostic
+crates/physics/src/stabilite.rs:420:28: replace / with * in cambrure_fictive_diagnostic
+crates/physics/src/stabilite.rs:420:23: replace * with + in cambrure_fictive_diagnostic
+crates/physics/src/stabilite.rs:420:23: replace * with / in cambrure_fictive_diagnostic
+crates/physics/src/stabilite.rs:420:18: replace * with + in cambrure_fictive_diagnostic
+crates/physics/src/stabilite.rs:420:18: replace * with / in cambrure_fictive_diagnostic
+crates/physics/src/stabilite.rs:421:8: replace / with % in cambrure_fictive_diagnostic
+crates/physics/src/stabilite.rs:421:8: replace / with * in cambrure_fictive_diagnostic
+crates/physics/src/stabilite.rs:441:9: replace NiveauDommage::sd -> f64 with 0.0
+crates/physics/src/stabilite.rs:441:9: replace NiveauDommage::sd -> f64 with 1.0
+crates/physics/src/stabilite.rs:441:9: replace NiveauDommage::sd -> f64 with -1.0
+crates/physics/src/stabilite.rs:457:5: replace nombre_dommages -> f64 with 0.0
+crates/physics/src/stabilite.rs:457:5: replace nombre_dommages -> f64 with 1.0
+crates/physics/src/stabilite.rs:457:5: replace nombre_dommages -> f64 with -1.0
+crates/physics/src/stabilite.rs:457:11: replace / with % in nombre_dommages
+crates/physics/src/stabilite.rs:457:11: replace / with * in nombre_dommages
+crates/physics/src/stabilite.rs:457:21: replace * with + in nombre_dommages
+crates/physics/src/stabilite.rs:457:21: replace * with / in nombre_dommages
+crates/physics/src/stabilite.rs:489:9: replace CasVanDerMeer::xi_m -> Result<f64, ErreurDomaine> with Ok(0.0)
+crates/physics/src/stabilite.rs:489:9: replace CasVanDerMeer::xi_m -> Result<f64, ErreurDomaine> with Ok(1.0)
+crates/physics/src/stabilite.rs:489:9: replace CasVanDerMeer::xi_m -> Result<f64, ErreurDomaine> with Ok(-1.0)
+crates/physics/src/stabilite.rs:490:12: delete ! in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:490:34: replace && with || in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:490:45: replace > with == in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:490:45: replace > with < in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:490:45: replace > with >= in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:499:12: delete ! in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:499:34: replace && with || in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:499:45: replace > with == in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:499:45: replace > with < in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:499:45: replace > with >= in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:508:12: delete ! in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:508:41: replace && with || in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:508:59: replace > with == in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:508:59: replace > with < in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:508:59: replace > with >= in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:517:29: replace / with % in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:517:29: replace / with * in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:536:51: replace / with % in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:536:51: replace / with * in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:536:41: replace * with + in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:536:41: replace * with / in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:536:31: replace * with + in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:536:31: replace * with / in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:537:22: replace / with % in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:537:22: replace / with * in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:537:33: replace / with % in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:537:33: replace / with * in CasVanDerMeer::xi_m
+crates/physics/src/stabilite.rs:565:5: replace branche_vdm -> Result<(BrancheVdM, f64), ErreurDomaine> with Ok((Default::default(), 0.0))
+crates/physics/src/stabilite.rs:565:5: replace branche_vdm -> Result<(BrancheVdM, f64), ErreurDomaine> with Ok((Default::default(), 1.0))
+crates/physics/src/stabilite.rs:565:5: replace branche_vdm -> Result<(BrancheVdM, f64), ErreurDomaine> with Ok((Default::default(), -1.0))
+crates/physics/src/stabilite.rs:593:5: replace branche_vdm_avec_coefficients -> Result<(BrancheVdM, f64), ErreurDomaine> with Ok((Default::default(), 0.0))
+crates/physics/src/stabilite.rs:593:5: replace branche_vdm_avec_coefficients -> Result<(BrancheVdM, f64), ErreurDomaine> with Ok((Default::default(), 1.0))
+crates/physics/src/stabilite.rs:593:5: replace branche_vdm_avec_coefficients -> Result<(BrancheVdM, f64), ErreurDomaine> with Ok((Default::default(), -1.0))
+crates/physics/src/stabilite.rs:594:8: delete ! in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:594:28: replace && with || in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:607:22: replace >= with < in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:618:25: replace / with % in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:618:25: replace / with * in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:50: replace * with + in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:50: replace * with / in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:31: replace * with + in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:31: replace * with / in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:24: replace / with % in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:24: replace / with * in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:79: replace / with % in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:79: replace / with * in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:88: replace + with - in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:619:88: replace + with * in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:621:14: replace < with == in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:621:14: replace < with > in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:621:14: replace < with <= in branche_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:643:5: replace hs_admissible_vdm -> Result<HsAdmissible, ErreurDomaine> with Ok(Default::default())
+crates/physics/src/stabilite.rs:645:8: delete ! in hs_admissible_vdm
+crates/physics/src/stabilite.rs:645:29: replace && with || in hs_admissible_vdm
+crates/physics/src/stabilite.rs:645:39: replace > with == in hs_admissible_vdm
+crates/physics/src/stabilite.rs:645:39: replace > with < in hs_admissible_vdm
+crates/physics/src/stabilite.rs:645:39: replace > with >= in hs_admissible_vdm
+crates/physics/src/stabilite.rs:654:8: delete ! in hs_admissible_vdm
+crates/physics/src/stabilite.rs:654:28: replace && with || in hs_admissible_vdm
+crates/physics/src/stabilite.rs:654:37: replace > with == in hs_admissible_vdm
+crates/physics/src/stabilite.rs:654:37: replace > with < in hs_admissible_vdm
+crates/physics/src/stabilite.rs:654:37: replace > with >= in hs_admissible_vdm
+crates/physics/src/stabilite.rs:663:8: delete ! in hs_admissible_vdm
+crates/physics/src/stabilite.rs:663:32: replace && with || in hs_admissible_vdm
+crates/physics/src/stabilite.rs:663:45: replace > with == in hs_admissible_vdm
+crates/physics/src/stabilite.rs:663:45: replace > with < in hs_admissible_vdm
+crates/physics/src/stabilite.rs:663:45: replace > with >= in hs_admissible_vdm
+crates/physics/src/stabilite.rs:672:8: delete ! in hs_admissible_vdm
+crates/physics/src/stabilite.rs:672:29: replace && with || in hs_admissible_vdm
+crates/physics/src/stabilite.rs:672:39: replace > with == in hs_admissible_vdm
+crates/physics/src/stabilite.rs:672:39: replace > with < in hs_admissible_vdm
+crates/physics/src/stabilite.rs:672:39: replace > with >= in hs_admissible_vdm
+crates/physics/src/stabilite.rs:714:5: replace hs_admissible_vdm_avec_coefficients -> Result<HsAdmissible, ErreurDomaine> with Ok(Default::default())
+crates/physics/src/stabilite.rs:716:8: delete ! in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:716:29: replace && with || in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:716:39: replace > with == in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:716:39: replace > with < in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:716:39: replace > with >= in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:42: replace || with && in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:8: delete ! in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:27: replace && with || in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:35: replace > with == in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:35: replace > with < in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:35: replace > with >= in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:45: delete ! in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:63: replace && with || in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:70: replace > with == in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:70: replace > with < in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:725:70: replace > with >= in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:740:30: replace / with % in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:740:30: replace / with * in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:741:25: replace / with % in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:741:25: replace / with * in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:746:50: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:746:50: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:746:37: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:746:37: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:746:18: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:746:18: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:746:60: delete - in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:77: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:77: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:50: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:50: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:37: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:37: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:17: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:17: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:750:30: delete - in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:758:30: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:758:30: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:758:18: replace * with + in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:758:18: replace * with / in hs_admissible_vdm_avec_coefficients
+crates/physics/src/stabilite.rs:781:5: replace c_pl_design -> f64 with 0.0
+crates/physics/src/stabilite.rs:781:5: replace c_pl_design -> f64 with 1.0
+crates/physics/src/stabilite.rs:781:5: replace c_pl_design -> f64 with -1.0
+crates/physics/src/stabilite.rs:781:10: replace - with + in c_pl_design
+crates/physics/src/stabilite.rs:781:10: replace - with / in c_pl_design
+crates/physics/src/stabilite.rs:781:17: replace * with + in c_pl_design
+crates/physics/src/stabilite.rs:781:17: replace * with / in c_pl_design
+crates/physics/src/stabilite.rs:788:5: replace c_s_design -> f64 with 0.0
+crates/physics/src/stabilite.rs:788:5: replace c_s_design -> f64 with 1.0
+crates/physics/src/stabilite.rs:788:5: replace c_s_design -> f64 with -1.0
+crates/physics/src/stabilite.rs:788:9: replace - with + in c_s_design
+crates/physics/src/stabilite.rs:788:9: replace - with / in c_s_design
+crates/physics/src/stabilite.rs:788:16: replace * with + in c_s_design
+crates/physics/src/stabilite.rs:788:16: replace * with / in c_s_design
