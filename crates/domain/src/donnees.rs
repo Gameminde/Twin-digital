@@ -103,6 +103,39 @@ pub struct SiteExtremes {
     pub hs_max_date: String,
     /// Direction du `Hs` max (degrés, provenance).
     pub hs_max_direction: f64,
+    /// **Paramètre de queue de la GPD** ajustée sur les pics (POT).
+    ///
+    /// ⚠️ Ajouté le 13/11/2026. `ξ` ÉTAIT dans le fichier
+    /// (`"xi": -0.12725888371625893` pour Bou-Ismail) mais le désérialiseur
+    /// lisait une liste finie de champs et ne l'exposait pas. L'interface ne
+    /// pouvait donc pas le dire — et un audit UI a **refusé de lire le JSON
+    /// depuis `crates/app`**, avec raison : ce serait une seconde source de
+    /// vérité sur la même donnée. La correction devait être ici.
+    ///
+    /// # Pourquoi c'est une information d'INGÉNIEUR
+    ///
+    /// ```text
+    /// ξ < 0 → queue BORNÉE : l'extrapolation centennale est PRUDENTE
+    ///                        (4 sites sur 5 : bouismail −0,127, alger −0,044,
+    ///                         djendjen −0,149, benihaoua −0,063)
+    /// ξ = 0 → queue exponentielle
+    /// ξ > 0 → queue LOURDE  : l'extrapolation est AUDACIEUSE
+    ///                        (arzew seul : +0,077)
+    /// ```
+    ///
+    /// Deux `Hs100` d'IC95 comparable ne se valent donc **pas** en confiance.
+    /// Arzew à `6,17 m` (`ξ = +0,077`) est une prévision moins assurée que
+    /// Bou-Ismail à `6,27 m` (`ξ = −0,127`), alors que les deux chiffres se
+    /// ressemblent à `1,6 %` près.
+    ///
+    /// `None` sur un fichier antérieur qui ne portait pas le champ.
+    pub xi: Option<f64>,
+    /// Écart-type de la GPD (m). Permet de recalculer un niveau de retour à une
+    /// période non tabulée. `None` si absent du fichier.
+    pub sigma: Option<f64>,
+    /// Le bootstrap a-t-il **convergé** ? `Some(false)` invaliderait l'IC95
+    /// affiché. `None` si le champ est absent.
+    pub bootstrap_converge: Option<bool>,
 }
 
 impl SiteExtremes {
@@ -353,8 +386,44 @@ impl SiteExtremes {
             hs_max_date: texte("hs_max_time")?,
             hs_max_direction: nombre("hs_max_dir")?,
             correlation_tp,
+            // Paramètre de queue de la GPD ajustée sur les pics (POT).
+            //
+            // ⚠️ Ajouté le 13/11/2026 à la demande d'un audit UI : `ξ` ÉTAIT dans
+            // le fichier (`"xi": -0.12725888371625893` pour Bou-Ismail) mais le
+            // désérialiseur lisait une liste finie de champs et ne l'exposait pas.
+            // L'interface ne pouvait donc pas dire, et l'agent UI a refusé de
+            // lire le JSON depuis `crates/app` — avec raison : ce serait une
+            // seconde source de vérité sur la même donnée.
+            //
+            // # Pourquoi c'est une information d'INGÉNIEUR, pas de statisticien
+            //
+            // ```text
+            // ξ < 0 → queue BORNÉE   : l'extrapolation centennale est PRUDENTE
+            //                           (4 sites sur 5 : bouismail −0,127,
+            //                            alger −0,044, djendjen −0,149,
+            //                            benihaoua −0,063)
+            // ξ = 0 → queue exponentielle
+            // ξ > 0 → queue LOURDE   : l'extrapolation est AUDACIEUSE
+            //                           (arzew seul : +0,077)
+            // ```
+            //
+            // Deux `Hs100` d'IC95 comparable ne se valent donc PAS en confiance.
+            // Arzew à `6,17 m` avec `ξ = +0,077` est une prévision moins assurée
+            // que Bou-Ismail à `6,27 m` avec `ξ = −0,127`, alors que les deux
+            // chiffres se ressemblent.
+            xi: o.get("xi").and_then(Json::comme_nombre),
+            // L'écart-type de la GPD (m). Utile pour recalculer un niveau de
+            // retour à une période non tabulée.
+            sigma: o.get("sigma").and_then(Json::comme_nombre),
+            // Le bootstrap a-t-il convergé ? `false` invaliderait l'IC95.
+            bootstrap_converge: o.get("conv").and_then(|v| match v {
+                Json::Bool(b) => Some(*b),
+                _ => None,
+            }),
         })
     }
+
+
 
     fn tableau_par_retour(
         valeur: Option<&Json>,
