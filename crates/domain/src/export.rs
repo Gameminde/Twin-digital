@@ -1,4 +1,4 @@
-//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
+﻿//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
 //!
 //! # Le défaut que ce module corrige
 //!
@@ -260,26 +260,39 @@ pub fn construire_complet(
     // Le libellé est une décision : ce n'est PAS un intervalle de confiance sur
     // `q`, c'est la sensibilité au même niveau de sûreté. Le texte le dit.
     t.push_str("── SENSIBILITÉ À L'IC95 SUR Hm0 ─────────────────────────────────\n\n");
-    if let Some(s) = reponse.sensibilite_hm0 {
-        t.push_str(&format!(
-            "  Hm0 bas  = {:.3} m  →  q = {:.4} m³/s/m\n",
-            s.hm0_bas, s.q_a_hm0_bas
-        ));
-        t.push_str(&format!(
-            "  Hm0 haut = {:.3} m  →  q = {:.4} m³/s/m\n\n",
-            s.hm0_haut, s.q_a_hm0_haut
-        ));
-        t.push_str(
-            "  ⚠️ Ce n'est PAS un intervalle de confiance sur q. C'est la\n  \
-             sensibilité du résultat à l'incertitude de sa donnée d'entrée,\n  \
-             évaluée au MÊME niveau de sûreté.\n\n",
-        );
-    } else {
-        t.push_str(
-            "  Aucun IC95 fourni sur Hm0 : q n'est qualifié que par sa plage de\n  \
-             coefficients (moyenne → design). L'incertitude de la DONNÉE d'entrée\n  \
-             n'est donc pas quantifiée ici.\n\n",
-        );
+    // ✅ RV-08 — TROIS cas, pas deux. « aucun IC95 fourni » et « IC95 fourni
+    // mais propagation impossible » ne doivent pas produire le même texte :
+    // le second est une erreur à nommer, pas une absence.
+    match &reponse.sensibilite_hm0 {
+        crate::calcul::Sensibilite::Calculee(s) => {
+            t.push_str(&format!(
+                "  Hm0 bas  = {:.3} m  →  q = {:.4} m³/s/m\n",
+                s.hm0_bas, s.q_a_hm0_bas
+            ));
+            t.push_str(&format!(
+                "  Hm0 haut = {:.3} m  →  q = {:.4} m³/s/m\n\n",
+                s.hm0_haut, s.q_a_hm0_haut
+            ));
+            t.push_str(
+                "  ⚠️ Ce n'est PAS un intervalle de confiance sur q. C'est la\n  \
+                 sensibilité du résultat à l'incertitude de sa donnée d'entrée,\n  \
+                 évaluée au MÊME niveau de sûreté.\n\n",
+            );
+        }
+        crate::calcul::Sensibilite::Absente => {
+            t.push_str(
+                "  Aucun IC95 fourni sur Hm0 : q n'est qualifié que par sa plage de\n  \
+                 coefficients (moyenne → design). L'incertitude de la DONNÉE d'entrée\n  \
+                 n'est donc pas quantifiée ici.\n\n",
+            );
+        }
+        crate::calcul::Sensibilite::Echec(cause) => {
+            t.push_str(&format!(
+                "  ⚠️ IC95 FOURNI, mais la propagation a échoué :\n  {cause}\n\n  \
+                 Le résultat est calculé au Hm0 de travail, mais son incertitude\n  \
+                 d'entrée reste NON QUANTIFIÉE pour cet essai.\n\n"
+            ));
+        }
     }
 
     // ---------------------------------------------------------------- verdict
@@ -659,6 +672,7 @@ mod tests {
         let r = reponse();
         let s = r
             .sensibilite_hm0
+            .valeur()
             .expect("la fixture fournit un IC95 → la sensibilité doit exister");
 
         let texte = construire_complet(
@@ -705,7 +719,7 @@ mod tests {
         let mut e = entrees();
         e.hm0_ic95 = None;
         let r = calculer_depassement(&e, NiveauSurete::Moyenne).unwrap();
-        assert!(r.sensibilite_hm0.is_none());
+        assert!(matches!(r.sensibilite_hm0, crate::calcul::Sensibilite::Absente));
 
         let texte = construire_complet("t", &r, None, "2026-11-13T00:00:00", None, None).texte;
         assert!(
@@ -802,7 +816,7 @@ mod tests {
         let r = ReponseCalcul {
             resultat,
             verdict: Verdict::SansSeuil,
-            sensibilite_hm0: None,
+            sensibilite_hm0: crate::calcul::Sensibilite::Absente,
         };
         let rap = construire("test", &r, None, "2026-11-12T04:00");
         assert!(
@@ -881,7 +895,7 @@ mod tests {
         let r = ReponseCalcul {
             resultat,
             verdict: Verdict::SansSeuil,
-            sensibilite_hm0: None,
+            sensibilite_hm0: crate::calcul::Sensibilite::Absente,
         };
         assert!(r.resultat.biais().is_empty(), "le cas de test doit être vide");
         assert!(r.resultat.manques().is_empty());

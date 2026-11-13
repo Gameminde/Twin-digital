@@ -159,6 +159,23 @@ pub struct ProvenanceEntrees {
     pub permeabilite: Option<Niveau>,
     /// `Tm` — `[NV]` si saisi.
     pub tm: Option<Niveau>,
+    /// Le **seuil admissible** — `[NV]` quand il vient d'un bouton de pratique.
+    ///
+    /// # ✅ RV-06 — le 11ᵉ champ, qui manquait
+    ///
+    /// `EntreesTalus` porte onze grandeurs physiques et `ProvenanceEntrees` en
+    /// couvrait dix. Le manquant était précisément celle qui **décide du
+    /// verdict entier** : sans ce champ, un verdict « NE TIENT PAS » calculé sur
+    /// un seuil `[NV]` sortait avec la provenance `[L]` de la formule.
+    ///
+    /// Le rapport imprimait bien le statut du seuil **à côté** du verdict
+    /// (G-19), mais la **provenance du résultat** ne l'intégrait pas. Un
+    /// lecteur de la ligne « provenance » croyait le chiffre vérifié.
+    ///
+    /// Il n'entre dans le calcul du niveau que si le seuil est **utilisé** —
+    /// un seuil fourni alors que le verdict est `SansSeuil` ne peut pas rendre
+    /// le résultat non vérifié, il n'a rien décidé.
+    pub q_admissible_l: Option<Niveau>,
 }
 
 impl ProvenanceEntrees {
@@ -180,6 +197,7 @@ impl ProvenanceEntrees {
             self.sd,
             self.permeabilite,
             self.tm,
+            self.q_admissible_l,
         ]
         .into_iter()
         .flatten()
@@ -193,7 +211,7 @@ impl ProvenanceEntrees {
     #[must_use]
     pub fn entrees_non_verifiees(&self) -> Vec<&'static str> {
         let mut v = Vec::new();
-        let paires: [(&'static str, Option<Niveau>); 10] = [
+        let paires: [(&'static str, Option<Niveau>); 11] = [
             ("Hm0", self.hm0),
             ("Tm-1,0", self.tm_minus_1_0),
             ("cot α", self.cot_alpha),
@@ -204,6 +222,7 @@ impl ProvenanceEntrees {
             ("Sd", self.sd),
             ("P", self.permeabilite),
             ("Tm", self.tm),
+            ("seuil q admissible", self.q_admissible_l),
         ];
         for (nom, niveau) in paires {
             if niveau.is_some_and(|n| !n.est_presentable()) {
@@ -214,11 +233,47 @@ impl ProvenanceEntrees {
     }
 }
 
-/// La **sensibilité** du dépassement aux bornes de l'IC95 sur `Hm0`.
+/// La sensibilité aux bornes de l'IC95 sur `Hm0` — **trois états, pas deux**.
+///
+/// # ✅ RV-08 — « absent » et « échec » ne sont pas la même chose
+///
+/// Le champ était `Option<SensibiliteHm0>`, alimenté par
+/// `e.hm0_ic95.and_then(...)`. Un IC95 **fourni** dont une borne n'était pas
+/// évaluable donnait `None` — **exactement la même valeur** que « aucun IC95
+/// fourni ».
+///
+/// Conséquence mesurée avant correction : l'écran et le rapport affichaient
+/// *« Aucun IC95 fourni sur Hm0 »* à un ingénieur qui **avait saisi** son IC95.
+/// Il croyait à un bug de saisie, alors que le calcul avait échoué à un point
+/// précis qu'aucun message ne nommait.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Sensibilite {
+    /// Aucun IC95 n'a été fourni. L'incertitude de la donnée n'est pas connue.
+    Absente,
+    /// L'IC95 a été fourni et la propagation a réussi.
+    Calculee(SensibiliteHm0),
+    /// L'IC95 a été fourni mais la propagation a échoué — avec la cause.
+    ///
+    /// Ce n'est PAS une absence : c'est une erreur à dire, avec sa raison.
+    Echec(String),
+}
+
+impl Sensibilite {
+    /// La sensibilité calculée, s'il y en a une.
+    #[must_use]
+    pub fn valeur(&self) -> Option<&SensibiliteHm0> {
+        match self {
+            Self::Calculee(s) => Some(s),
+            _ => None,
+        }
+    }
+}
+
+/// Le dépassement `q` évalué aux deux bornes de l'IC95 sur `Hm0`.
 ///
 /// ⚠️⚠️ **Constat F-01 de l'audit final du 12/11/2026.** Ce n'est **PAS une
-/// plage** : aucune loi de probabilité n'est calculée ici. C'est la réponse à une
-/// question définie :
+/// plage** : aucune loi de probabilité n'est calculée ici. C'est la réponse à
+/// une question définie :
 ///
 /// > *« si `Hm0` valait sa borne basse (resp. haute) de l'IC95, la même formule
 /// > donnerait quoi ? »*
@@ -308,8 +363,9 @@ pub struct ReponseCalcul<'a> {
     /// Les confondre dans une seule plage « à 68 % » était le mensonge principal
     /// du dépôt : il était sur la ligne principale de l'écran.
     ///
-    /// `None` = pas d'IC95 fourni, ou une borne non évaluable.
-    pub sensibilite_hm0: Option<SensibiliteHm0>,
+    /// `Absente` = pas d'IC95 fourni. `Echec` = IC95 fourni, propagation
+    /// impossible — ce n'est **pas** une absence (RV-08).
+    pub sensibilite_hm0: Sensibilite,
 }
 
 /// Erreur d'un calcul qui n'a pas pu être mené.
@@ -615,23 +671,35 @@ pub fn calculer_depassement<'a>(
     //
     // Ce qui n'est PLUS écrit : « q a 68 % de chances d'être là ». Le code
     // ne le savait pas.
-    let sensibilite_hm0 = e.hm0_ic95.and_then(|(hm0_bas, hm0_haut)| {
-        let q_a = |h: f64| -> Option<f64> {
-            let mut cas = cas;
-            cas.hm0 = h;
-            eurotop::surverse_moyenne(&cas, surete).ok()
-        };
-        match (q_a(hm0_bas), q_a(hm0_haut)) {
-            (Some(qb), Some(qh)) => Some(SensibiliteHm0 {
-                q_a_hm0_bas: qb,
-                q_a_hm0_haut: qh,
-                hm0_bas,
-                hm0_haut,
-            }),
-            // Une seule borne évaluable : on ne fabrique pas l'autre.
-            _ => None,
+    //
+    // ✅ RV-08 — TROIS états, pas deux. Voir [`Sensibilite`].
+    let sensibilite_hm0 = match e.hm0_ic95 {
+        // Aucun IC95 : l'absence est un fait, et l'écran peut le dire.
+        None => Sensibilite::Absente,
+        Some((hm0_bas, hm0_haut)) => {
+            let q_a = |h: f64| -> Result<f64, String> {
+                let mut cas = cas;
+                cas.hm0 = h;
+                eurotop::surverse_moyenne(&cas, surete)
+                    .map_err(|err| format!("Hm0 = {h:.3} m : {err}"))
+            };
+            match (q_a(hm0_bas), q_a(hm0_haut)) {
+                (Ok(qb), Ok(qh)) => Sensibilite::Calculee(SensibiliteHm0 {
+                    q_a_hm0_bas: qb,
+                    q_a_hm0_haut: qh,
+                    hm0_bas,
+                    hm0_haut,
+                }),
+                // Un IC95 A été fourni, mais la propagation a échoué sur au moins
+                // une borne. On ne fabrique pas l'autre — et on ne prétend pas
+                // non plus qu'aucun IC95 n'a été fourni.
+                (bas, haut) => {
+                    let causes: Vec<String> = [bas.err(), haut.err()].into_iter().flatten().collect();
+                    Sensibilite::Echec(causes.join(" · "))
+                }
+            }
         }
-    });
+    };
 
     // La plage reste l'encadrement DE DESIGN, avec son niveau déclaré.
     // ⚠️ F-01 : elle ne contient PLUS les bornes de l'IC95. Le niveau
@@ -706,23 +774,59 @@ pub fn calculer_depassement<'a>(
     // pour un dépassement 1000× supérieur au seuil. Le champ s'appelle
     // `q_admissible_l` pour que l'unité soit dans le NOM, pas dans un commentaire.
     const LITRES_PAR_M3: f64 = 1000.0;
-    let verdict = match e.q_admissible_l {
-        None => Verdict::SansSeuil,
-        Some(seuil_l_par_m) => {
-            let q_l_par_m = q * LITRES_PAR_M3;
-            if q_l_par_m <= seuil_l_par_m {
-                Verdict::Tient
-            } else {
-                Verdict::NeTientPas
-            }
-        }
-    };
+    let verdict = juger(q * LITRES_PAR_M3, e.q_admissible_l);
 
     Ok(ReponseCalcul {
         resultat,
         verdict,
         sensibilite_hm0,
     })
+}
+
+/// Juge une grandeur contre un seuil, ou refuse de juger — **RV-05**.
+///
+/// # Le défaut que cette fonction supprime
+///
+/// Les deux calculateurs écrivaient, chacun de son côté :
+///
+/// ```text
+/// if q_l_par_m <= seuil_l_par_m { Tient } else { NeTientPas }
+/// if hs_subie  <= admis.hs_m    { Tient } else { NeTientPas }
+/// ```
+///
+/// Une comparaison avec `NaN` est **toujours fausse** : `NaN <= x` est faux, donc
+/// `NaN > x` est faux aussi, et le `else` s'exécute. Une grandeur non finie
+/// produisait **NE TIENT PAS** — un verdict d'alarme, en rouge 32 pt à l'écran,
+/// pour une erreur de calcul. C'est le pire message possible : l'ingénieur croit
+/// son ouvrage en danger alors que le logiciel a échoué.
+///
+/// Le code était protégé — mais **par accident de l'ordre des instructions** :
+/// `Resultat::new` refuse `NaN` et s'exécute avant. Déplacer une ligne aurait
+/// suffi à rouvrir le trou, et rien n'aurait prévenu.
+///
+/// # La règle
+///
+/// - seuil absent (`None`) → [`Verdict::SansSeuil`] : pas de jugement ;
+/// - grandeur ou seuil non fini, ou seuil négatif → [`Verdict::SansSeuil`]
+///   aussi : **on ne juge pas sur une valeur qui n'existe pas**. Un seuil
+///   négatif est une saisie fautive, pas une structure qui tient.
+/// - sinon, comparaison fermée : `grandeur <= seuil` → `Tient`.
+///
+/// Le `<=` est volontaire : un débit exactement égal au seuil admissible est
+/// **admis**. C'est la convention de la comparaison à un seuil écrit dans
+/// `docs/SPEC_DOMAINE.md`.
+fn juger(grandeur: f64, seuil: Option<f64>) -> Verdict {
+    let Some(seuil) = seuil else {
+        return Verdict::SansSeuil;
+    };
+    if !grandeur.is_finite() || !seuil.is_finite() || seuil < 0.0 {
+        return Verdict::SansSeuil;
+    }
+    if grandeur <= seuil {
+        Verdict::Tient
+    } else {
+        Verdict::NeTientPas
+    }
 }
 
 /// Construit un `Resultat` dont la **provenance dépend des entrées** — D-01.
@@ -938,19 +1042,17 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     );
 
     // Le verdict compare la houle subie à la houle admissible.
-    let verdict = {
-        let hs_subie = e.hm0.unwrap();
-        if hs_subie <= admis.hs_m {
-            Verdict::Tient
-        } else {
-            Verdict::NeTientPas
-        }
-    };
+    //
+    // ✅ RV-05 — la comparaison passe par `juger()`, qui refuse une grandeur non
+    // finie AVANT de conclure. Voir la doc de la fonction.
+    let verdict = juger(e.hm0.unwrap(), Some(admis.hs_m));
 
     Ok(ReponseCalcul {
         resultat,
         verdict,
-        sensibilite_hm0: None,
+        // La stabilité n'a pas d'IC95 sur son entrée : la sensibilité n'y a
+        // pas de sens, et `Absente` le dit sans ambiguïté.
+        sensibilite_hm0: Sensibilite::Absente,
     })
 }
 
@@ -994,6 +1096,8 @@ mod tests {
                 n_vagues: Some(Niveau::Livre),
                 sd: Some(Niveau::Livre),
                 permeabilite: Some(Niveau::Livre),
+                // RV-06 : le seuil déclare aussi sa provenance.
+                q_admissible_l: Some(Niveau::Livre),
             },
         }
     }
@@ -1363,14 +1467,18 @@ mod tests {
         );
         assert_eq!(sans.resultat.plage().max, avec.resultat.plage().max);
 
-        // 2. Sans IC95, pas de sensibilité.
+        // 2. Sans IC95, pas de sensibilité — et c'est le cas `Absente`, pas
+        //    « un échec » : la distinction est celle de RV-08.
         assert!(
-            sans.sensibilite_hm0.is_none(),
-            "sans IC95, il n'y a pas de sensibilité à calculer"
+            matches!(sans.sensibilite_hm0, Sensibilite::Absente),
+            "sans IC95, la sensibilité doit être Absente (pas Echec, pas Calculee)"
         );
 
         // 3. Avec IC95, la sensibilité porte SES nombres.
-        let s = avec.sensibilite_hm0.expect("une sensibilité doit être calculée");
+        let s = avec
+            .sensibilite_hm0
+            .valeur()
+            .expect("une sensibilité doit être calculée");
         assert!((s.hm0_bas - 5.50).abs() < 1e-12);
         assert!((s.hm0_haut - 6.91).abs() < 1e-12);
         assert!(s.q_a_hm0_bas.is_finite() && s.q_a_hm0_bas > 0.0);

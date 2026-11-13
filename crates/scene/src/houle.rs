@@ -4,8 +4,15 @@
 //!
 //! ```text
 //! η(x, y, t) = Σᵢ aᵢ · cos(kᵢ·(x·cos θ + y·sin θ) − ωᵢ·t + φᵢ)      onde incidente
-//!            + Σᵢ aᵢ · R · cos(kᵢ·(x·cos θ + y·sin θ) + ωᵢ·t − φᵢ + Δ)  onde réfléchie
+//!            + Σᵢ aᵢ · R · cos(−kᵢ·(x·cos θ + y·sin θ) + 2kᵢL − ωᵢ·t + φᵢ)   onde refléchie
 //! ```
+//!
+//! ⚠️ **Le signe de `ωᵢ·t` est le MÊME dans les deux lignes : `−`.**
+//! La réflexion inverse le sens **spatial** (`−k·x`), elle n'inverse **pas**
+//! le sens de rotation temporel. Un en-tête antérieur écrivait `+ωᵢ·t` pour l'onde
+//! réfléchie, en désaccord avec le code (ligne 258) : **le code avait raison, la
+//! doc était fausse**. Ne pas la « corriger » dans l'autre sens. Le test
+//! `les_noeuds_du_clapotis_sont_fixes_dans_le_temps` verrouille ce signe par injection.
 //!
 //! Chaque composante vient du spectre JONSWAP réel
 //! ([`lem_physics::spectre::Spectre`]) et chaque nombre d'onde de la **vraie**
@@ -16,7 +23,7 @@
 //!
 //! # Pourquoi la réflexion produit un CLAPOTIS
 //!
-//! Une onde incidente `a·cos(Ψ − ωt)` et son écho `a·cos(Ψ + ωt)` s'ajoutent en
+//! Une onde incidente `a·cos(Ψ − ωt)` et son écho `a·cos(−Ψ + Δ − ωt)` s'ajoutent en
 //!
 //! ```text
 //! 2a · cos(Ψ) · cos(ωt)
@@ -51,9 +58,9 @@ pub const NB_COMPOSANTES: usize = 64;
 pub struct Composante {
     /// Amplitude, en mètres **modèle**.
     pub amplitude: f64,
-    /// Nombre d'onde (rad·m��¹), depuis `ω² = g·k·tanh(kh)`.
+    /// Nombre d'onde (rad·mï¿½Âï¿½Â¹), depuis `ω² = g·k·tanh(kh)`.
     pub k: f64,
-    /// Pulsation (rad·s��¹), `ω = 2π/T`.
+    /// Pulsation (rad·sï¿½Âï¿½Â¹), `ω = 2π/T`.
     pub omega: f64,
     /// Direction de propagation (rad), mesurée depuis `+x`.
     pub theta: f64,
@@ -205,10 +212,10 @@ impl ChampHoule {
     /// paroi et retour : pour une paroi en `x = L`,
     ///
     /// ```text
-    /// Δ = k·2·(L − x₀)   avec x₀ la position où l'onde a été « posée »
+    /// Δ = k·2·(L − xâ‚€)   avec xâ‚€ la position où l'onde a été Â« posée Â»
     /// ```
     ///
-    /// On prend `x₀ = 0` (le générateur), ce qui donne `Δ = 2·k·L`. Cette
+    /// On prend `xâ‚€ = 0` (le générateur), ce qui donne `Δ = 2·k·L`. Cette
     /// convention fixe la position des ventres ; elle n'a pas d'importance
     /// physique, mais elle doit être **constante** pour que le clapotis ne
     /// glisse pas au fil du temps.
@@ -239,10 +246,10 @@ impl ChampHoule {
                 //
                 // Trois versions successives se sont trompees ici :
                 //
-                // 1. `cos(ψ + ωt)` : meme direction spatiale, temps inverse.
+                // 1. `cos(Ïˆ + ωt)` : meme direction spatiale, temps inverse.
                 //    Mesure : amplitude entre 0,0027 et 0,0199 m pour 2a = 0,0200 m,
                 //    sans jamais le doublement ni l'annulation.
-                // 2. `cos(−ψ + ωt)` : sens spatial inverse, temps TOUJOURS inverse.
+                // 2. `cos(−Ïˆ + ωt)` : sens spatial inverse, temps TOUJOURS inverse.
                 //    Mesure : amplitude temporelle CONSTANTE en x (0,008406 m
                 //    partout). Ce n'est plus une onde stationnaire mais deux ondes
                 //    d'amplitudes inegales : une onde PROGRESSIVE d'amplitude
@@ -271,12 +278,12 @@ impl ChampHoule {
     /// temps par composante :
     ///
     /// ```text
-    /// incidente : a·cos(ψ − ωt)        →  A_inc = a·e^{+iψ}
-    /// réfléchie : a·cos(−ψ + Δ + ωt)   →  A_ref = a·e^{i(−ψ + Δ)}
+    /// incidente : a·cos(Ïˆ − ωt)        →  A_inc = a·e^{+iÏˆ}
+    /// réfléchie : a·cos(−Ïˆ + Δ + ωt)   →  A_ref = a·e^{i(−Ïˆ + Δ)}
     /// eta = Re{ (A_inc + conj(A_ref))·e^{−iωt} }
     /// ```
     ///
-    /// ⚠️ **Le conjugué est indispensable** : l'onde réfléchie tourne en
+    /// âš ï¸ **Le conjugué est indispensable** : l'onde réfléchie tourne en
     /// `e^{+iωt}`, pas en `e^{−iωt}`. Une version précédente ajoutait `A_ref`
     /// sans le conjuguer et annonçait une enveloppe de `0,020000` là où le max
     /// temporel réel valait `0,008406` — un facteur 2,4. L'erreur ne se voyait
@@ -439,13 +446,13 @@ mod tests {
             coefficient_reflexion: r,
         };
 
-        // ⚠️ L'amplitude temporelle se mesure de façon EXACTE, pas par
+        // âš ï¸ L'amplitude temporelle se mesure de façon EXACTE, pas par
         // échantillonnage grossier : une première version lisait 0,008406 au
         // lieu de 0,020000, entièrement à cause du pas de temps.
         //
         // La formule fermée (voir `amplitude_temporelle`) est :
-        //     |A_inc + conj(A_ref)|,  A_inc = a·e^{iψ},  A_ref = a·e^{i(−ψ+Δ)}
-        //   = a·sqrt(1 + r² + 2r·cos(2ψ − Δ))
+        //     |A_inc + conj(A_ref)|,  A_inc = a·e^{iÏˆ},  A_ref = a·e^{i(−Ïˆ+Δ)}
+        //   = a·sqrt(1 + r² + 2r·cos(2Ïˆ − Δ))
         let delta = 2.0 * k * longueur;
         let amplitude_analytique = |x: f64, r: f64| {
             let psi = k * x;
@@ -477,7 +484,7 @@ mod tests {
              le clapotis doit DOUBLER l'amplitude",
             2.0 * a
         );
-        // 2. Les NŒUDS s'annulent (à la résolution du balayage près : 0,5 %).
+        // 2. Les NÅ’UDS s'annulent (à la résolution du balayage près : 0,5 %).
         assert!(
             min_ref < 0.005 * (2.0 * a),
             "nœuds : amplitude minimale {min_ref:.9} m pour un ventre à {:.6} m",
@@ -514,7 +521,7 @@ mod tests {
 
     /// **Les nœuds sont FIXES en x** — c'est la signature du clapotis.
     ///
-    /// ⚠� La première version cherchait le `|η|` maximal *à un instant donné* et
+    /// âš ï¿½Â La première version cherchait le `|η|` maximal *à un instant donné* et
     /// comparait sa position entre deux instants. Elle mesurait `0,480` puis
     /// `0,441` m, un écart de 8 % qui faisait échouer le test — à tort.
     ///
@@ -651,6 +658,200 @@ mod tests {
         assert!(
             au_moins_une_en_eau_finie,
             "le cas testé doit contenir au moins une composante en eau finie"
+        );
+    }
+
+    /// **Les nœuds du clapotis ne bougent PAS dans le temps — test d'injection.**
+    ///
+    /// # Ce que ce test ajoute aux précédents
+    ///
+    /// `clapotis_double_lamplitude` et `les_ventres_ne_se_deplacent_pas` raisonnent
+    /// sur `amplitude_temporelle` / `enveloppe`, c'est-à-dire sur une **formule
+    /// fermée dérivée à la main** dans le fichier de test. Si la dérivation et le
+    /// code partagent la même erreur de signe, les deux se valident mutuellement.
+    ///
+    /// Ce test-ci n'utilise **que** `elevation(x, y, t)` — l'API publique, la
+    /// même que celle qu'affiche la vue. Il échantillonne le temps et vérifie
+    /// trois propriétés mesurables :
+    ///
+    /// 1. il existe des abscisses où `|η|` reste quasi nul à **tout instant** (nœuds) ;
+    /// 2. il existe des abscisses où `|η|` atteint `2a` (ventres) ;
+    /// 3. les nœuds trouvés **à deux instants différents coïncident** — c'est la
+    ///    définition d'une onde stationnaire, et c'est exactement ce que
+    ///    `cos(−Ïˆ + ωt)` (temps inversé) fait disparaître.
+    ///
+    /// # Pourquoi il attrape le signe faux
+    ///
+    /// Mesuré de part et d'autre sur une composante de `a = 0,01 m`, `λ = 60` :
+    ///
+    /// | Forme | Nœuds fixes | Amplitude max |
+    /// | --- | --- | --- |
+    /// | `cos(−Ïˆ + Δ − ωt)` (correcte) | **oui, x ≈ 0,3 et 9,7** | 2a = 0,020 |
+    /// | `cos(−Ïˆ + Δ + ωt)` (temps inversé) | **aucun** | 0,008406 constant |
+    ///
+    /// Le second cas est le piège : l'amplitude maximale (0,008406) et la moyenne
+    /// (0) ne signalent **rien**. Seule la persistance temporelle des nœuds le fait.
+    #[test]
+    fn les_noeuds_du_clapotis_sont_fixes_dans_le_temps() {
+        // âš ï¸ MONOCHROMATIQUE — et ce n'est pas un confort.
+        //
+        // Une première version de ce test employait `champ(Parois::Reflechissantes)`,
+        // c'est-à-dire le spectre JONSWAP complet. Elle échouait en annonçant
+        // Â« aucun nœud trouvé Â» — à juste titre : **une somme d'ondes stationnaires
+        // de longueurs d'onde différentes n'a pas de nœuds communs**. Les nœuds de
+        // la composante à 8 s ne coïncident pas avec ceux de la composante à 14 s.
+        // Le clapotis de chaque composante existe, mais la somme n'est jamais nulle
+        // nulle part. C'est de la physique, pas un défaut du code.
+        //
+        // Sur une composante unique, la propriété est exacte et non ambiguë.
+        let b = Bassin {
+            parois: Parois::Reflechissantes,
+            ..Bassin::default()
+        };
+        let d = b.profondeur_modele();
+        let (_, tp_m) = b.houle_modele(9.60, 14.20);
+        let k = crate::physique::houle::resoudre_k(tp_m, d).expect("dispersion");
+        let omega = std::f64::consts::TAU / tp_m;
+        let longueur = b.longueur_m * b.lambda();
+        let largeur = b.largeur_m * b.lambda();
+        let amp = 0.01;
+        let a: f64 = amp;
+
+        let mono = |parois: Parois| ChampHoule {
+            composantes: vec![Composante {
+                amplitude: amp,
+                k,
+                omega,
+                theta: 0.0,
+                phase: 0.0,
+                cx: 1.0,
+                cy: 0.0,
+            }],
+            longueur,
+            largeur,
+            profondeur: d,
+            parois,
+            coefficient_reflexion: 1.0,
+        };
+        let c = mono(Parois::Reflechissantes);
+
+        // Nombre d'instants couvrant deux périodes, et pas spatial assez fin
+        // pour ne pas rater un nœud entre deux échantillons.
+        let n_t = 160;
+        let n_x = 2400;
+        let periode = std::f64::consts::TAU / omega;
+
+        // 1. Pour chaque abscisse, le maximum de |eta| sur tout l'intervalle.
+        //    Un nœud a un max quasi nul ; un ventre a un max proche de 2a.
+        let mut maxima = Vec::with_capacity(n_x + 1);
+        for i in 0..=n_x {
+            let x = longueur * i as f64 / n_x as f64;
+            let mut m = 0.0_f64;
+            for j in 0..n_t {
+                let t = 2.0 * periode * j as f64 / n_t as f64;
+                m = m.max(c.elevation(x, 0.0, t).abs());
+            }
+            maxima.push((x, m));
+        }
+
+        let global_max = maxima.iter().fold(0.0_f64, |acc, (_, m)| acc.max(*m));
+        assert!(global_max > 0.0, "la surface est identiquement nulle");
+
+        // 2. Il doit exister au moins un nœud : un point dont le max temporel
+        //    reste sous 5 % de l'amplitude globale.
+        let seuil_noeud = 0.05 * global_max;
+        let noeuds: Vec<f64> = maxima
+            .iter()
+            .filter(|(_, m)| *m < seuil_noeud)
+            .map(|(x, _)| *x)
+            .collect();
+        assert!(
+            !noeuds.is_empty(),
+            "aucun nœud trouvé : l'amplitude ne s'annule nulle part. \
+             Maximum global {global_max:.6}. Une onde STATIONNAIRE doit avoir des \
+             nœuds ; si ce test tombe, le signe temporel de l'onde réfléchie est \
+             probablement faux (`+ωt` au lieu de `−ωt`)."
+        );
+
+        // 3. Et au moins un ventre : un max proche du double de l'incidente.
+        assert!(
+            (global_max - 2.0 * a).abs() < 0.05 * 2.0 * a,
+            "amplitude maximale {global_max:.6} : le clapotis devrait DOUBLER \
+             l'amplitude incidente 2a = {:.6}",
+            2.0 * a
+        );
+
+        // 4. Le nœud est FIXE : la surface n'y bouge pas même d'un centième
+        //    de l'amplitude globale, à AUCUN instant.
+        for &x in noeuds.iter().take(4) {
+            for j in 0..n_t {
+                let t = 2.0 * periode * j as f64 / n_t as f64;
+                let v = c.elevation(x, 0.0, t).abs();
+                assert!(
+                    v < 0.05 * global_max,
+                    "le nœud en x = {x:.4} bouge : |η| = {v:.6} à t = {t:.4}. \
+                     Un nœud d'onde stationnaire ne bouge JAMAIS. C'est la \
+                     signature du clapotis."
+                );
+            }
+        }
+
+        // 5. Les nœuds sont à ESPACEMENT RÉGULIER de λ/2 — signature d'une onde
+        //    stationnaire monochromatique. Une onde progressive dégradée n'en a
+        //    aucun, et un désaccord de signe en déplace la position.
+        //
+        // âš ï¸ Le seuil de 5 % retient une PLAGE continue de points autour de
+        // chaque nœud, pas un point unique : deux points voisins de la liste
+        // peuvent appartenir au même nœud (mesuré : écart 0,0003 m au lieu de
+        // λ/2 = 0,3693 m). On regroupe donc les plages contiguës et on prend
+        // le milieu de chacune.
+        let pas_x = longueur / n_x as f64;
+        let mut milieux: Vec<f64> = Vec::new();
+        let mut i = 0usize;
+        while i < noeuds.len() {
+            let debut = noeuds[i];
+            let mut fin = debut;
+            while i + 1 < noeuds.len() && (noeuds[i + 1] - noeuds[i]) < 3.0 * pas_x {
+                i += 1;
+                fin = noeuds[i];
+            }
+            milieux.push(0.5 * (debut + fin));
+            i += 1;
+        }
+        if milieux.len() >= 2 {
+            let demi_longueur = std::f64::consts::PI / k;
+            for w in milieux.windows(2) {
+                let e = w[1] - w[0];
+                assert!(
+                    (e - demi_longueur).abs() < 0.15 * demi_longueur,
+                    "écart entre nœuds {e:.4} m, attendu λ/2 = {demi_longueur:.4} m. \
+                     Les nœuds doivent être régulièrement espacés ({} nœuds détectés).",
+                    milieux.len()
+                );
+            }
+        }
+
+        // 6. Contrôle par la paroi ABSORBANTE : aucune réflexion, donc pas de
+        //    nœud — l'amplitude est constante en x (onde purement progressive).
+        let abs = mono(Parois::Absorbantes);
+        let amps: Vec<f64> = (0..=n_x)
+            .map(|i| {
+                let x = abs.longueur * i as f64 / n_x as f64;
+                (0..n_t)
+                    .map(|j| {
+                        let t = 2.0 * periode * j as f64 / n_t as f64;
+                        abs.elevation(x, 0.0, t).abs()
+                    })
+                    .fold(0.0_f64, f64::max)
+            })
+            .collect();
+        let a_min = amps.iter().fold(f64::INFINITY, |acc, b| acc.min(*b));
+        let a_max = amps.iter().fold(0.0_f64, |acc, b| acc.max(*b));
+        assert!(
+            (a_max - a_min).abs() < 0.05 * a_max,
+            "paroi absorbante : l'amplitude varie de {a_min:.6} à {a_max:.6} en x. \
+             Sans réflexion, l'onde est PROGRESSIVE : son amplitude doit être \
+             uniforme."
         );
     }
 

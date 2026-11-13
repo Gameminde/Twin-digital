@@ -1,0 +1,1577 @@
+ اﻟﺠﻤﮭﻮرﯾّﺔ اﻟﺠﺰاﺋﺮﯾّﺔ اﻟﺪّﯾﻤﻮﻗﺮاطﯿّﺔ اﻟﺸّﻌﺒﯿّﺔ
+REPUBLIQUE ALGERIENNE DEMOCRATIQUE ET POPULAIRE 
+ وزارة اﻷﺷﻐﺎل اﻟﻌﻤﻮﻣﯿﺔ واﻟﻤﻨﺸﺂت اﻟﻘﺎﻋﺪﯾﺔ
+Ministère des Travaux Publics et des Infrastructures de Base 
+ ﻣﺪﯾﺮﯾﺔ اﻷﺷﻐﺎل اﻟﻌﻤﻮﻣﯿﺔ
+ وﻻﯾﺔ اﻟﺸﻠﻒ
+Direction des Travaux Publics de la Wilaya de Chlef 
+ 
+ 
+ 
+ 
+ 
+ETUDE DE PROTECTION CONTRE L’ENSABLEMENT D’ABRI DE PECHE BENI HAOUA  
+MISSION 02 : ETUDE D’AVANT-PROJET SOMMAIRE 
+Rapport  complémentaire 
+Juin 2026 
+LABORATOIRE D’ETUDES MARITIMES 
+Siège Social & Bureaux : Djenane El Malik 
+BP 848 - Hydra -Alger -Algérie. 
+Tel: +213(0)23 53.13.90/91/92 
+Fax: +213(0)2353.11.11    
+Email: info@lem-dz.com 
+ 
+
+ 
+ 
+LEM 
+ 
+Sommaire 
+ 
+ Préambule 
+ Cadre du projet 
+ Conclusion générale 
+ 
+14TU1.U14T 
+14TUProblématique et objectif de l’étudeU14T ............................................................................................. 5 
+14TU2.U14T 
+14TUDescriptif des coupes et des plans de masses associésU14T .............................................................. 6 
+14TU3.U14T 
+14TUESTIMATION DE LA PERIODICITE DE DRAGAGEU14T .......................................................................... 20 
+14TU4.U14T 
+14TUESTIMATION DES COUTS DE REALISATIONU14T ................................................................................. 23 
+14TU4.1.U14T 
+14TUCOMPARAISON DES VARIANTESU14T............................................................................................... 26 
+14TU4.1.1.U14T 
+14TUAnalyse :U14T ................................................................................................................................... 26 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 2 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ Objet du rapport complémentaire 
+ 
+Le présent rapport complémentaire fait suite à la présentation de la mission 02 portant Avant-
+Projet Sommaire effectué au niveau de DTP de Chlef. Il vient apporter plus de détails et 
+d’éclaircissements, avec une optimisation des solutions étudiées afin d’aider le maitre d’ouvrage 
+sur le choix final de la variante de protection contre l’ensablement à retenir.  
+ 
+ Cadre du projet 
+Un contrat portant sur « Etude De Protection Contre L’Ensablement D’abri de Pêche Béni 
+Haoua », a été conclu entre la Direction des Travaux Publics de la wilaya de Chlef et le Laboratoire 
+d’Etudes Maritimes, les missions de l’étude sont les suivantes :  
+ 
+Mission 1 : Collecte et analyse des données de base 
+Mission 2 : Etude d’Avant-Projet Sommaire 
+Mission 3 : Etude en modèle réduit physique 
+Mission 4 : Etude D’Avant-Projet détaillé  
+Mission 5 : Etude D’Impact sur L’Environnement  
+Mission 6 : Elaboration du Dossier d’Appel d’Offres 
+ 
+ Conclusion générale et recommandations 
+ 
+L'étude d'avant-projet sommaire a permis d'évaluer de manière approfondie cinq variantes 
+d'aménagement visant à protéger l'abri de pêche de Beni Haoua contre le phénomène récurrent 
+d'ensablement. Grâce à une analyse multicritère intégrant l'efficacité hydraulique, les contraintes 
+techniques, les impacts environnementaux, les coûts de réalisation actualisés (incluant le cout 
+moyen d’inflation) et l'estimation de la périodicité de dragage, un classement précis a pu être 
+établi pour orienter le choix du maître d'ouvrage, pour rappel les résultats de ce classement reste 
+similaire aux conclusions de l’APS :  
+ 
+ 
+1. La Variante 04 s'impose comme la solution la plus avantageuse : Elle se classe en première 
+position avec un score de 12 points. Cette option (la réalisation d'un épi unique de 170 ml 
+sur l'embouchure de l'oued) réduit considérablement l'ensablement, permettant d'espacer 
+les opérations de dragage à une fréquence de 7 à 8 ans.  
+ 
+2. La Variante 05 constitue une alternative solide sur le plan technique mais plus couteuse 
+: Elle occupe la deuxième place avec 11 points. Bien qu'elle offre la meilleure périodicité de 
+dragage (10 à 12 ans), son coût d'investissement très élevé pénalise son classement.  
+ 
+3. Les Variantes 02 et 03 présentent des résultats limités : Classées ex æquo avec 8 points, 
+ces solutions nécessiteraient des dragages fréquents (tous les 1 à 2 ans). De plus, la 
+Variante 02 se heurte à des contraintes techniques d'exécution liées à la faible longueur de 
+la jetée secondaire actuelle, rendant la greffe de l'ouvrage très complexe.  
+ 
+4. La Variante 01 est la moins performante : Elle occupe la dernière position avec 7 points en 
+raison d'un rapport coût-efficacité défavorable.  
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 3 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+Il ressort de cette analyse que la Variante 04 représente le meilleur compromis technique et 
+économique. Elle répond efficacement à la problématique d'ensablement tout en garantissant 
+des coûts optimisés de réalisation et d'entretien à long terme par rapport aux autres solutions 
+proposées. 
+ 
+ 
+ 
+ 
+ 
+ L’INGENIEUR CHEF DE PROJET                            LE CHEF DEDÉPARTEMENT ENVIRONNMENT ET                     
+                 A. HATTAB                                                                             LITTORAL  
+                                                                                                             Z. BOUMOULA 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 4 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+1. Problématique et objectif de l’étude 
+L’abri de pèche de Beni Haoua est impacté par un phénomène d’ensablement de son plan d’eau 
+et sa passe d’entrée, rendant difficile son exploitation. Ainsi l’objectif de cette étude, s’inscrit 
+dans une démarche scientifique qui vise à identifier les principaux mécanismes d’ensablement 
+du port mais aussi de quantifier cet ensablement et éventuellement proposer des solutions qui 
+ont pour objectif de minimisé ce phénomène largement prévisible et déjà mis en évidence dans 
+l’étude initiale de ce port qui date de 1983 et réalisé par le LEM.  
+ 
+D’autant plus que ce port a subi récemment une opération de dragage (Juillet 2025) lors de 
+laquelle les fonds marins du port ont été rétablies, ce qui donne un caractère important aux 
+solutions proposée et discuté plus en détail dans ce rapport. 
+ 
+ 
+ 
+Figure 1: Vue panoramique du port de Beni Haoua (Tempête du 29/03/2026) 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 5 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+2. Descriptif des coupes et des plans de masses associés 
+ 
+Suite aux résultats obtenus par la modélisation numérique, nous présentons ci-après les 
+caractéristiques géométriques et structurelles des cinq variantes de protection envisagées. Cette 
+section détaille, pour chaque scénario, les plans de masse définissant l'emprise au sol et 
+l'orientation des ouvrages, ainsi que les coupes transversales types. Ces documents permettent 
+d'appréhender la morphologie des digues, le dimensionnement des carapaces et l'agencement des 
+différentes couches (noyau, filtre, blocs artificiels ou enrochements), éléments déterminants pour 
+valider la faisabilité constructive et l'efficacité hydraulique de chaque option 
+ 
+• Variante 01 :  
+ 
+Cette variante consiste à la réalisation de plusieurs ouvrages au niveau de la zone limitrophe de 
+l’abri de pêche de Beni Haoua, ces derniers se compose de : 
+ 
+- Un endiguement de l’embouchure d’oued Ouattar, par deux Epis en enrochements 
+naturels perpendiculaire au rivage d’une longueur d’environ 60ml enraciné au niveau de 
+l’exutoire de l’oued. 
+ 
+- La mise en place d’un contre Epi en enrochement naturel, d’une longueur d’environ 50ml, 
+greffé au niveau de la jetée secondaire de l’abri de pêche de Beni Haoua. 
+ 
+Les coupes théoriques pour l’ensembles des ouvrages côtiers projetés sont décrites comme suit :  
+ 
+UPour l’endiguement de l’oued Ouattar : 
+ 
+- Une carapace d’enrochement de catégorie 3-6 T d’une épaisseur de 2.80 (02 couches), 
+arasée à une côte de +3.90m NGA. 
+- Un filtre en enrochement de catégorie 0.5-1 T. 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- L’enracinement au niveau de la plage se fera avec une carapace de catégorie 1-3T d’une 
+épaisseur de 2.10m (02 couches) 
+- Le talus de la digue est de 3m horizontale sur 2m verticale (3/2). 
+- Un chemin de roulement en béton armé 
+ 
+UPour le contre épi au niveau de la jetée secondaire : 
+ 
+- Une carapace d’enrochement de catégorie 3-6 T d’une épaisseur de 2.80 (02 couches), 
+arasée à une côte de +3.90m NGA. 
+- Un filtre en enrochement de catégorie 0.5-1 T. d’une épaisseur de 1.55m. 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Un chemin de roulement en béton armé 
+ 
+ 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 6 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+ 
+ 
+ 
+Figure 2 :  Coupes types Variante 01 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 7 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 3 :  Plan de masse Variante 01 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 8 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+Variante 02 :  
+ 
+Cette variante consiste seulement la mise en place d’un contre Epi en enrochement naturel, d’une 
+longueur d’environ 50ml, greffé au niveau de la jetée secondaire de l’abri de pêche de Beni Haoua. 
+ 
+La coupe théorique de l’ouvrage côtier projeté est décrite comme suit :  
+ 
+- Une carapace d’enrochement de catégorie 3-6 T d’une épaisseur de 2.80 (02 couches), 
+arasée à une côte de +3.90m NGA. 
+- Un filtre en enrochement de catégorie 0.5-1 T. d’une épaisseur de 1.55m. 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Un chemin de roulement en béton armé 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 4 :  Coupe type Variante 02 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 9 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 5 :  Plan de masse Variante 02 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 10 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+Variante 03 :  
+ 
+Cette variante consiste seulement la mise en place d’un Epi parallèle en enrochement naturel, 
+d’une longueur d’environ 60ml, greffé au niveau de la jetée secondaire de l’abri de pêche de Beni 
+Haoua. 
+ 
+ 
+La coupe théorique de l’ouvrage côtier projeté est décrite comme suit :  
+ 
+- Une carapace d’enrochement de catégorie 3-6 T d’une épaisseur de 2.80 (02 couches), 
+arasée à une côte de +3.90m NGA. 
+- Un filtre en enrochement de catégorie 0.5-1 T. d’une épaisseur de 1.55m. 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Un chemin de roulement en béton armé 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 6 :  Coupe type Variante 03 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 11 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 7 :  Plan de masse Variante 03 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 12 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+Variante 04 :  
+ 
+Cette variante consiste seulement la mise en place d’un Epi perpendiculaire au rivage d’une 
+longueur d’environ 170ml et positionné sur la rive de l’embouchure d’Oued Ouattar, il est 
+implémenté à environ 160m de la jetée secondaire de l’abri de pêche de Beni Haoua. 
+ 
+Les coupes théoriques pour l’ensembles des ouvrages côtiers projetés sont décrites comme suit :  
+ 
+UPour le musoir :  
+- Profondeur au pied de -6m 
+- Une carapace en bloc artificiel BCR d’un poids de 14 T d’une épaisseur de 3.80 (02 
+couches), arasée à une côte de +4.50m NGA. 
+- Un filtre en enrochement de catégorie 2-3 T. 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Une butée de pied en enrochement de catégorie 3-6 T 
+- Le talus de la digue est de 3m horizontale sur 2m verticale (3/2). 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 8 :  Coupe type musoir - Variante 04- 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 13 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+UPour le profil courant intermédiaire 01 :  
+- Une carapace en bloc artificiel BCR d’un poids de 6 T d’une épaisseur de 2.80 (02 couches), 
+arasée à une côte de +3.90m NGA. 
+- Un filtre en enrochement de catégorie 0.5-1 T. d’une épaisseur de 1.55m 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Une butée de pied en enrochement de catégorie 3-6 T 
+- Le talus de la digue est de 3m horizontale sur 2m verticale (3/2). 
+ 
+ 
+UPour le profil courant intermédiaire 02 :  
+ 
+- Une carapace d’enrochement de catégorie 3-6 T d’une épaisseur de 2.80 (02 couches), 
+arasée à une côte de +3.90m NGA. 
+- Un filtre en enrochement de catégorie 0.5-1 T. d’une épaisseur de 1.55m. 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Un chemin de roulement en béton armé 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 9 :  Coupe type profil intermédiaire 01 -Variante 04- 
+ 
+Figure 10 :  Coupe type profil intermédiaire 02 -Variante 04- 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 14 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+UPour le profil enracinement :  
+ 
+- L’enracinement au niveau de la plage se fera avec une carapace de catégorie 1-3T d’une 
+épaisseur de 2.10m (02 couches) 
+- Le talus de la digue est de 3m horizontale sur 2m verticale (3/2). 
+- Un chemin de roulement en béton armé 
+ 
+ 
+Figure 11 :  Coupe type enracinement -Variante 04- 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 15 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 12 :  Plan de masse Variante 04 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 16 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+Variante 05 :  
+Cette variante consiste à un endiguement par la mise en place de deux Epis perpendiculaires au 
+rivage d’une longueur d’environ 170ml et positionné au niveau de l’embouchure d’Oued Ouattar,  
+ 
+Les coupes théoriques pour l’ensembles des ouvrages côtiers projetés sont décrites comme suit :  
+ 
+UPour le musoir :  
+- Profondeur au pied de -6m 
+- Une carapace en bloc artificiel BCR d’un poids de 14 T d’une épaisseur de 3.80 (02 
+couches), arasée à une côte de +4.50m NGA. 
+- Un filtre en enrochement de catégorie 2-3 T. 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Une butée de pied en enrochement de catégorie 3-6 T 
+- Le talus de la digue est de 3m horizontale sur 2m verticale (3/2). 
+ 
+UPour le profil courant intermédiaire 01 :  
+- Une carapace en bloc artificiel BCR d’un poids de 6 T d’une épaisseur de 2.80 (02 couches), 
+arasée à une côte de +3.90m NGA. 
+- Un filtre en enrochement de catégorie 0.5-1 T. d’une épaisseur de 1.55m 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Une butée de pied en enrochement de catégorie 3-6 T 
+ 
+Figure 13 :  Coupe type musoir - Variante 05- 
+Figure 14 :  Coupe type profil courant - Variante 05- 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 17 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+UPour le profil courant intermédiaire 02 :  
+ 
+- Une carapace d’enrochement de catégorie 3-6 T d’une épaisseur de 2.80 (02 couches), 
+arasée à une côte de +3.90m NGA. 
+- Un filtre en enrochement de catégorie 0.5-1 T. d’une épaisseur de 1.55m. 
+- Un noyau en TVC de catégorie 1-500kg avec une largeur d’environ 8m. 
+- Un chemin de roulement en béton armé 
+ 
+UPour le profil enracinement :  
+ 
+- L’enracinement au niveau de la plage se fera avec une carapace de catégorie 1-3T d’une 
+épaisseur de 2.10m (02 couches) 
+- Le talus de la digue est de 3m horizontale sur 2m verticale (3/2). 
+- Un chemin de roulement en béton armé 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 15 :  Coupe type profil intermédiaire 02 -Variante 05- 
+Figure 16 :  Coupe type enracinement -Variante 05- 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 18 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 17 :  Plan de masse -Variante 05- 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 19 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+3. ESTIMATION DE LA PERIODICITE DE DRAGAGE  
+L'estimation de la périodicité de dragage est une composante importante dans la gestion et la 
+conception des infrastructures portuaires. Elle permet non seulement de garantir la sécurité de 
+la navigation par le maintien des tirants d'eau requis, mais également d'évaluer la viabilité 
+économique à long terme des variantes d'aménagement proposées.  
+ 
+La méthodologie repose sur une approche quantitative itérative, couplant les résultats de la 
+modélisation numérique et l'analyse géospatiale des bilans sédimentaires. 
+ 
+UPhase 1 : Modélisation Hydro-Sédimentaire et Simulation Morphologique 
+La première étape a consisté à reproduire virtuellement la dynamique côtière sur un cycle annuel 
+représentatif. 
+Pour ce faire, une simulation des dynamiques hydrosdimentaire s’appuyant sur des suites de 
+modélisation bidimensionnelles avancées basé sur la suite DHI MIKE 21, selon les spécificités du 
+déferlement et du transport littoral à modéliser.  
+Le modèle est forcé par : 
+• Les conditions aux limites maritimes : chroniques de houles (Hauteur, Période, Direction) 
+et niveaux d'eau (marée et surcotes). 
+• Les forçages fluviaux : apports liquides et solides des bassins versants adjacents en période 
+de crue. 
+• Les forçages atmosphériques : champs de vent. 
+ 
+À l'issue de la simulation d'une « année type », le modèle génère une nouvelle surface 
+bathymétrique (T1) qui intègre les zones d'érosion et d'accrétion induites par les forçages 
+naturels et la présence des ouvrages projetés. 
+ 
+Le détail de la méthodologie, résultats et interprétation sont données dans le rapport de la mission 
+02 : Avant-projet sommaire. 
+ 
+UPhase 2 : Analyse Géospatiale et Bilan Volumique 
+L'évaluation des taux de sédimentation nécessite une confrontation directe entre l'état de 
+référence initial (T0) et l'état projeté (T1). 
+ 
+L'analyse spatiale des résultats, couramment réalisée via des systèmes d'information 
+géographique procède à la soustraction de la grille bathymétrique initiale à la grille finale permet 
+d'isoler les variations altimétriques du fond. Cette opération génère un modèle numérique 
+d'évolution (MNE) où chaque cellule quantifie un volume de sédiment déposé ou érodé, au final 
+elle permet de déduire la moyenne du taux d’ensablement de chaque variante. 
+ 
+URésultats  
+Les résultats de calcul de périodicité de dragage sont donnés dans le tableau ci-après, l’estimation 
+est basée sur une côte de dragage initiale de 4.00m, une côte critique a laquelle le dragage sera 
+nécessaire de -3.00m ainsi que les taux d’ensablements annuels estimés pour chaque variante.   
+  
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 20 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+Le calcul de la péridotite de dragage montre que : 
+ 
+• 
+UPour l’état initial :U la périodicité de dragage estimée pour un maintien de la configuration 
+actuelle du port est de 1 à 2ans, avec un taux d’ensablement moyen de 1.3m/an. 
+ 
+• 
+UVariante 01 :U la périodicité de dragage avec la réalisation de la variante 01 consistant en un 
+endiguement de l’oued avec deux épis de 60ml et l’implantation d’un contre épi au niveau 
+de la jetée secondaire d’une longueur de 50ml, est estimée à environ 2 à 3ans. 
+Le taux d’ensablement moyen est de l’ordre de 0.6m/an. 
+ 
+• 
+UVariante 02 : Ula périodicité de dragage par la mise en place d’un contre épi au niveau de la 
+jetée secondaire d’une longueur de 50ml, est estimée à environ 1 à 2ans. 
+Le taux d’ensablement moyen est de l’ordre de 0.8m/an. 
+ 
+• 
+UVariante 03 : 
+Ula périodicité de dragage par la mise en place d’un épi parallèle à la jetée 
+secondaire d’une longueur 60ml, est estimée à environ 1 à 2ans.  
+Le taux d’ensablement moyen est de l’ordre de 1m/an. 
+ 
+• 
+UVariante 04 :U la périodicité de dragage par la mise en place d’un épi perpendiculaire 
+d’une longueur de 170ml au niveau de l’embouchure de l’oued Ouattar, est estimée 
+ 
+    à environ 7 à 8 ans 
+Le taux d’ensablement moyen est de l’ordre de 0.15m/an. 
+ 
+• 
+UVariante 05 : Ula périodicité de dragage par l’endiguement de l’embouchure d’oued 
+Ouattar sur 170ml est estimée à environ 10 à 12 ans. 
+Le taux d’ensablement moyen est de l’ordre de 0.10m/an. 
+ 
+ 
+ 
+ 
+ 
+Figure 18 :  Périodicité de dragage en fonction des taux d’ensablements annuels  
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 21 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+ 
+  
+USur la base d'un dragage à une côte initial de 
+-4.00 
+Périodicité de dragage Abri de pêche de Beni Haoua 
+Descriptif des solutions proposées  
+Moyenne taux 
+d'ensablement de la passe 
+d'entrée (estimé sur la 
+base du modèle 
+numérique) en m/an 
+Côte 
+nominale 
+critique 
+retenue   
+Côte nominale après nombre d'année 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+9 
+10 
+11 
+12 
+Etat initial 
+Configuration actuelle de l'abri de pêche  
+1.3 
+-3.00m 
+-2.70 
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+Variante 01 
+Endiguement oued avec contre Epi (50ml) 
+0.6 
+-3.00m 
+-3.40 -2.80 
+  
+  
+  
+  
+  
+  
+  
+  
+  
+Variante 02 
+Contre Epi (50ml) 
+0.8 
+-3.00m 
+-3.20  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+Variante 03 
+Epi parallèle en enrochement (60ml) 
+1 
+-3.00m 
+-3.00  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+Variante 04 
+Epi (oued) perpendiculaire de 170ml 
+0.15 
+-3.00m 
+-3.85 -3.70 -3.55 -3.40 -3.25 -3.10 -2.95 
+  
+  
+  
+  
+Variante 05 
+Endiguement oued (170ml) 
+0.1 
+-3.00m 
+-3.90 -3.80 -3.70 -3.60 -3.50 -3.40 -3.30 -3.20 -3.10 -3.00 -2.90 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 22 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+4. ESTIMATION DES COUTS DE REALISATION 
+Les évaluations préliminaires des coûts des travaux nécessaires à la protection contre 
+l’ensablement de l’abri de pêche de Beni Haoua sont présentées, pour chaque variante, dans les 
+tableaux ci-dessous. Ces estimations incluent les coûts relatifs à l'installation du chantier ainsi que 
+les éléments constitutifs des ouvrages. 
+Les coûts de réalisation sont calculés sur la base d'un avant-métré des quantités de matériaux, ces 
+dernières étant déterminées selon les profils types et les prix unitaires moyens appliqués pour des 
+projets analogues, aussi, nous avons appliqué l’impact de l’inflation sur les prix unitaire entre 
+l’année 2023 (prix référence) et les prix appliqués en 2026, qui est estimé à 12%. 
+ 
+ Variante 01 : Un endiguement de l’embouchure d’oued Ouattar, par deux Epis 
+perpendiculaire (longueur de 60ml) au trait de côte ainsi que la mise en place d’un contre 
+Epi au niveau de la jetée secondaire de l’abri de pêche de Beni Haoua. 
+ 
+VARIANTE 01 
+Section 
+Désignation 
+ Cout prévisionnel                    
+en DA-HT  
+1 
+INSTALLATION DU CHANTIER ET REPLI 
+15 000 000.00  
+2 
+DRAGAGE DES FONDS 
+25 000 000.00  
+3 
+Endiguements de l'oued (60ml) + contre épi 
+168 427 200.00  
+  
+  
+  
+ 
+ Total HT  
+208 427 200.00  
+ 
+Provision pour actualisation des prix (Base 
+2023 vers 2026) (12%) 
+233 438 464.00  
+ 
+ TVA 19%  
+44 353 308.16  
+ 
+ Total TTC  
+277 791 772.16  
+ 
+ Variante 02 : Un contre Epi seul au niveau de la jetée secondaire de l’abri de pêche de Beni 
+Haoua. 
+VARIANTE 02 
+Section 
+Désignation 
+ Cout prévisionnel                    
+en DA-HT  
+1 
+INSTALLATION DU CHANTIER ET REPLI 
+15 000 000.00  
+2 
+DRAGAGE DES FONDS 
+25 000 000.00  
+3 
+Contre épi (50ml) 
+45 080 800.00  
+  
+  
+  
+ 
+ Total HT  
+85 080 800.00  
+ 
+Provision pour actualisation des prix (Base 
+2023 vers 2026) (12%) 
+95 290 496.00  
+ 
+ TVA 19%  
+18 105 194.24  
+ 
+ Total TTC  
+113 395 690.24  
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 23 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+ Variante 03 : La création d’un Epi parallèle à la jetée secondaire, combiné à un dragage des 
+abords de l’abri de pêche. 
+VARIANTE 03 
+Section 
+Désignation 
+ Cout prévisionnel en DA-HT  
+1 
+INSTALLATION DU CHANTIER ET REPLI 
+15 000 000.00  
+2 
+DRAGAGE DES FONDS 
+25 000 000.00  
+3 
+Endiguements de l'oued 
+56 265 600.00  
+  
+Épi parallèle (60ml) 
+  
+ 
+ Total HT  
+96 265 600.00  
+ 
+Provision pour actualisation des prix (Base 
+2023 vers 2026) (12%) 
+107 817 472.00  
+ 
+ TVA 19%  
+20 485 319.68  
+ 
+ Total TTC  
+128 302 791.68  
+ 
+ Variante 04 : La réalisation d’un Epi unique sur la rive gauche de l’embouchure d’oued 
+Ouattar, combiné à un dragage des abords de l’abri de pêche de Beni Haoua. 
+ 
+VARIANTE 04 
+Section 
+Désignation 
+ Cout prévisionnel en DA-HT  
+1 
+INSTALLATION DU CHANTIER ET REPLI 
+45 000 000.00  
+2 
+DRAGAGE DES FONDS 
+25 000 000.00  
+3 
+Epi unique sur 150ml 
+295 637 800.00  
+  
+  
+  
+ 
+ Total HT  
+365 637 800.00  
+ 
+Provision pour actualisation des prix (Base 
+2023 vers 2026) (12%) 
+409 514 336.00  
+ 
+ TVA 19%  
+77 807 723.84  
+ 
+ Total TTC  
+487 322 059.84  
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 24 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ Variante 05 : Un endiguement avec des épis de 150ml avec un dragage global des abords 
+du port de pêche. 
+ 
+VARIANTE 05 
+Section 
+Désignation 
+ Cout prévisionnel en DA-HT  
+1 
+INSTALLATION DU CHANTIER ET REPLI 
+45 000 000.00  
+2 
+DRAGAGE DES FONDS 
+25 000 000.00  
+3 
+Endiguements de l'oued (sur 150ml) 
+633 275 600.00  
+  
+  
+  
+ 
+ Total HT  
+703 275 600.00  
+ 
+Provision pour actualisation des prix (Base 
+2023 vers 2026) (12%) 
+787 668 672.00  
+ 
+ TVA 19%  
+149 657 047.68  
+ 
+ Total TTC  
+937 325 719.68  
+ 
+ 
+• A titre d’information, il a aussi été estimé un dragage périodique de la passe d’entrée avec 
+la configuration actuelle de l’abri de pêche, le volume de sédiment de dragage a évacué est 
+de l’ordre de 4000mP3
+P, le montant de cette opération peut être estimé à 40 000 000 DA-
+HT.  
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 25 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+4.1. 
+COMPARAISON DES VARIANTES  
+Le choix entre ces cinq (05) variantes de protection proposées passe par une analyse multicritère.  
+Pour cela, et d’une façon synthétique, il est possible de classer les performances de ces 05 
+variantes avec les critères suivants : 
+ 
+• Efficacité : Analyse de la réponse face à la problématique. 
+ 
+• Aspect technique et aspect économique : Il s’agit d’évaluer la difficulté de mise en œuvre, 
+de la surveillance et d’entretien ainsi que le coût et la durée de réalisation, en plus sur la 
+base de l’étude de modélisation numérique, le paramètre de périodicité de dragage pour 
+chaque solution proposée. 
+ 
+• Aspects paysagers et environnementaux : Les variantes n’ont pas le même impact visuel 
+et environnemental sur le milieu littoral. On évalue ici les contraintes paysagères ainsi que 
+l’impact sur le fonctionnement morphologique et la réduction de la turbidité au niveau de 
+l’abri de pêche de Beni Haoua.  
+4.1.1. Analyse : 
+ 
+L'évaluation basée sur la matrice multicritère a permis d'établir un classement des cinq (05) 
+variantes d'aménagement étudiées. Il en ressort que la Variante 04 se positionne en tête avec un 
+score de 12 points. Elle est directement talonnée par la Variante 05, qui se maintient en deuxième 
+position malgré un coût d'investissement plus onéreux. 
+Les Variantes 02 et 03 obtiennent un classement ex æquo. Toutefois, il convient de souligner que 
+la Variante 02 présente des contraintes d'exécution plus importantes : la longueur restreinte de 
+la jetée secondaire actuelle rend en effet la greffe (ou l'enracinement) de ce nouvel ouvrage 
+techniquement complexe. 
+Enfin, la Variante 01 occupe la dernière place de ce classement, pénalisée par un ratio coût-
+efficacité défavorable. 
+ 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 26 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+EFFICACITE 
+ASPECTS TECHNIQUES 
+ASPECT 
+ECONOMIQUE 
+ASPECTS PAYSAGERS ET 
+ENVIRONNEMENTAUX 
+Résultats 
+ 
+ 
+Facilité 
+de mise 
+en 
+œuvre 
+Pérennit
+é 
+Réduction de 
+l’ensablement 
+de l’abri de 
+pêche 
+Périodicité 
+de dragage 
+Entretien 
+Durée de 
+réalisation 
+de 
+l’ouvrage 
+Coûts de 
+réalisation 
+Qualité 
+paysagè
+re 
+Qualité de 
+l’eau de mer 
+(Turbidité) 
+Variante 
+01 
++ 
++ 
++ 
++ 
+- 
+- 
++ 
++ 
+- 
++ 
+7 
+Variante 
+02 
+- 
++ 
++ 
++ 
+- 
+- 
+++ 
+++ 
+- 
++ 
+8 
+Variante 
+03 
+- 
+++ 
++ 
++ 
+- 
+- 
+++ 
+++ 
+- 
+- 
+8 
+Variante 
+04 
+++ 
+++ 
++ 
+++ 
+++ 
+- 
+- 
++ 
+- 
+++ 
+12 
+Variante 
+05 
+++ 
+++ 
++ 
+++ 
+++ 
+- 
+- 
+- 
+- 
+++ 
+11 
+ 
+ 
+ 
+ 
+ 
+++ 
+Adapté au 
+critère 
+concerné 
++ 
+Moyennement 
+adapté au 
+critère 
+concerné 
+- 
+Peu adapté au 
+critère 
+concerné 
+2 
+ 
+1 
+ 
+0 
+Point 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 27 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 
+
+ 
+ 
+LEM 
+ 
+Etabli le : Juin.26 
+Vérifié le : Juin.26 
+Indice de révision :0 
+Code projet : 4024 
+Etude de Protection Contre l’Ensablement De L’Abri De Pêche De Béni Haoua 
+Mission 2 : Avant-Projet Sommaire -APS- Rapport complementaire- 
+Page 28 sur 28 
+Rédigé par : A.H 
+Vérifié par : Z.B 
+Approuvé par : M.L 
+Le : Juin.26 
+ 

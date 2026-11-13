@@ -175,6 +175,8 @@ fn main() {
             n_vagues: Some(lem_physics::Provenance::NonVerifie),
             sd: Some(lem_physics::Provenance::NonVerifie),
             permeabilite: Some(lem_physics::Provenance::NonVerifie),
+            // RV-06 : le seuil « piéton » est une valeur de pratique, pas une norme.
+            q_admissible_l: Some(lem_physics::Provenance::NonVerifie),
         },
     };
 

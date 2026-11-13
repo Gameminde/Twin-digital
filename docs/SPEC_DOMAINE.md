@@ -1,398 +1,232 @@
-# SPÉCIFICATION DU DOMAINE — `packages/domain`
+# SPÉCIFICATION DU DOMAINE — `crates/domain` (Rust)
 
-> **Décision :** ce document définit le cœur métier du logiciel. Il est écrit **avant**
-> tout code, conformément à la phase 2 d'`ISO/IEC/IEEE 15288` (Architecture Definition)
-> et au plan de `docs/PROJET.md`.
+> ⚠️⚠️ **DC-04 de l'audit doc/code du 13/11/2026 — CE DOCUMENT A ÉTÉ ENTIÈREMENT RÉÉCRIT.**
 >
-> **Autorisation de décision (goal §AUTORISATION) :** les choix ci-dessous sont tranchés
-> par l'agent, avec leur justification. Ils sont révocables par LO.
+> Il s'intitulait *« SPÉCIFICATION DU DOMAINE — `packages/domain` »* et décrivait
+> **intégralement en TypeScript** un package qui **n'existe plus**. Ses types
+> (`SeaState`, `Case`, `Result`) ne correspondaient à rien dans le code actuel,
+> et il **omettait `EntreesTalus`** — douze champs, le contrat d'entrée du calcul
+> principal — ainsi que `Verdict`.
 >
-> Convention de preuve : `[V]` vérifié · `[L]` lu dans un ouvrage · `[C]` calculé ·
-> `[NV]` non vérifié.
+> **Une spec qui décrit un paquet supprimé est pire qu'aucune spec** : elle donne
+> l'illusion d'un contrat, et le lecteur qui la suit écrit du TypeScript.
+>
+> Cette version décrit **le code réel**. Toute divergence avec `crates/domain/src/`
+> est un défaut de ce document.
 
 ---
 
-# PARTIE 1 — LE PROBLÈME QUE LE DOMAINE RÉSOUT
+## 1. Le principe
 
-## 1.1 Ce que le code actuel ne sait pas représenter
+`crates/domain` est la couche qui **transforme des nombres en une réponse
+défendable**. Elle ne calcule pas la physique — c'est `crates/physics` — elle :
 
-L'audit (`docs/AUDIT_ARCHITECTURE.md` §2.2) a établi le manque le plus grave :
+1. **valide** les entrées et refuse celles qui manquent ;
+2. **porte** la provenance de chaque valeur ;
+3. **compose** la réponse, sa plage, ses biais, ses manques ;
+4. **décide** le verdict ;
+5. **exporte** un document qu'on peut emporter.
 
-> **Il n'existe aucune notion de « cas d'étude » dans le code.**
-
-Le logiciel actuel gère des **sessions d'acquisition** — des enregistrements de
-télémétrie. Or un ingénieur du LEM ne demande pas « montre-moi la session 47 ». Il
-demande :
-
-- *« La digue de Bou-Ismail tient-elle sous Hs100 = 7,03 m ? »*
-- *« Le poste 12 d'Arzew est-il exploitable par Hs = 1,5 m ? »*
-- *« Ce duc-d'albe casse-t-il à Hs = 3 m ? »*
-
-**Chaque question est un cas d'étude.** C'est l'objet central à modéliser.
-
-## 1.2 La formule du domaine
-
-```
-Un cas d'étude = une STRUCTURE + un SITE + un ÉTAT DE MER + une QUESTION + une RÉPONSE
-```
-
-| Élément | Ce qu'il porte | Statut |
-| --- | --- | --- |
-| **Structure** | géométrie, matériaux, type | à créer |
-| **Site** | coordonnées, bathymétrie, données de houle | à créer |
-| **État de mer** | spectre, niveau d'eau, courant, vent | partiel (`wavespectra`) |
-| **Question** | ce qu'on demande au modèle | à créer |
-| **Réponse** | le chiffre + sa plage + sa provenance + ses biais | à créer |
+**Zéro dépendance externe.** Vérifié : `[dependencies]` de `crates/domain/Cargo.toml`
+est vide. Seul `lem-physics` est utilisé.
 
 ---
 
-# PARTIE 2 — LES TYPES DU DOMAINE
+## 2. Le contrat d'entrée — `EntreesTalus`
 
-## 2.1 `StructureType` — les six domaines décidés par le LEM
+`crates/domain/src/calcul.rs:38`
 
-```typescript
-type StructureType =
-  | "PORT"           // P-01 : agitation, tenue à quai
-  | "PROTECTION"     // P-06 : digue, brise-lames, duc-d'albe
-  | "VESSEL"         // P-05 : tenue de navire, mouvements 6 DOF
-  | "BEACH"          // P-02 : sablette, chenal — REPORTÉ vague 7
-  | "DAM"            // P-03 : barrage — REPORTÉ vague 7
-  | "DESALINATION";  // P-04 : prise et rejet — REPORTÉ vague 7
-```
+**Tous les champs sont `Option<f64>`.** Ce n'est pas une commodité : c'est la règle
+**R-01** — une valeur absente est *absente*, jamais `0`. Un champ `None` produit un
+refus explicite qui **nomme** ce qui manque, jamais une valeur par défaut.
 
-**Décision :** les trois derniers existent dans le type mais **aucun module physique
-ne les implémente en v1**. Le type les nomme pour que l'interface puisse dire
-« non disponible » au lieu de ne rien proposer — une absence nommée vaut mieux qu'une
-absence muette.
+| Champ | Grandeur | Unité | Obligatoire pour |
+| --- | --- | --- | --- |
+| `hm0` | `Hm0` — hauteur significative spectrale | m | dépassement **et** stabilité |
+| `tm_minus_1_0` | `Tm-1,0` — période d'énergie | s | dépassement (EurOtop) |
+| `tm` | **`Tm` — période moyenne temporelle** | s | stabilité (Van der Meer) |
+| `cot_alpha` | `cot α` — pente du talus | — | les deux |
+| `rc` | `Rc` — revanche au-dessus du niveau d'eau | m | dépassement **et** stabilité |
+| `dn50` | `Dn50` — diamètre nominal du bloc | m | stabilité |
+| `delta` | `Δ` — densité relative `(ρr−ρw)/ρw` | — | stabilité |
+| `n_vagues` | `N` — nombre de vagues dans la tempête | — | stabilité |
+| `sd` | `Sd` — dommage admissible | — | stabilité |
+| `permeabilite` | `P` — perméabilité notionnelle | — | stabilité |
+| `q_admissible_l` | seuil de débit de dépassement | l/s/m | verdict du dépassement |
+| `incidence_rad` | `β` — obliquité d'attaque | **rad** | dépassement |
+| `profondeur_m` | `h` — profondeur d'eau au pied | m | diagnostic, déferlement |
+| `hm0_ic95` | IC95 de `Hm0` | m | sensibilité |
+| `revetement` | nature du revêtement | `Revetement` | `γf` d'EurOtop |
+| `provenance_entrees` | provenance de **chaque** entrée | `ProvenanceEntrees` | présentation |
 
-⚠️ `PROTECTION` (et non `BREAKWATER`) : le LEM construit des digues, des brise-lames,
-des ducs-d'albe et des murs. Un type trop précis obligerait à en créer trois.
+### ⚠️ Trois pièges que ce contrat existe pour fermer
 
-## 2.2 `Site` — où l'étude se fait
+**Périodes.** `Tm-1,0 ≠ Tm ≠ Tp`. Van der Meer veut **`Tm`** (période moyenne
+temporelle), EurOtop veut **`Tm-1,0`**. Le projet s'est trompé **cinq fois**
+dessus ; pour JONSWAP γ=3,3, `Tm/Tm-1,0 = 0,9237` et `Tp/Tm-1,0 = 1,1071`.
+Un champ unique « `tm` » recevant `Tm-1,0` a **inversé un verdict** le 12/11/2026.
 
-```typescript
-interface Site {
-  readonly id: string;
-  readonly nom: string;
-  readonly latitude: number;
-  readonly longitude: number;
-  /** Profondeur au droit du site (m). */
-  readonly profondeurM: number | null;
-  /** Référence du zéro hydrographique. */
-  readonly zeroHydrographique: string | null;
-  /** Source des états de mer. */
-  readonly sourceHoule: "COPERNICUS_MED" | "MESURE_BASSIN" | "SAISIE_MANUALE";
+**Incidence.** `incidence_rad` est en **radians**, pas en tangente ni en degrés.
+`γβ = 1 − 0,0062·β°` s'effondre silencieusement si l'unité change.
+
+**Revêtement.** Le défaut de `γf` n'est **pas** `1,00` (lisse) : un enrochement
+à deux couches donne `0,40`. Supposer « lisse » a produit un `q` **10 fois trop
+grand** sur le cas de démonstration. `revetement: Option<...>` force à le dire.
+
+---
+
+## 3. Le contrat de sortie — `ReponseCalcul`
+
+`crates/domain/src/calcul.rs:340`
+
+```rust
+pub struct ReponseCalcul<'a> {
+    pub resultat: Resultat<'a>,          // LE porteur de chiffre
+    pub verdict: Verdict,                // Tient | NeTientPas | SansSeuil
+    pub sensibilite_hm0: Option<Sensibilite>,  // PAS une plage, PAS un IC
 }
 ```
 
-**Décision :** `profondeurM` est **nullable**, jamais `0`. Une profondeur absente est
-absente — c'est la règle non négociable (`PROJET.md` §8). Un site sans bathymétrie
-connue **empêche** les calculs qui en dépendent, et l'interface le dit.
+### `Resultat` — `crates/domain/src/resultat.rs`
 
-## 2.3 `SeaState` — l'état de mer
-
-```typescript
-interface SeaState {
-  readonly id: string;
-  readonly hsM: number;              // hauteur significative spectrale Hm0
-  readonly tpS: number;              // période de pic
-  readonly directionDeg: number;     // provenance (0 = Nord)
-  readonly spectre: "JONSWAP" | "PM";
-  readonly gamma: number | null;     // 3.3 par défaut JONSWAP
-  readonly niveauEauM: number | null;
-  readonly courantMs: number | null;
-  readonly source: SourcePreuve;     // [V] Copernicus, [L] saisie, etc.
+```rust
+pub struct Resultat<'a> {
+    valeur: f64,
+    unite: &'a str,
+    plage: Plage,                 // jamais Option
+    provenance: Provenance<'a>,
+    biais: Vec<BiaisConnu>,
+    manques: Vec<String>,
 }
 ```
 
-**Décision :** `gamma` est **nullable** avec 3,3 en défaut *documenté*, pas caché. La
-valeur par défaut de JONSWAP est `γ = 3,3` `[V]` (wavespectra, WAFO, SIMA concordent),
-mais une étude qui n'a pas vérifié son site doit le savoir.
+**R-04 est tenue par construction** : `Resultat::new` retourne une erreur si la
+provenance est `NonVerifie`. Et `Resultat::non_verifie` **force** le niveau à
+`[NV]` — il ne recopie pas la provenance reçue.
 
-**Rappel mesuré** : Bou-Ismail, janvier 2024, point côtier — `Hs` moyen **0,89 m**,
-`Hs` max **3,18 m** (2024-01-06 08:00 UTC, `Dir` 304°), `Tp` moyen **6,71 s** `[C]`.
-Houles uniquement N/NE/O/NO — **rien du sud** `[C]`.
+> ⚠️ **D-01 (13/11/2026)** — `non_verifie` **recopiait** la provenance. Un appel
+> avec `Provenance::livre("EurOtop…")` ressortait `[L]` et `est_presentable()`
+> valait `true`. **Le constructeur était inerte**, d'où l'absence d'appelant :
+> l'appeler ne marquait rien.
 
-## 2.4 `Case` — le cas d'étude
+### `Plage` — `crates/domain/src/resultat.rs`
 
-```typescript
-interface Case {
-  readonly id: string;
-  readonly titre: string;
-  readonly type: StructureType;
-  readonly site: Site;
-  readonly structure: Structure;
-  readonly etatsDeMer: readonly SeaState[];
-  readonly question: Question;
-  readonly resultat?: Result;
-  readonly creeLe: string;           // ISO 8601
+```rust
+pub struct Plage {
+    pub min: f64,
+    pub max: f64,
+    pub niveau: f64,              // la probabilité annoncée
+    pub origine_min: OrigineBorne,
+    pub origine_max: OrigineBorne,
 }
 ```
 
-**Décision :** `resultat` est **optionnel**. Un cas sans réponse est un cas **en
-attente**, pas un cas vide. L'interface les distingue.
+`OrigineBorne` ∈ { `Inconnue`, `CasMoyen`, `CasDesign`, `DonneeBasse`, `DonneeHaute` }.
 
-## 2.5 `Question` — ce qu'on demande
+> ⚠️ **F-01 (12/11/2026)** — quatre évaluations étaient empilées dans une seule
+> `Plage` étiquetée « à 68 % », **sans qu'aucune probabilité ne soit calculée**.
+> La borne haute pouvait venir d'une évaluation de **niveau moyen**. D'où la
+> séparation : `Plage` = enveloppe de design, `Sensibilite` = réponse à l'IC95.
 
-```typescript
-type Question =
-  | { readonly nature: "STABILITE";   readonly coutAdmissible: number }   // S_d cible
-  | { readonly nature: "DEPASSEMENT"; readonly qAdmissible: number }      // l/s/m
-  | { readonly nature: "CHARGE";      readonly effortAdmissible: number } // kN
-  | { readonly nature: "TENUE";       readonly seuil: SeuilMouvement };
+### `Sensibilite` — `crates/domain/src/calcul.rs:289`
+
+```rust
+pub struct Sensibilite {
+    pub q_a_hm0_bas: f64,
+    pub q_a_hm0_haut: f64,
+    pub hm0_bas: f64,
+    pub hm0_haut: f64,
+}
 ```
 
-**Décision :** une question est **toujours une comparaison à un seuil**. « Quelle est
-la hauteur de houle ? » n'est pas une question d'ingénierie — « cette structure
-tient-elle jusqu'à quelle hauteur de houle ? » l'est.
+**Ce n'est PAS un intervalle de confiance sur `q`.** C'est la réponse du résultat
+à l'incertitude de sa donnée d'entrée, évaluée **au même niveau de sûreté**.
 
-## 2.6 `Result` — la réponse, et ce qu'elle doit porter
+> ⚠️ **D-04 (13/11/2026)** — ces trois évaluations EurOtop étaient payées puis
+> **jetées** : 0 mention à l'écran, 0 ligne dans l'export. L'ingénieur ne savait
+> pas que son `Hm0` a un IC95 de `±26 %`.
 
-```typescript
-interface Result {
-  readonly valeur: number;
-  readonly unite: string;
-  /** Incertitude : combinaison modèle + protocole + paramètres. */
-  readonly plage: Plage;
-  /** D'où vient le chiffre. */
-  readonly provenance: SourcePreuve;
-  /** Les biais connus, affichés avec le chiffre. */
-  readonly biais: readonly BiaisConnu[];
-  /** Ce qui manque pour répondre mieux. */
-  readonly manques: readonly string[];
-}
+### `Verdict` — `crates/domain/src/calcul.rs:302`
 
-interface Plage {
-  readonly min: number;
-  readonly max: number;
-  readonly niveau: number;
-  /** D'où vient la borne basse. */
-  readonly origineMin: OrigineBorne;
-  /** D'où vient la borne haute. */
-  readonly origineMax: OrigineBorne;
-}
-
-/**
- * ⚠️ L'origine d'une borne ne se DÉDUIT PAS de sa position.
- *
- * `Inconnue` est le défaut : un constructeur qui ne reçoit pas l'origine
- * l'avoue. Poser `CasMoyen` « par défaut » est un mensonge dès qu'on ne sait pas.
- */
-type OrigineBorne = 'Inconnue' | 'CasMoyen' | 'CasDesign' | 'DonneeBasse' | 'DonneeHaute';
+```rust
+pub enum Verdict { Tient, NeTientPas, SansSeuil }
 ```
 
-> ⚠️ **Corrigé le 12/11/2026** (constat V-04 de l'audit de vérification).
->
-> Cette interface décrivait `plage` comme un objet anonyme
-> `{ min, max, niveau }`. Le code porte maintenant `origine_min` /
-> `origine_max` (type `OrigineBorne`), et **aucun** constructeur ne devine.
->
-> C'est la correction du défaut bloquant G-04 : le rapport imprimait
-> `autre bord : 5,9265 m (cas moyen)` sur une valeur qui n'était ni moyenne ni
-> de design, parce que l'origine était déduite de la position dans la plage.
-> Depuis l'UQ (enveloppe de quatre évaluations), la position ne dit plus rien.
+`SansSeuil` **n'est pas** un verdict grisé : c'est l'absence de jugement. Peindre
+un `SansSeuil` en vert ou en rouge serait **fabriquer un verdict que le calcul n'a
+pas rendu**.
 
-**Décision — c'est la structure la plus importante du document :**
+---
 
-Une réponse d'ingénierie ne peut pas être un nombre nu. Elle porte **cinq choses** :
+## 4. La provenance — cinq marques
 
-| Élément | Pourquoi |
+`crates/domain/src/provenance.rs` et `crates/physics/src/erreur.rs`
+
+| Marque | Sens |
 | --- | --- |
-| `valeur` | la réponse |
-| `plage` | un chiffre sans incertitude n'est pas un résultat, c'est une affirmation |
-| `provenance` | `[V]`/`[L]`/`[C]`/`[NV]` — d'où vient la formule ou la donnée |
-| `biais` | les biais connus, affichés avec le chiffre (voir ci-dessous) |
-| `manques` | ce qui empêcherait de répondre mieux |
+| `[V]` | vérifié en ligne, URL citée |
+| `[L]` | lu dans un ouvrage, page citée |
+| `[C]` | **calculé par le dépôt**, avec le test qui le prouve |
+| `[F]` | **lu dans un fichier de données versionné** |
+| `[NV]` | hypothèse, pratique courante, mémoire — **jamais un résultat** |
 
-> ⚠️ **Corrigé le 12/11/2026 (audit global, constat G-18).** Ce paragraphe disait
-> « quatre choses » en listant cinq lignes, et « les **trois** biais connus du
-> bassin » alors que le code en déclare **quatre** depuis le round 52.
->
-> Les biais ne sont d'ailleurs plus « ceux du bassin » : ils sont séparés par
-> **nature** depuis le constat G-05 —
->
-> | Méthode | Contenu |
-> | --- | --- |
-> | `BiaisConnu::du_bassin()` | 3 biais du modèle réduit |
-> | `BiaisConnu::de_la_formule_eurotop()` | 1 biais mesuré sur 6 057 essais CLASH |
-> | `BiaisConnu::systematiques()` | les 4, registre complet pour l'écran |
->
-> Poser le biais EurOtop sur un résultat Van der Meer est faux : c'est
-> exactement ce que G-05 a corrigé.
+`ProvenanceEntrees` (`calcul.rs:131`) porte **un `Option<Niveau>` par entrée**.
+`None` = non déclaré = non signalé. `Some(NonVerifie)` = **le résultat entier
+devient `[NV]`** et nomme l'entrée fautive.
+
+> ⚠️ **D-02/D-03** — les marques étaient des **chaînes en dur** dans `vues.rs`
+> (`"[F] lu dans data/houle/…"`). Et le statut de `Tm-1,0` était décidé par la
+> provenance de `Hm0`. Corrigé : chaque champ compare **sa propre** valeur.
 
 ---
 
-# PARTIE 3 — LES SEPT PACKAGES ET LEURS INTERFACES
+## 5. L'export — `crates/domain/src/export.rs`
 
-## 3.1 La carte
+`construire_complet(titre, reponse, donnee, horodatage, origine_seuil, hypotheses)`
 
-```
-                        ┌─────────────────────┐
-                        │   packages/domain   │  types purs, ZÉRO dépendance
-                        └──────────┬──────────┘
-              ┌────────────────────┼────────────────────┐
-              │                    │                    │
-    ┌─────────▼────────┐ ┌─────────▼────────┐ ┌────────▼─────────┐
-    │ packages/physics │ │ packages/models  │ │ packages/knowledge│
-    │ formules [L][V]  │ │ ONNX, ANN        │ │ traçabilité       │
-    └─────────┬────────┘ └─────────┬────────┘ └────────┬─────────┘
-              └────────────────────┼────────────────────┘
-                        ┌──────────▼──────────┐
-                        │  packages/geometry  │  CAD → GLB
-                        └──────────┬──────────┘
-              ┌────────────────────┼────────────────────┐
-    ┌─────────▼─────────┐ ┌────────▼────────┐ ┌────────▼─────────┐
-    │    apps/agent     │ │    apps/web     │ │ packages/protocols│
-    │ acquisition       │ │ interface       │ │ SBG, NMEA (existe)│
-    └───────────────────┘ └─────────────────┘ └───────────────────┘
+**Le rapport contient TOUT ce que l'écran montre.** Sections : RÉSULTAT (deux
+unités) · plage · autre bord · verdict · seuil et statut · PROVENANCE FORMULE ·
+PROVENANCE DONNÉE · HYPOTHÈSES DE SAISIE · SENSIBILITÉ À L'IC95 · BIAIS · MANQUES ·
+AVERTISSEMENT.
 
-                        packages/types (existe, à étendre)
-```
+Quand `!resultat.est_presentable()`, le rapport ouvre par un **encadré
+`RÉSULTAT NON VÉRIFIÉ`**.
 
-## 3.2 Le tableau des dépendances
+> ⚠️ **RV-02 (13/11/2026)** — l'export ne demandait **rien** au type. Un `[NV]`
+> sortait dans le fichier exactement comme un résultat vérifié, alors que ce
+> fichier est **le document qu'on remet à une autorité portuaire**. R-04 était
+> violée au point de sortie, par la seule fonction de la chaîne qui ne demandait
+> pas.
 
-| Package | Dépend de | N'a PAS le droit de dépendre de |
+**Écriture atomique** : `create_new(true)`, jamais d'écrasement (V-09).
+
+---
+
+## 6. Les autres modules
+
+| Module | Rôle | Ne fait pas |
 | --- | --- | --- |
-| **domain** | *(rien)* | tout le reste |
-| **physics** | domain, knowledge | models, web, agent |
-| **models** | domain, knowledge | web, agent |
-| **knowledge** | domain | physics, models, web |
-| **geometry** | domain | physics, models, web |
-| **protocols** | types | domain, physics, web |
-| **web** | domain, physics, models, geometry, protocols | agent *(direct)* |
-| **agent** | domain, protocols | physics, web, geometry |
+| `donnees.rs` | lit `data/houle/*.json` — **ne calcule rien** | pas d'ajustement GPD |
+| `cas.rs` | `StructureType::TOUS` + `est_calculable()` | pas de calcul |
+| `structure.rs` | valide les cotes d'un ouvrage (`ErreurStructure`) | pas de physique |
+| `site.rs` | profondeur `Option`, jamais `0` | — |
+| `biais.rs` | 4 biais connus du bassin | ne les corrige pas |
+| `provenance.rs` | `Provenance { niveau, source }` | — |
 
-**Règle d'or : `apps/web` ne calcule aucune physique.** Elle appelle `packages/physics`
-et affiche. Toute formule trouvée dans un composant React est un défaut d'architecture.
-
-## 3.3 L'interface `physics` — le contrat
-
-```typescript
-// packages/physics/src/index.ts
-interface ModelePhysique<TEntree, TSortie> {
-  readonly id: string;                    // "houle.dispersion"
-  readonly nom: string;                   // "Relation de dispersion"
-  readonly source: SourcePreuve;          // [L] CIRIA C683 ch.5 p.84
-  readonly domaine: DomaineValidite;
-  resoudre(entree: TEntree): TSortie | ErreurDomaine;
-}
-```
-
-**Décision :** chaque modèle **exporte sa source et son domaine de validité**. Un
-modèle qui sort de son domaine retourne une **erreur typée**, jamais une valeur
-extrapolée silencieusement.
-
-```typescript
-type ErreurDomaine = {
-  readonly type: "HORS_DOMAINE";
-  readonly modele: string;
-  readonly raison: string;
-  readonly entree: unknown;
-};
-```
-
-## 3.4 L'interface `knowledge` — la traçabilité
-
-```typescript
-interface FicheCoefficient {
-  readonly symbole: string;          // "Kd"
-  readonly valeur: number | null;    // null si non vérifié
-  readonly statut: SourcePreuve;
-  readonly source: string;           // "CIRIA C683 ch.5 tab.5.5 p.84"
-  readonly domaine: string;          // "enrochement 2 couches, houle non-déferlante"
-  readonly verifieLe: string | null;
-}
-```
-
-**C'est ce qui répond à la question *« d'où vient ce 2,0 ? »*** — et c'est ce qu'ASME
-V&V 10 niveau 2 exige.
-
-## 3.5 L'interface `models` — le perceptron
-
-```typescript
-interface ModeleAppris<TEntree, TSortie> {
-  readonly id: string;
-  readonly version: string;
-  /** Poids embarqués (ONNX), taille connue. */
-  readonly poidsOctets: number;
-  /** Base d'entraînement et sa provenance. */
-  readonly entrainement: string;      // "CLASH 20050101, 10 512 essais"
-  /** Incertitude propre du modèle, mesurée sur un jeu de test tenu à part. */
-  readonly incertitude: number | null;
-  predire(entree: TEntree): TSortie;
-}
-```
+> ⚠️ **`donnees.rs` ne calcule rien.** Il lit un fichier produit par un autre
+> outil. Le `Tp` qu'il contient est une **loi de puissance à `r² = 0,19`**, marquée
+> `[F]` et **non** `[C]`.
 
 ---
 
-# PARTIE 4 — CE QUE LE DOMAINE INTERDIT
+## 7. Ce que ce document ne couvre pas
 
-Ces interdictions viennent de `PRODUCT.md` et de `PROJET.md` §8. Elles sont
-**structurelles**, pas des conventions de style.
-
-| Interdit | Pourquoi | Comment le type l'impose |
-| --- | --- | --- |
-| Une valeur absente vaut `0` | un `0` mesuré et un `0` par défaut sont indiscernables | tout champ peut être `null`, jamais de défaut numérique |
-| Un chiffre sans provenance | on ne peut pas le défendre devant un client | `Result.provenance` est **obligatoire** |
-| Une extrapolation silencieuse | hors domaine, le modèle est faux et personne ne le sait | `resoudre()` retourne `ErreurDomaine` |
-| Un résultat `[NV]` présenté comme acquis | c'est un chiffre fabriqué | `Result.provenance === "NV"` doit être traité par l'interface |
-| Une formule dans l'interface | elle échappe à la V&V | la dépendance `apps/web → packages/physics` |
+- **La physique** (EurOtop, Hudson, Van der Meer, JONSWAP) → `docs/REFERENCE.md`
+- **Les décisions d'architecture** → `docs/PROJET.md`
+- **Les exigences et leurs preuves** → `docs/PLAN_VV.md`
+- **Les domaines non implémentés** (P-02, P-03, P-04, P-05) → `docs/PROJET.md`
 
 ---
 
-# PARTIE 5 — LA MIGRATION DEPUIS LE CODE ACTUEL
-
-## 5.1 Ce qui entre dans le domaine
-
-| Élément actuel | Destination |
-| --- | --- |
-| `packages/types` | **fusionne** dans `domain` (ou `domain` le réexporte) |
-| `mooringArrangement.ts` | `geometry` — les 25 instances deviennent des **données** de structure |
-| `catenary.ts` | `physics` — solveur deux zones, déjà testé `[C]` |
-| `vesselConfig.ts` | `domain` — la coque 1:100 devient **une** `Structure` parmi d'autres |
-
-## 5.2 Ce qui ne migre pas
-
-| Élément | Raison |
-| --- | --- |
-| `VesselMotionViewport.tsx` (843 l.) | codé pour un navire unique, refonte complète (vague 4) |
-| `ship3d/scene/PremiumBasin.ts` | un bassin fermé à murs n'est pas le sujet |
-| `ship3d/vessel/quay.ts` | conçu sur une erreur (quai au milieu du bassin) |
-
-## 5.3 L'ordre de migration
-
-```
-1. packages/domain           types + tests unitaires (aucune physique)
-2. packages/knowledge        registre de coefficients, vide au départ
-3. packages/physics/houle    dispersion, Airy, Ursell — avec V&V de code
-4. apps/web                  consomme le domaine ; la physique sort des composants
-5. packages/geometry         le CAD existant, réorganisé
-```
-
-**Le domaine ne dépend de rien. Il peut être écrit et testé seul, en premier.**
-
----
-
-# PARTIE 6 — LE CRITÈRE D'ACCEPTATION DE CE PACKAGE
-
-`packages/domain` sera considéré comme livré quand :
-
-| # | Critère | Preuve |
-| --- | --- | --- |
-| 1 | Les six `StructureType` existent, dont trois marqués non supportés | test unitaire |
-| 2 | Un `Case` complet peut être construit et sérialisé | test |
-| 3 | Un `Result` **ne peut pas** être construit sans provenance | test qui échoue à la compilation |
-| 4 | Un champ absent reste `null`, jamais `0` | test |
-| 5 | `packages/domain` n'importe **aucun** autre package | test qui vérifie `package.json` |
-| 6 | La migration de `packages/types` ne casse aucun des 789 tests | `npm test` |
-
-**Aucun de ces critères n'est rempli aujourd'hui.**
-
----
-
-# CE QUI N'EST PAS DÉCIDÉ ICI
-
-- le choix React vs autre chose (décision de la vague 4)
-- la structure exacte des fichiers dans chaque package
-- les formules elles-mêmes (elles vont dans `REFERENCE.md`, une par une, sourcées)
-- le plan de V&V (c'est `docs/PLAN_VV.md`, document suivant)
+*Réécrit le 13/11/2026 après le constat DC-04 de l'audit doc/code. Version
+précédente : TypeScript, `packages/domain`, supprimé.*

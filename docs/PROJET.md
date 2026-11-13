@@ -259,7 +259,7 @@ n'existaient pas avant cette décision.
 | **P-02** | **Sablette** | Prédire l'ensablement d'un chenal et son tirant d'eau utile | transport sédimentaire, affouillement | 7 | ❌ **formulaire absent** |
 | **P-03** | **Barrage** | Évaluer la stabilité d'un ouvrage sous charge hydraulique | charge, franchissement | 2, 5 | ❌ **formulaire absent** |
 | **P-04** | **Dessalement** | Prédire la dispersion d'un rejet de saumure | densité, flottabilité, courant | 1, 7 | ❌ **formulaire absent** |
-| **P-05** | **Tenue de navire** | Prédire les mouvements 6 DOF et les efforts d'amarrage | RAO, caténaire | 1, 3 | ✅ `[C]` caténaire testée |
+| **P-05** | **Tenue de navire** | Prédire les mouvements 6 DOF et les efforts d'amarrage | RAO, caténaire | — | ❌ **aucun module** — voir DC-03 |
 | **P-06** | **Protection côtière** | Prédire la stabilité d'une digue sous houle | Hudson, Van der Meer | 5 | ✅ `[L]` **Rock Manual ch.5 lu** |
 
 **Trois de ces six domaines (P-02, P-03, P-04) n'ont pas de formulaire disponible dans
@@ -272,20 +272,41 @@ la bibliothèque actuelle.** C'est le principal manque que le périmètre élarg
 | Exigence | État réel de vérification |
 | --- | --- |
 | **R-01** | ⚠️ **partiellement rempli** — le mécanisme existe (`NotMeasured`, statut `PROVISIONAL` dans `ExtremaPanel`, `LinkPanel`), mais il n'est pas garanti partout |
-| **N-03** | ❌ **non rempli** — **54 chaînes anglaises** comptées dans les composants `.tsx` |
-| **P-05** | ✅ caténaire deux zones testée (10 tests) |
+| **N-03** | ✅ **rempli** (audit 13/11/2026) — 174/176 chaînes en français, les 2 anglaises (`rho_rocher`, `rho_eau`) corrigées. ⚠️ Le « 54 chaînes » comptait l'**ancienne app TypeScript** |
+| **P-05** | ❌ **AUCUN CODE** — voir DC-03 |
 | **P-06** | ✅ formules `[L]` désormais accessibles (Rock Manual ch.5, 292 p.) |
 | **P-02, P-03, P-04** | ❌ **aucun formulaire** — pas de source, pas de code |
-| **F-01 à F-08** | ❌ aucune |
-| **R-02 à R-05** | ❌ aucune |
-| **N-01, N-02, N-04, N-05, N-06** | ❌ jamais posées |
+| **F-01 à F-08** | ✅ **sept sur huit implémentées** (13/11/2026) — voir le détail ci-dessous |
+| **R-02** | ✅ **rempli** (D-02 + RV-02) — les marques viennent du domaine, l'export porte l'avertissement `[NV]` |
+| **R-04** | ✅ **rempli** (D-01) — `Resultat::non_verifie` force `[NV]`, `export` le signale |
+| **R-03, R-05** | ⚠️ partiel — les biais sont lus du résultat, mais pas testés sur chaque chemin |
+| **N-01, N-02** | ✅ **remplis** (audit 13/11/2026) — 0 crate réseau · **2,14 µs** par prédiction (marge ×936) |
+| **N-04** | ⚠️ démarre sur 3 backends, mais **la 3D wgpu reste noire** (Intel HD 4600 blacklisté) |
+| **N-05** | ✅ socle *cas/site/état de mer* commun · ⚠️ socle *géométrique* partiel (3 formes / 6 domaines) |
+| **N-06** | ✅ **rempli** — `StructureType::TOUS` (`cas.rs`), ajouter une variante apparaît à l'écran |
 
-**Ce qui est indiscutable : les huit exigences fonctionnelles (F-01 à F-08) ne sont pas
-remplies.** Le code actuel mesure et affiche, il ne prédit pas.
+**Détail F-01 à F-08** (vérifié module par module, 13/11/2026) :
 
-Et surtout : **la question N-02 « en moins de 2 secondes » n'a jamais été posée.** Elle
-change tout : elle interdit le CFD, et elle est probablement la vraie contrainte
-structurante du projet.
+| ID | Exigence | Module | État |
+| --- | --- | --- | --- |
+| F-01 | Cinématique de houle (u, w, du/dt) | `physics/cinematique.rs` | ✅ |
+| F-02 | Théorie selon Ursell, signale hors domaine | idem | ✅ |
+| F-03 | Dépassement `q` EurOtop 5.10/5.11 | `physics/eurotop.rs` | ✅ |
+| F-04 | Charge de Morison | `physics/morison.rs` | ✅ |
+| F-05 | Nombre de dommages `S_d` | `physics/stabilite.rs` | ✅ |
+| F-06 | Tient / ne tient pas | `domain/calcul.rs` | ✅ +**confronté** aux essais Djen Djen |
+| F-07 | Import Copernicus | `domain/donnees.rs` | ✅ |
+| F-08 | Périodes de retour | `domain/donnees.rs` | ✅ (cible réécrite : `6,269` et non `7,03` — voir `PLAN_VV.md`) |
+
+> ⚠️ **DC-05 de l'audit doc/code du 13/11/2026 — CE TABLEAU ÉTAIT PÉRIMÉ.**
+>
+> Il affirmait *« F-01 à F-08 : ❌ aucune »* et *« N-01, N-02, N-04, N-05, N-06 : jamais
+> posées »*. C'était vrai de l'**ancienne application TypeScript**, pas de la version
+> Rust actuelle : six modules de `crates/physics` et neuf de `crates/domain`
+> implémentent ces exigences, avec 358 tests.
+>
+> **Une documentation qui sous-estime l'état du code est aussi fausse qu'une qui le
+> surestime** — et elle décourage de chercher ce qui existe déjà.
 
 ---
 

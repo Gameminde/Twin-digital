@@ -202,7 +202,20 @@ pub struct OrigineSeuil {
     /// Le libellé du bouton cliqué, avec sa valeur.
     pub libelle: String,
     /// Son statut de preuve — `[NV]` pour ces trois-là.
-    pub statut: String,
+    ///
+    /// # ✅ RV-04 — un `Niveau`, plus une `String` libre
+    ///
+    /// Ce champ était un `String` où `"[NV] valeur de pratique, non sourcée"`
+    /// était **écrit à la main** (`vues.rs`, pose du seuil). C'était le constat
+    /// D-02 — les marques doivent venir de `Niveau::marqueur()` — corrigé pour
+    /// les entrées de `Hm0`/`Tm-1,0`, mais **pas pour le seuil**.
+    ///
+    /// Or le seuil est la grandeur qui **décide du verdict entier** : c'était le
+    /// pire endroit pour laisser une étiquette non typée. Rien n'empêchait
+    /// d'écrire `"[C] seuil normalisé"` sur une valeur de pratique.
+    ///
+    /// L'affichage et l'export passent maintenant par `statut.marqueur()`.
+    pub statut: lem_physics::Provenance,
     /// La VALEUR posée par le bouton.
     ///
     /// ⚠️ Constat V-17 de l'audit de vérification du 12/11/2026 : sans elle,
@@ -350,8 +363,28 @@ impl Choix {
     ///
     /// Une seule méthode, appelée par **tout** changement de nature. Si un jour
     /// un troisième état apparaît, il n'aura qu'à passer par ici.
+    ///
+    /// # ✅ RV-03 — elle vide TOUT, et pas seulement le résultat
+    ///
+    /// Elle ne faisait que `self.dernier = None`. Or **trois** états décrivent
+    /// ce qui est affiché, et le commentaire d'en-tête promettait déjà qu'ils
+    /// passeraient tous par ici :
+    ///
+    /// | État | Ce qu'il décide à l'écran | Vidé avant ? |
+    /// | --- | --- | --- |
+    /// | `dernier` | le chiffre affiché | oui |
+    /// | `origine_seuil` | **le seuil imprimé sous le verdict** | **non** |
+    /// | `message_export` | le retour du dernier export | **non** |
+    ///
+    /// `origine_seuil` était bien nettoyé — mais **ailleurs**, dans le code
+    /// d'affichage de la colonne de saisie (`colonne_choix`). Un état qu'on ne
+    /// nettoie qu'en passant devant l'écran n'est pas nettoyé : le jour où un
+    /// autre appelant invalide le résultat sans repeindre la colonne, le seuil
+    /// survit et s'imprime sous un verdict qui ne l'utilise pas.
     pub fn invalider_resultat(&mut self) {
         self.dernier = None;
+        self.origine_seuil = None;
+        self.message_export = None;
     }
 
     pub fn calculer(&mut self) {
@@ -642,7 +675,7 @@ impl Choix {
             &horodatage_iso(),
             self.origine_seuil
                 .as_ref()
-                .map(|o| (o.libelle.as_str(), o.statut.as_str())),
+                .map(|o| (o.libelle.as_str(), o.statut.marqueur())),
             Some(&hypotheses_ref),
             &dir,
         ) {
@@ -838,13 +871,17 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
                 choix.question = q;
                 // Un résultat de l'ancienne question ne doit pas rester affiché
                 // sous la nouvelle : ce serait un chiffre sans rapport.
+                //
+                // ⚠️⚠️ F-08 ET RV-03 : `origine_seuil` survivait au changement de
+                // question, et le rapport imprimait « seuil : piéton (0.1 l/s/m)
+                // [NV] » sous un verdict de **stabilité**, qui n'utilise pas ce
+                // seuil — il compare `Hs` admissible à `Hm0`.
+                //
+                // Le nettoyage SE FAIT ICI, dans `invalider_resultat()`, qui vide
+                // désormais les trois états. Une ligne `origine_seuil = None;`
+                // traînait juste en dessous : elle est retirée, le contrat est
+                // dans la fonction, pas dispatché dans le code d'affichage.
                 choix.invalider_resultat();
-                // ⚠️⚠️ F-08 : `origine_seuil` survivait au changement de question.
-                // Le rapport imprimait « seuil : piéton (0.1 l/s/m) [NV] » sous un
-                // verdict de **stabilité**, qui n'utilise pas ce seuil — il
-                // compare `Hs` admissible à `Hm0`. Le seuil de dépassement n'a
-                // rien à y faire.
-                choix.origine_seuil = None;
             }
         }
     });
@@ -1105,6 +1142,17 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     // ⚠️ V-17 : si l'utilisateur a tapé un seuil à la main, la provenance du
     // bouton ne s'applique plus. Même règle que G-12 : on ne garde l'origine
     // que si la valeur courante est ENCORE celle qu'elle a posée.
+    //
+    // ✅ RV-03 : ce nettoyage-ci RESTE, et il n'est pas redondant avec
+    // `invalider_resultat()`. Ce sont deux événements différents :
+    //
+    //   · `invalider_resultat()` — le RÉSULTAT affiché n'a plus cours
+    //     (changement de type ou de question) → les trois états tombent ;
+    //   · ce bloc-ci — le RÉSULTAT est toujours valable, mais l'origine du
+    //     seuil ne décrit plus la valeur du champ (l'opérateur l'a retapée).
+    //
+    // Confondre les deux ferait disparaître le résultat au premier chiffre
+    // modifié dans le champ de seuil, ce qui n'est pas voulu.
     if choix
         .origine_seuil
         .as_ref()
@@ -1128,11 +1176,15 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
             //
             // `OrigineSeuil` mémorise le libellé ET le statut ; le rapport les
             // imprime à côté du verdict.
-                choix.origine_seuil = Some(OrigineSeuil {
-                    libelle: format!("{libelle} ({valeur} l/s/m)"),
-                    statut: "[NV] valeur de pratique, non sourcée".to_string(),
-                    valeur: *valeur,
-                });
+            //
+            // ✅ RV-04 : le statut est un `Provenance` réel, pas une chaîne. La
+            // marque `[NV]` sortira de `Niveau::marqueur()`, comme partout
+            // ailleurs dans l'application depuis D-02.
+            choix.origine_seuil = Some(OrigineSeuil {
+                libelle: format!("{libelle} ({valeur} l/s/m)"),
+                statut: lem_physics::Provenance::NonVerifie,
+                valeur: *valeur,
+            });
         }
     }
 
@@ -1381,8 +1433,25 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
             // ⚠️ D-04 : la sensibilité à l'IC95 était CALCULÉE puis JETÉE.
             // Elle s'affiche ici, sous la plage, avec le libellé qui interdit de
             // la lire comme un intervalle de confiance.
-            if let Some(s) = &reponse.sensibilite_hm0 {
-                rendu::sensibilite_ic95(ui, s);
+            //
+            // ✅ RV-08 : trois cas, pas deux. Un IC95 fourni dont la propagation
+            // a échoué n'est PAS « aucun IC95 fourni » — il faut nommer l'échec,
+            // sinon l'ingénieur croit à un bug de saisie.
+            match &reponse.sensibilite_hm0 {
+                lem_domain::calcul::Sensibilite::Calculee(s) => rendu::sensibilite_ic95(ui, s),
+                lem_domain::calcul::Sensibilite::Echec(cause) => {
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "⚠ IC95 fourni, mais la propagation a échoué : {cause}\n\
+                             L'incertitude d'entrée reste NON QUANTIFIÉE pour cet essai."
+                        ))
+                        .font(theme::police_note())
+                        .color(theme::AVERTISSEMENT),
+                    );
+                }
+                // `Absente` : rien à afficher. L'export le dit explicitement.
+                lem_domain::calcul::Sensibilite::Absente => {}
             }
 
             ui.add_space(10.0);
@@ -1396,12 +1465,30 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
 
             // La plage, en clair, a cote du verdict : un verdict sans son seuil
             // ne veut rien dire.
-            if let Some(o) = &choix.origine_seuil {
-                ui.label(
-                    RichText::new(format!("seuil {} {}", o.libelle, o.statut))
-                        .font(theme::police_champ())
-                        .color(theme::TEXTE_SECONDAIRE),
-                );
+            //
+            // ✅ RV-09 — LE SEUIL EST LIÉ AU VERDICT, pas à l'état voisin.
+            //
+            // Le bloc affichait `origine_seuil` **dès qu'il existait**, sans
+            // regarder si le verdict affiché s'en était servi. Un résultat de
+            // STABILITÉ (qui compare `Hm0` à `Hs` admissible, sans aucun
+            // `q_admissible`) pouvait donc afficher un seuil en l/s/m traînant
+            // d'un calcul précédent. Le nettoyage de F-08 protégeait le
+            // changement de question, pas un changement de type ni un recalcul.
+            //
+            // Un seuil n'a de sens QUE si le verdict est un jugement. `SansSeuil`
+            // est précisément l'absence de comparaison : on n'affiche rien.
+            let verdict_juge = matches!(
+                reponse.verdict,
+                lem_domain::calcul::Verdict::Tient | lem_domain::calcul::Verdict::NeTientPas
+            );
+            if verdict_juge {
+                if let Some(o) = &choix.origine_seuil {
+                    ui.label(
+                        RichText::new(format!("seuil {} {}", o.libelle, o.statut.marqueur()))
+                            .font(theme::police_champ())
+                            .color(theme::TEXTE_SECONDAIRE),
+                    );
+                }
             }
 
             // Les avertissements de domaine SOUS le chiffre — jamais dans un
@@ -2358,5 +2445,72 @@ mod tests {
             lem_physics::Provenance::NonVerifie.marqueur(),
             "une Hm0 retapée est [NV]"
         );
+    }
+
+    // ======================================================================
+    // RV-03 — invalider_resultat() vide TOUT
+    // ======================================================================
+
+    /// **RV-03 — les trois états décrivent l'affichage, les trois tombent.**
+    ///
+    /// `invalider_resultat()` ne vidait que `dernier`. `origine_seuil` — qui
+    /// décide **du seuil imprimé sous le verdict** — survivait, et n'était
+    /// nettoyé qu'ailleurs, dans le code d'affichage de la colonne de saisie.
+    /// Un état qu'on ne nettoie qu'en passant devant l'écran n'est pas nettoyé.
+    #[test]
+    fn rv03_invalider_resultat_vide_les_trois_etats() {
+        let mut c = Choix::default();
+
+        // On remplit les trois : un résultat, une origine de seuil, un message.
+        c.entrees.hm0 = Some(2.0);
+        c.entrees.tm_minus_1_0 = Some(5.4545);
+        c.entrees.cot_alpha = Some(3.0);
+        c.entrees.rc = Some(3.0);
+        c.entrees.revetement = Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm);
+        c.calculer();
+        assert!(c.dernier.is_some(), "prérequis : un résultat à effacer");
+
+        c.origine_seuil = Some(OrigineSeuil {
+            libelle: "piéton (0.1 l/s/m)".to_string(),
+            statut: lem_physics::Provenance::NonVerifie,
+            valeur: 0.1,
+        });
+        c.message_export = Some("exporté : /tmp/rapport.txt".to_string());
+
+        c.invalider_resultat();
+
+        assert!(c.dernier.is_none(), "le résultat doit tomber");
+        assert!(
+            c.origine_seuil.is_none(),
+            "le seuil affiché sous le verdict doit tomber AUSSI"
+        );
+        assert!(
+            c.message_export.is_none(),
+            "le retour du dernier export doit tomber aussi"
+        );
+    }
+
+    // ======================================================================
+    // RV-04 — la marque du seuil vient du domaine
+    // ======================================================================
+
+    /// **RV-04 — la marque `[NV]` du seuil sort de `Niveau::marqueur()`.**
+    ///
+    /// Avant : `statut: "[NV] valeur de pratique, non sourcée".to_string()` —
+    /// une chaîne écrite à la main, sur la grandeur qui décide du verdict.
+    #[test]
+    fn rv04_le_statut_du_seuil_est_un_niveau_type() {
+        let o = OrigineSeuil {
+            libelle: "piéton (0.1 l/s/m)".to_string(),
+            statut: lem_physics::Provenance::NonVerifie,
+            valeur: 0.1,
+        };
+        assert_eq!(
+            o.statut.marqueur(),
+            lem_physics::Provenance::NonVerifie.marqueur(),
+            "la marque doit venir du type, pas d'une chaîne"
+        );
+        // Et le type interdit d'écrire une marque qui n'existe pas.
+        assert!(!o.statut.est_presentable(), "un seuil de pratique n'est pas vérifié");
     }
 }

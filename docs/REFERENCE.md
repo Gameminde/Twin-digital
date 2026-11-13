@@ -290,9 +290,24 @@ extrema.
 
 ```
 Rayleigh : Q(H) = exp(-H²/Hrms²) ;  Hrms² = 8·m0 ;  Hs = Hm0 = 4√m0      [V]
-Hmax/Hs  = 2·√(0,5·ln N)     → N=1000 donne 1,86 (vérifié)               [V]
+Hmax/Hs  = √(ln N / 2)       → N=1000 donne 1,8585                      [C]
 Tp       = 1,1·T_m-1,0                                                  [L] EurOtop
 ```
+
+> ⚠️ **DC-01 — corrigé le 13/11/2026 (audit doc/code, axe 2).**
+>
+> Cette ligne écrivait `Hmax/Hs = 2·√(0,5·ln N)`. C'est **faux d'un facteur 2** :
+> `2·√(0,5·ln 1000) = 3,72`, alors que le code (`spectre.rs:436`) fait
+> `hm0 · √(ln N / 2)` = `1,8585`.
+>
+> Et la ligne **se contredisait elle-même** : elle affichait
+> *« → N=1000 donne 1,86 (vérifié) »* — la valeur du code — sous une formule
+> qui donne `3,72`. Un lecteur qui appliquait la formule trouvait le double de
+> la valeur annoncée à côté.
+>
+> Forme juste : `Hs = Hm0`, et pour une distribution de Rayleigh
+> `Hmax/Hs = √(ln N / 2)`. Le `2` était au numérateur au lieu d'être au
+> dénominateur. Marque passée de `[V]` à `[C]` : c'est le dépôt qui le calcule.
 
 **JONSWAP** — forme normalisée, à coder avec `Hm0` imposé et renormalisation :
 ```
