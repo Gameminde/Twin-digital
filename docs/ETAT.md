@@ -4284,3 +4284,104 @@ tests    272 verts · 0 warning VÉRIFIÉ
 F-03 : CORRIGÉ RÉELLEMENT (2e tentative) · prouvé par injection
 Audit domaine partiel : 3 bloquants identifiés, 0 corrigé encore
 ```
+## 168. RENVERSEMENT DE SITUATION — L''ETAT AU 13/11/2026
+
+**Ce round a commence par une stabilisation et s''est termine par deux reviews.**
+
+### Le point de depart : le workspace ne compilait pas
+
+Trois agents ecrivaient en concurrence sur `crates/physics` et `crates/domain`.
+`houle.rs` a ete **vide de 580 lignes** par une ecriture concurrente, `vues.rs`
+avait une accolade en trop, et `residu.rs` changeait d''erreur a chaque build.
+
+**Cause racine secondaire, trouvee au passage : le disque `C:` etait plein.**
+`target/` pesait 7,24 Go sur un disque a 3,9 Go libres -> `os error 112`.
+Corrige par `.cargo/config.toml` : `target-dir = D:\cargo-target-lem`.
+
+### Ce qui a ete corrige (13 defauts)
+
+| # | Defaut | Impact |
+| --- | --- | --- |
+| RP-01 | **un mutant `cargo-mutants` en place** a `eurotop.rs:410` | run-up design **-15,1 %** sur CHAQUE calcul Design |
+| RV-01 | le manque disait « PAS par une reevaluation » | le texte **faux** sortait a l''ecran et dans le rapport |
+| RV-02 | **l''export ne marquait jamais `[NV]`** | R-04 violee **au point de sortie** |
+| D-01 | `Resultat::non_verifie` ne forcait pas `[NV]` | **le garde-fou ne gardait rien** |
+| N-04 | `main.rs` remontait 3 niveaux | l''app **perdait ses donnees en silence** |
+| N-06 | `vues.rs` listait les 6 types a la main | ajouter un domaine n''apparaissait **jamais** |
+| N-03 | `rho_rocher` / `rho_eau` affiches | anglais visible a l''ecran |
+| F-03 | `branche_vdm` aux coefficients moyens | mauvaise formule choisie (2e correction) |
+| C-08 | V2-10 confondait deux periodes | le test **interdisait** de corriger F-04 |
+| C-09 | un test recopiait la fonction | ne testait pas la fonction |
+| C-10 | un test se contredisait | tolererance `1e-12` decrite comme une plage |
+| — | **clapotis : `+omega t` au lieu de `-omega t`** | onde progressive degradee, **pas d''onde stationnaire** |
+| — | mes 8 essais Djen Djen | **faux** : il y en a 9, `A-1` = 6,30/12,30 |
+
+### Le resultat
+
+```text
+tests     : 358 verts · 0 echec
+commit    : 9be082a
+workspace : physics · domain · app · scene
+```
+
+**Cinq tests prouves par injection** ce round : exclusivite des sites, profils
+spatiaux, mer/Tm, plafond 5.11, run-up design, export `[NV]`.
+
+### La prediction — inchangee, et c''est normal
+
+```text
+Hm0 6,269 m [F] · Tp 11,09 s [F] · Tm-1,0 10,01 s [C]
+DEPASSEMENT  306,163 l/s/m  ->  NE TIENT PAS
+STABILITE    Hs adm 5,411 m · marge -0,858 m  ->  NE TIENT PAS
+```
+
+Les corrections ne touchent pas ce cas : elles touchent **les cas ou une entree
+est `[NV]`** et **le mode Design**. C''est exactement la que les defauts se
+cachaient — et les 358 tests passaient dessus.
+
+## 169. LE MODULE CLASH — MIGRE EN RUST, MESURE, ET NON BRANCHE
+
+`residu.rs` : inference ONNX via `tract-onnx`, **10 garde-fous, 8 injections,
+8 detections**. Le module tourne pour de vrai (`modele_disponible() = true`).
+
+Et la mesure qui tranche, sur 200 points :
+
+```text
+200 / 200 sorties brutes NEGATIVES   (min -1,5475, max -0,5800)
+100 % saturees a -0,5
+biais de sortie du graphe : b2 = +0,667 pour une cible bornee a +/-0,5
+```
+
+**Ce n''est pas une correction, c''est un decalage constant ecrite.** Le module
+reste debranche, garanti par un test comportemental (`g8_module_non_branche`).
+
+## 170. LA DECOUVERTE OUVERTE — DEUX LOIS D''EXTRAPOLATION
+
+| T | Copernicus (depot) | Beni Haoua | Larhat (SIMAR/MIKE21) |
+| --- | --- | --- | --- |
+| 1 an | 4,079 | 4,30 | 5,00 |
+| 10 ans | 5,333 | 6,58 | 6,98 |
+| 50 ans | 6,016 | 8,18 | 8,36 |
+| 100 ans | **6,269** | **8,87** | — |
+
+L''ecart **croit avec la periode de retour** : +5,4 % a 1 an, +41,5 % a 100 ans.
+Pentes log-log : Copernicus `0,0990` · Larhat `0,1312` · Beni Haoua `0,1639`.
+
+Un decalage de site donnerait un rapport **constant**. Ici il croit.
+
+**Ce n''est pas « qui a le bon chiffre » — c''est deux lois d''extrapolation.**
+Et pour un dimensionnement centennal, c''est la queue qui compte.
+
+⚠️ **`Hs100 = 6,269 m` est donc a requalifier.** Pas faux — **non tranche**.
+
+## 171. ETAT AU 13/11/2026 — fin de round 101
+
+```text
+tests    358 verts · 0 warning de compilation bloquant
+CICATRICES DU GOAL : 5/5 fermees (verifiees une par une ce round)
+AUDITS     : GLOBAL 25/25 · VERIFICATION 17/17 · DONNEES 19/19 · CLOTURE 18/18
+             REVIEW_DOMAIN_APP : 2 bloquants corriges
+             REVIEW_PHYSICS_SCENE : 2 bloquants corriges
+MUTATION   : eurotop 46 % -> 32 % survivants
+VVUQ       : 1 OK · 2 PARTIEL · 3 KO · 4 KO · 5 KO · 6 PARTIEL
+```
