@@ -907,14 +907,33 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     // plus que le code ne fait est exactement ce que l'audit reproche.
     //
     // Le manque est maintenant CODÉ, pas commenté.
+    //
+    // ⚠️⚠️ **Constat RV-01 de la review du 13/11/2026 — CE TEXTE ÉTAIT FAUX.**
+    //
+    // Il affirmait : *« la plage de stabilité est estimée par le rapport des
+    // coefficients (c_pl_design/C_PL, c_s_design/C_S), **PAS par une
+    // réévaluation** »*.
+    //
+    // Or `hs_admissible_vdm_avec_coefficients` (appelée plus haut) **réévalue
+    // vraiment**, branche comprise — commit `1ca3363`, prouvé par injection. Et
+    // le commentaire du calcul dit correctement *« MAINTENANT RÉELLEMENT
+    // RÉÉVALUÉE »*.
+    //
+    // Deux affirmations contradictoires à quelques dizaines de lignes d'écart, et
+    // c'est **la fausse** qui sortait à l'écran et dans le rapport : un ingénieur
+    // lisait « cette borne est fausse » sur une borne juste.
+    //
+    // Le défaut du dépôt retourné : d'habitude le commentaire sur-promet ; ici le
+    // correctif avait eu lieu, **le texte du manque n'avait jamais suivi**.
     .avec_manque(
-        "la plage de stabilité est estimée par le rapport des coefficients \
-         (c_pl_design/C_PL, c_s_design/C_S), PAS par une réévaluation : si la \
-         branche déferlante/glissante change aux coefficients de design, la \
-         borne est fausse. Son origine est non tracée.",
+        "la plage de stabilité est obtenue par RÉÉVALUATION RÉELLE aux coefficients \
+         de design (c_pl_design, c_s_design), branche déferlante/glissante \
+         recomposée à chaque borne. La réserve qui subsiste est ailleurs : ξcr est \
+         un SEUIL (éq. 5.138) et la discontinuité à ξcr n'est pas lissée — \
+         vérifier la continuité avant usage du résultat à un seuil de décision.",
     )
     .avec_manque(
-        "la branche appliquée est la dépassante ou la glissante selon ξm : vérifier la \
+        "la branche appliquée est la déferlante ou la glissante selon ξm : vérifier la \
          continuité à ξcr avant usage à un seuil",
     );
 

@@ -121,6 +121,42 @@ pub fn construire_complet(
 
     // ---------------------------------------------------------------- valeur
     t.push_str("── RÉSULTAT ──────────────────────────────────────────────────────\n\n");
+
+    // ⚠️⚠️ **Constat RV-02 de la review du 13/11/2026 — R-04 ÉTAIT VIOLÉE ICI.**
+    //
+    // `export.rs` ne demandait **rien** au type : ni `est_presentable()`, ni
+    // `Provenance::NonVerifie`. Un `Resultat::non_verifie` sortait dans le
+    // fichier exactement comme un résultat vérifié. Or ce fichier est **le
+    // document qu'on archive et qu'on remet à une autorité portuaire**.
+    //
+    // Tout le dépôt a été bâti pour empêcher ça — `Resultat::new` refuse `[NV]`,
+    // `est_presentable()` existe, l'écran l'affiche en ambre — et la **dernière
+    // fonction de la chaîne**, celle qui produit le livrable, ne demandait pas.
+    //
+    // Le type savait. L'export n'a jamais demandé.
+    if !r.est_presentable() {
+        t.push_str(
+            "  ╔══════════════════════════════════════════════════════════════════╗\n\
+             ║  ⚠️  RÉSULTAT NON VÉRIFIÉ — NE PAS PRÉSENTER COMME ACQUIS        ║\n\
+             ╚══════════════════════════════════════════════════════════════════╝\n\n\
+             \x20 Ce chiffre est marqué [NV] : **au moins une de ses entrées** est une\n\
+             \x20 hypothèse, pas une mesure. La FORMULE est sourcée ; ce qui la nourrit\n\
+             \x20 ne l'est pas. Voir « HYPOTHÈSES DE SAISIE » plus bas pour savoir laquelle.\n\n\
+             \x20 Conformément à R-04 de docs/PROJET.md, un résultat [NV] ne peut PAS\n\
+             \x20 être présenté comme un résultat. Il est écrit ici pour être discuté,\n\
+             \x20 pas pour être opposé.\n\n",
+        );
+    }
+
+    // Et la marque du résultat lui-même, toujours — pas seulement quand il est
+    // douteux. Un lecteur doit pouvoir distinguer `[L]` de `[C]` de `[NV]` sans
+    // remonter dans le corps du rapport.
+    t.push_str(&format!(
+        "  statut     : {} ({})\n\n",
+        r.provenance().niveau.marqueur(),
+        r.provenance().source
+    ));
+
     // ⚠️ Le domaine calcule en `m³/s/m`, l'ingénieur lit des `l/s/m`.
     // On imprime les DEUX : l'unité de calcul (traçable) et l'unité de lecture
     // (lisible). Une seule des deux laisserait un doute sur l'échelle.
@@ -538,6 +574,78 @@ mod tests {
 
     fn reponse() -> ReponseCalcul<'static> {
         calculer_depassement(&entrees(), NiveauSurete::Moyenne).unwrap()
+    }
+
+    /// **RV-02 — le rapport exporté DIT qu'un résultat n'est pas vérifié.**
+    ///
+    /// ⚠️⚠️ Constat de la review du 13/11/2026. `export.rs` ne demandait rien au
+    /// type : ni `est_presentable()`, ni la marque. Un `Resultat::non_verifie`
+    /// sortait dans le fichier **exactement comme un résultat vérifié** — alors
+    /// que ce fichier est le document qu'on archive et qu'on remet à une autorité.
+    ///
+    /// C'est R-04 violée au **point de sortie**, par la seule fonction de la
+    /// chaîne qui ne demandait pas au type. Le type savait ; l'export n'a jamais
+    /// demandé.
+    ///
+    /// # Pourquoi ce test pouvait manquer
+    ///
+    /// Aucun test n'exportait un `Resultat::non_verifie` : tous partaient d'un
+    /// cas aux entrées `[L]`/`[C]`. Un test qui n'exerce jamais le cas douteux ne
+    /// peut pas voir une omission sur ce cas.
+    #[test]
+    fn rv02_un_resultat_non_verifie_est_signale_dans_le_fichier() {
+        // 1. Un cas VÉRIFIÉ ne porte pas l'avertissement.
+        let verifie = reponse();
+        assert!(
+            verifie.resultat.est_presentable(),
+            "le cas de test doit être vérifié au départ"
+        );
+        let rapport_verifie = construire_complet(
+            "digue vérifiée",
+            &verifie,
+            None,
+            "2026-11-13T01:00",
+            Some(("structure (1 l/s/m)", "[NV] pratique")),
+            None,
+        );
+        assert!(
+            !rapport_verifie.texte.contains("RÉSULTAT NON VÉRIFIÉ"),
+            "un résultat [L] ne doit PAS porter l'avertissement — sinon \
+             l'avertissement ne distingue plus rien"
+        );
+
+        // 2. Le MÊME cas, avec une entrée passée en `[NV]`.
+        let mut e = entrees();
+        e.provenance_entrees.rc = Some(lem_physics::Provenance::NonVerifie);
+        let non_verifie = calculer_depassement(&e, NiveauSurete::Moyenne).unwrap();
+        assert!(
+            !non_verifie.resultat.est_presentable(),
+            "Rc [NV] doit rendre le résultat non présentable"
+        );
+
+        let rapport = construire_complet(
+            "digue non vérifiée",
+            &non_verifie,
+            None,
+            "2026-11-13T01:00",
+            Some(("structure (1 l/s/m)", "[NV] pratique")),
+            None,
+        );
+
+        assert!(
+            rapport.texte.contains("RÉSULTAT NON VÉRIFIÉ"),
+            "le fichier DOIT avertir : un [NV] exporté sans avertissement est \
+             R-04 violée au point de sortie"
+        );
+        assert!(
+            rapport.texte.contains("[NV]"),
+            "le rapport doit porter la marque [NV] du résultat"
+        );
+        // Et il doit renvoyer le lecteur vers les hypothèses, pas le laisser seul.
+        assert!(
+            rapport.texte.contains("HYPOTHÈSES DE SAISIE"),
+            "l'avertissement doit pointer vers la section qui nomme l'entrée fautive"
+        );
     }
 
     /// **D-04 — la sensibilité à l'IC95 est EXPORTÉE, avec le bon libellé.**

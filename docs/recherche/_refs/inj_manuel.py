@@ -1,0 +1,10 @@
+﻿import sys, pathlib, sys
+sys.stdout.reconfigure(encoding="utf-8")
+p = pathlib.Path(r"C:\Users\youcefcheriet\D\sbg-ops-dashboard\crates\physics\src\eurotop.rs")
+t = p.read_text(encoding="utf-8")
+print("occurrences 'q_normalise.min(plafond)' :", t.count("q_normalise.min(plafond)"))
+print("occurrences 'q_norm' :", t.count("q_norm"))
+new = t.replace("q_normalise.min(plafond)", "q_normalise")
+print("apres patch, occurrences 'min(plafond)' :", new.count("q_normalise.min(plafond)"))
+p.write_text(new, encoding="utf-8")
+print("ecrit. taille:", p.stat().st_size)

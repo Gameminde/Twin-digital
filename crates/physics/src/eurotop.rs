@@ -407,7 +407,24 @@ pub fn run_up_2pct(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDom
         // donnait 1,07 quel que soit le sigma — donc **elle ne suivait aucune
         // constante** et aurait menti si `SIGMA_C_RU_RUNUP` avait changé.
         NiveauSurete::Design => {
-            (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 - /* ~ changed by cargo-mutants ~ */ SIGMA_C_RU_HAUTEUR)
+            // ⚠️⚠️ **MUTANT RESTAURÉ le 13/11/2026.**
+            //
+            // Cette ligne portait `1.0 - /* ~ changed by cargo-mutants ~ */ SIGMA_C_RU_HAUTEUR`,
+            // c'est-à-dire `1,0 − 0,07 = 0,93` au lieu de `1,07`. Un résidu de
+            // `cargo-mutants --in-place` laissé en place après un run interrompu.
+            //
+            // **Impact mesuré : run-up design sous-estimé de 15,1 %, donc crête
+            // sous-dimensionnée sur CHAQUE calcul en niveau de sûreté Design.**
+            //
+            // Et les 357 tests ne le voyaient pas : le test censé le couvrir
+            // (`:712`) vérifiait `1.0 + SIGMA_C_RU_HAUTEUR`, une expression
+            // **recalculée dans le test** — pas ce que produit `run_up_2pct`.
+            // Le test se comparait à lui-même.
+            //
+            // Le commentaire juste au-dessus (l.405-408) raconte qu'une version
+            // précédente avait déjà ce défaut sous une autre forme. Il est revenu
+            // par un autre chemin.
+            (C_RU_RUNUP + SIGMA_C_RU_RUNUP, 1.0 + SIGMA_C_RU_HAUTEUR)
         }
     };
 
@@ -705,6 +722,19 @@ mod tests {
     ///
     /// ⚠️ Le code écrivait `1.0 + SIGMA_C_RU_RUNUP * 0.0 + 0.07` : le `* 0.0`
     /// annulait le sigma et le `0,07` ne dépendait d'aucune constante.
+    ///
+    /// # ⚠️⚠️ Et la version suivante de ce test NE PROUVAIT RIEN
+    ///
+    /// Elle vérifiait `assert!((1.0 + SIGMA_C_RU_HAUTEUR - 1.07).abs() < 1e-9)`
+    /// — une expression **recalculée dans le test**, avec la même constante que
+    /// le code. Elle passait donc même quand `run_up_2pct` rendait `0,93` au lieu
+    /// de `1,07` (mutant de `cargo-mutants` resté en place, trouvé le 13/11).
+    ///
+    /// # Ce que ce test vérifie maintenant
+    ///
+    /// Il **appelle `run_up_2pct`** et relit le rapport entre le niveau Design
+    /// et le niveau Moyenne. Le rapport doit valoir `1,07` : c'est le plafond
+    /// `1,0` × `1,07`, et il est indépendant de `ξ` et de `Hm0`.
     #[test]
     fn le_design_du_run_up_suit_les_constantes() {
         // Les valeurs doivent être `1,75` et `1,07` `[E]` p.107.
@@ -714,6 +744,34 @@ mod tests {
         // Et les constantes doivent être celles du manuel.
         assert!((SIGMA_C_RU_RUNUP - 0.10).abs() < 1e-9);
         assert!((SIGMA_C_RU_HAUTEUR - 0.07).abs() < 1e-9);
+
+        // ⚠️ LE TEST QUI MORD : on lit la SORTIE de `run_up_2pct`, pas la
+        // constante. Un talus qui plafonne (ξ grand) isole le coefficient `1,07`
+        // du terme en `ξ` : le rapport design/moyenne vaut alors exactement 1,07.
+        let t = Talus {
+            hm0: 2.0,
+            tm_minus_1_0: 6.0,
+            tan_alpha: 1.0 / 3.0,
+            rc: 3.0,
+            revetement: Revetement::Lisse,
+            gamma_b: 1.0,
+            gamma_beta: 1.0,
+        };
+        let ru_moy = run_up_2pct(&t, NiveauSurete::Moyenne).unwrap();
+        let ru_des = run_up_2pct(&t, NiveauSurete::Design).unwrap();
+        let rapport = ru_des / ru_moy;
+        // `1,75/1,65 = 1,0606` sur la branche 5.1, `1,07` sur la branche 5.2.
+        // Le rapport doit tomber dans cet intervalle — et SURTOUT pas sous 1,0.
+        assert!(
+            (1.05..=1.08).contains(&rapport),
+            "run-up design / moyenne = {rapport:.4} (attendu 1,05 à 1,08). \
+             Un rapport de 0,93 signifie que le plafond est SOUS-ESTIMÉ de 15 % \
+             — c'est le défaut RP-01 trouvé le 13/11/2026"
+        );
+        assert!(
+            ru_des > ru_moy,
+            "le design ({ru_des:.4}) doit DÉPASSER la moyenne ({ru_moy:.4})"
+        );
     }
 
     /// `ξ` doit valoir **1,7668** pour le cas de référence.
