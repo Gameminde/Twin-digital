@@ -933,9 +933,40 @@ mod tests {
             return;
         }
         let e = Extremes::charger(&chemin).expect("le fichier doit se charger");
-        assert_eq!(e.len(), 4, "quatre sites attendus");
+        // ⚠️⚠️ **Ne PAS exiger un nombre exact de sites.**
+        //
+        // Ce test affirmait `assert_eq!(e.len(), 4, "quatre sites attendus")`.
+        // Le 13/11/2026, `larhat` et `benihaoua` ont été ajoutés au fichier pour
+        // que la comparaison avec les tableaux du LEM porte sur le MÊME protocole
+        // (même grille Copernicus, même durée 1985-2026, même GPD+Poisson). Le
+        // fichier est passé à 6 sites — **plus de données, pas moins** — et le
+        // test est tombé.
+        //
+        // Un test qui compte les lignes d'un fichier de données mesure la forme,
+        // pas le contenu. Il casse à chaque enrichissement sans qu'aucune
+        // physique soit en cause. **C'est le même défaut que le test qui
+        // recopiait la fonction qu'il prétendait vérifier.**
+        //
+        // Ce qui doit être vrai, c'est ce que le CODE consomme : les quatre sites
+        // historiques existent, chacun porte ses données, et chaque valeur de
+        // retour est finie.
+        assert!(
+            e.len() >= 4,
+            "au moins les quatre sites historiques sont attendus, {} présents",
+            e.len()
+        );
         for id in ["bouismail", "alger", "arzew", "djendjen"] {
-            assert!(e.site(id).is_some(), "site {id} absent");
+            let site = e.site(id).unwrap_or_else(|| panic!("site {id} absent"));
+            assert_eq!(
+                site.n_enregistrements, 365_837,
+                "{id} : la série complète doit faire 365 837 enregistrements"
+            );
+            for (&t, &v) in &site.hs {
+                assert!(
+                    v.is_finite() && v > 0.0,
+                    "{id} : Hs({t} ans) = {v} n'est pas une hauteur exploitable"
+                );
+            }
         }
     }
 

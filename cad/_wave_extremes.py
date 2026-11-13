@@ -32,7 +32,7 @@ SITES = {
     # Larhat/Beni Haoua sont des DROITES (résidu < 6 mm), pas des GPD — mais
     # ils venaient de SIMAR/MIKE 21 SW, à un autre point. Sans ces deux entrées,
     # on comparait deux sites différents en croyant comparer deux lois.
-    "larhat":    dict(lon=1.80, lat=35.56, label="Larhat (El Marssa)"),
+    "larhat":    dict(lon=1.80, lat=35.75, label="Larhat (El Marssa) — large"),
     "benihaoua": dict(lon=1.58326, lat=36.53607, label="Béni Haoua"),
 }
 
