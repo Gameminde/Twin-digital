@@ -1,0 +1,129 @@
+[
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 531,
+  "score": 0.5,
+  "mots": [
+   "table"
+  ],
+  "chaine": "EurOtop 2018 table 5.2"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 544,
+  "score": 0.5,
+  "mots": [
+   "table"
+  ],
+  "chaine": "EurOtop 2018 table 5.2"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 650,
+  "score": 1.0,
+  "mots": [
+   "export"
+  ],
+  "chaine": "exporté : {}"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 724,
+  "score": 1.0,
+  "mots": [
+   "export"
+  ],
+  "chaine": "exporté"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 779,
+  "score": 0.67,
+  "mots": [
+   "type",
+   "structure"
+  ],
+  "chaine": "Type de structure"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 1024,
+  "score": 0.5,
+  "mots": [
+   "table"
+  ],
+  "chaine": "EurOtop 2018 table 5.2 · {}"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 1159,
+  "score": 1.0,
+  "mots": [
+   "structure"
+  ],
+  "chaine": "structure"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 1399,
+  "score": 1.0,
+  "mots": [
+   "a"
+  ],
+  "chaine": "⚠ {a}"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 1831,
+  "score": 1.0,
+  "mots": [
+   "vessel"
+  ],
+  "chaine": "Vessel"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 1831,
+  "score": 1.0,
+  "mots": [
+   "overtopping"
+  ],
+  "chaine": "Overtopping"
+ },
+ {
+  "fichier": "crates/app/src/vues.rs",
+  "ligne": 1934,
+  "score": 1.0,
+  "mots": [
+   "a"
+  ],
+  "chaine": "2a"
+ },
+ {
+  "fichier": "crates/app/src/main.rs",
+  "ligne": 133,
+  "score": 1.0,
+  "mots": [
+   "data"
+  ],
+  "chaine": "data"
+ },
+ {
+  "fichier": "crates/app/src/scene.rs",
+  "ligne": 529,
+  "score": 0.5,
+  "mots": [
+   "min"
+  ],
+  "chaine": "min.x = {}"
+ },
+ {
+  "fichier": "crates/app/src/scene.rs",
+  "ligne": 530,
+  "score": 0.5,
+  "mots": [
+   "max"
+  ],
+  "chaine": "max.x = {}"
+ }
+]

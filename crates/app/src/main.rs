@@ -124,27 +124,75 @@ impl App {
 /// utilisable en saisie manuelle.
 #[must_use]
 fn charger_extremes() -> Option<lem_domain::donnees::Extremes> {
-    // `target/debug/lem-app.exe` → remonter à la racine du dépôt.
+    // ⚠️⚠️ Constat N-04 de l'audit du 13/11/2026 — LA RACINE NE SE DEVINE PAS.
+    //
+    // La version précédente remontait **exactement trois niveaux** depuis
+    // l'exécutable, en supposant `target/debug/lem-app.exe`. Faux dès que
+    // `CARGO_TARGET_DIR` est ailleurs (ce qui est désormais le cas : le disque C
+    // était plein, le build est sur `D:\cargo-target-lem`) :
+    //
+    // ```text
+    // <dépôt>\target\release\lem-app.exe      → parent³ = <dépôt>       ✅
+    // D:\cargo-target-lem\release\lem-app.exe → parent³ = D:\           ❌
+    // ```
+    //
+    // L'application retombait alors **silencieusement** en saisie manuelle : un
+    // opérateur qui double-clique ne l'aurait jamais su.
+    //
+    // On essaie maintenant **une liste de candidats**, du plus fiable au moins
+    // fiable, et on retient le premier dont le fichier existe. L'ordre compte :
+    // `CARGO_MANIFEST_DIR` est compilé dans le binaire et désigne le dépôt réel.
     let racine = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent()?.parent()?.parent().map(std::path::Path::to_path_buf))
         .unwrap_or_else(|| std::path::PathBuf::from("."));
 
-    let chemin = racine.join("data").join("houle").join("extremes_results.json");
-    match lem_domain::donnees::Extremes::charger(&chemin) {
-        Ok(e) => {
+    let candidats = [
+        // 1. La racine du dépôt, **gravée à la compilation**.
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf),
+        // 2. Le répertoire courant, si l'opérateur lance depuis la racine.
+        std::env::current_dir().ok(),
+        // 3. L'ancienne heuristique, qui marche quand le build est dans `target/`.
+        Some(racine),
+    ];
+
+    for candidat in candidats.into_iter().flatten() {
+        let chemin = candidat.join("data").join("houle").join("extremes_results.json");
+        if let Ok(e) = lem_domain::donnees::Extremes::charger(&chemin) {
             eprintln!(
                 "données de houle chargées : {} sites, {}",
                 e.len(),
                 chemin.display()
             );
-            Some(e)
-        }
-        Err(err) => {
-            eprintln!("données de houle non chargées ({err}) — saisie manuelle");
-            None
+            return Some(e);
         }
     }
+
+    // Aucun candidat n'a marché : on le dit FORT, et on garde les informations
+    // de diagnostic. L'interface affichera aussi l'absence (voir `vues`), parce
+    // qu'un message sur `stderr` est invisible pour qui double-clique l'exe.
+    eprintln!(
+        "⚠️  DONNÉES DE HOULE INTROUVABLES — l'outil fonctionne en saisie manuelle.\n\
+         Cherché « data/houle/extremes_results.json » sous :\n\
+         \x20 1. {}\n\
+         \x20 2. le répertoire courant\n\
+         \x20 3. la racine déduite de l'exécutable",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    None
+}
+
+/// L'application tourne-t-elle **sans** les données de houle ?
+///
+/// ⚠️ Constat N-04 : `stderr` ne suffit pas. Un opérateur qui double-clique
+/// `lem-app.exe` ne voit aucun message ; l'interface doit **dire** qu'elle
+/// tourne sans données, sinon il croit que les sites sont absents du produit.
+#[must_use]
+pub fn donnees_indisponibles() -> bool {
+    charger_extremes().is_none()
 }
 
 /// Crée les ressources GPU et enregistre la texture de scène auprès d'egui.

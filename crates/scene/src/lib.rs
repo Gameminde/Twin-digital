@@ -36,9 +36,22 @@
 #![warn(missing_docs)]
 
 pub mod bassin;
+pub mod essais;
 pub mod houle;
 pub mod ouvrage;
+pub mod physique;
 pub mod vue;
+
+// ⚠️ RÉEXPORTS ATTENDUS PAR LES FICHIERS INCLUS — ne pas retirer.
+//
+// Les fichiers de `crates/physics` inclus par `#[path]` dans [`physique`]
+// écrivent `use crate::erreur::ErreurDomaine;` et `use crate::G;`. Dans leur
+// crate d'origine, `crate` désigne `lem-physics` ; inclus ici, il désigne
+// `lem-scene`. Ces deux réexports rendent les chemins valides **sans modifier
+// une ligne** des fichiers d'origine — condition pour qu'il n'y ait qu'UNE
+// seule version de la dispersion dans le projet.
+pub use physique::erreur;
+pub use physique::G;
 
 pub use bassin::{Bassin, Parois};
 pub use houle::ChampHoule;

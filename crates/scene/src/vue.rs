@@ -79,8 +79,14 @@ pub struct OptionsVue {
     pub montrer_noeuds: bool,
     /// Tracer les cubes de la carapace.
     pub montrer_cubes: bool,
-    /// Tracer les cotes.
+    /// Tracer les cotes (niveau d'eau, crête, fond, berme).
     pub montrer_cotes: bool,
+    /// Tracer la **jauge à houle** — le trait vertical qui monte et descend.
+    pub montrer_jauge: bool,
+    /// Abscisse de la jauge, en fraction de la longueur du bassin `[0 ; 1]`.
+    pub position_jauge: f64,
+    /// Tracer les **ventres** du clapotis (maxima d'amplitude).
+    pub montrer_ventres: bool,
 }
 
 impl Default for OptionsVue {
@@ -89,6 +95,9 @@ impl Default for OptionsVue {
             montrer_noeuds: true,
             montrer_cubes: true,
             montrer_cotes: true,
+            montrer_jauge: true,
+            position_jauge: 0.35,
+            montrer_ventres: true,
         }
     }
 }
@@ -279,6 +288,92 @@ pub fn dessiner(
         }
     }
 
+    // --- La jauge à houle ------------------------------------------------
+    //
+    // C'est ce que le LEM mesure physiquement : un capteur de surface à une
+    // abscisse fixe. Le trait relie le fond (ou le niveau d'eau) à la surface
+    // INSTANTANÉE : il monte et descend avec elle.
+    //
+    // Pourquoi c'est utile à l'écran : sur une onde stationnaire, la jauge dans
+    // un ventre oscille à pleine amplitude ; dans un nœud, elle ne bouge
+    // presque pas. La jauge rend donc le clapotis LISIBLE sans interpréter le
+    // tracé global.
+    if options.montrer_jauge {
+        let frac = options.position_jauge.clamp(0.0, 1.0);
+        let x_j = x_min + frac * (x_max - x_min);
+        let eta_j = champ.elevation(x_j, 0.0, instant);
+        let px = x_ecran(x_j) as f32;
+        if px >= zone.left() && px <= zone.right() {
+            // Le mât, du fond jusqu'au niveau d'eau au repos.
+            painter.line_segment(
+                [Pos2::new(px, y_fond), Pos2::new(px, y_repos)],
+                Stroke::new(1.5, couleur::COTE.gamma_multiply(0.7)),
+            );
+            // Le bras mobile, du niveau de repos à la surface.
+            painter.line_segment(
+                [
+                    Pos2::new(px, y_repos),
+                    Pos2::new(px, z_ecran(eta_j) as f32),
+                ],
+                Stroke::new(2.5, couleur::NOEUD),
+            );
+            // Le curseur qui marque la surface.
+            let py = z_ecran(eta_j) as f32;
+            painter.circle_filled(Pos2::new(px, py), 3.5, couleur::NOEUD);
+            painter.text(
+                Pos2::new(px + 6.0, py - 6.0),
+                egui::Align2::LEFT_BOTTOM,
+                format!("η = {:+.2} cm", eta_j * 100.0),
+                egui::FontId::monospace(11.0),
+                couleur::NOEUD,
+            );
+            painter.text(
+                Pos2::new(px, rect.top() + 26.0),
+                egui::Align2::CENTER_TOP,
+                format!("jauge {:.0} %", frac * 100.0),
+                egui::FontId::proportional(10.0),
+                couleur::COTE,
+            );
+        }
+    }
+
+    // --- Les ventres du clapotis -----------------------------------------
+    //
+    // Un ventre est un maximum d'amplitude temporelle : la surface y oscille le
+    // plus fort. Marquer les deux (nœuds ET ventres) rend la figure lisible en
+    // un coup d'œil : alternance régulière = onde stationnaire.
+    if options.montrer_ventres && champ.parois == crate::bassin::Parois::Reflechissantes {
+        let n = 240;
+        let mut amp: Vec<(f64, f64)> = Vec::with_capacity(n);
+        for i in 0..n {
+            let x = x_min + (i as f64 + 0.5) / n as f64 * (x_max - x_min);
+            amp.push((x, champ.amplitude_temporelle(x, 0.0)));
+        }
+        let max_amp = amp.iter().fold(0.0f64, |m, (_, v)| m.max(*v));
+        if max_amp > 0.0 {
+            for i in 1..amp.len() - 1 {
+                let (_, av) = amp[i - 1];
+                let (x, v) = amp[i];
+                let (_, ap) = amp[i + 1];
+                if v > av && v > ap && v > max_amp * 0.75 {
+                    let px = x_ecran(x) as f32;
+                    if px >= zone.left() && px <= zone.right() {
+                        // Petit chevron vers le bas, en haut de la zone.
+                        let cy = z_ecran(amplitude_max * 0.95) as f32;
+                        painter.line_segment(
+                            [Pos2::new(px - 4.0, cy - 5.0), Pos2::new(px, cy)],
+                            Stroke::new(1.2, couleur::EAU_CLAIRE),
+                        );
+                        painter.line_segment(
+                            [Pos2::new(px + 4.0, cy - 5.0), Pos2::new(px, cy)],
+                            Stroke::new(1.2, couleur::EAU_CLAIRE),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     // --- Les cotes -------------------------------------------------------
     if options.montrer_cotes {
         let font = egui::FontId::proportional(11.0);
@@ -349,6 +444,49 @@ pub fn dessiner(
             font.clone(),
             couleur::NOEUD,
         );
+
+        // **La distinction observable** — c'est elle qui rend la vue utile.
+        //
+        // Avec des parois réfléchissantes, la figure montre des nœuds et des
+        // ventres FIXES : l'onde ne défile pas. Avec des parois absorbantes,
+        // la surface défile. C'est exactement la différence que le vrai bassin
+        // de Djen Djen fait entre une cuve fermée et une cuve équipée de plages.
+        let (texte_regime, couleur_regime) = match champ.parois {
+            crate::bassin::Parois::Reflechissantes => (
+                "CLAPOTIS — nœuds ▮ fixes, ventres ▾ : l'onde NE DÉFILE PAS",
+                couleur::NOEUD,
+            ),
+            crate::bassin::Parois::Absorbantes => {
+                ("ONDE PROGRESSIVE — la surface DÉFILE vers la droite", couleur::EAU_CLAIRE)
+            }
+        };
+        painter.text(
+            Pos2::new(rect.left() + 10.0, rect.top() + 26.0),
+            egui::Align2::LEFT_TOP,
+            texte_regime,
+            egui::FontId::proportional(11.5),
+            couleur_regime,
+        );
+
+        // Cote de la crête du caisson.
+        let y_crete = z_ecran(ouvrage.crete_z_modele - profondeur) as f32;
+        if y_crete > zone.top() && y_crete < zone.bottom() {
+            let xc2 = zone.right() - 6.0;
+            painter.line_segment(
+                [Pos2::new(xc2 - 10.0, y_crete), Pos2::new(xc2, y_crete)],
+                Stroke::new(1.0, couleur::BETON),
+            );
+            painter.text(
+                Pos2::new(xc2 - 12.0, y_crete),
+                egui::Align2::RIGHT_CENTER,
+                format!(
+                    "crête caisson {:+.1} cm",
+                    (ouvrage.crete_z_modele - profondeur) * 100.0
+                ),
+                font.clone(),
+                couleur::BETON,
+            );
+        }
 
         // Les extrêmes de la surface, en haut à droite : le chiffre qui compte.
         painter.text(

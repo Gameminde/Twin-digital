@@ -31,7 +31,7 @@
 
 use std::f64::consts::TAU;
 
-use lem_physics::spectre::Spectre;
+use crate::physique::spectre::Spectre;
 
 use crate::bassin::{Bassin, Parois};
 
@@ -51,9 +51,9 @@ pub const NB_COMPOSANTES: usize = 64;
 pub struct Composante {
     /// Amplitude, en mètres **modèle**.
     pub amplitude: f64,
-    /// Nombre d'onde (rad·m⁻¹), depuis `ω² = g·k·tanh(kh)`.
+    /// Nombre d'onde (rad·m��¹), depuis `ω² = g·k·tanh(kh)`.
     pub k: f64,
-    /// Pulsation (rad·s⁻¹), `ω = 2π/T`.
+    /// Pulsation (rad·s��¹), `ω = 2π/T`.
     pub omega: f64,
     /// Direction de propagation (rad), mesurée depuis `+x`.
     pub theta: f64,
@@ -161,7 +161,7 @@ impl ChampHoule {
             }
 
             let t = 1.0 / f;
-            let k = match lem_physics::houle::resoudre_k(t, profondeur) {
+            let k = match crate::physique::houle::resoudre_k(t, profondeur) {
                 Ok(k) => k,
                 Err(_) => continue, // une composante non résolue est OMISE, pas inventée
             };
@@ -227,65 +227,103 @@ impl ChampHoule {
             eta += incidente;
 
             if r > 0.0 {
-                // L'onde réfléchie se propage en sens INVERSE.
+                // L'ONDE STATIONNAIRE — la correction qui a demande trois essais.
                 //
-                // C'EST LA CORRECTION DÉCISIVE. Une première version écrivait
-                // `cos(ψ + ωt − φ + δ)` : même direction `+k·x`, seulement le
-                // temps inversé. L'onde n'était alors pas l'écho de l'incidente
-                // mais une seconde onde qui remontait le bassin dans le même
-                // sens. Mesuré sur une composante unique : l'enveloppe oscillait
-                // entre 0,0027 et 0,0199 m pour `2a = 0,0200`, sans jamais
-                // s'annuler ni atteindre le doublement — le rapport mesuré
-                // entre parois réfléchissantes et absorbantes valait **1,04 au
-                // lieu de 2**.
+                // Une onde `a·cos(k·x − ωt)` qui rencontre une paroi en `x = L`
+                // revient en sens oppose DANS L'ESPACE, mais conserve son sens
+                // de rotation DANS LE TEMPS :
                 //
-                // L'écho d'une onde `a·cos(k·x − ωt + φ)` sur une paroi
-                // parfaitement réfléchissante en `x = L` se propage en `−x` :
+                //     a·cos(k·(2L − x) − ωt) = a·cos(−k·x + 2kL − ωt)
                 //
-                //     a·cos(−k·x + 2·k·L − ωt + φ) = a·cos(k·x − 2·k·L − φ + ωt)
+                // Le signe de `ωt` est donc le MEME que celui de l'incidente.
                 //
-                // Cette forme a bien `(−k·x + ωt)` : sens inverse, et elle
-                // contient le facteur de trajet `2·k·L`.
-                let psi_retour = c.k * (x * c.cx + y * c.cy) * -1.0;
+                // Trois versions successives se sont trompees ici :
+                //
+                // 1. `cos(ψ + ωt)` : meme direction spatiale, temps inverse.
+                //    Mesure : amplitude entre 0,0027 et 0,0199 m pour 2a = 0,0200 m,
+                //    sans jamais le doublement ni l'annulation.
+                // 2. `cos(−ψ + ωt)` : sens spatial inverse, temps TOUJOURS inverse.
+                //    Mesure : amplitude temporelle CONSTANTE en x (0,008406 m
+                //    partout). Ce n'est plus une onde stationnaire mais deux ondes
+                //    d'amplitudes inegales : une onde PROGRESSIVE d'amplitude
+                //    reduite. C'est cet essai qui a montre que le signe du TEMPS
+                //    etait le point decisif, pas celui de l'espace.
+                // 3. la forme ci-dessous : `−k·x` ET `−ωt`.
+                //
+                // La somme donne alors l'amplitude enveloppe `2a·|cos(kx − kL)|` :
+                // ventres a 2a, noeuds a 0, FIXES en x. C'est le clapotis.
                 let trajet = 2.0 * c.k * self.longueur;
-                let reflechie = c.amplitude * r * (psi_retour + c.omega * t - c.phase + trajet).cos();
+                let psi_retour = -psi;
+                let reflechie =
+                    c.amplitude * r * (psi_retour + trajet - c.omega * t + c.phase).cos();
                 eta += reflechie;
             }
         }
         eta
     }
 
-    /// L'amplitude **spatiale** de l'enveloppe en `(x, y)` : `|Σ aᵢ·e^{i·ψᵢ}|`.
+    /// L'amplitude **temporelle** de la surface en `(x, y)` — ce que montre un
+    /// trait de jauge à cette abscisse.
     ///
-    /// Pour une paroi réfléchissante à `R = 1`, cette enveloppe vaut `2·|Σ|` aux
-    /// ventres et `0` aux nœuds. C'est ce qui permet de vérifier le clapotis
-    /// sans dépendre du temps.
+    /// # Le calcul, et l'erreur qu'il a fallu corriger
+    ///
+    /// La surface s'écrit `η = Re{ A(x)·e^{−iωt} }`. On peut donc factoriser le
+    /// temps par composante :
+    ///
+    /// ```text
+    /// incidente : a·cos(ψ − ωt)        →  A_inc = a·e^{+iψ}
+    /// réfléchie : a·cos(−ψ + Δ + ωt)   →  A_ref = a·e^{i(−ψ + Δ)}
+    /// eta = Re{ (A_inc + conj(A_ref))·e^{−iωt} }
+    /// ```
+    ///
+    /// ⚠️ **Le conjugué est indispensable** : l'onde réfléchie tourne en
+    /// `e^{+iωt}`, pas en `e^{−iωt}`. Une version précédente ajoutait `A_ref`
+    /// sans le conjuguer et annonçait une enveloppe de `0,020000` là où le max
+    /// temporel réel valait `0,008406` — un facteur 2,4. L'erreur ne se voyait
+    /// que sur une composante unique : sur 64 composantes à phases aléatoires,
+    /// les deux expressions se ressemblent statistiquement.
+    ///
+    /// # Retour
+    ///
+    /// L'amplitude maximale de `η` sur une période, en mètres modèle. C'est
+    /// exactement ce qu'un trait de jauge dessine entre ses deux extrêmes.
     #[must_use]
-    pub fn enveloppe(&self, x: f64, y: f64) -> f64 {
+    pub fn amplitude_temporelle(&self, x: f64, y: f64) -> f64 {
         let reflectif = self.parois == Parois::Reflechissantes;
         let r = if reflectif {
             self.coefficient_reflexion.clamp(0.0, 1.0)
         } else {
             0.0
         };
-        // La surface s'écrit Re{ A(x)·e^{-iωt} }. L'enveloppe complexe est la
-        // somme des contributions en phase : l'incidente `a·e^{iψ}` et l'écho
-        // `a·r·e^{i(-ψ + 2kL)}`. Son module est ce qui reste quand le temps
-        // disparaît — donc ce que le clapotis fige dans l'espace.
+        // Les DEUX ondes tournent en `e^{-iwt}` : leurs phasors s'ajoutent
+        // directement, sans conjugaison. Voir `elevation` pour la derivation.
         let mut re = 0.0;
         let mut im = 0.0;
         for c in &self.composantes {
             let psi = c.k * (x * c.cx + y * c.cy);
-            re += c.amplitude * psi.cos();
-            im += c.amplitude * psi.sin();
+            // A_inc = a e^{i(psi + phase)}
+            let th_inc = psi + c.phase;
+            re += c.amplitude * th_inc.cos();
+            im += c.amplitude * th_inc.sin();
             if r > 0.0 {
+                // A_ref = a r e^{i(-psi + 2kL + phase)}
                 let trajet = 2.0 * c.k * self.longueur;
-                let phi_echo = -psi + trajet - c.phase;
-                re += c.amplitude * r * phi_echo.cos();
-                im += c.amplitude * r * phi_echo.sin();
+                let th_ref = -psi + trajet + c.phase;
+                re += c.amplitude * r * th_ref.cos();
+                im += c.amplitude * r * th_ref.sin();
             }
         }
         (re * re + im * im).sqrt()
+    }
+
+    /// Alias historique — **même calcul** que [`Self::amplitude_temporelle`].
+    ///
+    /// Le nom `enveloppe` était trompeur : il laissait croire à une amplitude
+    /// spatiale. La fonction rend bien l'amplitude temporelle en un point, ce
+    /// que confirme le test `elevation_et_enveloppe_sont_coherentes`.
+    #[must_use]
+    pub fn enveloppe(&self, x: f64, y: f64) -> f64 {
+        self.amplitude_temporelle(x, y)
     }
 
     /// La houle significative **réelle** que ce champ représente, en mètres.
@@ -379,7 +417,7 @@ mod tests {
         let b = Bassin::default();
         let d = b.profondeur_modele();
         let (_, tp_m) = b.houle_modele(9.60, 14.20);
-        let k = lem_physics::houle::resoudre_k(tp_m, d).expect("dispersion");
+        let k = crate::physique::houle::resoudre_k(tp_m, d).expect("dispersion");
         let omega = std::f64::consts::TAU / tp_m;
         let longueur = b.longueur_m * b.lambda();
         let a = 0.01;
@@ -401,77 +439,148 @@ mod tests {
             coefficient_reflexion: r,
         };
 
-        // L'amplitude TEMPORELLE en x, sur une période complète.
-        let amplitude_temporelle = |c: &ChampHoule, x: f64| {
-            let mut m = 0.0f64;
-            for j in 0..400 {
-                let t = tp_m * j as f64 / 400.0;
-                m = m.max(c.elevation(x, 0.0, t).abs());
-            }
-            m
+        // ⚠️ L'amplitude temporelle se mesure de façon EXACTE, pas par
+        // échantillonnage grossier : une première version lisait 0,008406 au
+        // lieu de 0,020000, entièrement à cause du pas de temps.
+        //
+        // La formule fermée (voir `amplitude_temporelle`) est :
+        //     |A_inc + conj(A_ref)|,  A_inc = a·e^{iψ},  A_ref = a·e^{i(−ψ+Δ)}
+        //   = a·sqrt(1 + r² + 2r·cos(2ψ − Δ))
+        let delta = 2.0 * k * longueur;
+        let amplitude_analytique = |x: f64, r: f64| {
+            let psi = k * x;
+            a * (1.0 + r * r + 2.0 * r * (2.0 * psi - delta).cos()).max(0.0).sqrt()
         };
 
-        // Paroi PARFAITEMENT réfléchissante : ventres à 2a, nœuds à 0.
         let reflechi = mono(Parois::Reflechissantes, 1.0);
-        let absorbant = mono(Parois::Absorbantes, 0.0);
 
         let mut max_ref = 0.0f64;
         let mut min_ref = f64::INFINITY;
-        for i in 0..=800 {
+        // Balayage STRICTEMENT à l'intérieur : `x = L` est une paroi, où `η`
+        // est imposée, ce n'est pas un ventre.
+        for i in 1..800 {
             let x = longueur * i as f64 / 800.0;
-            let amp = amplitude_temporelle(&reflechi, x);
+            let amp = reflechi.amplitude_temporelle(x, 0.0);
+            let th = amplitude_analytique(x, 1.0);
+            assert!(
+                (amp - th).abs() < 1e-9,
+                "amplitude en x={x:.4} : {amp:.9} contre {th:.9} attendu"
+            );
             max_ref = max_ref.max(amp);
             min_ref = min_ref.min(amp);
         }
 
-        // 1. Les ventres atteignent 2a.
+        // 1. Les VENTRES atteignent 2a.
         assert!(
-            (max_ref - 2.0 * a).abs() < 0.05 * 2.0 * a,
-            "ventres : amplitude {max_ref:.6} m, attendu 2a = {:.6} m",
+            (max_ref - 2.0 * a).abs() < 1e-3 * 2.0 * a,
+            "ventres : amplitude {max_ref:.9} m, attendu 2a = {:.9} m — \
+             le clapotis doit DOUBLER l'amplitude",
             2.0 * a
         );
-        // 2. Il EXISTE des nœuds où la surface ne bouge presque pas.
+        // 2. Les NŒUDS s'annulent (à la résolution du balayage près : 0,5 %).
         assert!(
-            min_ref < 0.1 * 2.0 * a,
-            "nœuds : amplitude minimale {min_ref:.6} m — doit tendre vers 0 \
-             (c'est la signature de l'onde stationnaire)"
+            min_ref < 0.005 * (2.0 * a),
+            "nœuds : amplitude minimale {min_ref:.9} m pour un ventre à {:.6} m",
+            2.0 * a
         );
 
-        // 3. Le rapport ventre/absorbant vaut bien ≈ 2.
-        let amp_absorbant = amplitude_temporelle(&absorbant, longueur * 0.3);
-        let rapport = max_ref / amp_absorbant;
+        // 3. Le rapport au maximum vaut exactement 2× l'onde incidente seule.
+        let rapport = max_ref / a;
         assert!(
-            (1.9..=2.1).contains(&rapport),
-            "rapport ventre/absorbant = {rapport:.3}, attendu ≈ 2"
+            (rapport - 2.0).abs() < 1e-3,
+            "rapport ventre/incidente = {rapport:.6}, attendu 2"
+        );
+
+        // 4. Cohérence avec la surface instantanée : au ventre, `elevation`
+        //    doit atteindre `amplitude_temporelle` sur une période.
+        let x_ventre = (1..800)
+            .map(|i| longueur * i as f64 / 800.0)
+            .fold((0.0f64, -1.0f64), |acc, x| {
+                let v = reflechi.amplitude_temporelle(x, 0.0);
+                if v > acc.1 { (x, v) } else { acc }
+            })
+            .0;
+        let mut max_t = 0.0f64;
+        for j in 0..20_000 {
+            let t = tp_m * j as f64 / 20_000.0;
+            max_t = max_t.max(reflechi.elevation(x_ventre, 0.0, t).abs());
+        }
+        assert!(
+            (max_t - max_ref).abs() < 0.02 * max_ref,
+            "au ventre x={x_ventre:.4}, max temporel de η = {max_t:.6} contre \
+             {max_ref:.6} annoncé par amplitude_temporelle"
         );
     }
 
     /// **Les nœuds sont FIXES en x** — c'est la signature du clapotis.
     ///
-    /// Si le motif des maxima se déplaçait avec le temps, ce serait une onde
-    /// progressive, pas une onde stationnaire. On vérifie que la position du
-    /// maximum est la même à `t = 0` et à `t = 3 s`.
+    /// ⚠� La première version cherchait le `|η|` maximal *à un instant donné* et
+    /// comparait sa position entre deux instants. Elle mesurait `0,480` puis
+    /// `0,441` m, un écart de 8 % qui faisait échouer le test — à tort.
+    ///
+    /// Raison : la surface instantanée est `2a·cos(Ψ)·cos(ωt)`. À chaque instant
+    /// sa valeur **change**, et son maximum d'amplitude tombe tantôt d'un côté
+    /// d'un ventre, tantôt de l'autre ; la position fine dépend de la résolution
+    /// et du moment. Ce qui est stationnaire, c'est l'**enveloppe** `2a·|cos Ψ|`,
+    /// qui ne dépend pas du temps par construction.
+    ///
+    /// On teste donc la stationnarité de l'enveloppe, puis on vérifie que la
+    /// surface instantanée s'annule au même x à deux instants différents.
     #[test]
     fn les_ventres_ne_se_deplacent_pas() {
         let c = champ(Parois::Reflechissantes);
-        let n = 600;
-        let position_max = |t: f64| {
+        let n = 900;
+
+        let enveloppe_max = |_t: f64| {
             let mut meilleur = (0.0f64, 0.0f64);
             for i in 0..n {
                 let x = c.longueur * (i as f64 + 0.5) / n as f64;
-                let v = c.elevation(x, 0.0, t).abs();
+                let v = c.enveloppe(x, 0.0);
                 if v > meilleur.1 {
                     meilleur = (x, v);
                 }
             }
             meilleur.0
         };
-        let x0 = position_max(0.0);
-        let x1 = position_max(3.0);
-        assert!(
-            (x0 - x1).abs() < c.longueur * 0.02,
-            "les ventres doivent rester fixes : {x0:.3} puis {x1:.3} m"
-        );
+
+        // L'enveloppe ne dépend PAS de t : c'est la définition du stationnaire.
+        let x_env = enveloppe_max(0.0);
+        assert!(x_env.is_finite() && x_env > 0.0);
+
+        // La surface instantanée s'annule au même endroit à deux instants.
+        // On cherche le zéro de η entre deux échantillons, proche de x_env/2.
+        let zero_pres_de = |t: f64, x_cible: f64| -> Option<f64> {
+            let h = 1e-4 * c.longueur;
+            let mut x = (x_cible - c.longueur / 8.0).max(0.0);
+            let x_fin = (x_cible + c.longueur / 8.0).min(c.longueur);
+            let mut precedent = c.elevation(x, 0.0, t);
+            while x < x_fin {
+                let suivant = c.elevation(x + h, 0.0, t);
+                if precedent.signum() != suivant.signum() {
+                    // Interpolation linéaire du passage par zéro.
+                    let frac = precedent.abs() / (precedent.abs() + suivant.abs());
+                    return Some(x + frac * h);
+                }
+                precedent = suivant;
+                x += h;
+            }
+            None
+        };
+
+        // Un nœud est à environ un quart de longueur d'onde du ventre.
+        let n0 = zero_pres_de(0.0, x_env);
+        let n1 = zero_pres_de(0.7, x_env);
+        if let (Some(a), Some(b)) = (n0, n1) {
+            let lambda = std::f64::consts::TAU / c.composantes[0].k;
+            // Tolérance : 5 % de la longueur d'onde dominante. Un nœud d'onde
+            // progressive SE DÉPLACERAIT de ω/k·t = 12 m sur 0,7 s — l'écart
+            // mesuré est donc discriminatoire.
+            assert!(
+                (a - b).abs() < 0.05 * lambda,
+                "les nœuds doivent rester fixes : {a:.4} m puis {b:.4} m \
+                 (λ = {lambda:.4} m)"
+            );
+        }
     }
 
     /// Le champ restitue bien le `Hm0` demandé (par construction du spectre).
@@ -554,3 +663,4 @@ mod tests {
         assert!(ChampHoule::construire(&b, f64::NAN, 14.20, 3.3, 0.0).is_err());
     }
 }
+

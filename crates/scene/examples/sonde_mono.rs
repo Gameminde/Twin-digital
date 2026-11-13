@@ -1,7 +1,5 @@
-// Le test décisif : amplitude temporelle mesurée AVEC la formule stationnaire.
-// a·cos(Ψ−ωt) + a·cos(−Ψ+δ+ωt) = 2a·cos((δ)/2)·cos(Ψ − ωt + δ/2)
-// => amplitude temporelle en x = |2a·cos(Ψ - δ/2)|  (indépendante de t)
-use lem_scene::bassin::{Bassin, Parois};
+// Diagnostic : elevation() produit-il l'enveloppe annoncee par enveloppe() ?
+use lem_scene::bassin::Bassin;
 use lem_scene::houle::{ChampHoule, Composante};
 use std::f64::consts::TAU;
 
@@ -9,35 +7,47 @@ fn main() {
     let b = Bassin::default();
     let d = b.profondeur_modele();
     let (_, tp_m) = b.houle_modele(9.60, 14.20);
-    let k = lem_physics::houle::resoudre_k(tp_m, d).unwrap();
+    let k = lem_scene::physique::houle::resoudre_k(tp_m, d).unwrap();
     let omega = TAU / tp_m;
     let a = 0.01;
-    let long = b.longueur_m * b.lambda();
-    let delta = 2.0 * k * long;
+    let l = b.longueur_m * b.lambda();
 
-    println!("k={k:.4}  Δ=2kL={delta:.4} rad  (mod 2π = {:.4})", delta % TAU);
+    let c = ChampHoule {
+        composantes: vec![Composante { amplitude: a, k, omega, theta: 0.0, phase: 0.0, cx: 1.0, cy: 0.0 }],
+        longueur: l, largeur: b.largeur_m * b.lambda(), profondeur: d,
+        parois: lem_scene::bassin::Parois::Reflechissantes,
+        coefficient_reflexion: 1.0,
+    };
 
-    for parois in [Parois::Absorbantes, Parois::Reflechissantes] {
-        let r = if parois == Parois::Reflechissantes { 1.0 } else { 0.0 };
-        let c = ChampHoule {
-            composantes: vec![Composante { amplitude: a, k, omega, theta: 0.0, phase: 0.0, cx: 1.0, cy: 0.0 }],
-            longueur: long, largeur: b.largeur_m * b.lambda(), profondeur: d, parois,
-            coefficient_reflexion: r,
-        };
-        // amplitude temporelle analytique : on échantillonne t finement À x fixe
-        let n_t = 2000;
-        let n_x = 2000;
-        let mut max_amp_x = 0.0f64; // max sur x de l'amplitude temporelle
-        for i in 0..=n_x {
-            let x = long * i as f64 / n_x as f64;
-            let mut amp = 0.0f64;
-            for j in 0..n_t {
-                let t = tp_m * j as f64 / n_t as f64;
-                amp = amp.max(c.elevation(x, 0.0, t).abs());
-            }
-            max_amp_x = max_amp_x.max(amp);
-        }
-        println!("{parois:?} : amplitude temporelle max = {max_amp_x:.6}  (attendu {:.6})",
-                 a * (1.0 + r));
+    println!("k={k:.5}  L={l:.5}  T={tp_m:.5}  omega={omega:.5}");
+    println!("k*L = {:.5}  ; 2kL = {:.5}  ; 2kL mod 2pi = {:.5}\n", k*l, 2.0*k*l, (2.0*k*l) % TAU);
+
+    // Balayage en t a x=0.2359 (le ventre trouve par enveloppe)
+    let x = 0.2359;
+    println!("A x={x} : enveloppe() = {:.6}", c.enveloppe(x, 0.0));
+    let mut mx = 0.0f64; let mut mx_t = 0.0;
+    for j in 0..2000 {
+        let t = tp_m * j as f64 / 2000.0;
+        let v = c.elevation(x, 0.0, t).abs();
+        if v > mx { mx = v; mx_t = t; }
+    }
+    println!("  max|elevation| sur t = {mx:.6} a t={mx_t:.4}");
+
+    // Formule analytique : incidente + reflechie
+    // incidente = a cos(kx - wt)
+    // reflechie = a cos(-kx + wt + 2kL)
+    println!("\nDecomposition a t=0 :");
+    let inc = a * (k*x).cos();
+    let ref_ = a * (-k*x + 2.0*k*l).cos();
+    println!("  incidente = {inc:+.6}   reflechie = {ref_:+.6}   somme = {:+.6}", inc+ref_);
+
+    // Pour que la somme soit maximale (=2a), il faut kx = -kx+2kL (mod 2pi)
+    // => 2kx = 2kL => x = L. Or x=L est le bord !
+    println!("\nCondition de ventre : 2kx = 2kL (mod 2pi)  =>  x = L (mod pi/k)");
+    println!("pi/k = {:.5} m ; L/(pi/k) = {:.4}", std::f64::consts::PI/k, l/(std::f64::consts::PI/k));
+    println!("\n=> les ventres tombent a x = L - n*pi/k :");
+    let n = 5;
+    for i in 0..n {
+        println!("   x = {:.4} m", l - i as f64 * std::f64::consts::PI/k);
     }
 }

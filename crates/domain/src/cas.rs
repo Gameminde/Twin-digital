@@ -1,4 +1,4 @@
-﻿//! Le cas d'étude — l'objet central du domaine.
+//! Le cas d'étude — l'objet central du domaine.
 //!
 //! # La formule
 //!
@@ -35,6 +35,38 @@ pub enum StructureType {
 }
 
 impl StructureType {
+    /// **La liste COMPLÈTE des types, en un seul endroit.**
+    ///
+    /// ⚠️⚠️ Constat N-06 de l'audit du 13/11/2026 — le défaut le plus grave
+    /// trouvé ce jour-là.
+    ///
+    /// `vues.rs` énumérait les six types **à la main** :
+    ///
+    /// ```rust,ignore
+    /// for t in [ StructureType::Protection, Port, Navire, Sablette, Barrage, Dessalement ] {
+    /// ```
+    ///
+    /// Conséquence : **ajouter une variante à cet enum compilait sans erreur et
+    /// n'apparaissait JAMAIS à l'écran.** Un ingénieur livrant un 7ᵉ domaine
+    /// aurait cru l'avoir intégré ; l'interface ne l'aurait pas proposé.
+    ///
+    /// Les `match` exhaustifs (`cas.rs`, `vues.rs`) cassaient bien à la
+    /// compilation — c'est correct. **C'est la liste qui était dangereuse**,
+    /// parce qu'une liste n'est pas un `match` : rien ne l'oblige à être
+    /// complète.
+    ///
+    /// L'exigence **N-06** du plan dit : *« Ajouter un sixième domaine ne
+    /// demande aucun changement au noyau »*. Avec cette constante, l'ajout d'une
+    /// variante **apparaît automatiquement** dans l'interface.
+    pub const TOUS: [Self; 6] = [
+        Self::Protection,
+        Self::Port,
+        Self::Navire,
+        Self::Sablette,
+        Self::Barrage,
+        Self::Dessalement,
+    ];
+
     /// Ce type est-il calculable avec les modules physiques actuels ?
     ///
     /// ⚠️ Ce n'est **pas** une limitation du logiciel à cacher : c'est une

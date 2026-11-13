@@ -16,6 +16,7 @@
 
 use eframe::egui;
 use lem_scene::{Bassin, CotesOuvrage, Ouvrage, Parois};
+use lem_scene::essais;
 use lem_scene::houle::ChampHoule;
 use lem_scene::vue::{self, Cadrage, OptionsVue};
 
@@ -185,6 +186,57 @@ impl eframe::App for App {
                     );
                     ui.separator();
 
+                    // ---- Les essais de la campagne ----------------------
+                    //
+                    // Neuf essais, du tableau 4.1 du rapport d'étude. Cliquer
+                    // charge Hs, Tp ET le niveau d'eau. Le niveau est une entrée
+                    // distincte : il détermine le tirant d'eau de la maquette,
+                    // donc la houle relative.
+                    ui.label(
+                        egui::RichText::new("ESSAIS DE LA CAMPAGNE (Djen Djen)")
+                            .small()
+                            .color(egui::Color32::from_rgb(0x82, 0x9a, 0xb1)),
+                    );
+                    ui.label(
+                        egui::RichText::new(
+                            "Tableau 4.1 · houles réfractées MODIMAR, secteur N340°",
+                        )
+                        .small()
+                        .color(egui::Color32::from_rgb(0x5a, 0x6b, 0x7c)),
+                    );
+                    ui.horizontal_wrapped(|ui| {
+                        for e in essais::ESSAIS {
+                            let actif = self.essai_actif == Some(e.code);
+                            if ui
+                                .selectable_label(actif, e.code)
+                                .on_hover_text(e.libelle_long())
+                                .clicked()
+                            {
+                                // Choisir un essai charge ses conditions.
+                                self.hm0_reel = e.hs_m;
+                                self.tp_reel = e.tp_s;
+                                self.niveau_eau_m = e.niveau_m;
+                                self.direction_deg = 0.0; // Hs est déjà réfracté
+                                self.essai_actif = Some(e.code);
+                                self.en_cours = true;
+                                self.instant = 0.0;
+                            }
+                        }
+                    });
+                    if let Some(e) = self.essai_actif.and_then(essais::par_code) {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{} : TR {:.0} ans · niveau {:+.2} m ZH · {:.0} min",
+                                e.code, e.periode_retour_ans as f64, e.niveau_m, e.duree_min
+                            ))
+                            .small()
+                            .color(egui::Color32::from_rgb(0x4a, 0x9e, 0xd8)),
+                        );
+                    }
+
+                    ui.add_space(6.0);
+                    ui.separator();
+
                     // ---- Houle réelle ----
                     ui.label(
                         egui::RichText::new("HOULE (pleine échelle)")
@@ -193,7 +245,7 @@ impl eframe::App for App {
                     );
                     ui.add(
                         egui::Slider::new(&mut self.hm0_reel, 6.00..=10.50)
-                            .text("Hm0 (m)")
+                            .text("Hs (m)")
                             .suffix(" m")
                             .fixed_decimals(2),
                     );
@@ -201,6 +253,16 @@ impl eframe::App for App {
                         egui::Slider::new(&mut self.tp_reel, 12.00..=15.30)
                             .text("Tp (s)")
                             .suffix(" s")
+                            .fixed_decimals(2),
+                    );
+                    // Le niveau d'eau : entrée DISTINCTE de la houle. Il fixe le
+                    // tirant d'eau de la maquette, et donc ce que la houle a
+                    // devant elle. Les essais couvrent deux familles (pleine et
+                    // basse mer) : le curseur va donc de −0,60 à +1,00 m ZH.
+                    ui.add(
+                        egui::Slider::new(&mut self.niveau_eau_m, -0.60..=1.00)
+                            .text("niveau d'eau (ZH)")
+                            .suffix(" m")
                             .fixed_decimals(2),
                     );
                     ui.add(

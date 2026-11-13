@@ -18,16 +18,16 @@
 //! définitives ne sont donc **pas** connues. Coder 36,3 en dur serait figer une
 //! valeur provisoire ; on la garde comme défaut, et tout le reste la lit.
 
-use lem_physics::houle::resoudre_k;
-use lem_physics::ErreurDomaine;
+use crate::physique::erreur::ErreurDomaine;
+use crate::physique::houle::resoudre_k;
 
-/// La gravité, en m·s⁻² — **reprise de `lem_physics`, valeur unique**.
+/// La gravité, en m·s��² — **reprise de `lem_physics`, valeur unique**.
 ///
 /// `lem_physics::G` vaut `9,80665` (constante normale). Réécrire `9,81` ici
 /// créerait deux gravités dans le même binaire : une pour les formules
 /// EurOtop, une pour la dispersion, avec un écart de 0,03 % qui ne se voit
 /// jamais mais qui rend deux résultats incomparables. On réexporte.
-pub use lem_physics::G;
+pub use crate::physique::G;
 
 /// Le comportement des parois latérales et du fond.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,8 +122,8 @@ impl Bassin {
     /// | longueur | `λ` | définition |
     /// | hauteur de houle | `λ` | c'est une longueur |
     /// | longueur d'onde | `λ` | c'est une longueur |
-    /// | période | `√λ` | `T = L/c` et `c ∝ √(gL)` |
-    /// | célérité | `√λ` | `c ∝ √(gL)` |
+    /// | période | `√λ` | `T = L/c` et `c � √(gL)` |
+    /// | célérité | `√λ` | `c � √(gL)` |
     /// | temps | `√λ` | même chose que la période |
     ///
     /// # Exemple vérifié
@@ -326,7 +326,7 @@ mod tests {
     /// La longueur d'onde modèle est cohérente : comprise entre la borne
     /// profonde et la borne peu profonde.
     ///
-    /// ⚠️ Correction d'un raisonnement faux : une première version affirmait
+    /// ⚠� Correction d'un raisonnement faux : une première version affirmait
     /// `L > T·√(g·d)`. C'est l'inverse. En eau peu profonde la vitesse de phase
     /// tend vers `√(g·d)` **par le haut**, donc `L = c·T > T·√(g·d)`. La
     /// mesure le montre : `L = 0,7387 m` contre `T·√(g·d) = 0,7411 m` — l'écart
@@ -358,3 +358,4 @@ mod tests {
         assert!(!b.est_valide());
     }
 }
+
