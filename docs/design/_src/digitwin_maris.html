@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="EN">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1"/>
+
+		<title>
+							DigiTwin
+					</title><script src="/build/runtime.js" defer></script><script src="/build/vendors-node_modules_core-js_internals_create-property_js-node_modules_core-js_internals_spec-e2b985.js" defer></script><script src="/build/vendors-node_modules_core-js_internals_array-method-has-species-support_js-node_modules_core--4c428f.js" defer></script><script src="/build/vendors-node_modules_fortawesome_fontawesome-free_js_all_js-node_modules_core-js_modules_es_a-8b71cd.js" defer></script><script src="/build/base.js" defer></script><script src="/build/vendors-node_modules_core-js_modules_es_array_index-of_js-node_modules_core-js_modules_es_obj-4649bf.js" defer></script><script src="/build/vendors-node_modules_core-js_modules_es_array_concat_js-node_modules_core-js_modules_es_array-13e59c.js" defer></script><script src="/build/assets_layer-config_js.js" defer></script><script src="/build/assets_map_js.js" defer></script><script src="/build/map.js" defer></script><link rel="stylesheet" href="/build/tailwind.css"><link rel="stylesheet" href="/build/vendors-node_modules_fortawesome_fontawesome-free_js_all_js-node_modules_core-js_modules_es_a-8b71cd.css"><link rel="stylesheet" href="/build/base.css">	<link rel="stylesheet" href="/build/vendors-node_modules_core-js_modules_es_array_concat_js-node_modules_core-js_modules_es_array-13e59c.css"><link rel="stylesheet" href="/build/home.css">
+	<link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:400,700&display=swap"/>
+	<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+										
+
+
+			<script src="/build/home.js" defer></script>
+													</head>
+	<body>
+											<main id="content"> 
+
+	<div style="display:none">
+		<div id="step1-welcome">
+			<span style="font-size: 1.88em;">Welcome to the tutorial of the Digitwin application</span>
+			<p>We will guide you swiftly through the main features.</p>
+		</div>
+		<div id="step2-welcome">
+			<span style="font-size: 1.88em;">Step 2: Choose your main interest</span>
+			<p>We will show you a pre-selected set of data sets matching your interest. Other data sets can be added via the layer menu.</p>
+		</div>
+		<div id="step3-welcome">
+			<span style="font-size: 1.88em;">Step 3: Legend</span>
+			<p>Here you find an overview of the data sets now active on the map. Use the "i" button to find a description and reference to the source.</p>
+		</div>
+		<div id="step4-welcome">
+			<span style="font-size: 1.88em;">Step 4: Categories</span>
+			<p>Open the categories to find additional datasets.</p>
+		</div>
+		<div id="step5-welcome">
+			<span style="font-size: 1.88em;">Step 5: Plans monitor</span>
+			<p>Plan your windfarms (click + to start) and find here the energy and costs.</p>
+		</div>
+		<div id="step6-welcome">
+			<span style="font-size: 1.88em;">Step 6: Map control</span>
+			<p>The basic controls of the map: zoom in, zoom out, restart and a measurement tool.</p>
+		</div>
+	</div>
+	<header>
+		<div id="topbar">
+			<div class="wrapper">
+				<div class= digitwin-logo ></div>
+
+								<div class="categories">
+					<ul>
+											<li class="cat1" data-category="management" title="Management"> Management</li>
+											<li class="cat2" data-category="activities" title="Activities"> Activities</li>
+											<li class="cat3" data-category="ecology" title="Ecology"> Ecology</li>
+										</ul>
+				</div>
+				
+			</div>
+		</div>
+	</header>
+	<div id="main">
+		<div class="wrapper">
+			<div id="mlb_container" class="mlb-container">
+				<div class="mlb-content">
+					<div>
+						<ul>
+							<li class="mlb_close mlb-close" title="Close this window">Close window</li>
+						</ul>
+					</div>
+					<span id="mlb_content"></span>
+				</div>
+			</div>
+			<div id="container" class="clearfix">
+				<div id="content">
+					<div id="layer-control-box" class="layerbox" style="display: none;">
+						<div class="layer-content">
+							<header class="layerheader">
+								<h3>Layer control</h3>
+								<button class="close-layer">Close</button>
+							</header>
+							<div class="layer-control-body"></div>
+						</div>
+					</div>
+					<div class="legendbox">
+						<header class="legendheader">
+							<h3>Legend</h3>
+							<button id="add-external-layer">Add external layer</button>
+						</header>
+						<div class="legend-content">
+							<ul class="legend-list"></ul>
+						</div>
+					</div>
+					<div class="plan-monitor">
+						<header class="monitorheader">
+							<h3>Plans monitor</h3>
+						</header>
+						<div class="buttons-container">
+							<div id="windfarm_feature_add" class="windfarm_features add-feature" data-mode="add" title="Windfarm feature add">Add</div>
+							<div id="windfarm_feature_edit" class="windfarm_features edit-feature" data-mode="edit" title="Windfarm feature edit">Edit</div>
+							<div id="windfarm_feature_remove" class="windfarm_features remove-feature" data-mode="remove" title="Windfarm feature remove">Remove</div>
+							<div id="windfarm_feature_identify" class="windfarm_features identify-feature" data-mode="identify" title="Windfarm feature identify">Identify</div>
+						</div>
+						<dl class="plan-item">
+							<dt>Costs<button class="info-button" data-key="plan-monitor-maintenance">Info</button>
+							</dt>
+							<dd>
+								<span id="total_maintenance_windfarm" class="total-maintenance-windfarm monetary-unit">&euro; 0 m</span>
+							</dd>
+						</dl>
+						<dl class="plan-item">
+							<dt>Costs user</dt>
+							<dd>
+								<span id="total_maintenance_windfarm_user" class="total-maintenance-windfarm monetary-unit">&euro; 0 m</span>
+							</dd>
+						</dl>
+						<dl class="plan-item">
+							<dt>Energy</dt>
+							<dd>
+								<span id="total_energy_production" class="total-energy-production">0 MW</span>
+							</dd>
+						</dl>
+						<dl class="plan-item">
+							<dt>Energy user</dt>
+							<dd>
+								<span id="total_energy_production_user" class="total-energy-production">0 MW</span>
+							</dd>
+						</dl>
+					</div>
+					<div class="controls">
+						<ul class="mapcontrols">
+							<li id="zoom_in" class="mc-zoom-in" title="Zoom in"></li>
+							<li id="zoom_out" class="mc-zoom-out" title="Zoom out"></li>
+							<li id="drag_to_zoom" class="mc-bounding-box" title="Zoom by box"></li>
+							<li id="zoom_to_extent" class="map-reset" title="Reset map"></li>
+							<li id="measure_button" class="mc-distance" title="Measure distance"></li>
+							<li id="identify_button" class="mc-identifier" title="Enable identify"></li>
+						</ul>
+					</div>
+					<div id="map" class="map" style="width: 100vw; height: 100vh;"></div>
+
+					<div class="time-slider-wrapper">
+						<div id="time-slider"></div>
+						<div class="play-pause-button"></div>
+					</div>
+
+					<div class="map-info">
+						<div id="show_measure_box"></div>
+						<div id="show_position_box" class="map-position" style="display:block;">50.936074 , 7.749086</div>
+					</div>
+					<div id="popup">
+						<ul>
+							<li id="popup_close" class="popup-close"></li>
+						</ul>
+						<div id="popup_content" class="popup-content"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<footer style="display: none;">
+		<div
+			id="mlb-add-layer-content">
+			
+
+
+
+
+
+<link rel="stylesheet" href="/build/add-layers.css">
+	<div id="add-layers"> <div class="wrapper">
+		<div class="info-content">
+			<h1>Add layer</h1>
+			<dl>
+				<dt>Specify WMS Server URL</dt>
+				<dd><input id="wms_url" type="text" value="https://ows.emodnet-bathymetry.eu/wms"/></dd>
+			</dl>
+			<dl>
+				<dt>Select a layer</dt>
+				<dd>
+					<button class="get-capabilities">Get capabilities</button>
+					<div id="layer-list"></div>
+				</dd>
+			</dl>
+			<dl>
+				<dt></dt>
+				<dd>
+					<button class="add-layers">Add layer(s)</button>
+				</dd>
+			</dl>
+		</div>
+	</div>
+</div>
+
+		</div>
+		<div
+			id="mlb-get-started-content">
+			
+	<link rel="stylesheet" href="/build/get-started.css">
+		<div id="get-started">
+			<div class="wrapper">
+				<div id="content">
+
+					<div id="interest-container">
+						<div class="interest-block main-block">
+							<h1>What is your main interest?</h1>
+							<ul>
+																	<li class="i-energy interest-button" data-interest="energy" data-mode="base"><span>Energy</span></li>
+									
+																<li class="i-ecology interest-button" data-interest="ecology" data-mode="base"><span>Ecology</span></li>
+								<li class="i-shipping interest-button" data-interest="shipping_and_fishing" data-mode="base"><span>Shipping / Fishing</span></li>
+							</ul>
+						</div>
+						<div class="interest-block expert-block">
+							<ul>
+								<li class="interest-button" data-interest="energy" data-mode="expert"><span>I am an expert</span></li>
+								<li class="interest-button" data-interest="ecology" data-mode="expert"><span>I am an expert</span></li>
+								<li class="interest-button" data-interest="shipping_and_fishing" data-mode="expert"><span>I am an expert</span></li>
+							</ul>
+						</div>
+						<div class="interest-block help-block">
+							<h2>Quick help</h2>
+							<ul>
+								<li class="tutorial"><span>Start tutorial</span></li>
+							</ul>
+						</div>
+
+					</div>
+
+				</div>
+			</div>
+		</div>
+
+		</div>
+	</footer>
+
+
+			</main>
+					</body>
+	</html>

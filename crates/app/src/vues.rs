@@ -25,6 +25,7 @@
 //! `CentralPanel` prend **tout le reste**. Plus de largeur implicite.
 
 use crate::rendu;
+use crate::cadran;
 use crate::theme;
 use eframe::egui::{self, RichText, Ui};
 use lem_domain::calcul::{calculer_depassement, calculer_stabilite, CalculImpossible, EntreesTalus};
@@ -540,6 +541,52 @@ impl Choix {
         self.message_export = None;
     }
 
+    /// **Remplit le cas de démonstration du dépôt.** Pour voir la coupe.
+    ///
+    /// # Pourquoi cette fonction existe
+    ///
+    /// `cargo run -p lem-domain --example cas_digue` calcule un cas réel, mais
+    /// l'interface démarrait toujours vide : il fallait taper onze champs avant
+    /// de voir quoi que ce soit. Impossible de **montrer** l'outil.
+    ///
+    /// # Quand elle est appelée
+    ///
+    /// Uniquement si la variable d'environnement `LEM_DEMO=1` est posée.
+    /// **Jamais par défaut** : un outil qui s'ouvre sur un chiffre déjà calculé
+    /// laisserait croire que c'est *votre* chiffre.
+    ///
+    /// # Ce qu'elle ne fait PAS
+    ///
+    /// Elle ne calcule pas : elle remplit les entrées. Le calcul reste le geste
+    /// de l'opérateur, et le résultat reste invalide tant qu'il n'a pas cliqué.
+    /// C'est la règle `R-01` — un chiffre n'apparaît qu'après une demande.
+    pub fn remplir_le_cas_de_demonstration(&mut self) {
+        self.type_structure = StructureType::Protection;
+        self.question = QuestionUi::Depassement;
+        self.entrees = EntreesTalus {
+            hm0: Some(6.269),
+            // ⚠️ `Tm-1,0`, PAS `Tp`. EurOtop p.115.
+            tm_minus_1_0: Some(10.014),
+            tm: Some(9.25),
+            cot_alpha: Some(3.0),
+            rc: Some(3.0),
+            dn50: Some(1.5),
+            delta: Some(1.65),
+            n_vagues: Some(3000.0),
+            sd: Some(2.0),
+            permeabilite: Some(0.4),
+            q_admissible_l: Some(50.0),
+            incidence_rad: None,
+            profondeur_m: Some(8.0),
+            hm0_ic95: Some((5.50, 6.91)),
+            revetement: Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm),
+            provenance_entrees: lem_domain::calcul::ProvenanceEntrees::default(),
+        };
+        self.rho_rocher = Some(2650.0);
+        self.rho_eau = Some(1025.0);
+        self.invalider_resultat();
+    }
+
     pub fn calculer(&mut self) {
         if !self.type_structure.est_calculable() {
             let raison = self
@@ -975,32 +1022,73 @@ pub fn colonne_choix(ui: &mut Ui, choix: &mut Choix) {
     // sans erreur et **n'apparaissait jamais à l'écran** : un ingénieur livrant un
     // 7ᵉ domaine aurait cru l'avoir intégré, l'interface ne l'aurait pas proposé.
     // `StructureType::TOUS` est désormais la liste unique (exigence N-06).
-    for t in StructureType::TOUS {
-        let calculable = t.est_calculable();
-        let selectionne = choix.type_structure == t;
+    //
+    // =======================================================================
+    // ⚠️⚠️ REFONTE DU 13/11/2026 — LES TYPES SE PARTAGENT EN DEUX LIGNES
+    // =======================================================================
+    //
+    // Chaque type indisponible imprimait son paragraphe de justification en
+    // entier (2 à 4 lignes repliées). Cinq types × 4 lignes ≈ **400 px de texte
+    // gris** entre le haut de l'écran et le premier champ de saisie.
+    //
+    // Sur un 1366×768, les champs `Hm0`, `Tm-1,0`, `cotα`, `Rc` — ceux sans
+    // lesquels AUCUN calcul ne peut aboutir — tombaient sous la ligne de
+    // flottaison. L'outil répondait alors « il manque Hm0 » à un utilisateur qui
+    // ne pouvait pas le saisir. **Le formulaire était inutilisable, et rien ne
+    // le disait.**
+    //
+    // Un instrument ne récite pas ses manques au démarrage. Les types
+    // disponibles restent des boutons pleine largeur ; les indisponibles
+    // tiennent sur **une ligne compacte**, leur raison complète au survol. Elle
+    // reste aussi en toutes lettres dans le rapport exporté.
+    let disponibles: Vec<StructureType> =
+        StructureType::TOUS.into_iter().filter(|t| t.est_calculable()).collect();
+    let indisponibles: Vec<StructureType> =
+        StructureType::TOUS.into_iter().filter(|t| !t.est_calculable()).collect();
 
-        // Un type non calculable est **désactivé**, avec sa raison dessous.
-        ui.add_enabled_ui(calculable, |ui| {
-            let texte = RichText::new(nom_du_type(t)).color(if calculable {
-                theme::TEXTE
-            } else {
-                theme::TEXTE_NON_VERIFIE
-            });
-            if ui.selectable_label(selectionne, texte).clicked() {
-                choix.type_structure = t;
-                // ⚠️ F-09 : changer de structure invalide le résultat. Sinon le
-                // chiffre d'une digue reste affiché sous « Barrage ».
-                choix.invalider_resultat();
+    for t in disponibles {
+        let selectionne = choix.type_structure == t;
+        if ui
+            .selectable_label(selectionne, RichText::new(nom_du_type(t)).color(theme::TEXTE))
+            .clicked()
+        {
+            choix.type_structure = t;
+            // ⚠️ F-09 : changer de structure invalide le résultat. Sinon le
+            // chiffre d'une digue reste affiché sous « Barrage ».
+            choix.invalider_resultat();
+        }
+    }
+
+    if !indisponibles.is_empty() {
+        ui.add_space(4.0);
+        // Une seule ligne de tête, puis une ligne compacte par type indisponible :
+        // le nom, et rien de plus. La raison se lit au survol.
+        ui.label(
+            RichText::new("non calculables — pas de formule sourcée")
+                .font(theme::police_note())
+                .color(theme::TEXTE_NON_VERIFIE),
+        );
+        ui.horizontal_wrapped(|ui| {
+            for t in indisponibles {
+                let raison = t.raison_indisponibilite().unwrap_or("raison non documentée");
+                ui.add_enabled(
+                    false,
+                    egui::Button::new(
+                        RichText::new(nom_du_type(t))
+                            .font(theme::police_note())
+                            .color(theme::TEXTE_NON_VERIFIE),
+                    )
+                    .frame(false),
+                )
+                .on_disabled_hover_text(format!(
+                    "{}\n\n{raison}\n\n\
+                     Ce type est affiché pour que son ABSENCE soit visible, pas \
+                     pour laisser croire que le calcul existe. Il n'entre dans \
+                     aucun résultat tant que sa formule n'a pas de source.",
+                    nom_du_type(t)
+                ));
             }
         });
-
-        if let Some(raison) = t.raison_indisponibilite() {
-            ui.label(
-                RichText::new(format!("   {raison}"))
-                    .font(theme::police_note())
-                    .color(theme::TEXTE_NON_VERIFIE),
-            );
-        }
     }
 
     ui.add_space(10.0);
@@ -1585,7 +1673,158 @@ fn champ(ui: &mut Ui, libelle: &str, valeur: &mut Option<f64>) -> bool {
     valide
 }
 
+/// Le libellé d'un cadran, selon ce que le résultat mesure.
+///
+/// ⚠️ Ce n'est pas le nom de la formule : c'est **la question de l'ingénieur**.
+/// « Dépassement » et « Hauteur admissible » disent quoi lire ; « EurOtop 5.10 »
+/// dit comment c'est calculé, ce qui est déjà dans la provenance sous le cadran.
+fn libelle_grandeur(reponse: &lem_domain::calcul::ReponseCalcul<'_>) -> &'static str {
+    let unite = reponse.resultat.unite();
+    if unite.contains("m³/s/m") || unite.contains("l/s/m") {
+        "Dépassement"
+    } else if unite == "m" {
+        // Une hauteur en `m` est soit une hauteur admissible de houle, soit une
+        // revanche : on tranche sur le sens du verdict, pas au hasard.
+        match reponse.verdict {
+            lem_domain::calcul::Verdict::Tient | lem_domain::calcul::Verdict::NeTientPas => {
+                "Hauteur admissible"
+            }
+            lem_domain::calcul::Verdict::SansSeuil => "Hauteur calculée",
+        }
+    } else {
+        "Grandeur"
+    }
+}
+
+/// Le seuil et la plage à dessiner sur le cadran, extraits de la réponse.
+///
+/// # ⚠️ RV-09 reste tenu ici
+///
+/// Un seuil n'a de sens QUE si le verdict est un jugement. Le bloc texte sous le
+/// cadran appliquait déjà cette règle ; le cadran doit l'appliquer aussi, sinon
+/// il dessinerait un cran de seuil sur une grandeur qu'aucun seuil ne juge — et
+/// l'ingénieur lirait une comparaison qui n'a pas eu lieu.
+///
+/// # La plage
+///
+/// `Plage` n'est jamais optionnelle dans le domaine, mais elle peut être
+/// dégénérée (`min == max`) quand aucune évaluation de design n'a eu lieu. On
+/// ne bande alors rien : une bande de largeur nulle se lirait comme « précision
+/// parfaite », ce qui est un mensonge.
+fn seuil_et_plage(
+    choix: &Choix,
+    reponse: &lem_domain::calcul::ReponseCalcul<'_>,
+) -> (Option<(f64, f64)>, Option<f64>) {
+    let juge = matches!(
+        reponse.verdict,
+        lem_domain::calcul::Verdict::Tient | lem_domain::calcul::Verdict::NeTientPas
+    );
+
+    let seuil = if juge {
+        choix.origine_seuil.as_ref().map(|o| o.valeur)
+    } else {
+        None
+    };
+
+    let p = reponse.resultat.plage();
+    let plage = if p.max.is_finite() && p.min.is_finite() && p.max > p.min {
+        Some((p.min, p.max))
+    } else {
+        None
+    };
+
+    (plage, seuil)
+}
+
+/// **Le run-up `Ru2%` quand il est calculable**, avec son intervalle si l'IC95 de
+/// `Hm0` le permet.
+///
+/// Rend `None` dès qu'une entrée manque — la coupe ne doit pas conclure sur la
+/// crête avec un run-up inventé.
+///
+/// # Ce que la fonction fait, et ce qu'elle ne fait pas
+///
+/// Elle appelle `lem_physics::eurotop::run_up_2pct` avec le niveau de sûreté
+/// **Moyenne** : la coupe illustre le cas moyen, pas le cas de design. Le
+/// verdict, lui, peut être calculé en Design — c'est le chiffre qui décide, pas
+/// l'illustration, et l'étiquette du dessin le dit.
+///
+/// L'intervalle vient de l'IC95 sur `Hm0` : on réévalue le run-up aux deux
+/// bornes. Ce n'est **pas** un IC sur `Ru2%` au sens statistique — c'est la
+/// réponse du run-up à l'incertitude de sa donnée, exactement comme
+/// `Sensibilite` le fait pour `q`.
+fn run_up_si_calculable(choix: &Choix) -> Option<(f64, Option<(f64, f64)>)> {
+    use lem_physics::eurotop::{NiveauSurete, Revetement, Talus, run_up_2pct};
+
+    let hm0 = choix.entrees.hm0?;
+    let tm = choix.entrees.tm_minus_1_0?;
+    let cot = choix.entrees.cot_alpha?;
+    let rc = choix.entrees.rc?;
+    // ⚠️ Le revêtement n'est PAS supposé. Sans lui, `γf` serait choisi à notre
+    // place — et supposer « lisse » sous-estime le run-up d'autant que la
+    // carapace est rugueuse.
+    let revetement: Revetement = choix.entrees.revetement?;
+
+    let talus = |h: f64| Talus {
+        hm0: h,
+        tm_minus_1_0: tm,
+        tan_alpha: 1.0 / cot,
+        rc,
+        revetement,
+        gamma_b: 1.0,
+        // `γβ` : l'incidence est en degrés dans l'UI, `Talus` veut le facteur.
+        // Sans incidence saisie, l'onde arrive de face : `γβ = 1`.
+        gamma_beta: choix.incidence_deg.map_or(1.0, |deg| {
+            lem_physics::eurotop::gamma_beta(deg.to_radians())
+        }),
+    };
+
+    let valeur = run_up_2pct(&talus(hm0), NiveauSurete::Moyenne).ok()?;
+
+    let ic = choix.entrees.hm0_ic95.and_then(|(bas, haut)| {
+        let rb = run_up_2pct(&talus(bas), NiveauSurete::Moyenne).ok()?;
+        let rh = run_up_2pct(&talus(haut), NiveauSurete::Moyenne).ok()?;
+        if rb.is_finite() && rh.is_finite() && rh >= rb {
+            Some((rb, rh))
+        } else {
+            None
+        }
+    });
+
+    Some((valeur, ic))
+}
+
+/// La longueur d'onde `L` au pied, pour tracer la houle à l'échelle.
+///
+/// `None` si `Hm0`, `Tm-1,0` ou la profondeur manquent, ou si la dispersion
+/// échoue (houle impossible à cette profondeur).
+fn longueur_d_onde_si_calculable(choix: &Choix) -> Option<f64> {
+    let tm = choix.entrees.tm_minus_1_0?;
+    let profondeur = choix.entrees.profondeur_m?;
+    if !(tm.is_finite() && tm > 0.0 && profondeur.is_finite() && profondeur > 0.0) {
+        return None;
+    }
+    // `resoudre_k` rend `k = 2π/L` ; on repasse en longueur.
+    let k = lem_physics::houle::resoudre_k(tm, profondeur).ok()?;
+    let l = 2.0 * std::f64::consts::PI / k;
+    if l.is_finite() && l > 0.0 { Some(l) } else { None }
+}
+
 /// La colonne de droite : la réponse.
+///
+/// # Le cadran, refonte du 13/11/2026
+///
+/// L'écran affichait la mesure, la plage et le verdict en trois blocs séparés.
+/// L'ingénieur devait lire trois endroits et les comparer de tête pour répondre
+/// à la seule question qui compte : « est-ce au-delà du seuil ? ».
+///
+/// Le cadran (`crate::cadran`) met les trois dans **un seul objet** : une
+/// graduation, une bande d'incertitude, une aiguille, un cran de seuil.
+///
+/// ⚠️ Ce qui suit garde **toutes** les informations : sensibilité, seuil avec sa
+/// provenance, avertissements, biais, manques. Le cadran résume, il ne remplace
+/// pas — et il refuse de dessiner une valeur non finie plutôt que de dessiner
+/// faux.
 pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
     ui.heading("Résultat");
     ui.add_space(8.0);
@@ -1608,8 +1847,50 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
             reponse,
             avertissements,
         }) => {
-            // Bloquant nº1 : `rendu::afficher` était défini et **jamais appelé**.
-            rendu::afficher(ui, &reponse.resultat);
+            // ===============================================================
+            // LE CADRAN — refonte du 13/11/2026
+            // ===============================================================
+            //
+            // L'écran affichait la mesure, la plage et le verdict en trois blocs
+            // séparés, chacun avec son corps de texte. L'ingénieur devait lire
+            // trois endroits et les comparer de tête pour répondre à la seule
+            // question qui compte : « est-ce au-delà du seuil ? ».
+            //
+            // Le cadran met les trois dans UN objet : une graduation, une bande
+            // d'incertitude, une aiguille, un cran de seuil. L'œil fait un seul
+            // geste.
+            //
+            // ⚠️ Les informations ne sont PAS retirées pour autant : la
+            // sensibilité, le seuil avec sa provenance et les avertissements
+            // restent dessous, avec leur texte complet. Le cadran résume, il ne
+            // remplace pas.
+            let (plage, seuil) = seuil_et_plage(choix, reponse);
+            let issue = cadran::cadran(
+                ui,
+                &cadran::Cadran {
+                    libelle: libelle_grandeur(reponse),
+                    unite: reponse.resultat.unite(),
+                    valeur: reponse.resultat.valeur(),
+                    plage,
+                    seuil,
+                },
+            );
+            // ⚠️ Une valeur non finie ne se dessine pas. On le DIT — sinon
+            // l'écran serait vide sans raison apparente, et l'ingénieur
+            // chercherait une erreur de saisie là où il y a une erreur de calcul.
+            if let cadran::Issue::NonDessine(raison) = issue {
+                ui.label(
+                    RichText::new(format!(
+                        "⚠ Aucun cadran : {raison}.\n\
+                         La valeur reste affichée textuellement ci-dessous, mais \
+                         elle n'a pas de position lisible sur une échelle."
+                    ))
+                    .font(theme::police_note())
+                    .color(theme::AVERTISSEMENT),
+                );
+                ui.add_space(6.0);
+                rendu::afficher(ui, &reponse.resultat);
+            }
 
             // ⚠️ D-04 : la sensibilité à l'IC95 était CALCULÉE puis JETÉE.
             // Elle s'affiche ici, sous la plage, avec le libellé qui interdit de
@@ -1687,18 +1968,94 @@ pub fn resultat(ui: &mut Ui, choix: &mut Choix) {
         }
     }
 
-    // L'aperçu de la houle — `crate::apercu`, qui appelle `crate::mer`, qui
-    // appelle `lem_physics::houle::resoudre_k`. Aucune décoration : si Hm0,
-    // Tm-1,0 ou la profondeur manquent, il n'y a pas de courbe du tout.
+    // =======================================================================
+    // LA COUPE DE L'OUVRAGE — refonte du 13/11/2026
+    // =======================================================================
+    //
+    // # Pourquoi elle remplace l'aperçu de la houle
+    //
+    // L'aperçu traçait une sinusoïde décorative. La coupe **est l'objet** : le
+    // talus, la crête, la carapace à l'échelle, la houle qui monte, le run-up
+    // qui déborde.
+    //
+    // Le constat de l'audit de design : un jumeau numérique se décompose en
+    // quatre étages — acquisition, **représentation**, modèles, visualisation.
+    // Chez nous l'étage « représentation » était **vide**. Une interface qui n'a
+    // rien à représenter ne peut montrer que des champs et des nombres.
+    //
+    // Et le pattern pris d'OrcaFlex : **la limite admissible se trace SUR le
+    // dessin du résultat**. Ici, le trait de crête est vert si la houle ne la
+    // passe pas, rouge si elle la noie. La valeur et le seuil se rencontrent.
     ui.add_space(12.0);
-    rendu::cadre(ui, "APERÇU DE LA HOULE", |ui| {
-        let mer = crate::apercu::mer_depuis_entrees(
-            choix.entrees.hm0,
-            choix.entrees.tm_minus_1_0,
-            choix.entrees.profondeur_m,
-        );
-        crate::apercu::panneau(ui, mer.as_ref(), choix.instant);
+    rendu::cadre(ui, "COUPE DE L'OUVRAGE", |ui| {
+        // Le run-up, quand il est calculable : c'est lui qui décide si la crête
+        // est enterrée. On le calcule par EurOtop 5.1/5.2 avec les entrées
+        // courantes ; s'il manque une donnée, `None` et la coupe ne conclut pas.
+        let ru2 = run_up_si_calculable(choix);
+        let longueur = longueur_d_onde_si_calculable(choix);
+
+        let entrees = crate::coupe::EntreesCoupe {
+            hm0: choix.entrees.hm0.unwrap_or(f64::NAN),
+            rc: choix.entrees.rc.unwrap_or(f64::NAN),
+            cot_alpha: choix.entrees.cot_alpha.unwrap_or(f64::NAN),
+            profondeur: choix.entrees.profondeur_m.unwrap_or(f64::NAN),
+            dn50: choix.entrees.dn50,
+            ru2: ru2.map(|(r, _)| r),
+            ru2_ic: ru2.and_then(|(_, ic)| ic),
+            // `B_min = 3·Dn50` (CIRIA C683, p.542) quand `Dn50` est connue.
+            largeur_crete: choix.entrees.dn50.map(|d| 3.0 * d),
+            longueur_onde: longueur,
+        };
+
+        // ⚠️ 380 px, pas 260 : la coupe a un rapport physique de ~3:1 et le cadre
+        // disponible fait plus de 4:1. À 260 px de haut, l'echelle s est
+        // limitee par la hauteur et le dessin n'occupe que 65 % de la largeur.
+        // On donne à la coupe la place que sa forme demande.
+        let rendu = crate::vue_coupe::dessiner(ui, &entrees, 380.0);
+
+        if !rendu.dessine {
+            ui.label(
+                RichText::new(format!(
+                    "⚠ Aucune coupe : {}. Il faut Hm0, Rc, cot α et la profondeur \
+                     — la coupe se REFUSE plutôt que de dessiner une géométrie \
+                     inventée.",
+                    rendu.raison
+                ))
+                .font(theme::police_note())
+                .color(theme::AVERTISSEMENT),
+            );
+        }
     });
+
+    // Le contrôle INDÉPENDANT de CIRIA éq. 5.166 : `Dn50 ≥ 0,3·h`.
+    //
+    // ⚠️ Ce n'est pas une redondance avec Van der Meer : c'est un **second avis
+    // par une voie qui n'a rien à voir**. Pour `h = 8 m` il faut `2,40 m` ; avec
+    // `Dn50 = 1,50 m` le contrôle échoue, et le verdict est confirmé sans passer
+    // par la même formule.
+    if let Some(d_ok) = crate::coupe::controle_ciria(choix.entrees.dn50, choix.entrees.profondeur_m)
+    {
+        ui.add_space(6.0);
+        let (texte, teinte) = if d_ok {
+            (
+                "Contrôle CIRIA éq. 5.166 : Dn50 ≥ 0,3·h — SATISFAIT".to_string(),
+                theme::VERDICT_TIENT,
+            )
+        } else {
+            let d = choix.entrees.dn50.unwrap_or(0.0);
+            let h = choix.entrees.profondeur_m.unwrap_or(0.0);
+            (
+                format!(
+                    "Contrôle CIRIA éq. 5.166 : Dn50 ≥ 0,3·h — NON SATISFAIT \
+                     (Dn50 = {d:.2} m, minimum {:.2} m). Ce contrôle est \
+                     indépendant de Van der Meer.",
+                    0.3 * h
+                ),
+                theme::VERDICT_ECHEC,
+            )
+        };
+        ui.label(RichText::new(texte).font(theme::police_note()).color(teinte));
+    }
 
     // La scène côtière.
     //

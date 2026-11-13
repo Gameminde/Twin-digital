@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>SeaScope digital twins — harbours, coasts, and networks</title>
+    <meta name="title" content="SeaScope digital twins — harbours, coasts, and networks" />
+    <meta name="description" content="Live SeaScope digital twins for ports, coasts, and observation networks — Nelson, Tauranga, Otago, Auckland, Whangarei, and more." />
+    <meta name="keywords" content="SeaScope, harbour digital twin, Nelson, Tauranga, Otago, Auckland, Whangarei, Port Hedland, Brest" />
+    <meta name="author" content="Calypso Science" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.seascope.io/twins/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SeaScope" />
+    <meta property="og:locale" content="en_NZ" />
+    <meta property="og:url" content="https://www.seascope.io/twins/" />
+    <meta property="og:title" content="SeaScope digital twins — harbours, coasts, and networks" />
+    <meta property="og:description" content="Live SeaScope digital twins for ports, coasts, and observation networks — Nelson, Tauranga, Otago, Auckland, Whangarei, and more." />
+    <meta property="og:image" content="https://www.seascope.io/og-share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SeaScope digital twins — harbours, coasts, and networks" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://www.seascope.io/twins/" />
+    <meta name="twitter:title" content="SeaScope digital twins — harbours, coasts, and networks" />
+    <meta name="twitter:description" content="Live SeaScope digital twins for ports, coasts, and observation networks — Nelson, Tauranga, Otago, Auckland, Whangarei, and more." />
+    <meta name="twitter:image" content="https://www.seascope.io/og-share.jpg" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"SeaScope digital twins","url":"https://www.seascope.io/twins/","numberOfItems":14,"itemListElement":[{"@type":"ListItem","position":1,"name":"SeaScope Nelson","url":"https://www.seascope.io/twins/nelson/"},{"@type":"ListItem","position":2,"name":"SeaScope Tauranga","url":"https://www.seascope.io/twins/tauranga/"},{"@type":"ListItem","position":3,"name":"SeaScope Otago","url":"https://www.seascope.io/twins/otago/"},{"@type":"ListItem","position":4,"name":"SeaScope Whangarei","url":"https://www.seascope.io/twins/whangarei/"},{"@type":"ListItem","position":5,"name":"SeaScope Auckland","url":"https://www.seascope.io/twins/auckland/"},{"@type":"ListItem","position":6,"name":"SeaScope Bluff","url":"https://www.seascope.io/twins/bluff/"},{"@type":"ListItem","position":7,"name":"SeaScope Port Hedland","url":"https://www.seascope.io/twins/port-hedland/"},{"@type":"ListItem","position":8,"name":"SeaScope Brest","url":"https://www.seascope.io/twins/brest/"},{"@type":"ListItem","position":9,"name":"SeaScope Puerto Montt","url":"https://www.seascope.io/twins/puerto-montt/"},{"@type":"ListItem","position":10,"name":"SeaScope Tamar","url":"https://www.seascope.io/twins/tamar/"},{"@type":"ListItem","position":11,"name":"SeaScope Raglan","url":"https://www.seascope.io/twins/raglan/"},{"@type":"ListItem","position":12,"name":"SeaScope Western Rock Lobster","url":"https://www.seascope.io/twins/wrl/"},{"@type":"ListItem","position":13,"name":"SeaScope FVON","url":"https://www.seascope.io/twins/fvon/"},{"@type":"ListItem","position":14,"name":"SeaScope Viz","url":"https://www.seascope.io/twins/viz/"}]}</script>
+    <style>
+      :root { color-scheme: light dark; --bg:#0f2942; --fg:#e8f0f8; --muted:#a8c0d8; --accent:#3b82f6; }
+      * { box-sizing: border-box; }
+      body { margin:0; min-height:100vh; font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--fg); line-height:1.55; display:flex; flex-direction:column; }
+      header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; border-bottom:1px solid rgba(255,255,255,.08); }
+      header img { height:40px; width:auto; display:block; }
+      header a.logo { text-decoration:none; }
+      main { flex:1; max-width:44rem; padding:1.75rem 1.25rem 2.5rem; margin:0 auto; width:100%; }
+      h1 { font-size:1.65rem; font-weight:600; margin:0 0 .75rem; letter-spacing:-.02em; }
+      p { margin:0 0 1rem; color:var(--muted); }
+      .preview { margin:1.25rem 0; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.2); }
+      .preview img { width:100%; height:auto; display:block; }
+      .actions { display:flex; flex-wrap:wrap; gap:.75rem; margin-top:1.5rem; }
+      .actions a { display:inline-flex; align-items:center; justify-content:center; padding:.65rem 1.1rem; border-radius:8px; font-weight:600; text-decoration:none; font-size:.95rem; }
+      .primary { background:var(--accent); color:#fff; }
+      .secondary { border:1px solid rgba(255,255,255,.25); color:var(--fg); }
+      footer { padding:1rem 1.25rem 1.5rem; font-size:.85rem; color:var(--muted); text-align:center; border-top:1px solid rgba(255,255,255,.08); }
+      footer a, main a { color:#93c5fd; }
+      .nav-home { padding:.5rem .85rem; border-radius:8px; border:1px solid rgba(255,255,255,.25); color:var(--fg); text-decoration:none; font-size:.9rem; }
+      .twin-list { list-style:none; padding:0; margin:1.25rem 0 0; }
+      .twin-list li { border-top:1px solid rgba(255,255,255,.08); padding:.85rem 0; }
+      .twin-list a { font-weight:600; text-decoration:none; }
+      .meta { font-size:.8rem; color:var(--muted); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="logo" href="https://www.seascope.io/" title="SeaScope home">
+        <img src="/calypso_logo.png" alt="Calypso Science" width="180" height="40" />
+      </a>
+      <nav aria-label="Product">
+        <a class="nav-home" href="https://www.seascope.io/">SeaScope home</a>
+      </nav>
+    </header>
+    <main>
+      <h1>SeaScope digital twins</h1>
+      
+      <p>Each SeaScope is a configured digital twin of a harbour, coast, or observation network — not a generic product with a new label. Open a region for details, or go straight to the live twin.</p>
+      <p><a href="https://www.seascope.io/s100/">S-100 Hub</a> — IHO S-111 surface currents and S-104 water levels for New Zealand harbours.</p>
+      <ul class="twin-list"><li><a href="/twins/nelson/">SeaScope Nelson</a><div class="meta">New Zealand — Live harbour digital twin for Port Nelson, New Zealand: high-resolution currents, water levels, and forecast fields for pilotage and port operations.</div></li>
+<li><a href="/twins/tauranga/">SeaScope Tauranga</a><div class="meta">New Zealand — Live harbour digital twin for the Port of Tauranga, New Zealand: high-resolution currents and water levels for pilotage and coastal approaches.</div></li>
+<li><a href="/twins/otago/">SeaScope Otago</a><div class="meta">New Zealand — Live harbour digital twin for Otago Harbour and Port Otago: currents, water levels, and forecasts for Dunedin and harbour approaches.</div></li>
+<li><a href="/twins/whangarei/">SeaScope Whangarei</a><div class="meta">New Zealand — Live harbour digital twin for Whangarei Harbour and Northport: high-resolution currents and water levels for Northland pilotage.</div></li>
+<li><a href="/twins/auckland/">SeaScope Auckland</a><div class="meta">New Zealand — Live harbour digital twin for Auckland and the Hauraki Gulf: operational currents and water levels for Waitematā and gulf approaches.</div></li>
+<li><a href="/twins/bluff/">SeaScope Bluff</a><div class="meta">New Zealand — Live harbour digital twin for Bluff Harbour, New Zealand: tidal currents and water levels for Southland port operations.</div></li>
+<li><a href="/twins/port-hedland/">SeaScope Port Hedland</a><div class="meta">Australia — Live harbour digital twin for Port Hedland, Western Australia: currents and water levels for Pilbara bulk-port operations.</div></li>
+<li><a href="/twins/brest/">SeaScope Brest</a><div class="meta">France — Live harbour digital twin for Brest and the Rade de Brest, France: currents and water levels for Brittany approaches.</div></li>
+<li><a href="/twins/puerto-montt/">SeaScope Puerto Montt</a><div class="meta">Chile — Live harbour digital twin for Puerto Montt, Chile: currents and water levels for northern Patagonian approaches.</div></li>
+<li><a href="/twins/tamar/">SeaScope Tamar</a><div class="meta">Australia — Live harbour digital twin for the Tamar estuary, Tasmania: currents and water levels for northern Tasmania approaches.</div></li>
+<li><a href="/twins/raglan/">SeaScope Raglan</a><div class="meta">New Zealand — Live coastal digital twin for Raglan Bay, New Zealand: tides, waves, wind, and currents for harbour approaches and the surf coast.</div></li>
+<li><a href="/twins/wrl/">SeaScope Western Rock Lobster</a><div class="meta">Australia — Environmental digital twin for Western Australia’s rock lobster fishery: ocean conditions configured to the programme, not a harbour dashboard.</div></li>
+<li><a href="/twins/fvon/">SeaScope FVON</a><div class="meta">Global — SeaScope FVON visualises ocean observations from the fishing vessel ocean network — a global observation digital twin by Calypso Science.</div></li>
+<li><a href="/twins/viz/">SeaScope Viz</a><div class="meta">New Zealand — SeaScope Viz maps dive visibility and water clarity around New Zealand: tides, currents, wind, waves, temperature, and latest visibility maps for divers.</div></li></ul>
+    
+    </main>
+    <footer>
+      <a href="https://www.calypso.science/">Calypso Science</a>
+      ·
+      <a href="https://www.seascope.io/">seascope.io</a>
+      ·
+      <a href="https://www.seascope.io/s100/">S-100 Hub</a>
+    </footer>
+  </body>
+</html>

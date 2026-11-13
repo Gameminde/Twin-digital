@@ -39,6 +39,8 @@
 //! (egui issues #3109 et #3507).
 
 mod apercu;
+mod cadran;
+mod coupe;
 mod callback;
 mod gpu;
 mod mer;
@@ -46,6 +48,7 @@ mod rendu;
 mod scene;
 mod shaders;
 mod theme;
+mod vue_coupe;
 mod vues;
 
 use eframe::egui;
@@ -89,23 +92,35 @@ impl App {
         // `texture_scene: None`. L'écran affichait « pas de GPU disponible » alors
         // que le GPU était là — et **`cargo build` restait vert**.
 
-        Self {
-            choix: vues::Choix {
-                texture_scene,
-                // ⚠️ Chargement des DONNÉES MESURÉES au démarrage.
-                //
-                // 1 463 348 enregistrements horaires sur 41,73 ans et 4 sites
-                // (`data/houle/extremes_results.json`). Sans ce chargement,
-                // l'utilisateur doit recopier `Hs100 = 6,269` à la main depuis
-                // un JSON, et la provenance du résultat ne cite jamais la mesure.
-                //
-                // En cas d'absence (clone frais, `.nc` non versionnés), on
-                // continue : l'outil reste utilisable en saisie manuelle.
-                extremes: charger_extremes(),
-                ..Default::default()
-            },
-            animer: false,
+        let mut choix = vues::Choix {
+            texture_scene,
+            // ⚠️ Chargement des DONNÉES MESURÉES au démarrage.
+            //
+            // 1 463 348 enregistrements horaires sur 41,73 ans et 4 sites
+            // (`data/houle/extremes_results.json`). Sans ce chargement,
+            // l'utilisateur doit recopier `Hs100 = 6,269` à la main depuis
+            // un JSON, et la provenance du résultat ne cite jamais la mesure.
+            //
+            // En cas d'absence (clone frais, `.nc` non versionnés), on
+            // continue : l'outil reste utilisable en saisie manuelle.
+            extremes: charger_extremes(),
+            ..Default::default()
+        };
+
+        // ⚠️⚠️ **Le cas de démonstration — corrigé le 13/11/2026.**
+        //
+        // Il était placé dans `impl Default for App`, qui n'est **jamais
+        // appelé** : `run_native` construit l'application par `App::new(cc)`.
+        // La variable `LEM_DEMO=1` n'avait donc aucun effet, et le premier
+        // essai de capture a montré un écran vide sans que rien ne signale
+        // l'erreur.
+        //
+        // Il est ici, sur le chemin réellement exécuté.
+        if std::env::var("LEM_DEMO").is_ok_and(|v| v == "1") {
+            choix.remplir_le_cas_de_demonstration();
         }
+
+        Self { choix, animer: false }
     }
 }
 
@@ -323,6 +338,11 @@ fn initialiser_gpu_conserve(cc: &eframe::CreationContext<'_>) -> Option<egui::Te
 impl Default for App {
     fn default() -> Self {
         // Sans CreationContext, pas de GPU : mode plan uniquement.
+        //
+        // ⚠️ Le cas de démonstration n'est PAS ici : `Default` n'est jamais
+        // appelé par `run_native`, qui passe par `App::new(cc)`. Le seed est
+        // là-bas, sur le chemin réellement exécuté. (Il a vécu ici quelques
+        // heures le 13/11/2026, en vain.)
         Self {
             choix: vues::Choix::default(),
             animer: false,
@@ -425,9 +445,26 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("LEM — Plateforme d'études maritimes")
-            // `None` = egui choisit la taille en fonction de l'écran. Une taille
-            // absolue sur un écran plus petit tronque l'interface.
-            .with_maximized(true),
+            // ⚠️⚠️ **`with_maximized(true)` RETIRÉ le 13/11/2026.**
+            //
+            // Observation : la fenêtre se réduisait à **16 × 16 pixels** au
+            // lancement (`GetWindowRect` → `0,0 - 16,16`), rendant l'application
+            // inutilisable — et la capture d'écran ne montrait qu'un carré vide.
+            //
+            // Cause : `with_maximized(true)` demande à `eframe` de maximiser,
+            // puis `winit` restaure une géométrie mémorisée. Quand la taille
+            // mémorisée est dégénérée (0×0 après un arrêt forcé, ou un autre
+            // écran), la restauration écrase la maximisation — et chaque arrêt
+            // forcé peut réenregistrer la taille cassée.
+            //
+            // Correction : une taille **explicite**, qui ne dépend d'aucun état
+            // mémorisé, plus une taille **minimale** qui interdit la rechute.
+            //
+            // Le poste du LEM fait **1366 × 768** (exigence N-04). On réserve
+            // ~40 px pour la barre des tâches et 8 px de marge : 1350 × 700 tient.
+            .with_inner_size([1350.0, 700.0])
+            .with_min_inner_size([900.0, 600.0])
+            .with_resizable(true),
         ..Default::default()
     };
 
