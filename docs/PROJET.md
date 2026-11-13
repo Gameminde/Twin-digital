@@ -272,7 +272,7 @@ la bibliothèque actuelle.** C'est le principal manque que le périmètre élarg
 | Exigence | État réel de vérification |
 | --- | --- |
 | **R-01** | ⚠️ **partiellement rempli** — le mécanisme existe (`NotMeasured`, statut `PROVISIONAL` dans `ExtremaPanel`, `LinkPanel`), mais il n'est pas garanti partout |
-| **N-03** | ✅ **rempli** (audit 13/11/2026) — 174/176 chaînes en français, les 2 anglaises (`rho_rocher`, `rho_eau`) corrigées. ⚠️ Le « 54 chaînes » comptait l'**ancienne app TypeScript** |
+| **N-03** | ⚠️ **PARTIEL** (revérifié 13/11/2026) — 174/176 chaînes en français. Les 2 anglaises **ne sont PAS corrigées** : `vues.rs:1249` affiche toujours `"rho_rocher"` et `vues.rs:1251` `"rho_eau"`, en doublon du libellé français `ρrocher`/`ρeau` de `vues.rs:1248`/`:1250`. ⚠️ Le « 54 chaînes » de `PROJET.md:275` comptait l'**ancienne app TypeScript** |
 | **P-05** | ❌ **AUCUN CODE** — voir DC-03 |
 | **P-06** | ✅ formules `[L]` désormais accessibles (Rock Manual ch.5, 292 p.) |
 | **P-02, P-03, P-04** | ❌ **aucun formulaire** — pas de source, pas de code |
@@ -281,7 +281,7 @@ la bibliothèque actuelle.** C'est le principal manque que le périmètre élarg
 | **R-04** | ✅ **rempli** (D-01) — `Resultat::non_verifie` force `[NV]`, `export` le signale |
 | **R-03, R-05** | ⚠️ partiel — les biais sont lus du résultat, mais pas testés sur chaque chemin |
 | **N-01, N-02** | ✅ **remplis** (audit 13/11/2026) — 0 crate réseau · **2,14 µs** par prédiction (marge ×936) |
-| **N-04** | ⚠️ démarre sur 3 backends, mais **la 3D wgpu reste noire** (Intel HD 4600 blacklisté) |
+| **N-04** | ⚠️ **démarre sur 3 backends** (mesuré 13/11/2026 : défaut, `dx12`, `gl` — voir `docs/audits/AUDIT_EXIGENCES.md`). La 3D wgpu est **désactivée par décision** (`main.rs:239-268` : `initialiser_gpu` retourne `None`, trois tentatives mesurées sans succès), l'écran affiche le plan CPU **et le dit**. ⚠️ **Défaut ouvert** : `main.rs:128-131` remonte exactement 3 niveaux pour trouver `data/`, donc les données sont introuvables avec `CARGO_TARGET_DIR` ou pour un binaire livré hors dépôt |
 | **N-05** | ✅ socle *cas/site/état de mer* commun · ⚠️ socle *géométrique* partiel (3 formes / 6 domaines) |
 | **N-06** | ✅ **rempli** — `StructureType::TOUS` (`cas.rs`), ajouter une variante apparaît à l'écran |
 
@@ -294,7 +294,7 @@ la bibliothèque actuelle.** C'est le principal manque que le périmètre élarg
 | F-03 | Dépassement `q` EurOtop 5.10/5.11 | `physics/eurotop.rs` | ✅ |
 | F-04 | Charge de Morison | `physics/morison.rs` | ✅ |
 | F-05 | Nombre de dommages `S_d` | `physics/stabilite.rs` | ✅ |
-| F-06 | Tient / ne tient pas | `domain/calcul.rs` | ✅ +**confronté** aux essais Djen Djen |
+| F-06 | Tient / ne tient pas | `domain/calcul.rs` | ✅ calculé. ⚠️ **confronté** aux 9 essais Djen Djen : la plateforme **reproduit 4 verdicts sur 9** et est **plus pessimiste** que le bassin — voir `docs/audits/CONFRONTATION_DJEN_DJEN.md` |
 | F-07 | Import Copernicus | `domain/donnees.rs` | ✅ |
 | F-08 | Périodes de retour | `domain/donnees.rs` | ✅ (cible réécrite : `6,269` et non `7,03` — voir `PLAN_VV.md`) |
 

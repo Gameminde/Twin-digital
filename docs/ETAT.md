@@ -4385,3 +4385,140 @@ AUDITS     : GLOBAL 25/25 · VERIFICATION 17/17 · DONNEES 19/19 · CLOTURE 18/1
 MUTATION   : eurotop 46 % -> 32 % survivants
 VVUQ       : 1 OK · 2 PARTIEL · 3 KO · 4 KO · 5 KO · 6 PARTIEL
 ```
+## 172. ÉTAT MESURÉ AU 13/11/2026 — fin de round 102 (commit `01cbd78`)
+
+Tout ce qui suit a été **exécuté**, pas lu. Commande :
+
+```powershell
+$env:CARGO_TARGET_DIR = "D:\cargo-target-lem"
+cargo test --workspace
+```
+
+```text
+test result: ok.  78 passed   lem_app    (unittests src\main.rs)
+test result: ok.  97 passed   lem_domain (unittests src\lib.rs)
+test result: ok.  95 passed   lem_physics(unittests src\lib.rs)
+test result: ok.  58 passed   lem_scene  (unittests src\lib.rs)
+test result: ok.   3 passed   physics\tests\dc02_doc_donnees.rs
+test result: ok.  10 passed   physics\tests\garde_fous_residu.rs
+test result: ok.  14 passed   physics\tests\verification_codage.rs
+test result: ok.   8 passed   physics\tests\verification_croisee.rs
+test result: ok.   7 passed   physics\tests\verification_documentaire.rs
+test result: ok.   1 passed   Doc-tests lem_physics
+test result: ok.   0 passed   Doc-tests lem_domain   (1 ignoré)
+──────────────────────────────────────────────────────
+TOTAL : 371 passed · 0 failed · 1 ignored
+```
+
+⚠️ **La section 171 annonçait 358 tests.** C'était exact à l''époque ; le chiffre a
+changé, pas la définition. **371 est la valeur mesurée à `01cbd78`**, et elle inclut
+les 3 tests de CI de `dc02_doc_donnees.rs` et les 10 garde-fous de
+`garde_fous_residu.rs` qui n''existaient pas au round 101.
+
+**`data/` porte maintenant 5 sites** — vérifié en lisant le JSON, pas en le supposant :
+
+| site | point (lat, lon) | dist. côte | n_peaks | ξ | **Hs100** | IC95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| bouismail | 36,6458 · 2,6667 | 5,07 km | 542 | −0,1273 | **6,2691** | [5,50 ; 6,91] |
+| alger | 36,7708 · 3,0833 | 2,08 km | 483 | −0,0442 | 6,4658 | [5,61 ; 7,39] |
+| arzew | 35,8958 · −0,2917 | 5,69 km | 575 | **+0,0767** | 6,1705 | [5,06 ; 7,61] |
+| djendjen | 36,8542 · 5,7500 | 4,19 km | 520 | −0,1487 | 8,1802 | [7,16 ; 8,96] |
+| **benihaoua** | **36,5625 · 1,5833** | **2,93 km** | **562** | **−0,0630** | **6,3950** | [5,29 ; 7,36] |
+
+Les cinq sites ont `n_years = 41,73` et `threshold_q = 97,5`, `window_h = 48`,
+`nboot_ok = 2000` : **même protocole pour tous**, ce qui est la condition pour
+que les chiffres soient comparables entre eux.
+
+## 173. LA CONFRONTATION BENI HAOUA — même site, même durée, −28 %
+
+C''est la comparaison que le round 101 attendait, et elle est possible **parce que
+les deux jeux portent le même site et la même durée**.
+
+```text
+Copernicus benihaoua : Hs100 = 6,395 m   (POT 97,5 % · 48 h · GPD+Poisson · 562 pics · IC95 [5,29 ; 7,36])
+APS LEM Beni Haoua   : Hs100 = 8,87  m   (POT seuil 3,6 m · « Weibull » · 41 ans 1984-2025 · aucun IC)
+                       ─────────────────────────────────────────────────────────
+                        écart = −27,9 %   (6,395 / 8,87 − 1)
+```
+
+⚠️ **`8,87 m` sort de l''IC95 de Copernicus** (borne haute `7,36 m`). Ce n''est
+pas un écart d''échantillonnage : c''est un écart de méthode.
+
+**Et la méthode LEM est établie comme non-extrême** (`docs/recherche/
+EXTRAPOLATION_HOULE_COMPARAISON.md`, mesuré) : les niveaux de retour du tableau
+APS **sont affines en `ln(T)`** — résidu max **0,0043 m** sur 7 points et deux
+décades. Ce n''est la forme d''aucune loi de valeurs extrêmes à queue réelle ;
+c''est une droite `Hs = 4,3008 + 0,9917·ln(T)`. La « Weibull » annoncée par les
+deux rapports LEM rate ses propres tableaux de **0,7 à 2,0 m**.
+
+**Conséquence, en une phrase** : `Hs100` n''est pas « 6,27 ou 8,87 » — c''est
+**6,40 m par la seule méthode qui soit une méthode**, avec son IC. Le chiffre
+LEM n''entre pas en concurrence : il n''est pas produit par une extrapolation.
+
+⚠️ **Ce que ça ne prouve pas** : que Copernicus a raison. Les deux chiffres portent
+sur des points différents (grille à 2,93 km du rivage, sans propagation, côté
+Copernicus ; jusqu''à −15 m après MIKE 21 SW, côté LEM). **La comparaison est
+honnête sur le site et la durée, pas sur le point de calcul.**
+
+## 174. LA CI QUI TIENT LA DOC — `dc02_doc_donnees.rs`
+
+`crates/physics/tests/dc02_doc_donnees.rs` (289 lignes, **3 tests**) verrouille
+une règle nouvelle : **la documentation ne peut pas citer un chiffre absent des
+données.**
+
+```text
+l_extracteur_lit_bien_le_fichier                   (auto-test du test lui-même)
+dc02_les_hs_de_retour_publies_existent_dans_les_donnees
+dc02_le_hs100_publie_est_celui_du_fichier
+```
+
+**Pourquoi ça existait** : `REFERENCE.md` §9 publiait `1 an : 4,74 · 10 : 6,06 ·
+30 : 6,56 · 100 : 7,03` — **aucune de ces quatre valeurs n''était dans un fichier
+du dépôt**. Le fichier dit `4,0792 · 5,3334 · 5,8141 · 6,2691`. Le `7,03` était
+le pire : il figurait dans **quatre** documents, marqué `[V]`.
+
+**Le défaut de méthode que le test corrige** : `PLAN_VV.md` avait **déjà** repéré
+le `7,03` et corrigé chez lui, **sans corriger la source**. Trois documents se
+citaient mutuellement en se donnant raison. Une relecture humaine ne l''a pas
+attrapé sur plusieurs rounds ; **un test le fait en 0,00 s**.
+
+⚠️ **Le test a lui-même eu un bug, corrigé** : l''extracteur calculait trois index
+sur **deux chaînes différentes**, rejetait toutes les lignes, et **accusait les
+données alors que c''était lui**. Un test qui se trompe de coupable est pire
+qu''un test absent — et c''est écrit dans son en-tête (l.63-68).
+
+## 175. BILAN DE L''AXE 2 ET DES DEUX REVIEWS — 4 + 5 bloquants
+
+**Axe 2 (`docs/audits/AUDIT_DOC_CODE.md`, 19 constats)** — verdict : doc/code **NON fiable**.
+
+| # | Constat | Sévérité | État |
+| --- | --- | --- | --- |
+| DC-01 | `Hmax/Hs` faux d''un facteur 2 dans `REFERENCE.md` | BLOQUANT | ✅ corrigé |
+| DC-02 | `REFERENCE.md` publie des Hs de retour absents du dépôt | BLOQUANT | ✅ corrigé **+ CI** (§174) |
+| DC-03 | `PROJET.md` affirme la caténaire « testée, 10 tests » — 0 ligne | BLOQUANT | ✅ corrigé (module retiré) |
+| DC-04 | `SPEC_DOMAINE.md` décrit un package TypeScript supprimé | BLOQUANT | ✅ corrigé |
+| DC-05 | `PROJET.md` : « F-01 à F-08 : aucune » alors que 7 sont implémentées | MAJEUR | ✅ corrigé |
+| DC-06 | `PROJET.md:227` exige encore la comparaison à `7,03 m` | MAJEUR | ✅ corrigé (cible `6,269`) |
+| DC-07 | `PROJET.md:274` minimise R-01 | MINEUR | ✅ corrigé |
+| DC-08 à DC-10 | `γv`/`γ*` absents du code, `γβ` asymétrique, valeurs de design | MINEUR | 📄 documenté |
+| DC-11 à DC-15 | Dispersion · EurOtop 5.1/5.2 · 5.10/5.11 · Hudson/VdM · JONSWAP | — | ✅ **CONFORMES** |
+
+**Reviews** (`REVIEW_DOMAIN_APP.md` 9 constats, `REVIEW_PHYSICS_SCENE.md` 11 constats) :
+
+```text
+DOMAIN_APP     : 2 bloquants (RV-01, RV-02) + 2 majeurs + 5 mineurs  -> 9/9 CORRIGÉS
+PHYSICS_SCENE  : 2 bloquants (RP-01, RP-02) -> CORRIGÉS
+                 3 majeurs (RP-03 infirme, RP-04/RP-05 en dette documentee)
+                 6 mineurs (2 en dette assumee, 4 documentes)
+```
+
+⚠️ **RP-01 mérite d''être retenu** : un **mutant `cargo-mutants` était actif** dans
+`eurotop.rs:410` — le run-up de design était faux de **−15,1 %** sans qu''aucun
+test ne le voie. La mutation n''est pas un luxe : elle a trouvé ce que les 371
+tests ne voyaient pas.
+
+⚠️ **RV-02 mérite d''être retenu** : le **rapport exporté ne marquait pas un
+résultat `[NV]`**. Tout le dépôt était bâti pour empêcher ça (`Resultat::new`
+refuse `[NV]`, l''écran l''affiche en ambre) — et **la dernière étape du chemin
+ne demandait rien au type**. C''est le défaut « la garde est en amont, la porte
+est en aval ».
