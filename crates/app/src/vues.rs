@@ -1,4 +1,4 @@
-﻿//! Les vues de l'interface — **banc de réponse**, pas tableau de bord.
+//! Les vues de l'interface — **banc de réponse**, pas tableau de bord.
 //!
 //! # Ce que l'audit du 12/11/2026 a corrigé ici
 //!
@@ -383,7 +383,7 @@ impl Choix {
     /// survit et s'imprime sous un verdict qui ne l'utilise pas.
     pub fn invalider_resultat(&mut self) {
         self.dernier = None;
-        // INJECTION RV-03 : nettoyage retire
+        self.origine_seuil = None;
         self.message_export = None;
     }
 

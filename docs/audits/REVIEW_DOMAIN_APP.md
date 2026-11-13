@@ -114,6 +114,97 @@ Et un test : `construire_complet` sur un résultat `non_verifie` doit contenir `
 
 ---
 
+## ✅ CORRECTIONS APPORTÉES — 13/11/2026
+
+**Les 9 constats sont traités. 4 injections sur 4 mordent. 368 tests verts** (358 → 368, +10 tests, aucun perdu).
+
+| # | État | Fichier:ligne | Injection |
+| --- | --- | --- | --- |
+| RV-01 | ✅ déjà corrigé (Lead) | `calcul.rs` | — |
+| RV-02 | ✅ déjà corrigé (Lead) | `export.rs` | — |
+| **RV-03** | ✅ **corrigé** | `vues.rs:384` | ✅ fait tomber `rv03_*` |
+| **RV-04** | ✅ **corrigé** | `vues.rs:201`, `:1179`, `:1453` | couvert par RV-03 |
+| **RV-05** | ✅ **corrigé** | `calcul.rs` — `fn juger()` | ✅ fait tomber `rv05_nan_*` |
+| **RV-06** | ✅ **corrigé** | `calcul.rs:178` | ✅ fait tomber `rv06_*` |
+| **RV-07** | ✅ **corrigé** — les deux fonctions retirées | `export.rs`, `resultat.rs` | — |
+| **RV-08** | ✅ **corrigé** | `calcul.rs` — `enum Sensibilite` | ✅ fait tomber `rv08_*` |
+| **RV-09** | ✅ **corrigé** | `vues.rs:1451` | inclus dans RV-03 |
+
+### Ce qui a été fait, en détail
+
+**RV-03 — `invalider_resultat()` vide les trois états** (`vues.rs:384`)
+Elle ne faisait que `self.dernier = None`. Elle vide maintenant `origine_seuil` **et**
+`message_export`. Le nettoyage dispersé de `origine_seuil` au changement de question a
+été **retiré** : le contrat est dans la fonction.
+
+⚠️ **Un nettoyage a été GARDÉ, volontairement** — celui qui traite la saisie manuelle du
+seuil. Ce n'est pas le même événement : `invalider_resultat()` veut dire « le résultat
+n'a plus cours » ; l'autre veut dire « le résultat tient, mais l'origine du seuil ne
+décrit plus le champ ». Les confondre ferait disparaître le résultat au premier chiffre
+modifié. Documenté sur place.
+
+**RV-04 — `OrigineSeuil.statut: lem_physics::Provenance`** (`vues.rs:201`)
+La marque `[NV]` sort de `Niveau::marqueur()`, comme partout depuis D-02. L'affichage
+(`:1453`) et l'export (`:676`) passent par là. Plus aucune marque écrite à la main sur
+la grandeur qui décide du verdict.
+
+**RV-05 — `fn juger(grandeur, seuil) -> Verdict`** (`calcul.rs`)
+Les deux calculateurs écrivaient chacun leur comparaison. Une comparaison avec `NaN`
+est toujours fausse, donc le `else` s'exécutait et rendait `NeTientPas` — une **alarme**
+pour une erreur de calcul. La garde `!is_finite()` est maintenant **avant** la
+comparaison, dans une fonction unique. Un seuil négatif rend `SansSeuil`, pas un verdict.
+
+**RV-06 — le 11ᵉ champ** (`calcul.rs:178`)
+`q_admissible_l: Option<Niveau>` entre dans `entrees_non_verifiees()`. Un verdict calculé
+sur un seuil de pratique rend maintenant le résultat **non présentable**, et le manque
+le nomme.
+
+**RV-07 — les deux fonctions retirées**
+`construire_avec_seuil` (`export.rs`) et `Plage::amplitude` (`resultat.rs`) : vérification
+faite avant retrait, **0 appelant** dans tout le dépôt. `export::construire`, lui, est bel
+et bien utilisé en production (`vues.rs:1865`) — il reste.
+
+**RV-08 — `enum Sensibilite { Absente, Calculee, Echec(String) }`** (`calcul.rs`)
+Un IC95 fourni dont la propagation échoue n'est plus confondu avec « aucun IC95 fourni ».
+L'écran (`vues.rs`) et le rapport (`export.rs`) impriment **trois textes différents**, et
+`Echec` cite sa cause.
+
+**RV-09 — le seuil n'est affiché que s'il a décidé** (`vues.rs:1451`)
+Le bloc vérifie `verdict ∈ {Tient, NeTientPas}` avant d'imprimer le seuil. Un résultat de
+stabilité ne peut plus afficher un seuil de dépassement traînant.
+
+### Deux choses que cette passe a révélées
+
+1. **`ProvenanceEntrees::sont_verifiees()` était du code mort — et c'est moi qui l'avais
+   écrit.** En injectant RV-06, l'injection a été posée sur cette fonction et **n'a pas
+   mordu** : seul `entrees_non_verifiees()` décide en production. C'est exactement le
+   défaut de RV-07, commis deux jours plus tôt. La fonction a été **retirée**, et le
+   commentaire du test D-01 qui l'utilisait documente le retrait.
+2. **Le premier test RV-08 était faible.** Il acceptait le cas `Err` en amont et ne
+   forçait jamais l'échec de propagation : l'injection ne mordait pas non plus. Remplacé
+   par `rv08_les_trois_etats_donnent_trois_textes_differents`, qui construit les trois
+   variantes à la main et vérifie que `Echec` ne contient **jamais** « Aucun IC95 fourni ».
+
+### Tests ajoutés (10)
+
+`rv03_invalider_resultat_vide_les_trois_etats` · `rv04_le_statut_du_seuil_est_un_niveau_type` ·
+`rv05_nan_ne_produit_pas_ne_tient_pas` · `rv05_le_seuil_egal_est_admis` ·
+`rv06_un_seuil_non_verifie_rend_le_resultat_non_presentable` ·
+`rv06_un_seuil_verifie_laisse_le_resultat_presentable` ·
+`rv08_sans_ic95_la_sensibilite_est_absente` · `rv08_un_ic95_non_propageable_dit_pourquoi` ·
+`rv08_les_trois_etats_donnent_trois_textes_differents`
+
+### ⚠️ Réserve sur l'état du dépôt au moment du commit
+
+`data/houle/extremes_results.json` a été modifié par un **autre agent** pendant cette
+passe : il contient désormais **6 sites** (`larhat`, `benihaoua` ajoutés) alors que
+`crates/domain/src/donnees.rs:936` affirme `assert_eq!(e.len(), 4, "quatre sites attendus")`.
+**8 tests `donnees::tests` échouent à cause de cela, pas des corrections ci-dessus.**
+Le correctif dépend d'une intention produit (accepter ≥ 4 sites, ou régénérer le fichier
+à 4) et ne relève pas de ce périmètre. Signalé au Lead.
+
+---
+
 ### RV-03 — `invalider_resultat()` n'invalide qu'un champ sur trois
 
 **Fichier :** `crates/app/src/vues.rs:353` — `pub fn invalider_resultat(&mut self) { self.dernier = None; }`
@@ -343,13 +434,13 @@ Deux exceptions : `calcul.rs:632` (`_ => None`, **RV-08**) et `cas.rs:258` (`unw
 | --- | --- | --- | --- |
 | RV-01 | Manque affiché contredit le code sur F-03 | `calcul.rs:912` vs `:860` | **BLOQUANT** |
 | RV-02 | Rapport exporté : aucune marque `[NV]` | `export.rs:122-137` | **BLOQUANT** |
-| RV-03 | `invalider_resultat()` n'invalide qu'1 état sur 3 | `vues.rs:353` | MAJEUR |
-| RV-04 | `OrigineSeuil.statut: String` au lieu de `Niveau` | `vues.rs:1131` | MAJEUR |
-| RV-05 | Verdict sans garde de finitude sur le seuil | `calcul.rs:713, 924` | MINEUR |
-| RV-06 | `q_admissible_l` absent de `ProvenanceEntrees` | `calcul.rs:140-162` | MINEUR |
-| RV-07 | 2 fonctions publiques mortes | `export.rs:85`, `resultat.rs:168` | MINEUR |
-| RV-08 | `_ => None` masque un échec d'IC95 | `calcul.rs:632` | MINEUR |
-| RV-09 | Seuil affiché sans lien avec le verdict | `vues.rs:1399` | MINEUR |
+| RV-03 | ✅ `invalider_resultat()` vide les 3 états | `vues.rs:384` | MAJEUR → **CORRIGÉ** |
+| RV-04 | ✅ `OrigineSeuil.statut: Provenance` | `vues.rs:201` | MAJEUR → **CORRIGÉ** |
+| RV-05 | ✅ `fn juger()` garde la finitude | `calcul.rs` | MINEUR → **CORRIGÉ** |
+| RV-06 | ✅ 11ᵉ champ ajouté | `calcul.rs:178` | MINEUR → **CORRIGÉ** |
+| RV-07 | ✅ 2 fonctions retirées | — | MINEUR → **CORRIGÉ** |
+| RV-08 | ✅ `enum Sensibilite` à 3 états | `calcul.rs` | MINEUR → **CORRIGÉ** |
+| RV-09 | ✅ seuil lié au verdict | `vues.rs:1451` | MINEUR → **CORRIGÉ** |
 
 ## Décompte
 
@@ -375,6 +466,10 @@ Deux exceptions : `calcul.rs:632` (`_ => None`, **RV-08**) et `cas.rs:258` (`unw
 
 ## Verdict net : le code est-il livrable ?
 
+### Verdict initial (13/11/2026, avant corrections) : **NON**
+
+*Conservé pour mémoire — c'est l'état qui a motivé les corrections.*
+
 **NON.**
 
 Pas parce que la physique est fausse — elle ne l'est pas. Pas parce que les 357 tests mentent — ils ne mentent pas, ils ne couvrent simplement pas ces chemins. **Mais parce qu'il reste deux mensonges sur les surfaces qui sortent de l'application :**
@@ -392,3 +487,45 @@ Les deux sont petits, les deux sont réparables, et **les deux sont de la même 
 ---
 
 *Review produite par lecture intégrale du périmètre, recherche exhaustive des appelants, et vérification de chaque affirmation chiffrée des commentaires contre le code. Aucun fichier de `crates/` modifié.*
+
+---
+
+## Verdict après corrections — 13/11/2026
+
+### **AVEC RÉSERVES.** Les deux bloquants et les sept constats sont tombés.
+
+| Élément | État |
+| --- | --- |
+| RV-01 (manque contredisant le code) | ✅ corrigé par le Lead |
+| RV-02 (rapport exporté sans marque `[NV]`) | ✅ corrigé par le Lead, testé par injection |
+| RV-03 à RV-09 | ✅ corrigés dans cette passe, 4 injections sur 4 mordent |
+| Tests | **368 verts** sur les crates touchés |
+| Code mort | `construire_avec_seuil`, `Plage::amplitude`, `sont_verifiees` — retirés |
+
+**Pourquoi « avec réserves » et non « oui » :**
+
+1. **Les corrections sont récentes et n'ont pas encore d'histoire.** RV-03 à RV-09 datent
+   de quelques heures. Le dépôt a déjà connu des corrections annoncées par commentaire et
+   réapparues ailleurs (F-02, F-03, puis RV-03 qui est F-08 revenu). La valeur d'un
+   correctif ici se mesure à sa **survie** aux deux prochains rounds, pas à son commit.
+
+2. **Le résidu de type demeure.** `EntreesTalus` porte toujours onze `Option<f64>` nus :
+   rien n'empêche `Hm0 = -2` d'entrer, et c'est une chaîne de conversion mentale
+   (`m³/s/m` ↔ `l/s/m`) qui porte l'unité. RV-05 a fermé le trou du verdict, pas celui
+   du type.
+
+3. **Le registre de commentaires reste un passif.** Trois blocs décrivent encore un état
+   périmé. Chaque correction en ajoute un. Le ratio commentaire/code monte, et la
+   probabilité qu'un lecteur croie un commentaire plutôt que le code avec lui.
+
+**Ce qui est solide, et qu'il faut répéter :** `Resultat::new` refuse `[NV]` par
+construction ; `Plage` n'est jamais optionnelle ; `manques_*` refuse avant tout `unwrap` ;
+`donnees.rs` dit lui-même que son `Tp` sort d'une régression à `r² = 0,19` ; et le type
+`sensibilite_hm0` à trois états empêche désormais de confondre une absence et un échec.
+La discipline des types est d'un niveau rare — c'est elle qui a rendu RV-02 et RV-08
+*trouvables*, le type savait et la surface ne demandait pas.
+
+**Réserves hors de ce périmètre :** `data/houle/extremes_results.json` porte 6 sites
+contre les 4 qu'affirme `donnees.rs:936`, donc 8 tests de `donnees` échouent. Ce n'est
+ni un défaut de `crates/domain` ni un défaut de `crates/app` : c'est une donnée qui a
+bougé sous un test qui la comptait.

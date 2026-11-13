@@ -1,4 +1,4 @@
-﻿//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
+//! **Sortie fichier** — emporter un résultat avec tout ce qui le rend défendable.
 //!
 //! # Le défaut que ce module corrige
 //!
@@ -704,6 +704,69 @@ mod tests {
             texte.contains("Aucun IC95 fourni sur Hm0"),
             "l'absence doit être NOMMÉE, pas silencieuse"
         );
+    }
+
+    /// **RV-08 — les TROIS états de `Sensibilite` produisent TROIS textes.**
+    ///
+    /// Le défaut : `Echec` et `Absente` étaient le même `None`, donc le même
+    /// texte. Un ingénieur qui avait saisi son IC95 lisait « Aucun IC95 fourni »
+    /// et croyait à un bug de saisie.
+    ///
+    /// On construit ici les trois `ReponseCalcul` à la main — c'est le seul
+    /// moyen d'exercer `Echec`, qu'aucun cas réel ne produit de façon fiable.
+    #[test]
+    fn rv08_les_trois_etats_donnent_trois_textes_differents() {
+        let base = reponse();
+
+        let avec = |sens: crate::calcul::Sensibilite| ReponseCalcul {
+            resultat: base.resultat.clone(),
+            verdict: base.verdict,
+            sensibilite_hm0: sens,
+        };
+
+        let t_absent = construire_complet(
+            "t",
+            &avec(crate::calcul::Sensibilite::Absente),
+            None,
+            "h",
+            None,
+            None,
+        )
+        .texte;
+
+        let t_echec = construire_complet(
+            "t",
+            &avec(crate::calcul::Sensibilite::Echec(
+                "Hm0 = 5.500 m : hors domaine".to_string(),
+            )),
+            None,
+            "h",
+            None,
+            None,
+        )
+        .texte;
+
+        // 1. Absent : le texte dit qu'aucun IC95 n'a été fourni.
+        assert!(t_absent.contains("Aucun IC95 fourni"));
+        assert!(!t_absent.contains("a échoué"));
+
+        // 2. Échec : le texte dit que l'IC95 A été fourni et que ça a échoué,
+        //    AVEC la cause. Il ne doit PAS prétendre à une absence.
+        assert!(
+            t_echec.contains("IC95 FOURNI") && t_echec.contains("échoué"),
+            "un échec doit être nommé : {t_echec}"
+        );
+        assert!(
+            t_echec.contains("Hm0 = 5.500 m"),
+            "la cause doit être citée : {t_echec}"
+        );
+        assert!(
+            !t_echec.contains("Aucun IC95 fourni"),
+            "un IC95 fourni ne doit JAMAIS être présenté comme absent (RV-08)"
+        );
+
+        // 3. Les deux textes diffèrent — c'était le défaut.
+        assert_ne!(t_absent, t_echec, "les deux états doivent se distinguer");
     }
 
     /// **Le rapport contient TOUT ce qui est à l'écran — et rien de moins.**

@@ -179,31 +179,6 @@ pub struct ProvenanceEntrees {
 }
 
 impl ProvenanceEntrees {
-    /// Toutes les entrées **fournies** sont-elles présentables ?
-    ///
-    /// Une entrée `None` (absente) n'est pas une entrée incertaine : c'est un
-    /// manque, et le calcul refuse déjà. Une entrée `Some(Niveau::NonVerifie)`
-    /// rend le résultat non présentable.
-    #[must_use]
-    pub fn sont_verifiees(&self) -> bool {
-        [
-            self.hm0,
-            self.tm_minus_1_0,
-            self.cot_alpha,
-            self.rc,
-            self.dn50,
-            self.delta,
-            self.n_vagues,
-            self.sd,
-            self.permeabilite,
-            self.tm,
-            self.q_admissible_l,
-        ]
-        .into_iter()
-        .flatten()
-        .all(|n| n.est_presentable())
-    }
-
     /// Les entrées `[NV]` qui rendent le résultat non présentable, nommées.
     ///
     /// Sert au message d'erreur et à la ligne de manque : l'ingénieur doit
@@ -1601,11 +1576,15 @@ mod tests {
             rc: None,
             ..Default::default()
         };
+        // `entrees_non_verifiees()` est le SEUL chemin de décision en production
+        // (`construire_resultat_selon_entrees`). `sont_verifiees()`, ajoutée par
+        // le premier jet de D-01, n'avait **aucun appelant de production** : elle
+        // a été retirée plutôt que laissée comme un doublon d'API qui promet un
+        // contrat que personne n'utilise.
         assert!(
-            p.sont_verifiees(),
+            p.entrees_non_verifiees().is_empty(),
             "une entrée None est un manque, pas une incertitude"
         );
-        assert!(p.entrees_non_verifiees().is_empty());
     }
 
     /// **D-01 — `Resultat::new` refuse toujours `[NV]` : la garantie du type tient.**
