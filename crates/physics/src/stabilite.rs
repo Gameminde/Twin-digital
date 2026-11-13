@@ -1160,6 +1160,144 @@ mod tests {
         assert!((XI_MIN..=XI_MAX).contains(&xi), "ξm = {xi} hors domaine");
     }
 
+    // =======================================================================
+    // ⚠️⚠️ PRIORITÉ 3 DE L'AUDIT DE MUTATION DU 13/11/2026 — LES BORNES EXACTES
+    // =========================================================================
+    //
+    // L'audit a mesuré que **10 mutants `>` / `>=` survivent** aux tests du
+    // dépôt. Raison : les tests existants n'essaient que des valeurs
+    // **franchement** hors domaine (`Hm0 = 25 m`, `Sd = 50`). Or la seule
+    // différence entre `>` et `>=` se voit **sur la borne elle-même**.
+    //
+    // Une mutation `>` → `>=` sur une borne basse fait passer une valeur
+    // **exactement égale** de « accepté » à « refusé » — ou l'inverse. Aucun cas
+    // franchement hors domaine ne peut le détecter.
+    //
+    // Ces tests posent donc **la borne, puis un cheveu en dessous, puis un
+    // cheveu au-dessus**. C'est la seule forme qui tue ces mutants.
+    //
+    // ⚠️ Et `verifier_domaine_vdm` est un **garde-fou de validité** : s'il devient
+    // un no-op (`→ Ok(())`, mutant n°2 de l'audit), le programme accepterait
+    // n'importe quelle entrée sans avertir.
+
+    /// **Les bornes du domaine Van der Meer sont INCLUSES, et un cheveu dehors
+    /// est exclu.**
+    ///
+    /// Vérifie les quatre grandeurs du tableau 5.24 (p. 570) :
+    /// `P ∈ [0,1 ; 0,6]`, `Δ ∈ [1,0 ; 2,1]`, `Sd ∈ [1 ; 20]`, `N ≤ 7500`.
+    ///
+    /// La borne **est** acceptée (les constantes sont inclusives), et une valeur
+    /// qui la dépasse d'un millième est refusée. Un mutant `>` → `>=` sur une
+    /// borne basse, ou `>=` → `>` sur une borne haute, change exactement une de
+    /// ces deux réponses.
+    #[test]
+    fn les_bornes_du_domaine_vdm_sont_incluses_et_exactes() {
+        let base = cas_vdm_valide();
+
+        // --- P : [P_MIN ; P_MAX] = [0,1 ; 0,6] ---
+        for (p, accepte) in [
+            (P_MIN, true),
+            (P_MAX, true),
+            (P_MIN - 1e-3, false),
+            (P_MAX + 1e-3, false),
+            // Un chouïa à l'intérieur : doit passer aussi.
+            (P_MIN + 1e-6, true),
+            (P_MAX - 1e-6, true),
+        ] {
+            let cas = CasVanDerMeer { p, ..base };
+            assert_eq!(
+                verifier_domaine_vdm(&cas).is_ok(),
+                accepte,
+                "P = {p} : attendu {}, obtenu {:?}. \
+                 Bornes du tableau 5.24 : P_MIN = {P_MIN}, P_MAX = {P_MAX}.",
+                if accepte { "accepté" } else { "refusé" },
+                verifier_domaine_vdm(&cas)
+            );
+        }
+
+        // --- Δ : [DELTA_MIN ; DELTA_MAX] = [1,0 ; 2,1] ---
+        for (delta, accepte) in [
+            (DELTA_MIN, true),
+            (DELTA_MAX, true),
+            (DELTA_MIN - 1e-3, false),
+            (DELTA_MAX + 1e-3, false),
+        ] {
+            let cas = CasVanDerMeer { delta, ..base };
+            assert_eq!(
+                verifier_domaine_vdm(&cas).is_ok(),
+                accepte,
+                "Δ = {delta} : attendu {}. Bornes : [{DELTA_MIN} ; {DELTA_MAX}]",
+                if accepte { "accepté" } else { "refusé" }
+            );
+        }
+
+        // --- Sd : [SD_MIN ; SD_MAX] = [1 ; 20] ---
+        for (sd, accepte) in [
+            (SD_MIN, true),
+            (SD_MAX, true),
+            (SD_MIN - 1e-3, false),
+            (SD_MAX + 1e-3, false),
+        ] {
+            let cas = CasVanDerMeer { sd, ..base };
+            assert_eq!(
+                verifier_domaine_vdm(&cas).is_ok(),
+                accepte,
+                "Sd = {sd} : attendu {}. Bornes : [{SD_MIN} ; {SD_MAX}]",
+                if accepte { "accepté" } else { "refusé" }
+            );
+        }
+
+        // --- N : (MIN_POSITIVE ; N_MAX] — borne haute 7500 ---
+        for (n, accepte) in [(N_MAX, true), (N_MAX + 1.0, false)] {
+            let cas = CasVanDerMeer { n, ..base };
+            assert_eq!(
+                verifier_domaine_vdm(&cas).is_ok(),
+                accepte,
+                "N = {n} : attendu {}. Borne haute : {N_MAX}",
+                if accepte { "accepté" } else { "refusé" }
+            );
+        }
+
+        // --- Et le cas de référence reste accepté, évidemment. ---
+        assert!(verifier_domaine_vdm(&base).is_ok());
+    }
+
+    /// **Le garde-fou ne peut pas être un no-op.**
+    ///
+    /// ⚠️ Mutant n°2 de l'audit : `verifier_ns_vdm → Ok(())` et
+    /// `verifier_domaine_vdm → Ok(())`. Le garde-fou devient silencieux et le
+    /// programme accepte **tout** sans avertir.
+    ///
+    /// Ce test prend **quatre entrées absurdes, chacune par une grandeur
+    /// différente** : si le garde-fou rend `Ok` sur les quatre, il ne vérifie
+    /// rien.
+    #[test]
+    fn le_garde_fou_de_domaine_ne_peut_pas_etre_un_no_op() {
+        let base = cas_vdm_valide();
+        let absurdes = [
+            ("P hors domaine", CasVanDerMeer { p: 0.95, ..base }),
+            ("Δ hors domaine", CasVanDerMeer { delta: 5.0, ..base }),
+            ("Sd hors domaine", CasVanDerMeer { sd: 500.0, ..base }),
+            ("N hors domaine", CasVanDerMeer { n: 1e9, ..base }),
+        ];
+        for (nom, cas) in absurdes {
+            assert!(
+                verifier_domaine_vdm(&cas).is_err(),
+                "⚠️ {nom} : le garde-fou a rendu Ok. C'est le mutant \
+                 `verifier_domaine_vdm -> Ok(())` de l'audit du 13/11/2026 — \
+                 le garde-fou est devenu silencieux."
+            );
+        }
+
+        // `verifier_ns_vdm` : un nombre de stabilité absurde doit être refusé.
+        for ns in [-1.0, 0.0, 1e6] {
+            assert!(
+                verifier_ns_vdm(ns).is_err(),
+                "Ns = {ns} accepté : le garde-fou de stabilité est un no-op"
+            );
+        }
+    }
+
     /// **Le garde-fou qui manquait** : un `ξm` hors de `[0,7 ; 7]` est refusé.
     ///
     /// ⚠️ Historicement ce test employait `Hm0 = 7,03 m`, `Tm = 7,68 s`, pente 1:3
