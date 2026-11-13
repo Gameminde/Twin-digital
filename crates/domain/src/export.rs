@@ -70,28 +70,6 @@ pub fn construire(
     construire_complet(titre, reponse, donnee, horodatage, None, None)
 }
 
-/// Construit le rapport **en documentant le seuil utilisé** quand il vient d'un
-/// bouton de pratique.
-///
-/// ⚠️ Constat G-19 de l'audit du 12/11/2026. Les trois seuils proposés à l'écran
-/// (piéton 0,1 · éhicule 10 · structure 50 l/s/m) sont marqués [NV].
-/// Sans cette ligne, le rapport imprimait erdict : NE TIENT PAS sans dire que
-/// le seuil était une valeur de pratique : **le lecteur croyait que le verdict
-/// venait d'une norme**.
-///
-/// origine = None pour un seuil saisi à la main (sa provenance est alors la
-/// responsabilité de l'opérateur, et le rapport le dit).
-#[must_use]
-pub fn construire_avec_seuil(
-    titre: &str,
-    reponse: &ReponseCalcul<'_>,
-    donnee: Option<&str>,
-    horodatage: &str,
-    origine_seuil: Option<(&str, &str)>,
-) -> Rapport {
-    construire_complet(titre, reponse, donnee, horodatage, origine_seuil, None)
-}
-
 /// Le rapport complet, **avec les hypothèses de saisie** (F-17).
 ///
 /// hypotheses = liste (nom, valeur formatée, statut) des entrées qui ont

@@ -1,4 +1,4 @@
-﻿//! Le résultat d'un cas — **le type le plus important du domaine**.
+//! Le résultat d'un cas — **le type le plus important du domaine**.
 //!
 //! # La règle que ce type rend impossible à violer
 //!
@@ -161,12 +161,6 @@ impl Plage {
     /// Jamais, pour une valeur finie ; propage [`ErreurDeResultat`] sinon.
     pub fn exacte(valeur: f64) -> Result<Self, ErreurDeResultat> {
         Self::new(valeur, valeur, 0.5)
-    }
-
-    /// Amplitude de la plage.
-    #[must_use]
-    pub fn amplitude(&self) -> f64 {
-        self.max - self.min
     }
 }
 

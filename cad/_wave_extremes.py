@@ -26,6 +26,14 @@ SITES = {
     "alger":     dict(lon=3.06, lat=36.77, label="Port d'Alger"),
     "arzew":     dict(lon=-0.32, lat=35.85, label="Arzew"),
     "djendjen":  dict(lon=5.77, lat=36.82, label="Djen Djen"),
+    # ⚠️ AJOUTÉS le 13/11/2026 : mêmes protocole, grille et durée que les quatre
+    # autres, pour que la comparaison avec les tableaux du LEM ait un sens.
+    # Voir docs/recherche/EXTRAPOLATION_HOULE_COMPARAISON.md : les tableaux
+    # Larhat/Beni Haoua sont des DROITES (résidu < 6 mm), pas des GPD — mais
+    # ils venaient de SIMAR/MIKE 21 SW, à un autre point. Sans ces deux entrées,
+    # on comparait deux sites différents en croyant comparer deux lois.
+    "larhat":    dict(lon=1.80, lat=35.56, label="Larhat (El Marssa)"),
+    "benihaoua": dict(lon=1.58326, lat=36.53607, label="Béni Haoua"),
 }
 
 

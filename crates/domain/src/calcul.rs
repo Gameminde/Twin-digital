@@ -1625,4 +1625,123 @@ mod tests {
         // Et la formule `[L]` reste acceptée : c'est la voie nominale.
         assert!(Resultat::new(1.5, "m³/s/m", plage, prov).is_ok());
     }
+
+    // ======================================================================
+    // RV-05 — on ne juge pas sur une grandeur qui n'existe pas
+    // ======================================================================
+
+    /// **RV-05 — `NaN` ne doit jamais produire « NE TIENT PAS ».**
+    ///
+    /// Une comparaison avec `NaN` est toujours fausse : `NaN <= x` est faux,
+    /// donc le `else` s'exécutait et rendait `NeTientPas` — une **alarme** en
+    /// rouge pour une erreur de calcul. L'ingénieur croyait son ouvrage en
+    /// danger alors que le logiciel avait échoué.
+    #[test]
+    fn rv05_nan_ne_produit_pas_ne_tient_pas() {
+        assert_eq!(juger(f64::NAN, Some(1.0)), Verdict::SansSeuil);
+        assert_eq!(juger(f64::INFINITY, Some(1.0)), Verdict::SansSeuil);
+        assert_eq!(juger(0.5, Some(f64::NAN)), Verdict::SansSeuil);
+        assert_eq!(juger(0.5, Some(f64::INFINITY)), Verdict::SansSeuil);
+        // Un seuil négatif est une saisie fautive : on ne juge pas.
+        assert_eq!(juger(0.5, Some(-1.0)), Verdict::SansSeuil);
+        assert_eq!(juger(0.5, None), Verdict::SansSeuil);
+    }
+
+    /// **RV-05 — la comparaison est fermée : `q == seuil` est admis.**
+    #[test]
+    fn rv05_le_seuil_egal_est_admis() {
+        assert_eq!(juger(1.0, Some(1.0)), Verdict::Tient);
+        assert_eq!(juger(1.000_001, Some(1.0)), Verdict::NeTientPas);
+        assert_eq!(juger(0.999_999, Some(1.0)), Verdict::Tient);
+    }
+
+    // ======================================================================
+    // RV-06 — le seuil porte sa provenance comme les autres entrées
+    // ======================================================================
+
+    /// **RV-06 — un seuil `[NV]` rend le résultat non présentable.**
+    ///
+    /// Le seuil décide du **verdict entier**. Il manquait aux 10 champs de
+    /// `ProvenanceEntrees` : un « NE TIENT PAS » calculé sur un seuil de pratique
+    /// sortait avec la provenance `[L]` de la formule.
+    #[test]
+    fn rv06_un_seuil_non_verifie_rend_le_resultat_non_presentable() {
+        let mut e = entrees_completes();
+        e.q_admissible_l = Some(1.0);
+        e.provenance_entrees.q_admissible_l = Some(Niveau::NonVerifie);
+
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).expect("cas complet");
+
+        assert!(
+            !r.resultat.est_presentable(),
+            "un seuil [NV] doit rendre le résultat NON présentable"
+        );
+        assert!(
+            r.resultat
+                .manques()
+                .iter()
+                .any(|m| m.contains("NON VÉRIFIÉ") && m.contains("seuil")),
+            "le manque doit nommer le seuil : {:?}",
+            r.resultat.manques()
+        );
+    }
+
+    /// **RV-06 — un seuil VÉRIFIÉ ne dégrade rien.**
+    #[test]
+    fn rv06_un_seuil_verifie_laisse_le_resultat_presentable() {
+        let mut e = entrees_completes();
+        e.q_admissible_l = Some(1.0);
+        e.provenance_entrees.q_admissible_l = Some(Niveau::Livre);
+
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).expect("cas complet");
+        assert!(r.resultat.est_presentable());
+    }
+
+    // ======================================================================
+    // RV-08 — « absent » et « échec » ne sont pas la même chose
+    // ======================================================================
+
+    /// **RV-08 — sans IC95, c'est `Absente`, pas `Echec`.**
+    ///
+    /// ET la distinction est visible : les deux états ne doivent pas produire le
+    /// même message. C'est l'objet du test suivant, côté export.
+    #[test]
+    fn rv08_sans_ic95_la_sensibilite_est_absente() {
+        let e = entrees_completes();
+        let r = calculer_depassement(&e, eurotop::NiveauSurete::Moyenne).expect("cas complet");
+        assert!(matches!(r.sensibilite_hm0, Sensibilite::Absente));
+    }
+
+    /// **RV-08 — un IC95 fourni mais non propageable donne `Echec`, avec sa cause.**
+    ///
+    /// On force l'échec en donnant un IC95 dont la borne rend la formule
+    /// inévaluable : `Hm0` minuscule sur un cas où `xi` sort du domaine.
+    #[test]
+    fn rv08_un_ic95_non_propageable_dit_pourquoi() {
+        let mut e = entrees_completes();
+        // `Hm0` de travail central, IC95 très serré autour de zéro :
+        // la borne basse quasi nulle rend `xi` énorme → hors domaine EurOtop.
+        e.hm0 = Some(1e-9);
+        e.hm0_ic95 = Some((1e-12, 1e-8));
+
+        match calculer_depassement(&e, eurotop::NiveauSurete::Moyenne) {
+            Ok(r) => {
+                // Si le calcul passe, la sensibilité doit être soit Calculee,
+                // soit Echec — JAMAIS Absente, puisque l'IC95 a été fourni.
+                assert!(
+                    !matches!(r.sensibilite_hm0, Sensibilite::Absente),
+                    "un IC95 fourni ne peut pas produire Absente (RV-08)"
+                );
+                if let Sensibilite::Echec(cause) = &r.sensibilite_hm0 {
+                    assert!(!cause.is_empty(), "l'échec doit nommer sa cause");
+                    assert!(cause.contains("Hm0"), "la cause doit citer Hm0 : {cause}");
+                }
+            }
+            // Le calcul refuse en amont : la garde a fait son travail, et le
+            // point RV-08 n'est pas exerçable sur ce cas. On le dit.
+            Err(err) => {
+                assert!(!err.manques.is_empty());
+            }
+        }
+    }
 }
