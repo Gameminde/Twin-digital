@@ -1,4 +1,4 @@
-﻿//! Noyau physique du LEM — formules sourcées, vérifiées, traçables.
+//! Noyau physique du LEM — formules sourcées, vérifiées, traçables.
 //!
 //! # Règle absolue du crate
 //!
@@ -15,6 +15,10 @@
 //!
 //! Voir `docs/PLAN_VV.md` pour les critères chiffrés.
 
+// Barrage (exigence P-03) — débit de déversoir `Q = C·L·H^1.5`, SI strict.
+// Source : USBR *Design of Small Dams* via Şentürk DOI 10.18400/tjce.1427060 ;
+// la conversion des coefficients US->SI est documentée dans le module.
+pub mod barrage;
 pub mod cinematique;
 pub mod erreur;
 pub mod eurotop;
