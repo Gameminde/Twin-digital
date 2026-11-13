@@ -2,6 +2,16 @@
 
 **Périmètre :** `crates/domain/src/` (10 fichiers, 5 535 lignes) · `crates/app/src/` (10 fichiers, 5 974 lignes).
 **Méthode :** lecture ligne par ligne, chaque affirmation chiffrée d'un commentaire confrontée au code, aux appelants réels et à la physique voisine. Les 357 tests verts ne sont pas une preuve : plusieurs défauts ci-dessous portent sur des chemins qu'aucun test n'exerce, ou que les tests valident **dans leur forme fautive**.
+
+> ⚠️ **Note d'exécution.** Le nombre « 357 » vient de la consigne, pas d'une mesure faite
+> pendant cette review. `cargo test` a été relancé : **76 tests `lem-app` et 89 tests
+> `lem-domain` passent** (165 mesures). `lem-physics` était en cours de modification par
+> un autre agent pendant l'audit et n'a pas pu être testé dans son état final. Cela ne
+> change rien aux constats ci-dessous — ils portent sur du code lu, pas sur du code testé,
+> et **RV-02 est précisément le défaut qu'aucun test ne peut voir**.
+>
+> `cargo clippy` n'est pas installé sur ce poste : les constats de forme (b) à (g)
+> reposent sur la lecture, pas sur les lints.
 **Date :** 2026-11-13. **Aucun fichier de `crates/` n'a été modifié.**
 
 ---
