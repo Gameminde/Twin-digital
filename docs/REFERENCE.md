@@ -515,7 +515,7 @@ réanalyse couvre. **40 ans de houle horaire au droit de n'importe quel port alg
 | 1 an | 4,74 m |
 | 10 ans | 6,06 m |
 | 30 ans | 6,56 m |
-| 100 ans | **7,03 m** |
+| 100 ans | **7,03 m** `[NV]` — voir l'avertissement ci-dessous |
 
 Recoupé par une observation de **6,85 m**.
 
