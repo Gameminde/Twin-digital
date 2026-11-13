@@ -67,7 +67,7 @@ SIMAR (point 2101079, offshore)  →  MIKE 21 SW (propagation, maillage non stru
 | WAM / SWAN / Copernicus | — | ❌ **jamais cités.** Ni WAM, ni SWAN, ni Copernicus, ni ERA5 |
 | Marée | 52 | **DTU23** (DTU Space), 1/16° |
 
-⚠️ **Point de méthode à relever.** Le rapport **n'utilise pas Copernicus** — il utilise **SIMAR**, une base espagnole (Puertos del Estado) d'hindcast WAM. C'est une source réelle et documentée, mais elle est **différente de la chaîne Copernicus MEDSEA** que le dépôt Rust considère comme sa référence ([`REFERENCE.md` §8](docs/REFERENCE.md)). Toute comparaison future entre un cas Rust et ce projet devra passer par une conversion explicite.
+⚠️ **Point de méthode à relever.** Le rapport **n'utilise pas Copernicus** — il utilise **SIMAR**, une base espagnole (Puertos del Estado) d'hindcast WAM. C'est une source réelle et documentée, mais elle est **différente de la chaîne Copernicus MEDSEA** que le dépôt Rust considère comme sa référence ([`REFERENCE.md` §8](../REFERENCE.md)). Toute comparaison future entre un cas Rust et ce projet devra passer par une conversion explicite.
 
 ### 2.2 Houles extrêmes par secteur et période de retour
 
