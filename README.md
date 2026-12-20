@@ -1,5 +1,8 @@
 # LEM Studio — Maritime Digital Twin
 
+[![CI](https://github.com/Gameminde/Twin-digital/actions/workflows/ci.yml/badge.svg)](https://github.com/Gameminde/Twin-digital/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
 > **Exploratory trial version (internal review — December 20, 2026).**
 > This repository is no longer a simple SBG sensor dashboard: it is the **first brick of an autonomous maritime digital laboratory** built for **pre-construction engineering studies** at LEM.
 > **It is not yet scientifically validated for approving structural design or final engineering decisions.**

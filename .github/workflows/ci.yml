@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  rust:
+    name: Rust Core & Engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust tests
+        run: cargo test -p lem-physics -p lem-domain -p lem-scene -p lem-engine
+
+  web:
+    name: TypeScript & Vitest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared workspace packages
+        run: |
+          npm run build -w packages/types
+          npm run build -w packages/protocols
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+
+      - name: Run Vitest suite
+        run: npm test
