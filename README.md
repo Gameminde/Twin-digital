@@ -1,251 +1,272 @@
-# SBG Ops — LEM · Jumeau numérique d'ouvrages côtiers
+# LEM Studio — Maritime Digital Twin
 
-Station scientifique pour un laboratoire d'études maritimes : acquisition de
-télémétrie inertielle SBG, visualisation 3D, diagnostic de liaison, et **prédiction
-du comportement d'une structure côtière sous un état de mer donné**.
-
----
-
-## Commencer ici
-
-> **[`docs/REFERENCE.md`](docs/REFERENCE.md) est la source de vérité du projet.**
->
-> Il contient : le but, les trois biais du bassin modèle réduit, les cinq modules
-> physiques avec leurs formules et leurs sources, les données de houle disponibles,
-> les critères de validation, l'architecture, la liste des ouvrages à acheter, et le
-> plan d'exécution en quatre vagues.
->
-> Convention de preuve utilisée dans tout le dépôt :
-> `[V]` vérifié en ligne · `[L]` lu dans un ouvrage · `[C]` calculé et testé ·
-> `[NV]` **non vérifié, ne doit jamais être affiché comme un résultat**.
-
-**Ce projet ne construit pas un tableau de bord de capteurs. Il construit un banc de
-réponse** : on pose une question sur une structure, l'écran répond avec le chiffre,
-sa plage d'incertitude, sa provenance et ses biais connus.
+> **Exploratory trial version (internal review — December 20, 2026).**
+> This repository is no longer a simple SBG sensor dashboard: it is the **first brick of an autonomous maritime digital laboratory** built for **pre-construction engineering studies** at LEM.
+> **It is not yet scientifically validated for approving structural design or final engineering decisions.**
 
 ---
 
-## Documentation
+## Primary Objective
 
-| Dossier | Contenu |
-| --- | --- |
-| `docs/REFERENCE.md` | **La référence du projet** — commencer ici |
-| `docs/recherche/` | 15 documents de recherche sourcés (1,1 Mo) |
-| `docs/archive/` | Changelogs et rapports des versions précédentes |
-| `docs/AUDIT_JUMEAU_NUMERIQUE.md` | Audit de l'état du jumeau numérique |
-| `FIELD_RELEASE_CHECKLIST.md` | Checklist de mise en service terrain |
+**Confirm in 3D and numerically, before any physical reduced-scale model is built in the wave basin, that a maritime structure actually fulfills its mission** — port, breakwater, dam/weir, anti-siltation layout, quay, or outfall:
 
-### Ce qui a été retiré du dépôt
+- verify the **true site placement** and **actual architecture** on real terrain;
+- evaluate **performance probabilities**, critical scenarios, risks, and uncertainties;
+- prepare a complete **handover package** for the physical model team, then compare numerical predictions against basin measurements.
 
-Le projet a changé de sujet : il ne porte plus sur le navire mais sur la **structure
-côtière**. Les documents de recherche qui traitent uniquement du navire restent dans
-`docs/recherche/` parce qu'un cas navire peut apparaître, mais ils ne sont plus le
-cœur du projet.
+3D visualization is therefore not cosmetic: it is the engineering workspace used to see whether the proposed structure will work before committing to physical basin construction.
 
 ---
 
-## Le contrat scientifique (inchangé)
+## Guiding Principles
 
-Tout mouvement dans l'application utilise une seule convention canonique SBG :
-
-- `+X` avant / étrave
-- `+Y` tribord
-- `+Z` bas
-- pilonnement positif vers le **BAS**
-
-Les signes propres aux protocoles sont normalisés à la frontière du parseur. La
-conversion Three.js reste centralisée dans
-`apps/web/src/ship3d/sbg/SbgOrientationAdapter.ts`.
+1. **One autonomous, offline Rust scientific engine.**
+   A deterministic Rust core (`lem-physics`, `lem-domain`, `lem-scene`, `lem-engine`) shares a single site dossier and strict SI conventions. OpenFOAM / `olaFlow` remains a scientific reference and optional export target — never a runtime dependency.
+2. **Complete scientific software first, AI second.**
+   LEM Studio must operate **100% without AI**. Artificial intelligence (assistant, satellite shoreline vision, physics surrogate models, inverse design) is designed as an optional, modular extension that can run locally and offline.
+3. **Real LEM field data comes first.**
+   LEM operates field survey teams (single/multibeam echosounders, sonar, Leica GNSS, total station, ADCP) and a physical wave basin. LEM Studio sits **downstream** of acoustic processing in HYPACK or native instrument software — it does not try to replace them.
+4. **Strict scientific honesty (`[V/L/C/F/NV]`).**
+   - `[V]` verified · `[L]` from reference literature · `[C]` computed with proof · `[F]` versioned file · `[NV]` **unverified (blocked from formal export by the `R-04` gate)**.
+   - An unavailable engine or sensor is **never** substituted with zero, synthetic sine waves, or an optimistic verdict.
+   - *Visual preview*, *engine estimate*, *instrumented measurement*, and *demo signal* remain explicitly separated.
 
 ---
 
-## Construction et lancement
+## Real End-to-End LEM Workflow
 
-```bash
-npm install
-npm run build
-```
-
-Puis, sur un poste déjà configuré, lancer le raccourci **SBG Ops 3D** ou :
-
-```bat
-start-sbg-dashboard.bat          :: bundle construit (vite preview)
-start-sbg-dashboard.bat --dev    :: serveur de développement avec rechargement
-```
-
-## Vérifications
-
-```bash
-npm run typecheck
-npm test
-npm run verify:provenance
-npm run verify:cad-hull
-npm run verify:mooring-scale
+```text
+LEM FIELD SURVEY TEAMS
+Single/multibeam echosounders · Sonar · Leica GNSS · Total station · ADCP
+                                  │
+                                  ▼
+                HYPACK & NATIVE INSTRUMENT SOFTWARE
+                      Already processed datasets
+                                  │
+                                  ▼
+                   ┌──────────────────────────────┐
+                   │          LEM STUDIO          │
+                   │  Terrain import & datum      │
+                   │  3D site reconstruction      │
+                   │  Oceanographic analysis      │
+                   │  Structure variant design    │
+                   │  Rust numerical simulations  │
+                   │  Verification & uncertainty  │
+                   │  Physical test preparation   │
+                   └──────────────┬───────────────┘
+                                  │
+                                  ▼
+                      PHYSICAL MODEL TEAM
+            Layout · Fabrication · Instrumentation
+                                  │
+                                  ▼
+             BASIN TESTING & EXPERIMENTAL VALIDATION
+          Comparison · Deviations · Uncertainties · Report
 ```
 
 ---
 
-## Historique du contrat V3.4 TimeSync
+## The 12 Foundational Bricks (Roadmap)
 
-V3.4 sépare le **temps de mesure capteur** du **temps de réception transport**. C'est
-nécessaire avant d'aligner le mouvement SBG avec les voies d'effort/DAQ indépendantes.
-Les guides de cette version sont dans `docs/archive/`.
+| # | Brick | Responsibility | Current State |
+| --- | --- | --- | --- |
+| 01 | **Project Management** | Persistent dossier, revisions, variants, history, traceability | Partial (`T08` open: server-side study/report binding) |
+| 02 | **Geomatics & Hydrography** | Processed surveys, CRS/datums (ZH/NGA), land-sea fusion, volumes | First brick shipped (regular-grid CSV import, isobaths, cross-section) |
+| 03 | **Oceanography & ADCP** | Waves, wind, currents, vertical ADCP profiles, extremes, tides | Partial (Copernicus/Larhat V2 integrated; multilayer ADCP target) |
+| 04 | **Geometry & Design** | Parametric structures, terrain edits, single shared geometry | Partial (3D/section editing; full CAD-grade sync target) |
+| 05 | **Hydrodynamic Engine** | Propagation, diffraction, reflection, breaking, interactions | Exploratory (`2DH` Celeris/MS92 + `NLSW`; convergence pending) |
+| 06 | **Sedimentology** | Erosion, siltation, sediment transport, scour | Partial (`affouillement.rs`, Shields–Swart; harbor morphology target) |
+| 07 | **Maritime Civil Engineering** | Stability, overtopping, loads, materials, pre-sizing | Active exploratory (EurOtop, Van der Meer, Goda–Takahashi, Morison) |
+| 08 | **Vessels & Mooring** | Naval hydrodynamics, 6-DOF motion, mooring lines, fenders | Prototype (`cummins_6dof.rs`, `port_agitation.rs` still `[NV]`) |
+| 09 | **Experimental Laboratory** | Froude scaling, models, SBG Ekinox, wave-gauge separation, handover | Active (Zelt & Skjelbreia, LEM basins, SBG replay, 24 archived sessions) |
+| 10 | **Scientific 3D Visualization** | Realistic mode + scientific mode (fields, cuts, ADCP, basin) | **Full rewrite planned** (6 target modules: Terrain, Water, Civil, Naval, Fields, Basin) |
+| 11 | **Scientific Verification** | Mass/energy conservation, grid/time convergence, ITTC V&V | In progress (20-probe bench, Beji-Battjes/Berkhoff; `T16` open) |
+| 12 | **Decision & Reporting** | Variant comparison, costs, `R-04` gates, traceable reports | Partial (2DV section export under `R-04`; spatial domain export suspended) |
 
-## Scientific contract
+---
 
-All motion inside the application uses one canonical SBG vessel/body convention:
+## Current Repository Structure
+
+```text
+sbg-ops-dashboard/
+├── crates/
+│   ├── physics/        # lem-physics: pure SI Rust core (f64, std, G=9.80665), 14+ modules
+│   │                   #   (Dean, propagation, EurOtop, Goda, Morison, scour,
+│   │                   #    Celeris/MS92 2DH, NLSW, terrain, cummins_6dof, basin)
+│   ├── domain/         # lem-domain: CasEtudeV2, Plage uncertainty, provenance, CLASH, R-04
+│   ├── scene/          # lem-scene: fixed LEM basins, Froude, PlanCapteurs, oblique separation
+│   └── engine/         # lem-engine (:48733): HTTP/JSON, WS /ws, LEM3 binary, /api/site/terrain
+├── apps/
+│   ├── desktop/        # lem-desktop: native Windows Tauri v2 shell (embeds lem-engine)
+│   ├── web/            # LEM Studio Spatial 2026 (React, Three.js WebGL2, Tailwind v4, Radix UI)
+│   │                   #   + isolated Ekinox window (/?window=ekinox)
+│   └── agent/          # SBG Ekinox-A hardware agent (:48732) & replay of 24 real sessions
+├── packages/
+│   ├── types/          # TypeScript contracts aligned with crates/engine
+│   └── protocols/      # SBG / sbgECom / TSS1 / NMEA parsers
+├── data/
+│   ├── clash/          # CLASH raw (10,532) -> cleaned (8,864) -> analogues v2
+│   └── houle/          # Copernicus MEDWAM3i + coastal Larhat V2 extraction
+├── cad/                # Python geometry tooling & CAD provenance checks
+├── scripts/            # Analysis, CLASH/metocean audits, timing checks
+├── tests/e2e/          # Reproducible Chromium integrity tests (lem-integrity.mjs, run-e2e.mjs)
+├── archive/            # Frozen legacy egui desktop app (legacy-egui-app)
+└── docs/               # Audits, physics specs, test records, and master plan
+```
+
+---
+
+## Verified Status (December 20, 2026)
+
+### What Has Been Fixed and Shipped
+
+- **Result integrity (batch L1 & L2 progress)**:
+  - Removed misleading certification verdicts (e.g. "CERTIFIED" shown offline or on previews).
+  - Removed synthetic SBG motion fallback when no hardware agent is connected.
+  - Fixed 3D heave sign convention (verified at `±0.30 m`, canonical `+Z` down).
+  - Isolated `LEM3` Celeris simulation sessions (server-assigned session ID, `HTTP 409` on invalid frame/time) and prevented mixing results between two storms.
+  - Blocked exports that do not match the active study and enforced the `R-04` gate (`HTTP 403 r04_blocked`).
+  - Reduced port-view startup API calls (`11 → 5`) and confirmed `20` layer switches trigger zero recalculation.
+- **First "Pre-Construction Site" brick**:
+  - CSV topography/bathymetry import (`POST /api/site/terrain`), SHA-256 fingerprint, gap/duplicate/out-of-range checks.
+  - 3D terrain reconstruction, isobath contours, waterline, interactive cross-section, structure placement, and transmission to the Rust hydrodynamic solver.
+- **Measured verification results** (see [`docs/RECETTE_LEM_2026-12-20.md`](docs/RECETTE_LEM_2026-12-20.md) and [`docs/ETAT.md`](docs/ETAT.md)):
+  - **Rust tests** (`lem-physics`, `lem-domain`, `lem-scene`, `lem-engine`): **396 passed** (incl. doctests) + **9 `lem-desktop` tests**.
+  - **TypeScript / Vitest**: **910+ passed** (915 after the site terrain brick).
+  - **Browser integrity E2E** (`tests/e2e/lem-integrity.mjs`): `T01`–`T05` and UI slice of `T07` passed.
+  - **CAD provenance** (`npm run verify:provenance`): OK.
+
+### Critical Open Items (Why Status Remains Exploratory)
+
+- **`T08` blocker**: full server-side binding between study revision, geometry, thresholds, site, and exported spatial report.
+- **2DH grid convergence (`T16`)**: in `solveur_celeris.rs`, wave generation and sponge zones still depend on grid indices (`56.13 m` shift between `64×64` and `112×106` grids on the diagnostic case). Mass/energy budgets and tolerances remain to be qualified.
+- **3D / multilayer physics**: the active solver is `2DH` (depth-averaged). Vertical profiles (such as opposing currents measured by **ADCP**) and local wave-impact pressures require dedicated models.
+- **Full 3D rewrite**: planned around 6 modules (`Terrain Engine`, `Water Rendering`, `Civil Engineering`, `Naval Visualization`, `Scientific Visualization`, `Laboratory Twin`) with separate realistic and scientific modes.
+- **Experimental validation & mooring loads**: basin confrontation and mooring/fender load validation remain open.
+- **Archived SBG sessions**: across 23 archived NDJSON files (`53,148` rows), `check-session-timing.mjs` does not classify any run as fully UTC-synchronized precise — do not align legacy runs against external force/DAQ channels without an independent reference.
+
+---
+
+## Datasets & Learned Models
+
+| Resource | State | Key Takeaway |
+| --- | --- | --- |
+| **CLASH** (`data/clash/`) | `10,532` raw → `8,864` cleaned tests (`158` refs, `1,062` oblique) | All retained overtopping rates are strictly positive (cannot learn zero overtopping from this cleaned subset alone). `559 / 1,062` oblique tests come from a single reference. |
+| **Legacy CLASH ONNX model** | **Removed** (along with `tract-onnx`) | Dropped after failing out-of-sample validation (`R² = -0.3193` vs formula alone). |
+| **Copernicus & Larhat V2** (`data/houle/`) | `1985–2026` (`MEDWAM3i`) + coastal `larhat` re-extraction | `VTM02`/`VTM10` missing on some historical sites; `larhat` V2 corrected and tracked in `sites_v2_joint.json`. |
+| **SBG Ekinox sessions** (`apps/agent/sessions/`) | `24` intact session folders | Preserved read-only as raw experimental evidence. |
+
+---
+
+## Terrain CSV Contract (First Brick)
+
+```csv
+x_m;z_m;cote_zh_m
+0;0;-20
+200;0;-18
+0;100;-10
+200;100;-8
+```
+
+- UTF-8, `;` or `,` delimiter, local horizontal coordinates `(x_m, z_m)` in meters (`+Z` shoreward, `Z min` offshore boundary).
+- `cote_zh_m` positive upward in meters ZH (an `8 m` depth at zero water level is `-8`).
+- Complete regular rectangular grid (`2` to `256` positions per axis, `40` to `5,000 m` span, `4 MiB` max). No automatic CRS reprojection at this stage.
+
+Full details and limits: [`docs/LEM_SITE_MOTEUR_UNIQUE.md`](docs/LEM_SITE_MOTEUR_UNIQUE.md).
+
+---
+
+## Canonical SBG & TimeSync Contract (Unchanged)
+
+All vessel/body motion uses one canonical SBG convention:
 
 - `+X` forward / bow
 - `+Y` starboard
 - `+Z` down
-- heave positive **DOWN**
+- **Heave positive DOWN**
 
-Protocol-specific signs are normalized at the parser boundary. Three.js conversion remains centralized in `apps/web/src/ship3d/sbg/SbgOrientationAdapter.ts`.
+Three.js conversion stays centralized in `apps/web/src/ship3d/sbg/SbgOrientationAdapter.ts`.
+`sbgECom` (`UTC_TIME`, `EKF_EULER`, `SHIP_MOTION`) separates sensor measurement time from OS receive time; TSS1/NMEA streams remain marked `timingQuality=coarse` with no fabricated per-line timestamps.
 
-## V3.4 TimeSync contract
+---
 
-V3.4 separates **sensor measurement time** from **transport receive time**. This is required before aligning SBG motion with independent force/DAQ channels.
+## Installation, Launch & Verification
 
-- Supported sbgECom motion logs preserve the SBG microsecond device timestamp.
-- `UTC_TIME` provides the relationship between the SBG device clock and absolute UTC when the reference is fully initialized.
-- When SBG UTC accuracy is confirmed, samples receive integer `scientificTimestampUs`, `timingBasis=sbg-device-utc` and `timingQuality=precise`.
-- TSS1/NMEA ASCII does not carry the required SBG per-sample timestamp. V3.4 therefore records the truthful OS serial-chunk timing as `timingBasis=host-chunk`, `timingQuality=coarse`, plus host chunk sequence/index/count. **It does not invent/interpolate per-line measurement timestamps.**
-- `SYNCHRONIZED TEST` recording is blocked until timing is `precise`; `DIAGNOSTIC CAPTURE` remains available for coarse-timed hardware/visual checks.
-- A synchronized run is automatically interrupted on serial-link loss, SBG device-time discontinuity or loss of precise UTC timing.
-- Start/Stop Recording use request-ID ACK/NACK semantics so the browser does not assume a critical command reached the agent.
+### Prerequisites
 
-After an important run, audit persisted timing with:
+- **Node.js** + `npm`
+- **Rust / Cargo** (edition 2024; workspace `release` profile uses `opt-level = 3`, `lto = "thin"`)
+- **Python** (for `cad/` and analysis scripts)
 
-```bash
-npm run check:timing -- apps/agent/sessions/<session-id>
-```
-
-For multi-card alignment, use the numerical `scientificTimestampUs` field only when the session timing audit reports `synchronizedAlignmentReady: true`. See `SCIENTIFIC_TIMING_GUIDE_V3_4.md` for the full multi-DAQ workflow.
-
-## Experimental setup
-
-The **I/O & recording → Model & basin setup** panel now lets the operator enter and persist the physical conditions of the reduced-scale run:
-
-- scale ratio;
-- model length and beam;
-- target and measured model mass;
-- **measured draft** and its named physical reference (keel/baseline/etc.);
-- **basin water level**, relative to an explicitly named datum;
-- water depth;
-- water temperature;
-- water density;
-- model CG `(X,Y,Z)` in SBG body axes;
-- physical SBG sensor point `(X,Y,Z)`;
-- SBG ship-motion monitoring point `(X,Y,Z)`;
-- explicit SHIP_MOTION monitoring mode (`Bare IMU`, other configured point, or not confirmed);
-- monitoring-point label and operator setup note.
-
-Unknown experimental values remain absent — the software does not fabricate them. “Complete” now requires the actual measured model mass, draft reference, basin water-level datum and an explicitly confirmed SBG monitoring mode in addition to the other tracked physical fields. The setup is persisted locally, server-validated, locked while recording, and copied immutably into each schema-V4 session.
-
-### Draft vs water level
-
-They are intentionally different fields. The measured model draft moves the still-water plane relative to the fixed procedural hull. Basin water level is a measurement relative to the operator's basin datum. It is stored as experimental metadata and does **not** deform the vessel geometry.
-
-### Monitoring-point warning
-
-SBG `SHIP_MOTION` heave / vertical velocity belongs to the SBG monitoring point selected in the device configuration. V3.4 records and displays the monitoring point but does **not** silently relocate heave to CG. It also suppresses Bare-IMU-only surge/sway/XY velocity/acceleration channels unless Bare IMU is explicitly confirmed. A monitoring-point→CG transformation must only be enabled after the physical references and transformation assumptions are validated.
-
-## Corrected telemetry support
-
-- TSS1 ASCII — strict `:XXAAAA...` structure validation, documented ±99.99° roll/pitch bounds, TSS1 `+UP` heave converted once to canonical `+DOWN`.
-- TSS1 sway/vertical acceleration fields are preserved; +LEFT sway acceleration is normalized to canonical -Y and vertical acceleration remains +Z/down.
-- Correct TSS1 `U/G/H/F` stable and lowercase unstable status interpretation.
-- NMEA PRDID / HDT / PASHR.
-- Explicit SBG-vs-WASSP PASHR heave profile.
-- sbgECom CRC-valid streaming extraction across arbitrary serial chunks.
-- sbgECom `EKF_EULER (06)` with validity flags.
-- sbgECom `SHIP_MOTION (09)` with validity flags.
-- Raw SBG device timestamp plus an **extended/unwrapped device timestamp** across the uint32 microsecond rollover.
-- sbgECom `UTC_TIME (02)` mapping to absolute UTC, with device-time epochs across resets and the SBG UTC accuracy flag retained.
-- Per-channel fused state with independent time/source/quality/staleness.
-- Replay preserving original acquisition time and source.
-- Legacy V1 TSS1 heave migration at read/replay time only; historical raw evidence is not rewritten.
-
-## Recording / evidence
-
-Storage paths are deterministic and agent-relative: sessions always live under `apps/agent/sessions/`, and the persisted experimental setup under `apps/agent/experimental-setup.json`, regardless of the shell working directory used to launch the agent.
-
-Each new V3.4 schema-4 session records:
-
-- atomic `session.json` metadata manifest;
-- append-only `telemetry.ndjson`;
-- `telemetry.csv`;
-- `diagnostics.csv`;
-- exact `raw-rs232.bin` evidence;
-- `raw-rs232-index.csv` containing raw sequence, reader chunk sequence, wall UTC time, monotonic host time, byte offset and length;
-- per-sample time provenance (`scientificTimestampUs`, SBG device time/epoch, timing basis/quality, and host-chunk batching fields);
-- immutable experimental-setup snapshot;
-- immutable acquisition-configuration snapshot (port, baud, serial format, PASHR profile, staleness threshold, protocol detected at start).
-
-Raw bytes are captured before decoder processing. A telemetry/raw storage failure stops the recording and raises an error instead of silently continuing with missing evidence.
-
-V3.4 session manifests also carry an explicit lifecycle (`recording`, `complete`, `interrupted`) and end reason. SIGINT/SIGTERM during an active run and fatal Node process errors mark the run `interrupted`; an uncaught fatal error performs synchronous best-effort evidence finalization and then exits instead of resuming normal acquisition.
-
-## Vessel model reference
-
-Current project reference values:
-
-- scale `1:100`;
-- model length `4.000 m`;
-- model beam `0.650 m`;
-- reference vertical dimension `0.210 m`;
-- target model mass `298.885 kg`.
-
-The procedural hull remains a visualization geometry, not a validated hydrostatic lines plan. Measured draft is deliberately separated from the provisional geometry draft.
-
-## Installation
-
-Use the lockfile:
+### Install & Build
 
 ```bash
 npm ci
+npm run build
 ```
 
-Then build and test:
+### Unified Launcher (Windows)
+
+```bat
+lancer-jumeau-numerique.bat               :: engine (:48733) + agent (:48732) + web (:5173)
+lancer-jumeau-numerique.bat --dev         :: Vite HMR development mode
+lancer-jumeau-numerique.bat --ekinox      :: isolated Ekinox bench window (/?view=ekinox)
+lancer-jumeau-numerique.bat --no-build    :: skip Rust/JS rebuild
+lancer-jumeau-numerique.bat --check       :: check ports and tools (dry-run)
+```
+
+Native desktop app (Tauri v2):
 
 ```bash
-npm run build
+npm run desktop:dev
+npm run desktop:build
+```
+
+### Tests & Checks
+
+```bash
+# Rust (scientific core + engine + desktop)
+cargo test -p lem-physics -p lem-domain -p lem-scene -p lem-engine
+cargo test -p lem-desktop
+
+# TypeScript / Web / Agent / Contracts
+npm run typecheck
 npm test
+
+# CAD provenance & SBG session timing audit
+npm run verify:provenance
+npm run check:timing -- apps/agent/sessions/<session-id>
+
+# Browser integrity E2E scenario
+node tests/e2e/lem-integrity.mjs
 ```
 
-## Simulated integration stream
+---
 
-```bash
-npm run dev:sim
-```
+## Future AI Vision (Optional Layer, Outside Core)
 
-The built-in source is a **telemetry signal generator**, not a hydrodynamic vessel simulator.
+Once the standalone scientific software is qualified and experimental datasets are structured, LEM Studio plans an **optional** **LEM Intelligence** layer with three privacy modes (`AI disabled`, `Local AI`, `External AI` with explicit authorization) and three complementary poles:
 
-Open `http://localhost:5173`.
+- **LEM Brain**: reasoning, planning, and archive/document analysis (OCR, evidence retrieval).
+- **LEM Vision**: coastal satellite imagery (e.g. *CoastSeg* candidate), plans, photos, and test videos.
+- **LEM Physics AI**: specialized surrogate models / neural operators and multi-task research (candidates studied: *Aurora Wave*, *Poseidon*, *WALRUS*, *FloodSformer*, *XGB-Overtopping*; *EurOtop ANN* kept as comparison reference subject to licensing) plus **inverse design** grounded in LEM physical basin tests.
 
-## Hardware mode
+No AI model enters production in LEM Studio without independent validation on campaigns held out from training.
 
-```bash
-npm run build
-npm run dev
-```
+---
 
-The control agent binds to `127.0.0.1:48732` by default. The web client also targets `127.0.0.1:48732`, avoiding accidental LAN exposure.
+## Repository Documentation
 
-## Field release gate
-
-Do not use a run for scientific interpretation until:
-
-1. `npm ci`, `npm run build`, and `npm test` pass on the acquisition PC.
-2. Serial/PASHR profile is confirmed against the actual sbgCenter output configuration.
-3. Direction bench checks pass for roll, pitch, vertical motion and heading wrap.
-4. Draft, water level/depth/temperature/density are entered for the run.
-5. CG, physical SBG position and monitoring point are measured and entered.
-6. The SBG monitoring-point configuration is independently verified.
-7. For multi-card synchronized work, sbgECom `UTC_TIME` is accuracy-confirmed and `SYNCHRONIZED TEST` preflight is READY.
-8. `npm run check:timing -- apps/agent/sessions/<session-id>` reports `synchronizedAlignmentReady: true` before the run is used for force/motion alignment.
-9. Raw/CSV/META files are downloaded from one test session and checked.
-
-## What V3.4 still does not claim
-
-V3.4 is a **measurement-driven scientific workstation and rigid-body digital visualization**. It does not yet claim to be a predictive hydrodynamic simulator. Hydrostatic validation, point-relocation physics, delayed/high-performance heave decoding, shallow-water physics, RAOs and a validated 6-DOF model remain separate work items described in `CORRECTION_PLAN.md`.
+| Document | Contents |
+| --- | --- |
+| [`docs/LEM_SITE_MOTEUR_UNIQUE.md`](docs/LEM_SITE_MOTEUR_UNIQUE.md) | Single Rust engine architecture, first CSV site workflow, and target multidisciplinary dossier |
+| [`docs/RECETTE_LEM_2026-12-20.md`](docs/RECETTE_LEM_2026-12-20.md) | Software acceptance record (Dec 20, 2026), `T01`–`T07`/`T20`–`T21` evidence, PC metrics, and `T08` blocker |
+| [`docs/AUDIT_PHYSIQUE_VISUEL_LEM_2026-12-20.md`](docs/AUDIT_PHYSIQUE_VISUEL_LEM_2026-12-20.md) | Physics and visual audit (`T16`, `T17`, `T09`, `solveur_celeris.rs` review) |
+| [`docs/PLAN_CORRECTION_OPTIMISATION_LEM.md`](docs/PLAN_CORRECTION_OPTIMISATION_LEM.md) | Master correction & optimization plan (`L0`–`L7`) |
+| [`docs/ETAT.md`](docs/ETAT.md) | Verified V2/M5 technical state, `lem-engine` routes, `[V/L/C/F/NV]` matrix, and datasets |
+| [`docs/SPEC_PHYSIQUE_V2.md`](docs/SPEC_PHYSIQUE_V2.md) | Physics equations and modeling specification |
+| [`docs/ARCHITECTURE_V2.md`](docs/ARCHITECTURE_V2.md) | Detailed technical architecture |
+| [`docs/AUDIT_DATASETS_V2.md`](docs/AUDIT_DATASETS_V2.md) | CLASH and Copernicus dataset audits |
+| [`docs/AUDIT_GATES.md`](docs/AUDIT_GATES.md) | Audit gates `AG-01`–`AG-08` |
+| [`docs/REFERENCE.md`](docs/REFERENCE.md) | Historical project reference and bibliography |
+| [`FIELD_RELEASE_CHECKLIST.md`](FIELD_RELEASE_CHECKLIST.md) | Field commissioning / SBG acquisition checklist |
