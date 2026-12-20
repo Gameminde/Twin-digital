@@ -270,3 +270,10 @@ No AI model enters production in LEM Studio without independent validation on ca
 | [`docs/AUDIT_GATES.md`](docs/AUDIT_GATES.md) | Audit gates `AG-01`–`AG-08` |
 | [`docs/REFERENCE.md`](docs/REFERENCE.md) | Historical project reference and bibliography |
 | [`FIELD_RELEASE_CHECKLIST.md`](FIELD_RELEASE_CHECKLIST.md) | Field commissioning / SBG acquisition checklist |
+
+---
+
+## Contributing & License
+
+- **Contributing:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) for engineering rules, local setup, verification commands, and pull request guidelines.
+- **License:** Released under the [Apache License 2.0](LICENSE). Note that scientific references, third-party datasets (such as CLASH / Copernicus), and external pretrained models retain their own respective terms and licenses.
