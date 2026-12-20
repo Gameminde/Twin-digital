@@ -1,301 +1,151 @@
-# PLAN DE VÉRIFICATION ET VALIDATION
+# PLAN DE VÉRIFICATION ET VALIDATION V2 (`PLAN_VV`)
 
-> **Ce que ce document est.** Pour **chaque** exigence de `docs/PROJET.md`, la méthode
-> exacte qui prouvera qu'elle est tenue. C'est ce que demande `ISO/IEC/IEEE 15288`
-> (processus *Verification*) et `ASME V&V 10`.
+> **Portée** : Preuve quantitative de conformité pour chaque exigence de `docs/PROJET.md`, selon `ISO/IEC/IEEE 15288:2023`, `ASME V&V 10 / VVUQ` (Niveaux 1 à 6) et les portes bloquantes **`docs/AUDIT_GATES.md` (`AG-01..AG-08`)**.
 >
-> **Ce que ce document refuse d'être.** Une liste d'intentions. Chaque ligne dit **quel
-> outil**, **quel critère chiffré**, et **où le résultat est stocké**.
+> **Documents associés** :
+> - Spécification physique & fixtures certifiées : [`docs/SPEC_PHYSIQUE_V2.md`](SPEC_PHYSIQUE_V2.md)
+> - Audit datasets CLASH, analogues & Copernicus : [`docs/AUDIT_DATASETS_V2.md`](AUDIT_DATASETS_V2.md)
+> - Plan de chirurgie & architecture Option A : [`docs/ARCHITECTURE_V2.md`](ARCHITECTURE_V2.md)
 >
-> Convention : `[V]` vérifié · `[L]` lu · `[C]` calculé · `[NV]` non vérifié.
+> **Légende de provenance** : `[V]` vérifié · `[L]` source bibliographique `.books/` · `[C]` calculé/calibré sans fuite · `[F]` loi analytique / Froude · `[NV]` non vérifié / bloquant (`R-04`).
 
 ---
 
-# PARTIE 1 — LA DISTINCTION QUI GOUVERNE TOUT
+# PARTIE 1 — PRINCIPES & HIÉRARCHIE VVUQ V2
 
-## 1.1 Vérification ≠ Validation
+1. **Vérification $\ne$ Validation** (`ISO 15288`) : la vérification contrôle que `crates/physics`, `crates/domain`, `crates/scene` et `crates/engine` résolvent exactement les équations de `SPEC_PHYSIQUE_V2.md` ; la validation confronte les sorties aux données physiques indépendantes (CLASH sans fuite, Djen Djen, mesures LEM).
+2. **Interdiction de masquer un échec** (`AG-03`, `AG-04`, `AG-07`) : zéro `.clamp()` silencieux dans une loi physique, zéro fallback `0.0` sur un champ `Option<f64>`, et retrait définitif de `clash_residual.onnx` (`R² = -0.3193`, `b2 = +0.667414`) au profit de modèles transparents et inspectables.
 
-`ISO/IEC/IEEE 15288` sépare deux processus `[V]` :
-
-| | **Vérification** | **Validation** |
-| --- | --- | --- |
-| Question | *Avons-nous construit le système **correctement** ?* | *Avons-nous construit le **bon** système ?* |
-| Référence | la spécification | la réalité physique |
-| Preuve | les tests passent | le modèle reproduit les mesures de bassin |
-| Qui juge | l'ingénieur | la nature |
-
-**Un modèle peut être parfaitement vérifié et complètement faux.** Ce plan contient les
-deux, mais les sépare.
-
-## 1.2 La hiérarchie ASME V&V 10
-
-| Niveau | Nom | Ce qu'il réduit | Notre état au 11/11/2026 |
-| --- | --- | --- | --- |
-| **1** | SQA | bugs logiciels | ✅ 789 tests, 0 erreur typecheck |
-| **2** | Vérification de code | erreurs numériques | ❌ **rien** |
-| **3** | Vérification de solution | incertitude de discrétisation | ⚠️ ponctuel (FEA bittes) |
-| **4** | Calibration | incertitude des paramètres | ❌ **rien** |
-| **5** | Validation | forme du modèle | ❌ **rien** |
-| **6** | UQ totale | combinaison | ❌ **rien** |
-
-**On est au niveau 1 sur 6.** Ce plan décrit les niveaux 2 à 6.
-
-⚠️ ASME prévient `[V]` : *« A proper hierarchy of VVUQ activities must be followed to
-**avoid a build up of uncertainties** »*. Sauter le niveau 2 pour aller au 5 est
-précisément l'erreur à ne pas commettre.
+| Niveau ASME V&V 10 | Activité V2 | Critère d'acceptation chiffré | Emplacement des preuves |
+|---|---|---|---|
+| **1 — SQA Logiciel** | Compilation sans warning, `check:timing`, `verify:provenance`, tests DTO/UI/WS, `GitNexus` | 0 erreur `tsc`/Cargo, 0 `60 fps` figé, 0 régression | `cargo test --workspace`, `npm test`, `tests/e2e/` |
+| **2 — Vérification de Code** | Solutions manufacturées, invariants algébriques, tests négatifs `ErreurDomaine` | Résidus dispersion & cinématique **`< 1e-10`** (`Dean` `1.98e-15`), repro exacte fixtures `.books/` | `crates/physics/tests/*.rs` |
+| **3 — Vérification de Solution** | Convergence d'ordre $N$, quadrature spectrale, conditionnement matriciel | Convergence `Dean` ($N=8..20$), erreur $m_0$ **`< 1e-4`**, garde $\det(\mathbf{M})/(\sum W_p)^2 \ge 10^{-3}$ | `crates/physics/tests/`, `crates/scene/src/jumeau.rs` |
+| **4 — Calibration Sans Fuite** | Split par `Reference` (`SEED=20261112` & **158-fold LORO**), `Tp \| Hm0`, Froude `±3%` | Zéro fuite inter-essais ; calibration bassin $|\Delta H_{m0}|, |\Delta T_p| \le 3\,\%$, `RMSE < 5 mm` | `scripts/analysis/v2_*.py`, `lem-scene::jumeau` |
+| **5 — Validation Physique** | Confrontation `CLASH`, `Djen Djen` (cible `9/9`), campagne multi-échelles LEM | Amélioration prouvée EurOtop/Analogue (`LORO R² = +0.4454`), critères RMAE van Rijn & bruit §4.9.3 | `crates/domain/examples/`, `AUDIT_DATASETS_V2.md` |
+| **6 — Quantification UQ Totale** | Propagation `Plage`, `IC95`, `[q10, q90]`, `Option<f64>` absents, effets d'échelle | Couverture `[q10, q90]` vérifiée (`~61–71%` LORO), alerte `Re_a < 3e4` et blocage `[NV]` (`R-04`) | `lem-domain::resultat`, `export.rs`, UI Option A |
 
 ---
 
-# PARTIE 2 — NIVEAU 2 : VÉRIFICATION DE CODE
+# PARTIE 2 — NIVEAU 2 & 3 : VÉRIFICATION NUMÉRIQUE CERTIFIÉE
 
-## 2.1 Le principe : la solution manufacturée
+## 2.1 Socle Dispersion & Airy (`V2-01` à `V2-05` — Maintenu & Durci)
 
-La méthode de référence `[V]` consiste à :
+Conservé et exécuté dans **`crates/physics/tests/verification_codage.rs`** (remplaçant les noms de fichiers `.test.ts` obsolètes du plan V1) :
 
-1. choisir une solution analytique **exacte**
-2. l'injecter dans les équations
-3. vérifier que le code la retrouve à la précision machine
-4. **raffiner** et vérifier que l'erreur décroît à l'ordre théorique
+| Test | Objet | Critère dur |
+|---|---|---|
+| **V2-01** | Dispersion $\omega^2 = gk\tanh(kd)$ sur 7 200+ couples ($kd \in [10^{-3}, 10^3]$) + alignement `crates/scene/src/houle.rs:649` | Résidu **`< 1e-10`** partout (alignement `houle.rs` de `1e-6·ω²` $\to$ `< 1e-10`) |
+| **V2-02** | Asymptotes $kd \to \infty$ ($c = g/\omega$) et $kd \to 0$ ($c = \sqrt{gd}$) | Écart $< 0.1\,\%$ à $kd=5$, $< 2\,\%$ à $kd=0.3$ |
+| **V2-03** | Conservation de débit sous crête $\int_{-d}^{\eta} u\,dz$ | Résidu $< 10^{-8}$ |
+| **V2-04** | Pression hydrostatique/dynamique exacte à $z = -d$ | Écart $< 10^{-8}$ |
+| **V2-05** | Ordre de convergence numérique & homogénéité de Froude | Ordre mesuré $\ge p_{\text{th}} - 0.2$ ; invariance des adimensionnels sous $L \to 2L, T \to \sqrt{2}T$ |
 
-## 2.2 Le cas de référence pour la houle
+## 2.2 Nouvelles Matrices de Vérification V2 (`SPEC_PHYSIQUE_V2.md`, `g = 9.80665, rho_w = 1025`)
 
-La **houle d'Airy** a une solution exacte connue `[V]` (Stewart, Lamb §228) :
+| Domaine / Module | Benchmark / Cas de contrôle | Valeurs cibles & Tolérance | Rejets `ErreurDomaine` obligatoires (`AG-03`) |
+|---|---|---|---|
+| **Stream Function de Dean** (`SPEC §1.4`) | **Benchmark 1A** ($d=10\text{ m}, H=4.5\text{ m}, T=10\text{ s}, N=16$) | $U_R = 38.3832$, résidu $< 10^{-10}$ (`1.98e-15`), $L_{SF} = 99.515934\text{ m}$, $\eta_c = 3.210890\text{ m}$, $u_{\text{crest}} = 3.840363\text{ m/s}$, $u_{\text{bed}} = 2.046028\text{ m/s}$, $Q = 97.293985$, $R = 148.228140$ | $H, T, d \le 0$ ; $H > H_{\max,\text{Fenton}}$ (`II-1-105`) ; avertissement dès $U_R \ge 5$ |
+| **Déferlement Miche** (`SPEC §1.3`) | **Benchmark 1B** (`d=10, T=10`) | $H_{\max,\text{Miche}} = 7.760256\text{ m}$ (`< 1e-6`), test d'exclusion du piège `L0` (`8.469468 m` / `0.1684`) | $H/L > 0.142\tanh(kd)$ rejeté |
+| **Transfert Large $\to$ Pied** (`SPEC §2.4`) | `Goda Ex 3.7` ($g=9.80$) & **Pipeline V2** ($d_0=50 \to d_{\text{toe}}=9\text{ m}, H_{m0}=6.2\text{ m}, T_p=12\text{ s}, \beta_0=30^\circ, s=1/30$) | `Ex 3.7`: $K_{s,\text{Shuto}} = 1.62788 \to H_{1/3} = 5.359\text{ m}$. **Pipeline**: $\beta_{\text{toe}} = 15.2887^\circ, K_r = 0.947523, H_0' = 6.358983\text{ m}, H_{\text{Shuto}} = 7.918524\text{ m}, H_{1/3,\text{Goda}} = \mathbf{6.162692\text{ m}}, H_b(c_s=11) = 7.267236\text{ m}, Q_b = 0.136628, H_{\text{tr}}\text{ (B\&G Eq 4.58)} = 4.890\text{ m}$ | Vérification explicite $c_s = 11$ (Goda 2010 CEJ) vs $15$ ; garde $h < 0.5 H_0'$ ; `H <= 0` rejeté |
+| **Clapotis & Multi-Sondes `3..N`** (`SPEC §3.5`) | Clapotis oblique ($d=13, H_I=4, T=10, R=0.8, \beta=25^\circ$) + Signal synthétique ($f=0.1\text{ Hz}, R=0.6$) | Paroi $|u_y| = 1.088008\text{ m/s}$, 1er nœud $28.4169\text{ m}$ $|u_{\text{bed}}| = 2.336370\text{ m/s}$ ; 3 sondes `[0, 8.5, 21]` (`det=6.5631`) et 4 sondes (`det=14.1402`) $\implies R = 0.600000$ (`< 1e-10`) | 2 sondes singulières `[0, L/2]` $\implies \det = 0$ $\to$ `ErreurDomaine` ; $\det(\mathbf{M})/(\sum W_p)^2 < 10^{-3}$ |
+| **EurOtop Oblique** (`SPEC §3.2, 3.5`) | Branches `Eq 5.29`, `Eq 6.9`, `Eq 5.31`, `Eqs 7.18–7.19` | Enrochements/blocs $\beta=60^\circ \implies \gamma_\beta = 0.6220$ (`Eq 6.9`, jamais `0.8020` de `5.29`) ; impulsif $k_{15^\circ} = 0.737018, k_{30^\circ} = 0.567954$ (`max{}`) | Non-double-comptage $\gamma_b$ sur `cotaincl` ; $|\beta| > 110^\circ \implies q=0$ |
+| **Caissons & Blocs Béton** (`SPEC §4.4`) | `Goda Ex 4.1 & 4.3` + Cas Pulsant/Impulsif + Tanimoto `60°` + Antifer Djen Djen | `Ex 4.1`: $P=927.26\text{ kN/m}, U=489.34\text{ kN/m}$ ; `Ex 4.3`: $\alpha_I = 0.320415$ (`delta1 = 20 delta11`) ; Impulsif $\alpha_I=1.56099, P=1931.83\text{ kN/m}$ ; Tanimoto $M_{50}(60^\circ)=2.783\text{ t}$ (vs `0.405 t` à `0°`) ; Antifer `Hudson KD=8` $D_n=1.9229\text{ m}$, `VdM 5.152` $D_n=2.3921\text{ m}$ | Séparation stricte enrochement vs blocs béton ; $SF_{\text{slide}} < 1.2$ ou $SF_{\text{overturn}} < 1.2 \implies$ verdict rupture |
+| **Morison, Affouillement & Shields** (`SPEC §5.3`) | Haut-$Re$ `Eq VI-5-307` + Pieux `267–269` + Tronc `253–255` + Shields–Swart | $Re=5.726\times 10^6 \implies f_D=6640.93, f_I=10753.00\text{ N/m}$ ; Pieux $KC=30$: $S/D = 0.66722 / 0.49597 / 0.80261$ ; Xie $1.9054\text{ m}$, H&F $0.5897\text{ m}$ ; Shields $\theta_{\text{cr}}=0.05200$, $\theta_w = 1.4828$ (mur) / $5.6133$ (nœud) | Blocage `D/L >= 0.2` (`morison.rs:476`, sans `[NV]`) ; seuils $KC < 6 / 11 / 3$ ; mention `[NV]` si loi courant+houle non tabulée dans `.books/` |
+
+---
+
+# PARTIE 3 — MATRICE EXIGENCES $\leftrightarrow$ PREUVES (`PROJET.md`)
+
+## 3.1 Exigences Fonctionnelles (`F-01` à `F-12`)
+
+| ID | Niveau VVUQ | Méthode de preuve | Cible / Fichier réel |
+|---|---|---|---|
+| **F-01** | 2+3 | `V2-01..05` + `Benchmark 1A` (Dean SF + Airy) | `crates/physics/tests/verification_codage.rs`, `cinematique.rs` |
+| **F-02** | 2 | Régimes $U_R$, Fenton–McKee `II-1-104`, rejets Miche/Fenton `ErreurDomaine` | `crates/physics/src/houle.rs`, `verification_documentaire.rs` |
+| **F-03** | 2+5 | Exemples EurOtop + benchmark `8 864` lignes CLASH (`unified_ch5_ch7_clean`) | `crates/physics/src/eurotop.rs`, `verification_croisee.rs`, `v2_clash_audit_and_analogue.py` |
+| **F-04** | 2+5 | `CEM VI-5-307`, cas Sarpkaya `k/D`, blocage diffraction `D/L >= 0.2` | `crates/physics/src/morison.rs`, `verification_croisee.rs` |
+| **F-05** | 2+5 | `Van der Meer`, `Hudson Table 5.34`, `Eq 5.152` corrigée, cas blocs/enrochement | `crates/physics/src/stabilite.rs`, `verification_croisee.rs` |
+| **F-06** | 5+6 | Synthèse multi-ouvrages `Cas` (`Protection`, `Caisson`, `Pieu`, `Barrage`) + Djen Djen `9/9` | `crates/domain/src/calcul.rs`, `crates/domain/examples/confrontation_djen.rs`, `crates/engine/tests/integration.rs` |
+| **F-07** | 1+2 | Lecteur NetCDF `MEDWAM3i` (`bouismail_2024_01.nc` parité `0.0`), blocage `larhat [NV]` (`0/20` pts mer) | `crates/engine/src/netcdf.rs`, `tests/integration.rs`, `v2_metocean_audit.py` |
+| **F-08** | 4+5 | Réconciliation `< 1e-6 m` `extremes_results.json` (`bouismail = 6.269 m`, etc.) + tables `Tp \| Hm0` & secteurs `VMDR` | `crates/domain/src/donnees.rs`, `crates/engine/src/dto.rs`, `AUDIT_DATASETS_V2.md §4` |
+| **F-09** | 2 | Repro `Goda Ex 3.7` & fixture pipeline large $\to$ pied | Nouveau `crates/physics/src/propagation.rs` + tests unitaires |
+| **F-10** | 2+3+5 | Décomposition `3..N` sondes `Zelt & Skjelbreia`, conditionnement `det(M)`, attaque oblique $\beta$ + scène Option A | `crates/scene/src/{bassin,jumeau}.rs`, `apps/web/src/twin3d/` + `tests/e2e/` |
+| **F-11** | 2+5 | `Goda Ex 4.1/4.3`, cas pulsant/impulsif (`SF >= 1.2`), berme Tanimoto `Eq 5.189` / `Box 5.22` | `crates/physics/src/caisson.rs` (ou `stabilite.rs`), `crates/domain` |
+| **F-12** | 4+5 | Reproduction exacte `v2_clash_audit_and_analogue.py` (`k10/k15`, `SEED=20261112` + 158-fold LORO, enveloppe `d_mean`) | `crates/physics` / `crates/domain`, `validation_clash.rs`, `ClashAnalogueVerdictDto` |
+
+## 3.2 Exigences de Fiabilité, Non-Fonctionnelles & Périmètre (`R`, `N`, `P`)
+
+| ID | Exigence | Méthode de preuve & Critère | Emplacement réel |
+|---|---|---|---|
+| **R-01** | Aucune donnée manquante $\to$ `0` (`Option<f64>`) | Tests injectant `None`/`null`, `larhat [NV]`, serveur hors-ligne UI (zéro calcul client fallback) | `crates/domain/src/donnees.rs`, `apps/web/src/lib/lemEngineClient.ts` |
+| **R-02** | Provenance `[V]/[L]/[C]/[F]/[NV]` obligatoire | Vérification typée `Provenance` + script `verify:provenance` | `crates/domain/src/provenance.rs`, `cad/check_provenance.py` |
+| **R-03** | Biais & effets d'échelle affichés | Présence des biais bassin (`Re_a`, capillarité), biais EurOtop oblique et quartiles `[q10, q90]` dans UI/export | `crates/domain/src/{biais,resultat}.rs`, `crates/scene/src/jumeau.rs` |
+| **R-04** | Export bloqué sur `[NV]` | `est_presentable() == false` refuse export certifié (incl. `OutOfDomain d_mean > 6.5771` ou `larhat [NV]`) | `crates/domain/src/export.rs`, `POST /api/study/export` |
+| **R-05** | Traçabilité complète des entrées | Chaque `Resultat` / `ClashAnalogueVerdictDto` liste ses entrées, `Reference`, `reference_citation`, et équation | `crates/domain/src/resultat.rs`, `crates/engine/src/dto.rs` |
+| **N-01..N-06** | Hors-ligne, `< 50 ms` Rust / `< 2 s` UI, FR, WebGL2 adaptatif (`check:timing`), socle commun `Cas` | Chronométrage intégration, audit chaînes Option A, `npm run check:timing`, tests `Cas` 5 structures | `crates/engine/tests/integration.rs`, `apps/web/src/`, `package.json` |
+| **P-01..P-06** | Port, Affouillement (`P-02`), Barrage (`P-03`), Tiroir Ekinox (`P-05`), Protection côtière (`P-06`) | Tests dédiés par structure dans `lem-physics`/`lem-domain`/`lem-engine` + E2E Option A + tiroir optionnel `sessions/` | `crates/physics/src/{barrage,morison,stabilite}.rs`, `apps/agent/`, `tests/e2e/` |
+
+---
+
+# PARTIE 4 — NIVEAUX 4, 5 & 6 : CALIBRATION, VALIDATION & UQ
+
+## 4.1 Métriques figées (`REFERENCE.md §12`)
+
+Les métriques restent inchangées et calculées en espace physique et $\log_{10}$ (pour les débits de franchissement $q$) :
 
 ```
-ω² = g·k·tanh(k·d)
-c  = ω/k
-u  = (H/2)·ω·cosh[k(z+d)]/sinh(kd)·cos(θ)
-w  = (H/2)·ω·sinh[k(z+d)]/sinh(kd)·sin(θ)
-p  = ρ·g·(H/2)·cosh[k(z+d)]/cosh(kd)·cos(θ)
+Biais (dec ou SI)  = (1/N) Σ (Y - X)
+RMSE               = √[(1/N) Σ (Y - X)²]        (jamais sans le biais !)
+Scatter Index SI   = RMSE / X̄
+R² (log10 ou lin)  = 1 - Σ(Y - X)² / Σ(X - X̄)²
+Facteur médian     = median(10^(Y - X))  et  Within x2 / x5
+Couverture IC      = fraction de X dans [q10, q90] (ou IC95)
+RMAE (houle)       = |Y - X| / |X - X_ref|       (Grille van Rijn : <0.05 Exc, 0.05-0.1 Bon, 0.1-0.2 Rais, 0.2-0.3 Pauvre, >0.3 Mauvais)
 ```
 
-### Les cinq tests obligatoires
+## 4.2 Vérité de Base CLASH (`AUDIT_DATASETS_V2 §2–3`) — Zéro Fuite
 
-| # | Test | Critère | Pourquoi |
-| --- | --- | --- | --- |
-| **V2-01** | Résolution de `ω² = gk·tanh(kd)` par Newton | **résidu `< 1e-10`** sur 10 000 couples `(d, T)` couvrant `d/L` de 0,001 à 1000 | c'est la racine de tout le reste |
-| **V2-02** | Asymptotes : `kd → ∞` donne `c = g/ω` ; `kd → 0` donne `c = √(gd)` | écart `< 0,1 %` à `kd = 5`, `< 2 %` à `kd = 0,3` | les sources annoncent ces bornes `[V]` |
-| **V2-03** | Conservation du débit sous la crête : `∫u·dz` de `-d` à `η` | `< 1e-8` | erreur classique de signe |
-| **V2-04** | Relation de pression : `p` à `z = -d` égale la pression hydrostatique | `< 1e-8` | vérifie l'expression de `p` |
-| **V2-05** | Ordinary convergence : erreur de `u` en `O(N^-p)` avec `p` théorique | ordre mesuré ≥ ordre théorique − 0,2 | sans ça, un raffinement ne prouve rien |
+Toute validation sur `data/clash/clash_clean.csv` (`8 864` essais, `158` `Reference` IDs, dont `8 195` `WF > 0` et `1 062` obliques $\beta > 0^\circ$) doit respecter **un découpage strict par `Reference`** (jamais par ligne) :
 
-**Lieu de stockage :** `packages/physics/test/verification_codage_houle.test.ts`
+| Modèle / Méthode | Jeu / Protocole | `R² (log10)` | `RMSE` | `Bias` | `Within x2` | `Cov [q10..q90]` / Statut |
+|---|---|---:|---:|---:|---:|---|
+| ~~`clash_residual.onnx`~~ *(retiré V2)* | `SEED=20261112` (`n=2 376`) | `-0.3193` | `1.3511` | `+0.5145` | `20.03%` | **Rejeté (`b2 = +0.667414`)** — remplacé en Vague 2 |
+| `EurOtop 2018` (`unified_ch5_ch7_clean`) | Tout propre (`n=8 864`) | `+0.0823` | `1.1162` | `+0.1143` | `34.4%` | Référence analytique (`smooth +0.3690`, `oblique_rubble -1.3454` = biais `11.25x`) |
+| `Analogue CLASH` (`k10_gauss_wfpool`) | 158-fold **LORO** (`n=8 864`) | **`+0.4370`** | `0.8742` | `+0.1262` | `35.1%` | **`61.5%`** (`oblique_b>0: +0.1899, cov 70.9%`, `rubble +0.2245`, `vertical +0.3419`) |
+| `Analogue CLASH` (`k15_gauss_wfpool`) | 158-fold **LORO** (`n=8 864`) | **`+0.4454`** | `0.8677` | `+0.1414` | `35.7%` | **`64.1%`** (généralisation maximale sans poids appris) |
 
-## 2.3 Ce que le test V2-01 doit couvrir
+**Seuils d'enveloppe obligatoires sur `d_mean = mean(d_1..10)` (`allpool`)** :
+- `InDomain` : `d_mean <= 3.5142` (`[V]`) ;
+- `Marginal` : `3.5142 < d_mean <= 4.2723` (`[V]` + avertissement élargi) ;
+- `Extrapolated` : `4.2723 < d_mean <= 6.5771` (`[C]` + prudence forte) ;
+- `OutOfDomain` : `d_mean > 6.5771` $\implies$ **suppression du point d'estimation analogue (`[NV]`)**, repli transparent vers bornes EurOtop + blocage `R-04`.
 
-⚠️ Piège identifié dans `REFERENCE.md` §6 : `tanh` **sature à 1** en profondeur, la
-dérivée machine devient nulle, Newton diverge silencieusement. Le test doit inclure :
+## 4.3 Campagne de Validation Djen Djen (`4/9` $\to$ `9/9` ciblé) & Bassin LEM
 
-```
-kd ∈ [1e-3, 1e3]  en échelle log, 100 points
-T ∈ {2, 4, 6, 8, 10, 12, 16, 20} s
-d ∈ {0.5, 1, 2, 5, 10, 20, 50, 100, 200} m
-```
+1. **Djen Djen (résolution des écarts documentés dans `CONFRONTATION_DJEN_DJEN.md` & `SPEC_PHYSIQUE_V2`)** :
+   - Re-tester les 9 essais historiques avec le pipeline V2 complet : propagation large $\to$ pied + clapotis oblique sur la berme `-13 m/ZH` (`Eq 3.28` + `Shields theta_w`) + séparation correcte **blocs Antifer** (`Hudson Table 5.34 KD=7/8`, `VdM Eq 5.152` corrigée, `gf = 0.50`, `Eq 6.9` obliquité `0.0063`) vs enrochement + stabilité caisson `Goda–Takahashi`.
+   - Critère V2 : explication mécaniste et reproduction cohérente de la tenue/ruine sur les **9 configurations** (zéro ajustement ad hoc par essai).
+2. **Protocole Bassin LEM & Série d'Échelles** :
+   - Étalonnage bassin (`calibrer_jumeau`) : $|\Delta H_{m0}| \le 3\,\%$, $|\Delta T_p| \le 3\,\%$, `RMSE(η) < 5 mm` modèle, singularité sonde vérifiée sur `PlanCapteurs`.
+   - Répétabilité & bruit minimal irréductible (`EurOtop §4.9.3`) : $\sigma' \approx 3\,\%$ (houle), $10\text{–}13\,\%$ (canal), jusqu'à $20\,\%$ (nombre de vagues / position bac) — aucune validation ne prétend battre le bruit expérimental intrinsèque.
+   - **Série multi-échelles** : tout essai de validation physique au LEM compare $\ge 3$ facteurs d'échelle $\lambda$, en surveillant $Re_a \ge 3\times 10^4$, $T_m \ge 0.35\text{ s}$, $H_{m0,m} \ge 0.02\text{ m}$ et $B/D_n \ge 25$.
 
-soit **7 200 combinaisons**, plus les cas limites `d → 0` et `d → ∞`.
+## 4.4 UQ Totale (Niveau 6)
 
-## 2.4 Le critère de sortie du niveau 2
-
-> **Le niveau 2 est atteint quand les cinq tests passent et que l'erreur décroît à
-> l'ordre théorique.** Pas quand « ça a l'air juste ».
-
----
-
-# PARTIE 3 — LE TABLEAU DE VÉRIFICATION PAR EXIGENCE
-
-Chaque exigence de `PROJET.md` §4, avec **sa** preuve. Une exigence sans preuve n'est
-pas une exigence, c'est un souhait.
-
-## 3.1 Exigences fonctionnelles (F)
-
-| ID | Exigence | Niveau | Méthode de preuve | Critère | Fichier |
-| --- | --- | --- | --- | --- | --- |
-| **F-01** | Cinématique de houle à toute profondeur | 2 | solution manufacturée Airy | résidu `< 1e-10` | `verification_codage_houle.test.ts` |
-| **F-02** | Choix de théorie selon Ursell + signalement hors domaine | 2 | les 4 régimes testés | chaque régime retourne la bonne théorie ; hors domaine → `ErreurDomaine` | `houle_ursell.test.ts` |
-| **F-03** | Dépassement EurOtop | 2+5 | reproduction des exemples EurOtop §5.5 puis CLASH | écart `< 1σ` publié | `eurotop_verif.test.ts` |
-| **F-04** | Charge de Morison | 2+5 | cas Sarpkaya 2010 documentés | écart dans la plage `Cd`/`Cm` pub`[L]` | `morison_verif.test.ts` |
-| **F-05** | Nombre de dommages `S_d` vs seuils | 5 | cas de digue documenté (Rock Manual) | reproduit le cas | `stabilite_verif.test.ts` |
-| **F-06** | Tenir / ne pas tenir sous un état de mer | 5 | synthèse F-03/F-04/F-05 sur cas validé | réponse correcte sur 3 cas connus | `cas_verif.test.ts` |
-| **F-07** | Import d'états de mer Copernicus | 2 | Bou-Ismail déjà téléchargé | `Hs` max retrouvé à `0,01 m` | `copernicus_load.test.ts` |
-| **F-08** | Périodes de retour d'une série | 5 | reproduire `Hs100 = 6,269 m` `[F]` du point côtier, comparer au profil `cote_36.646_2.667` | écart `< 1 %` | `d16_les_trois_profils_spatiaux_sont_tracables` |
-
-> ✅ **F-08 RÉÉCRITE LE 12/11/2026 (décision D-14, round 86).**
->
-> L'ancienne exigence comparait à **`Hs100 = 7,03 m`**, valeur **introuvable dans
-> le dépôt** (constat D-02). `REFERENCE.md` la citait `[V]` **sans URL** : elle
-> venait d'une publication externe, POT **29 ans (1992-2020)**.
->
-> # La décision
->
-> **Le point de référence est le point côtier `cote_36.646_2.667`**,
-> `Hs100 = 6,269 m` `[F]`. Justifications :
->
-> 1. **C'est le seul point dont la distance à la côte est documentée** —
->    `5,065 km`, champ `point.dist_km`. Un ouvrage côtier se dimensionne à la côte.
-> 2. **C'est le point que `extremes_results.json` contient déjà** — vérifié :
->    `hs_mean = 0,6878`, `hs_max = 6,4310`, `n_peaks = 542`, `rl.100 = 6,2691`
->    sont **identiques** dans les deux fichiers. `extremes_results` **est** le
->    profil côtier, décrit deux fois.
-> 3. Les profils larges ont **545 et 548 pics** — séries différentes, non
->    comparables au POT de 542 pics.
->
-> # Ce que devient l'exigence
->
-> Elle ne compare plus à une valeur externe : elle vérifie que le code **reproduit**
-> le profil versionné, à `1 %` près. C'est une exigence de **traçabilité**, pas de
-> validation externe — celle-ci passera par le bassin (F-06, vague 6).
->
-> ⚠️ **Ce que cette décision ne prouve pas.** Reproduire `6,269` ne valide pas le
-> modèle contre une réalité indépendante : le POT est lui-même estimé, avec
-> `IC95 [5,50 ; 6,91]`. **Le VVUQ 5 reste ❌** — la validation physique attend le
-> bassin (vague 6) ou des mesures du LEM (B1).
-
-## 3.2 Exigences de fiabilité (R)
-
-| ID | Exigence | Niveau | Méthode | Critère | Fichier |
-| --- | --- | --- | --- | --- | --- |
-| **R-01** | Aucun chiffre depuis une valeur absente/défaut/LLM | 1 | test qui rend un composant sans données | affiche « absent », **jamais `0`** | `provenance_absente.test.tsx` |
-| **R-02** | Tout chiffre porte `[V]/[L]/[C]/[NV]` | 1 | revue + test sur `Result` | `provenance` obligatoire au type | `domain_result.test.ts` |
-| **R-03** | Les trois biais du bassin sont affichés | 1 | test du composant résultat | 3 biais présents dans le DOM | `resultat_biais.test.tsx` |
-| **R-04** | Une valeur `[NV]` ne peut pas être un résultat | 1 | test qui tente de construire | **refus** | `domain_result.test.ts` |
-| **R-05** | Chaque grandeur nomme ses entrées | 1 | revue systématique | — | — |
-
-## 3.3 Exigences non-fonctionnelles (N)
-
-| ID | Exigence | Méthode | Critère |
-| --- | --- | --- | --- |
-| **N-01** | Fonctionne hors ligne | test sans réseau | aucune requête sortante hors Copernicus explicite |
-| **N-02** | Prédiction `< 2 s` | mesure | chrono sur un cas réel |
-| **N-03** | Application en français | audit | **0 chaîne anglaise** (aujourd'hui : 54) |
-| **N-04** | Fonctionne sur le matériel du labo | **à mesurer** | ⏳ B3 du LEM |
-| **N-05** | Les 5 domaines partagent un socle | test | les 5 types résolus par le même `Case` |
-| **N-06** | Ajouter un domaine sans toucher le noyau | test | nouveau `StructureType` sans modifier `domain` |
-
-## 3.4 Exigences du périmètre élargi (P)
-
-| ID | Domaine | Méthode | Statut aujourd'hui |
-| --- | --- | --- | --- |
-| **P-01** | Port | cas portuaire documenté | ⏳ vague 3 |
-| **P-02** | Sablette | — | ❌ **reporté vague 7** |
-| **P-03** | Barrage | — | ❌ **reporté vague 7** |
-| **P-04** | Dessalement | — | ❌ **reporté vague 7** |
-| **P-05** | Tenue de navire | caténaire `[C]` déjà testée | ✅ partiel |
-| **P-06** | Protection côtière | Rock Manual ch.5 | ⏳ vague 2 |
+Chaque verdict Option A agrège et restitue explicitement :
+1. L'incertitude des données d'entrée (`IC` Copernicus POT + variance conditionnelle `Tp | Hm0`, plus élargissement explicite si champ `Option<f64>` manquant) ;
+2. L'incertitude de forme du modèle (`EurOtop` `CoV` §1.5.4 ou intervalle `[q10, q90]` des analogues CLASH pondérés) ;
+3. L'incertitude d'effet d'échelle / bassin (drapeaux `BilanSimilitude` et tolérance RMAE/bruit).
 
 ---
 
-# PARTIE 4 — NIVEAU 5 : LA VALIDATION CONTRE LE BASSIN
+# PARTIE 5 — CRITÈRE DE CLÔTURE D'UNE VAGUE (ALIGNMENT `AUDIT_GATES`)
 
-## 4.1 Le principe
+Aucune vague V2–V5 n'est close sans le passage vérifié de **`docs/AUDIT_GATES.md` (`AG-01..AG-08`)** :
 
-Le modèle est confronté à des **mesures physiques**. C'est là qu'on saura s'il prédit.
-
-## 4.2 Les métriques — définitions figées
-
-`REFERENCE.md` §12 a établi que la littérature est **incohérente** sur ces définitions
-`[V]`. Le dépôt fige les siennes :
-
-```
-Biais       b     = (1/N)Σ(Y−X)
-RMSE brute   ERMS = √[(1/N)Σ(Y−X)²]
-Scatter Index SI  = ERMS/X̄          ← convention retenue (la plus conservatrice)
-Corrélation  R    (+ p-value requis)
-BSS               = 1 − Σ(Y−X)²/Σ(X_baseline−X)²
-RMAE              = |Y−X| / |X−X_ref|
-```
-
-⚠️ **Le RMSE dé-biaisé peut valoir 0 pour un modèle faux** `[V]`. Ne jamais le
-rapporter seul.
-
-## 4.3 Les critères d'acceptation
-
-**Grille van Rijn et al. (2003)** `[V]` :
-
-| Qualification | RMAE (hauteur de houle) |
-| --- | --- |
-| Excellent | `< 0,05` |
-| Bon | `0,05 – 0,1` |
-| Raisonnable | `0,1 – 0,2` |
-| Pauvre | `0,2 – 0,3` |
-| Mauvais | `> 0,3` |
-
-**Mais le vrai critère est le bruit du protocole** `[L, EurOtop §4.9.3]` :
-
-| Source de variabilité | Écart |
-| --- | --- |
-| Répétabilité des paramètres de houle | `σ' ≈ 3 %` |
-| Dépassement, entre deux canaux | `σ' ≈ 10-13 %` |
-| 200 vagues vs 1000 | **jusqu'à 20 %** |
-| Position du bac | `σ' ≈ 20 %` |
-
-> **Un RMSE de 8 % n'est pas une performance si le bruit du protocole est de 13 %.**
-
-## 4.4 Le protocole d'étalonnage
-
-**Règle 1 — séparer calibration et validation.** Jamais le même jeu. Découpage
-**70/30 par essai**, jamais par instant (fuite via l'autocorrélation) `[V]`.
-
-**Règle 2 — un seul jeu de coefficients pour toutes les conditions.** La tentation du
-bassin est de recaler par essai ; cela annule toute prétention prédictive `[V]`.
-
-**Règle 3 — corriger le biais, quantifier la dispersion** `[L, EurOtop §1.5.4]` :
-`q_obs = m·q_pred` avec `m ~ N(1, CoV)`, CoV pouvant dépasser 30 %.
-
-## 4.5 La série d'échelles
-
-La **seule méthode publiée** pour *mesurer* les effets d'échelle `[V, Coastal Wiki]` :
-même essai à **au moins trois facteurs λ**, et les écarts entre elles sont les effets
-d'échelle. **Aucun article de jumeau numérique ne possède cette capacité. Le LEM si.**
-C'est l'angle de publication.
-
----
-
-# PARTIE 5 — LES TESTS QUI EXISTENT DÉJÀ
-
-| Fichier | Tests | Ce qu'il prouve | Niveau |
-| --- | --- | --- | --- |
-| 65 fichiers | **789** | SQA | **1** |
-| `catenary.test.ts` | 10 | solveur deux zones | 1 |
-| `mooringArrangement.test.ts` | 10 | placement sur le pont | 1 |
-| `quay.test.ts` | 11 | ligne d'eau, longueur | 1 |
-| `designAudit.test.ts` | — | hiérarchie typographique | 1 |
-
-**Tous au niveau 1.** Aucun ne prouve une physique. C'est le constat de départ.
-
----
-
-# PARTIE 6 — LE CRITÈRE DE FIN DE CHAQUE VAGUE
-
-Une vague n'est **close** que si :
-
-| # | Condition |
-| --- | --- |
-| 1 | Les tests de vérification de la vague passent |
-| 2 | `npm run typecheck` : 0 erreur |
-| 3 | `npm test` : tout vert, **sans régression** |
-| 4 | `npm run verify:provenance` : OK |
-| 5 | Chaque nouvelle formule porte `[V]`/`[L]` et sa source |
-| 6 | `docs/ETAT.md` est à jour |
-| 7 | Le commit git dit quoi et pourquoi |
-
----
-
-# PARTIE 7 — CE QUI RESTE À ÉCRIRE
-
-| Document | Contenu | Quand |
-| --- | --- | --- |
-| `docs/PV_VAGUE1.md` | procès-verbal de vérification de la vague 1 | fin vague 1 |
-| `docs/PLAN_TEST_BASSIN.md` | le protocole d'essai physique | avant vague 6 |
-| `docs/MODELE_DONNEES.md` | le schéma de la base d'essais | **attend B2** |
-
----
-
-# ANNEXE — Les sources des cadres
-
-- **ISO/IEC/IEEE 15288:2023** `[V]` — processus Verification et Validation distincts
-- **ASME V&V 10** `[V]` — hiérarchie en 6 niveaux, solution manufacturée
-- **Sandia SAND2019-5205C** `[V]` — algorithme itératif VVUQ
-- **Williams et al. 2017** `[V]` DOI `10.1155/2017/5251902` — séparation 70/30
-- **van Rijn et al. 2003** `[V]` — grille de qualification RMAE
-- **EurOtop 2018 §4.9.3** `[L]` — dispersion du protocole d'essai
-- **Coastal Wiki, Scaling Issues** `[V]` — série d'échelles
+1. **Analyse d'impact GitNexus** (`gitnexus_impact` sur tout symbole modifié + `gitnexus_detect_changes()` avant clôture).
+2. **Suite Rust complète** : `cargo test --workspace` vert (zéro nouveau `#[ignore]`, zéro régression, zéro warning introduit).
+3. **Suite Web & Outillage** : `npm run typecheck`, `npm test`, `npm run check:timing`, `npm run verify:provenance` (et `npm run verify:cad-hull` / `verify:mooring-scale` si CAO/tiroir Ekinox touchés) tous verts.
+4. **Tests E2E Option A** (dès Vague 4) : `tests/e2e/specs/` passés sur l'établi unifié `/` et le tiroir optionnel `?bench=ekinox`.
+5. **Relecture physique croisée** par `@verifier-phys` sur les fixtures `SPEC_PHYSIQUE_V2.md` et `AUDIT_DATASETS_V2.md`, et création/mise à jour du journal `docs/ETAT.md` (absent à ce stade en Vague 1, à tenir à partir de la clôture Vague 2).

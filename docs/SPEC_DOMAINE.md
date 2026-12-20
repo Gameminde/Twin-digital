@@ -46,7 +46,7 @@ refus explicite qui **nomme** ce qui manque, jamais une valeur par défaut.
 | `tm_minus_1_0` | `Tm-1,0` — période d'énergie | s | dépassement (EurOtop) |
 | `tm` | **`Tm` — période moyenne temporelle** | s | stabilité (Van der Meer) |
 | `cot_alpha` | `cot α` — pente du talus | — | les deux |
-| `rc` | `Rc` — revanche au-dessus du niveau d'eau | m | dépassement **et** stabilité |
+| `rc` | `Rc` — revanche au-dessus du niveau d'eau | m | dépassement (EurOtop) |
 | `dn50` | `Dn50` — diamètre nominal du bloc | m | stabilité |
 | `delta` | `Δ` — densité relative `(ρr−ρw)/ρw` | — | stabilité |
 | `n_vagues` | `N` — nombre de vagues dans la tempête | — | stabilité |
@@ -67,7 +67,7 @@ dessus ; pour JONSWAP γ=3,3, `Tm/Tm-1,0 = 0,9237` et `Tp/Tm-1,0 = 1,1071`.
 Un champ unique « `tm` » recevant `Tm-1,0` a **inversé un verdict** le 12/11/2026.
 
 **Incidence.** `incidence_rad` est en **radians**, pas en tangente ni en degrés.
-`γβ = 1 − 0,0062·β°` s'effondre silencieusement si l'unité change.
+`γβ = 1 − 0,0033·|β°|` (dépassement éq. 5.29, plafonné à `0,736` dès `80°`) ou `1 − 0,0022·|β°|` (run-up éq. 5.28). L'unité doit rester en radians dans `EntreesTalus`.
 
 **Revêtement.** Le défaut de `γf` n'est **pas** `1,00` (lisse) : un enrochement
 à deux couches donne `0,40`. Supposer « lisse » a produit un `q` **10 fois trop
@@ -83,7 +83,7 @@ grand** sur le cas de démonstration. `revetement: Option<...>` force à le dire
 pub struct ReponseCalcul<'a> {
     pub resultat: Resultat<'a>,          // LE porteur de chiffre
     pub verdict: Verdict,                // Tient | NeTientPas | SansSeuil
-    pub sensibilite_hm0: Option<Sensibilite>,  // PAS une plage, PAS un IC
+    pub sensibilite_hm0: Sensibilite,          // Absente | Calculee | Echec (PAS une plage, PAS un IC)
 }
 ```
 

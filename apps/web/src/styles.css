@@ -1,718 +1,1049 @@
-/* ==========================================================================
-   SBG OPS DASHBOARD — NAVAL MOTION METROLOGY DESIGN SYSTEM
-   Dark-first. Both modes are selected, not flipped: each has its own steps,
-   validated against its own surface with scripts/validate_palette.js.
-
-   SERIES HUE ENCODES THE CANONICAL BODY AXIS (+X fwd, +Y stbd, +Z down), so
-   roll/surge share X, pitch/sway share Y, yaw/heave share Z. Rotation vs
-   translation is carried by glyph and label, never by hue.
-     --pairs all, dark on #111a22: CVD dE 9.4 deutan, normal 20.9 -> PASS
-     --pairs all, light on #ffffff: CVD dE 9.2 deutan, normal 24.0 -> PASS
-
-   NOMINAL STATE CARRIES NO COLOUR. A green "ok" chip measured dE 10.0 against
-   series aqua (a hard fail), so "good" is ink + a check glyph. Only warning and
-   critical carry hue, and always with an icon + text label.
-   ========================================================================== */
+/* Spatial 2026 · typography Geologica Variable · contrast AA/AAA · Modèle A Liquid Glass Sombre & Modèle B Mica Clair */
+@import "./spatial/tokens.css";
 
 :root {
-  color-scheme: dark;
-
-  /* Surfaces — OptivionAI Operations Center clay-stone canvas (#ded7cd)
-     with dark charcoal frosted glass cards and floating HUD elements */
-  --bg-canvas: #ded7cd;
-  --bg-card: rgba(32, 35, 41, 0.92);
-  --bg-card-header: rgba(38, 42, 49, 0.95);
-  --bg-card-hover: rgba(45, 50, 58, 0.95);
-  --bg-inset: rgba(22, 24, 28, 0.85);
-
-  /* Borders — delicate frosted borders with glowing accents */
-  --border-default: rgba(255, 255, 255, 0.09);
-  --border-subtle: rgba(255, 255, 255, 0.05);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-focus: #ff9e3b;
-
-  /* Ink
-     `--text-muted` was #828894, which measured 3.66:1 on the composited card surface
-     (#2f3136 rgba(32,35,41,.92) over the #ded7cd canvas) — below the 4.5:1 WCAG AA body
-     requirement, and it carried 43 instances across the interface.
-     Now #adb3c0: the darkest step that clears AA on EVERY surface muted ink actually lands on,
-     including the amber-tinted warning chip (#4d4432, 4.56:1) and the raised/hover greys
-     (#333840, #393b40). It stays 1.23× away from --text-secondary in contrast, so the three
-     ink levels remain distinguishable rather than collapsing into one.
-     Fixing the token instead of individual tinted rules is deliberate: a per-rule fix breaks
-     again the next time someone introduces a tinted surface. */
-  --text-primary: #ffffff;
-  --text-secondary: #c2c6cf;
-  --text-muted: #adb3c0;
-  /* Muted ink for the light canvas (#ded7cd). A light grey fails there outright — #828894
-     measured 2.49:1. This darker step clears AA at 4.76:1 while staying clearly secondary
-     against --text-primary's near-black on the same surface. */
-  --text-muted-on-canvas: #575b65;
-
-  /* RULE — muted ink never sits on a tinted status surface.
-     The status backgrounds are amber/red tints over the card (#4d4432 and #4e353b). Any grey
-     light enough to read as "muted" on the plain card falls below 4.5:1 on those tints, and
-     the tint cannot be made pale enough without losing the state cue entirely (at 6% amber
-     the muted grey still only reached 4.20:1). So on tinted surfaces the metadata uses
-     --text-secondary (#c2c6cf), which clears AA on all of them: 5.61 amber, 6.47 red.
-     The test file styles.test.ts asserts this pairing. */
-  --text-on-tinted-surface: #c2c6cf;
-
-  /* Tactical Telemetry Accents — Warm Amber & Brass from the target style */
-  --accent-primary: #ff9e3b;
-  --accent-primary-hover: #ffad59;
-  --accent-subtle: rgba(255, 158, 59, 0.15);
-  --accent-brass: #816729;
-
-  /* Filled-button surface.
-     #ffffff on #d97d21 measured 3.04:1 — a clear AA failure. Two ways out: darken the amber
-     until it carries white, or keep the amber and set dark ink on it. The amber is the
-     product's identity, so the ink moves instead: #1a1c20 on #d97d21 gives 5.61:1 and keeps
-     the accent exactly as designed. */
-  --accent-strong: #d97d21;
-  --text-on-accent: #1a1c20;
-
-  /* Series — axis hues (+X amber-gold, +Y bronze-orange, +Z emerald) */
-  --axis-x: #3987e5;
-  --axis-y: #eb6834;
-  --axis-z: #2ecc71;
-
-  /* Canvas drawing tokens, read by lib/vizTokens.ts */
-  --viz-surface: #202329;
-  --viz-grid-minor: rgba(255, 255, 255, 0.04);
-  --viz-grid-major: rgba(255, 255, 255, 0.08);
-  --viz-axis-rule: rgba(255, 255, 255, 0.15);
-
-  /* Ciel de la scène three.js.
-     ────────────────────────────────────────────────────────────────────
-     CE QUI ÉTAIT FAUX, ET POURQUOI C'ÉTAIT INVISIBLE DEPUIS LE DÉBUT
-
-     Ce jeton valait `#ded7cd` — la couleur du PAPIER CLAIR du thème. L'intention
-     écrite ici était de « fondre la scène dans la page ». Le résultat, mesuré :
-     un ciel beige derrière une coque bleu marine.
-
-     Ce n'est pas une nuance de goût. `#ded7cd` a une luminance relative de
-     0,6964 ; la coque `#1c2b38` de 0,0202 ; la superstructure `#e2dcd0` de
-     0,6677. Contre ce ciel :
-       · la coque donne 10,13:1  → elle se détache comme une tache ;
-       · la superstructure donne 1,05:1 → elle S'ÉVAPORE dans le fond.
-     Le navire se lisait donc à l'envers : silhouette noire, château invisible.
-     Et comme un fond de scène n'est pas soumis au tone mapping alors que les
-     matériaux le sont, les deux n'avaient aucun point blanc commun.
-
-     `#1f2d36` a une luminance relative de 0,0206, presque identique à celle de
-     la coque (0,0202) : 1,004:1. La coque ne se détache plus par sa silhouette
-     mais par la LUMIÈRE et le profil — ce qui est le comportement d'un vrai
-     objet éclairé. Et c'est toujours un bleu-gris de salle sombre, conforme à
-     DESIGN.md : l'écran est la seule source lumineuse.
-
-     Ne pas descendre au noir : `#0a131b` donne 1,29:1 contre la coque, qui s'y
-     noie à son tour. Ce jeton vit dans une bande étroite, et c'est la coque qui
-     la définit — pas un nuancier. */
-  --scene-bg: #1f2d36;
-
-  /* Status — hues fixed by meaning, the STEP adjusted per theme.
-     ────────────────────────────────────────────────────────────────────
-     In the dark theme the warning (#fab219) measured 7.09:1 on the card while
-     the critical (#ff8f97) measured 5.97:1 — the "attention" amber out-ranked
-     the "critical" red. In an instrument that is not a matter of taste: a
-     badge that pulls the eye harder than the alarm sends the glance to the
-     wrong place exactly when it matters.
-
-     So critical is lifted (#ff8f97 → #ffb3b8) and warning eased down
-     (#fab219 → #f0a80f) until the ordering holds. `designTokens.ts` mirrors
-     these values and `tokens.test.ts` locks the relation — changing one
-     without the other fails the suite.
-
-     The `-strong` steps keep the saturated original for SOLID FILLS (dots,
-     bars, gauge arcs) where the text-contrast rule does not apply. */
-  --status-warning: #f0a80f;
-  --status-critical: #ffb3b8;
-  --status-critical-strong: #ff4d5a;
-  --status-warning-bg: rgba(240, 168, 15, 0.15);
-  --status-warning-border: rgba(240, 168, 15, 0.35);
-  --status-critical-bg: rgba(255, 179, 184, 0.15);
-  --status-critical-border: rgba(255, 179, 184, 0.35);
-  --status-nominal: var(--text-secondary);
-  /* Recording follows the same step as critical. `-strong` stays saturated for
-     the solid recording dot. */
-  --status-recording: #ffb3b8;
-  --status-recording-strong: #ff4d5a;
-  --status-recording-bg: rgba(255, 179, 184, 0.2);
-
-  /* Channel state (the honesty layer in lib/channelDisplay.ts).
-     `absent` deliberately uses the same ink as muted text: an absent channel is not a colour
-     event, it is an absence, and giving it a hue of its own would make "nothing here" look
-     like "something happened here". It follows --text-muted so both clear AA together. */
-  --state-live: #6ee7b7;
-  --state-stale: #fab219;
-  --state-absent: var(--text-muted);
-
-  /* HUD glass. Dark frosted glass over the clay 3D scene */
-  --hud-surface: rgba(28, 31, 37, 0.88);
-  --hud-border: rgba(255, 255, 255, 0.10);
-  --hud-inset: rgba(255, 255, 255, 0.06);
-  --hud-inset-strong: rgba(255, 255, 255, 0.14);
-
-  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
-
-  /* Type scale — floor raised from 7.5px to 11px */
-  /* Plancher typographique. Ce token valait 11px et etait utilise 70 fois.
-     L'audit impeccable du serveur de developpement l'a signale 8 fois en
-     tiny-text, plus un empty-state a 0 px de padding horizontal. 12px est le
-     plancher lisible sur une planche d'instruments consultee a distance de
-     bras ; en dessous, le texte n'est plus un instrument, c'est une decoration. */
-  /* TROIS REGISTRES, PAS HUIT.
-     `DIRECTION_VISUELLE.md` §5.3 : « un instrument a trois niveaux, pas cinq ».
-     L'échelle en comptait huit, et la distribution était à l'envers — 69 usages
-     de --text-2xs, 35 de --text-xs, 8 de --text-sm, et UN SEUL usage chacun pour
-     lg, xl, 2xl. Autrement dit : un document de texte dense avec trois gros
-     chiffres décoratifs posés dessus, alors que la mesure devrait être le plus
-     gros corps de l'écran.
-
-     Deux jetons valaient d'ailleurs exactement 12px (--text-2xs et --text-xs),
-     donc une marche de l'échelle ne produisait aucun changement visible : c'est
-     une des raisons pour lesquelles la hiérarchie se lisait encore plate après
-     la correction du h2.
-
-     N1 — la mesure  : --text-xl / --text-2xl, chasse fixe, tabulaires
-     N2 — le contexte : --text-2xs / --text-xs, capitales espacées
-     N3 — la prose    : --text-base, interligne large
-
-     12px reste un PLANCHER absolu (§5.2) : aucun texte porteur d'information ne
-     descend en dessous, sinon les accents français disparaissent sur un écran
-     mal réglé. Les jetons --text-sm et --text-lg survivent comme marches
-     intermédiaires parce que 112 règles les référencent ; mais --text-2xs et
-     --text-xs convergent désormais vers la même marche, et c'est assumé. */
   --text-2xs: 12px;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 14px;
   --text-lg: 16px;
   --text-xl: 20px;
-  --text-2xl: 26px;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --shadow-card: 0 8px 24px -4px rgba(0, 0, 0, 0.22), 0 2px 6px -1px rgba(0, 0, 0, 0.12);
-  --shadow-elevated: 0 16px 36px -6px rgba(0, 0, 0, 0.28), 0 4px 12px -2px rgba(0, 0, 0, 0.16);
-  --shadow-hud: 0 12px 40px 0 rgba(0, 0, 0, 0.25);
-  --glass-blur: blur(14px);
+  --rail-width: clamp(264px, 19.5vw, 320px);
+  --drawer-collapsed-row: 56px;
+  scrollbar-color: var(--border-strong) var(--bg-inset);
+  scrollbar-width: thin;
 }
 
-/* Theme override for explicit light mode selection */
-:root[data-theme="light"] {
-  color-scheme: light;
-
-  --bg-canvas: #f9f9f7;
-  --bg-card: #ffffff;
-  --bg-card-header: #f4f4f1;
-  --bg-card-hover: #fafaf8;
-  --bg-inset: #f4f4f1;
-
-  --border-default: #d8d7d0;
-  --border-subtle: #e1e0d9;
-  --border-strong: #b0aea6;
-  --border-focus: #2a78d6;
-
-  --text-primary: #0b0b0b;
-  --text-secondary: #52514e;
-  --text-muted: #6b6a65;
-  /* In light mode the canvas and the card are both light, so muted ink is one token again. */
-  --text-muted-on-canvas: #6b6a65;
-
-  /* ── Couleurs d'état, redéfinies pour le fond clair ────────────────────
-     Ces jetons n'existaient QUE dans le thème sombre. En thème clair ils
-     héritaient donc de leurs valeurs sombres, calibrées pour un fond
-     #202329 : le rouge d'alarme #ff8f97 sur du blanc donne 2,18:1, et
-     l'ambre d'avertissement #fab219 tombe à 1,83:1. Le contraste minimal
-     pour du texte est 4,5:1.
-
-     Autrement dit : l'instrument affichait ses alarmes dans une couleur
-     quasi illisible dès que l'opérateur passait en thème clair. Ce n'est
-     pas un défaut esthétique, c'est une alarme qu'on ne voit pas.
-
-     Les valeurs ci-dessous sont assombries jusqu'à dépasser 4,5:1 sur
-     #ffffff, en gardant la teinte pour que l'état reste reconnaissable
-     au premier coup d'œil. Vérifié par test dans `tokens.test.ts`. */
-  --status-warning: #8a5a06; /* 5,51:1 */
-  --status-critical: #b31b26; /* 6,90:1 */
-  --status-critical-strong: #8f141d; /* 9,02:1 */
-  --status-nominal: var(--text-secondary);
-  --status-recording: #b31b26; /* 6,90:1 */
-  --status-recording-strong: #8f141d; /* 9,02:1 */
-  --state-live: #0f6b46; /* 6,29:1 */
-
-  /* Le jeton jumeau du thème sombre, qui n'existait pas ici non plus : sans
-     lui, un texte posé sur une surface teintée (bandeau de statut) gardait
-     la valeur claire-sombre du thème sombre. */
-  --text-on-tinted-surface: var(--text-secondary);
-
-  --accent-primary: #2a78d6;
-  --accent-primary-hover: #256abf;
-  --accent-subtle: #e8f1fc;
-  --accent-strong: #175fb0;
-  --text-on-accent: #ffffff;
-
-  --axis-x: #2a78d6;
-  --axis-y: #eb6834;
-  --axis-z: #1baf7a;
-
-  --viz-surface: #ffffff;
-  --viz-grid-minor: #f2f1ec;
-  --viz-grid-major: #e1e0d9;
-  --viz-axis-rule: #c3c2b7;
-  --scene-bg: #dde3e8;
-
-  --status-warning-bg: #fdf5e3;
-  --status-warning-border: #f2d99a;
-  --status-critical-bg: #fbeceb;
-  --status-critical-border: #eebcbb;
-  --status-recording-bg: #fbeceb;
-
-  --state-stale: #8a5a06;
-  --state-absent: var(--text-muted);
-
-  --hud-surface: rgba(255, 255, 255, 0.90);
-  --hud-border: rgba(0, 0, 0, 0.12);
-  --hud-inset: rgba(0, 0, 0, 0.06);
-  --hud-inset-strong: rgba(0, 0, 0, 0.11);
-
-  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05);
-  --shadow-elevated: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05);
-  --shadow-hud: 0 8px 32px 0 rgba(0, 0, 0, 0.25);
-}
-
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html, body, #root {
-  margin: 0;
-  width: 100%;
-  height: 100%;
+html {
+  overflow-x: clip;
 }
 
-/* Le corps était à `--text-sm` (13 px) SANS line-height, donc à 1.4 par défaut
-   du navigateur — et la plupart des blocs de prose descendaient encore d'un cran,
-   à 12 px. Résultat : l'explication d'un diagnostic se lisait exactement à la
-   taille de l'étiquette qui la nomme, ce qui est la définition d'un registre
-   unique.
-
-   `DIRECTION_VISUELLE.md` §5.1 sépare pourtant trois registres, et donne à la
-   prose « corps normal, interligne large ». On monte donc le corps au registre
-   N3 et on pose un interligne explicite : la prose est ce qu'on lit quand on ne
-   comprend pas ce que le chiffre veut dire, c'est-à-dire au moment où la
-   lisibilité compte le plus.
-
-   Le `overflow: hidden` est conservé : c'est lui qui empêche le tableau de bord
-   de défiler comme une page web. */
 body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: clip;
   background: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: 1.5;
-  overflow: hidden;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-button, input, select {
+::selection {
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+  font-family: var(--font-display);
+}
+
+strong,
+b {
+  font-weight: 600;
+}
+
+button,
+input,
+select {
   font: inherit;
   color: inherit;
 }
 
-/* Keyboard focus. The previous stylesheet had no :focus-visible rule at all,
-   so no control showed a focus ring anywhere in the app. */
 :focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
-button:focus:not(:focus-visible),
-select:focus:not(:focus-visible),
-input:focus:not(:focus-visible),
-[tabindex]:focus:not(:focus-visible) {
-  outline: none;
+button:disabled,
+.action:disabled,
+.action.primary:disabled,
+.action.danger:disabled,
+.hud-btn:disabled,
+.hud-rec-btn:disabled {
+  background: var(--bg-inset);
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
+  cursor: not-allowed;
 }
 
-/* Tabular numerals for readouts that update live or align in columns.
-   Deliberately NOT the blanket `strong, small, time, code` rule this replaced:
-   that forced monospace onto every emphasised word in prose, which is why all
-   body text read like an instrument reading.
-
-   Live values keep tabular-nums against the usual "proportional figures for
-   big numbers" guidance: a readout refreshing 10x/second that reflows
-   horizontally on every digit change is unreadable. Static figures below opt out. */
-.mono,
-.readout,
-.channel-value,
-.axis-tick,
-[class*="val-"],
-time,
-code {
-  font-family: var(--font-mono);
-  font-feature-settings: "tnum" 1;
-  font-variant-numeric: tabular-nums;
+.visually-hidden-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
+  padding: 0;
+  margin: 0;
+  white-space: nowrap;
+  border: 0;
 }
 
-/* Static display figures use proportional figures, per marks-and-anatomy.md. */
-.figure-static {
-  font-family: var(--font-sans);
-  font-variant-numeric: normal;
-  font-feature-settings: normal;
+.ekinox-bench-root {
+  min-height: 100dvh;
+  height: 100dvh;
+  width: 100%;
 }
-
-
-/* ==========================================================================
-   APP FRAME & HEADER
-
-   The header answers three questions and no others: who am I, where am I,
-   can I trust the numbers. The trust cluster is the one thing that must
-   survive every breakpoint, so it is the last zone to be squeezed.
-   ========================================================================== */
 
 .instrument-app {
-  height: 100vh;
-  min-width: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) 24px;
-  background: var(--bg-canvas);
-  overflow: hidden;
-  padding: 8px 10px 4px;
-  gap: 6px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  min-height: 100vh;
+  overflow-x: clip;
+  overflow-y: hidden;
+  background: var(--bg-backdrop-gradient, var(--bg-canvas));
+  color: var(--text-primary);
 }
 
-.instrument-header {
-  display: grid;
-  grid-template-columns: minmax(200px, auto) minmax(0, 1fr) auto auto;
+/* Spatial 2026 isolated Window 2 Ekinox header */
+.ekinox-header {
+  display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 14px;
-  min-width: 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
+  justify-content: space-between;
+  gap: var(--space-xs);
+  min-height: 46px;
+  padding: 6px var(--space-sm);
+  background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-border);
   box-shadow: var(--shadow-card);
-  z-index: 20;
+  z-index: var(--z-sticky-nav);
 }
 
-.brand-block {
-  display: flex;
+.ekinox-header-brand {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-xs);
   min-width: 0;
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-md);
-  background: var(--accent-strong);
-  color: var(--text-on-accent);
-  font-family: var(--font-mono);
-  font-weight: 800;
+.ekinox-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.ekinox-header-title {
+  white-space: nowrap;
   font-size: var(--text-xs);
-  letter-spacing: 0.06em;
-}
-
-.brand-title {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-weight: 600;
   color: var(--text-primary);
+}
+
+.ekinox-header-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+}
+
+.ekinox-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--hud-inset);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.brand-subtitle {
-  margin-top: 1px;
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-  white-space: nowrap;
+.ekinox-nav-link:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
 }
 
-/* --- Workspace tabs (role="tablist", arrow-key navigable) ---------------- */
-
-.workspace-nav {
-  display: flex;
-  align-self: stretch;
-  align-items: stretch;
-  gap: 2px;
+.ekinox-header-center {
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
 }
 
-.workspace-nav button {
+.ekinox-header-utils {
   position: relative;
-  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: nowrap;
+}
+
+.ekinox-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
+
+.ekinox-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 30px;
+  padding: 0 var(--space-xs);
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
-  padding: 0 12px;
   color: var(--text-secondary);
   font-size: var(--text-xs);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease;
 }
 
-.workspace-nav button:hover {
+.ekinox-seg-btn:hover:not(:disabled) {
   color: var(--text-primary);
+  background: var(--bg-card-hover);
 }
 
-.workspace-nav button.active {
-  color: var(--text-primary);
-  border-bottom-color: var(--accent-primary);
+.ekinox-seg-btn.active {
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
 }
 
-.workspace-nav button:focus-visible {
-  outline-offset: -3px;
-}
-
-/* --- Trust cluster ------------------------------------------------------- */
-
-.header-trust {
-  display: flex;
+.ekinox-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-/* The single trust indicator. Severity tints the border and the icon only;
-   the basis and quality are always spelled out in words beside them. */
-.timing-chip {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 8px;
+  gap: var(--space-2xs);
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ekinox-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+}
+
+.ekinox-btn-quiet {
+  background: var(--hud-inset);
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.ekinox-btn-quiet:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
+}
+
+.ekinox-btn-danger {
+  background: var(--status-critical-bg);
+  border-color: var(--status-critical-border);
+  color: var(--status-critical);
+}
+
+.ekinox-kbd {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  padding: 1px 6px;
+  border-radius: 5px;
   background: var(--bg-inset);
   color: var(--text-secondary);
 }
 
-.timing-chip.severity-warning {
-  border-color: var(--status-warning-border);
-  background: var(--status-warning-bg);
-  color: var(--status-warning);
+.ekinox-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop-scrim);
+  backdrop-filter: blur(4px);
+  z-index: var(--z-modal);
 }
 
-.timing-chip.severity-critical {
+.ekinox-dialog-content {
+  position: fixed;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 32px));
+  border-radius: var(--radius-xl);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  color: var(--text-primary);
+  z-index: calc(var(--z-modal) + 1);
+}
+
+.ekinox-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.ekinox-dialog-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.ekinox-dialog-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 6px var(--space-xs);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+}
+
+.ekinox-dialog-search input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+.ekinox-dialog-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ekinox-dialog-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: 8px var(--space-xs);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ekinox-dialog-item:hover:not(:disabled) {
+  background: var(--accent-subtle);
+  border-color: var(--border-focus);
+}
+
+.ekinox-dialog-item-cat {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+.ekinox-dialog-empty {
+  padding: var(--space-sm);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.workspace-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  background: var(--bg-inset);
+  border-radius: var(--radius-md);
+}
+
+.workspace-nav button {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.workspace-nav button:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
+}
+
+.workspace-nav button.active {
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.workspace-nav button:active:not(:disabled),
+.unit-switch-btn:active:not(:disabled),
+.action:active:not(:disabled),
+.hud-btn:active:not(:disabled),
+.hud-profile-btn:active:not(:disabled),
+.drawer-tab:active:not(:disabled),
+.drawer-subtoggle button:active:not(:disabled),
+.stage-layout-controls button:active:not(:disabled),
+.plot-actions button:active:not(:disabled),
+.copy-btn:active:not(:disabled),
+.icon-action:active:not(:disabled),
+.header-stop-recording:active:not(:disabled),
+.header-icon-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.unit-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+}
+
+.unit-switch-btn {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.unit-switch-btn.active {
+  background: var(--bg-card-header);
+  color: var(--text-primary);
+}
+
+.header-stop-recording,
+.header-icon-btn,
+.obs-route-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 32px;
+  white-space: nowrap;
+}
+
+.header-icon-btn.configured {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.ws-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.ws-indicator.up {
+  color: var(--state-live);
+}
+
+.ws-indicator.down {
+  color: var(--status-critical);
+}
+
+.ws-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* Spatial 2026 Window 2 Ekinox live workspace grid (unoccluded stage + drawer below) */
+.ekinox-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rail-width);
+  grid-template-rows: minmax(0, 1fr) var(--space-xs) var(--graphs-row, 216px);
+  gap: 0 var(--space-xs);
+  padding: var(--space-xs);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ekinox-workspace.drawer-collapsed {
+  grid-template-rows: minmax(0, 1fr) var(--space-xs) var(--drawer-collapsed-row);
+}
+
+.ekinox-workspace.focus-stage {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.ekinox-workspace.focus-stage .operator-rail,
+.ekinox-workspace.focus-stage .telemetry-drawer {
+  display: none;
+}
+
+.ekinox-workspace.focus-traces {
+  grid-template-rows: 0px 0px minmax(0, 1fr);
+}
+
+.ekinox-workspace.focus-traces .stage-panel {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.stage-panel {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.operator-rail {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  overflow-y: auto;
+  padding-right: var(--space-3xs);
+}
+
+.telemetry-drawer {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border-default);
+  overflow: hidden;
+}
+
+/* VesselMotionViewport & Orbit Ghost-Mode HUD (zero canvas overlap) */
+.vessel-viewport {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.vessel-viewport.pose-incomplete {
+  border-color: var(--status-warning-border);
+}
+
+.hud-top-ribbon,
+.hud-bottom-stack {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
+  background: var(--bg-card-header);
+  transition: opacity var(--dur-short) var(--ease-out);
+}
+
+.hud-top-ribbon {
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.hud-bottom-stack {
+  flex-direction: column;
+  align-items: stretch;
+  border-top: 1px solid var(--border-subtle);
+  gap: var(--space-3xs);
+}
+
+.vessel-viewport.is-orbiting .hud-top-ribbon,
+.vessel-viewport.is-orbiting .hud-bottom-stack {
+  opacity: 0.28;
+}
+
+.vessel-viewport.is-orbiting .hud-top-ribbon:hover,
+.vessel-viewport.is-orbiting .hud-bottom-stack:hover,
+.vessel-viewport.is-orbiting .hud-top-ribbon:focus-within,
+.vessel-viewport.is-orbiting .hud-bottom-stack:focus-within {
+  opacity: 1;
+}
+
+.hud-top-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+
+.hud-ribbon-group,
+.viewport-stability-badge,
+.viewport-zero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.hud-capsule {
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-radius: var(--radius-pill);
+}
+
+.hud-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.hud-seg-btn {
+  min-height: 30px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+}
+
+.hud-render-chip,
+.hud-sea-chip {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--hud-inset);
+}
+
+.viewport-stability-badge,
+.viewport-zero-badge {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.hud-fps {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.hud-quality-chip {
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+
+.hud-quality-chip.quality-good { color: var(--state-live); }
+.hud-quality-chip.quality-degraded { color: var(--status-warning); }
+.hud-quality-chip.quality-unknown { color: var(--text-muted); }
+
+.hud-profile-group,
+.hud-control-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+}
+
+.hud-profile-btn,
+.hud-btn,
+.stage-layout-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.hud-profile-btn:hover:not(:disabled),
+.hud-btn:hover:not(:disabled),
+.stage-layout-controls button:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.hud-profile-btn.active,
+.hud-btn.active,
+.stage-layout-controls button.active {
+  background: var(--accent-subtle);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.hud-layout-slot,
+.stage-layout-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+}
+
+.vessel-canvas-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--scene-bg);
+}
+
+.vessel-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.vessel-viewport-off .vessel-paused-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  color: var(--text-secondary);
+  background: var(--bg-inset);
+}
+
+.hud-bottom-dock {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+
+.hud-action-slot {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.hud-rec-btn {
+  border-color: var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.hud-rec-btn.active {
   border-color: var(--status-critical-border);
   background: var(--status-critical-bg);
   color: var(--status-critical);
 }
 
-.timing-chip > svg {
-  flex: none;
+.pose-integrity-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
+  border-top: 1px solid var(--status-warning-border);
+  background: var(--status-warning-bg);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+}
+
+.pose-integrity-banner > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-xs);
+}
+
+.stage-fullscreen-status {
+  position: fixed;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-2xs) var(--space-xs);
+  background: var(--hud-surface);
+  border: 1px solid var(--hud-border);
+  border-radius: var(--radius-md);
+}
+
+/* Right telemetry ribbon (.operator-rail + corner-tick precision frames) */
+.rail-trust-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  flex-wrap: wrap;
+  padding: var(--space-2xs) var(--space-xs);
+  background: var(--bg-card-header);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.timing-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
 }
 
 .timing-chip-line {
   display: inline-flex;
   align-items: baseline;
-  gap: 7px;
-  min-width: 0;
-  font-size: var(--text-2xs);
-  white-space: nowrap;
+  gap: var(--space-2xs);
 }
 
 .timing-chip-line strong {
-  font-weight: 650;
   color: var(--text-primary);
+  font-weight: 600;
 }
 
-.timing-chip-line span {
-  color: var(--text-muted);
+.timing-chip.severity-warning .timing-chip-line strong,
+.acquisition-badge.severity-warning strong,
+.health-chip.severity-warning {
+  color: var(--status-warning);
+}
+
+.timing-chip.severity-critical .timing-chip-line strong,
+.acquisition-badge.severity-critical strong,
+.health-chip.severity-critical {
+  color: var(--status-critical);
 }
 
 .acquisition-badge,
 .health-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 7px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-pill);
   background: var(--bg-inset);
-  color: var(--text-secondary);
   font-size: var(--text-2xs);
-  font-weight: 650;
+  font-weight: 600;
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
-.acquisition-badge strong {
-  font-weight: 700;
-  color: var(--text-primary);
+.inclinometer-card,
+.provenance-stack {
+  position: relative;
+  background: var(--bg-card-header);
+  border: 1px solid var(--border-subtle);
+  padding: var(--space-2xs) var(--space-xs);
 }
 
-/* Nominal is ink, never green: a green chip measured deltaE 10.0 against the
-   series aqua, which is a hard fail. Only exceptions carry hue. */
-.acquisition-badge.severity-warning,
-.health-chip.severity-warning {
-  border-color: var(--status-warning-border);
-  background: var(--status-warning-bg);
+.rail-card {
+  position: relative;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs);
+}
+
+.inclinometer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.inclinometer-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.inclinometer-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--text-2xs);
+  color: var(--text-secondary);
+}
+
+.inclinometer-status-pill.live {
+  color: var(--state-live);
+}
+
+.inclinometer-readout-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin-top: var(--space-3xs);
+}
+
+.inclinometer-hero-roll {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.inclinometer-clamp-note {
+  font-size: var(--text-2xs);
   color: var(--status-warning);
 }
 
-.acquisition-badge.severity-warning strong { color: var(--status-warning); }
-
-.acquisition-badge.severity-critical,
-.health-chip.severity-critical {
-  border-color: var(--status-critical-border);
-  background: var(--status-critical-bg);
-  color: var(--status-critical);
+.inclinometer-svg-wrap {
+  margin: var(--space-3xs) 0;
 }
 
-.acquisition-badge.severity-critical strong { color: var(--status-critical); }
+.inclinometer-svg {
+  width: 100%;
+  height: 24px;
+  display: block;
+}
 
-/* --- Header actions ----------------------------------------------------- */
+.inclinometer-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2xs);
+  padding-top: var(--space-3xs);
+  border-top: 1px solid var(--border-subtle);
+}
 
-.header-actions {
+.gauge-metric-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.metric-label {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+.metric-value {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metric-value.tare-active {
+  color: var(--accent-brass);
+}
+
+.provenance-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.provenance-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  justify-self: end;
+  justify-content: space-between;
+  gap: var(--space-xs);
 }
 
-.header-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--bg-inset);
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
-}
-
-.header-icon-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-  background: var(--bg-card-hover);
-}
-
-.header-stop-recording {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--status-critical-border);
-  border-radius: var(--radius-md);
-  background: var(--status-critical);
-  color: #ffffff;
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.header-stop-recording:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.ws-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-}
-
-.ws-indicator.up { color: var(--text-secondary); }
-
-.ws-indicator.down {
-  color: var(--status-critical);
-  border-color: var(--status-critical-border);
-  background: var(--status-critical-bg);
-}
-
-/* ==========================================================================
-   SHARED TRUST PRIMITIVES
-
-   Freshness, absence and axis identity render identically wherever they
-   appear, and each carries a glyph or a word so nothing rides on hue alone.
-   ========================================================================== */
-
-.channel-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.channel-state.state-live { color: var(--state-live); }
-.channel-state.state-stale { color: var(--state-stale); }
-.channel-state.state-absent { color: var(--state-absent); }
-
-/* Absence is typographically quiet but never invisible: it must read as a
-   deliberate statement, not as a value that failed to load. */
-.not-measured {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+.provenance-head h2,
+.rail-card-title h2 {
+  margin: 0;
+  font-size: var(--text-sm);
   font-weight: 600;
-  font-style: normal;
+  color: var(--text-primary);
 }
 
-.not-measured svg { flex: none; opacity: 0.8; }
+.provenance-shared-note,
+.zero-disclosure {
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  font-size: var(--text-2xs);
+  color: var(--text-secondary);
+}
 
-/* Mot present dans l'arbre d'accessibilite, absent de la surface visuelle.
-   Utilise pour une repetition dont la cause est deja enoncee au niveau du
-   panneau : le glyphe suffit a l'oeil, le mot reste pour la synthese vocale. */.visually-hidden-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
+.zero-disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  border-top-color: var(--accent-brass);
+}
+
+.provenance-rows {
+  list-style: none;
+  margin: 0;
   padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.not-measured.not-provided {
-  font-family: var(--font-sans);
-  letter-spacing: 0.01em;
+.provenance-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2xs);
+  padding: var(--space-3xs) 0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-/* Hue encodes the canonical body axis and nothing else: roll/surge are X,
-   pitch/sway are Y, yaw/heave are Z. Rotation vs translation is the glyph. */
+.provenance-row:last-child {
+  border-bottom: 0;
+}
+
+.provenance-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
 .axis-swatch {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  background: var(--text-muted);
+  width: 6px;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
 }
 
 .axis-swatch.axis-x { background: var(--axis-x); }
@@ -720,1576 +1051,165 @@ code {
 .axis-swatch.axis-z { background: var(--axis-z); }
 
 .channel-glyph {
-  flex: none;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 1;
-}
-
-.channel-axis-tag {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  letter-spacing: 0.04em;
-}
-
-.emphasis { color: var(--text-primary); font-weight: 700; }
-
-.inline-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  line-height: 1.4;
-}
-
-.action.quiet {
-  background: transparent;
-  border-color: var(--border-subtle);
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.action.quiet:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-  background: var(--bg-card-hover);
-}
-
-/* ==========================================================================
-   LIVE DASHBOARD GRID
-
-   Four regions, three named layouts. The previous shell had four independent
-   booleans — railCollapsed, layoutMode, signalsFocus, fullscreen — which is
-   sixteen states, of which about three were ever meant.
-   ========================================================================== */
-
-.field-dashboard {
-  --rail-width: 330px;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--rail-width);
-  grid-template-rows: minmax(240px, 1fr) var(--graphs-row, 168px) auto;
-  grid-template-areas:
-    "stage rail"
-    "graphs rail"
-    "cards cards";
-  gap: 10px;
-  padding: 2px 2px 6px;
-  overflow: hidden;
-}
-
-.field-dashboard.focus-stage {
-  grid-template-rows: minmax(0, 1fr) 0 0;
-}
-
-.field-dashboard.focus-stage .field-graphs,
-.field-dashboard.focus-stage .field-cards {
-  display: none;
-}
-
-.field-dashboard.focus-traces {
-  grid-template-rows: 0 minmax(0, 1fr) 0;
-}
-
-.field-dashboard.focus-traces .stage-panel,
-.field-dashboard.focus-traces .field-cards {
-  display: none;
-}
-
-.stage-panel {
-  grid-area: stage;
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--scene-bg);
-  overflow: hidden;
-}
-
-.stage-panel:fullscreen {
-  border-radius: 0;
-  border: 0;
-}
-
-/*
-  Row two of the stage's top-right corner.
-
-  These sat at `top: 10px; right: 10px` — the same corner as .hud-top-ribbon, which spans
-  the full stage width. A probe measured the ribbon covering this entire group, 319x31px,
-  and because the ribbon has the higher z-index its opaque "fps / quality" pill was drawn
-  over Stage, Traces and Fullscreen. Only "Balanced" and four letters of "Stage" survived.
-  The two boxes resolve against different offsetParents (.vessel-viewport vs .stage-panel),
-  which is why they could each claim the same corner without either one knowing.
-
-  The ribbon owns row one because it carries measurement facts. Layout chrome takes row two.
-*/
-.stage-layout-controls {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 6;
-  display: flex;
-  gap: 1px;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  background: var(--hud-surface);
-  border: 1px solid var(--hud-border);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-.stage-layout-controls button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.stage-layout-controls button:hover {
-  background: var(--hud-inset);
-  color: var(--text-primary);
-}
-
-.stage-layout-controls button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.stage-layout-controls button:hover:disabled {
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-.stage-layout-controls button.active {
-  background: var(--hud-inset-strong);
-  color: var(--text-primary);
-}
-
-/* Fullscreen hides the header and the rail, so the state they carry is
-   restated here — and only here, so the normal layout still states it once. */
-.stage-fullscreen-status {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 7;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  background: var(--hud-surface);
-  border: 1px solid var(--hud-border);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-/* One scroll, not two. As a two-row grid this gave the provenance stack its 359px of
-   intrinsic height and left the recording card 124px for 376px of content — so the card
-   scrolled inside a 124px window, which is not a usable scrollport. The rail scrolls as a
-   single column instead and the cards below keep their natural height; the record action row
-   is sticky so the primary control never depends on scroll position. */
-.operator-rail {
-  grid-area: rail;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.field-cards {
-  grid-area: cards;
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.55fr);
-  gap: 9px;
-  max-height: min(27vh, 230px);
-  min-height: 0;
-}
-
-/* ==========================================================================
-   R2. 3D COCKPIT & INTEGRATED GLASSMORHPISM HUD
-   ========================================================================== */
-
-.vessel-viewport, .vessel-stage {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.vessel-stage {
-  overflow: hidden;
-}
-
-.vessel-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.vessel-viewport-off {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 8px;
-  color: var(--text-secondary);
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--scene-bg) 88%, black), var(--scene-bg));
-}
-
-.vessel-viewport-off strong {
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-}
-
-.vessel-viewport-off span {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-}
-
-/* Glassmorphism Top Status Ribbon */
-.hud-top-ribbon {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  right: auto;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  pointer-events: none;
-  z-index: 10;
-}
-
-.hud-ribbon-group {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 24px;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  background: var(--hud-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--hud-border);
-  box-shadow: var(--shadow-hud);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
-
-.hud-ribbon-group .hud-icon {
-  color: var(--accent-primary);
-}
-
-.hud-ribbon-group strong {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.hud-fps {
-  color: var(--accent-primary);
-  font-weight: 700;
-}
-
-.hud-quality-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 4px;
-  border-radius: var(--radius-sm);
-  background: var(--hud-inset);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.hud-quality-chip.quality-good {
-  color: var(--status-nominal);
-  background: var(--bg-inset);
-  border: 1px solid var(--border-default);
-}
-
-.hud-quality-chip.quality-degraded {
-  color: var(--status-warning);
-  background: var(--status-warning-bg);
-  border: 1px solid var(--status-warning-border);
-}
-
-/* Glassmorphism Bottom Floating HUD Dock */
-/* The one bottom anchor in the stage. Everything that used to compete for `bottom` is a
-   flow item inside it, so a new bottom-anchored element cannot silently cover an older one.
-   Pointer events pass through the stack itself: the banner is a message and must not steal
-   an orbit drag, while the dock's buttons opt back in. */
-.hud-bottom-stack {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  pointer-events: none;
-}
-
-.hud-bottom-stack .hud-bottom-dock { pointer-events: auto; }
-
-.hud-bottom-dock {
-  width: auto;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 5px;
-}
-
-.hud-control-cluster {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  background: var(--hud-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--hud-border);
-  box-shadow: var(--shadow-hud);
-}
-
-.hud-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: var(--hud-inset);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.hud-btn:hover:not(:disabled) {
-  background: var(--hud-inset-strong);
-  color: var(--text-on-accent);
-  border-color: var(--hud-border);
-}
-
-.hud-btn.active {
-  background: var(--accent-strong);
-  color: var(--text-on-accent);
-  border-color: var(--accent-primary);
-  /* Was a zero-offset amber halo (`0 0 10px` accent at 50%), which is the single most
-     recognisable signature of a generated dark UI — it glows without saying anything. An
-     active control needs to read as *depressed or selected*, not luminous. A 1px inset
-     highlight plus a small outward elevation does that with no chromatic haze, and it keeps
-     the amber where it belongs: on the border, where it encodes state. */
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 4px -1px rgba(0, 0, 0, 0.35);
-}
-
-.hud-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-/* The pose banner is persistent, not a toast: while a pose channel has no
-   source the geometry on screen is not a measurement, and that stays true for
-   as long as the condition lasts. */
-/* Bandeau d'integrite de pose.
-   C'etait une carte flottante a l'interieur du panneau de scene, qui est
-   lui-meme une carte : deux boites imbriquees pour un seul message, ce
-   qu'impeccable signale comme nested-cards. Ce n'est pas une carte, c'est un
-   avertissement persistant (role="status") : il se pose en haut de la scene,
-   il ne flotte pas au-dessus. On garde la teinte d'alerte et les deux lignes
-   de texte, on retire la boite. */
-.pose-integrity-banner {
-  z-index: 6;
-  max-width: min(420px, 60%);
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  /* Pas de bordure du tout : un filet, meme de 2px, suffisait au detecteur
-     pour lire une boite. L'alerte est portee par la couleur du texte et
-     l'icone, qui restent toutes deux en --status-warning. */
-  /* Aucune des quatre proprietes qui font une carte : ni bordure, ni fond, ni
-     rayon, ni ombre. C'est l'ombre qui restait — ar(--shadow-hud) souleve
-     l'element du plan et c'est precisement ce qu'un detecteur de cartes
-     imbriquees cherche. L'avertissement est porte par le texte et l'icone en
-     --status-warning, qui sont conserves tous les deux. */
-  border: 0;
-  background: none;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border-radius: 0;
-  color: var(--status-warning);
-}
-
-.pose-integrity-banner svg { flex: none; margin-top: 2px; }
-
-.pose-integrity-banner strong {
-  display: block;
-  font-size: var(--text-2xs);
-  font-weight: 700;
-}
-
-.pose-integrity-banner span {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  line-height: 1.4;
-}
-
-/* A stage that is not showing a measured pose says so at the frame, too. */
-.vessel-viewport.pose-incomplete .vessel-stage {
-  box-shadow: inset 0 0 0 1px var(--status-warning-border);
-}
-
-
-/* Stability & Zero Badges */
-.viewport-stability-badge, .viewport-zero-badge {
-  position: absolute;
-  top: 48px;
-  left: 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--hud-surface);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--hud-border);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  pointer-events: none;
-  z-index: 10;
-}
-
-.viewport-stability-badge.stable {
-  color: var(--status-nominal);
-  border-color: var(--border-default);
-}
-
-.viewport-zero-badge {
-  top: 76px;
-  color: var(--accent-primary);
-  border-color: color-mix(in oklab, var(--accent-primary) 40%, transparent);
-}
-
-/* ==========================================================================
-   R3. HIGH PRECISION SIGNAL GRAPHS (Paper-like 2D Lab Canvas)
-   ========================================================================== */
-
-/* The splitter is the first child, so the row it resizes is bottom-anchored and
-   the handle sits on the boundary being moved. */
-.field-graphs {
-  grid-area: graphs;
-  min-width: 0;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: 10px minmax(0, 1fr);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-card);
-  overflow: hidden;
-}
-
-.telemetry-panel {
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.telemetry-toolbar {
-  flex: none;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 8px;
-  background: var(--bg-card-header);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.telemetry-toolbar h3 {
-  margin: 1px 0 0;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-.section-kicker {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.plot-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.plot-actions label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.plot-actions select,
-.plot-actions button {
-  height: 23px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  padding: 0 6px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.plot-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  padding: 0;
-}
-
-.plot-actions button:hover,
-.plot-actions select:hover {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  background: var(--accent-subtle);
-}
-
-/* aria-pressed is the state; the ring makes it visible without a second colour. */
-.plot-actions button[aria-pressed="true"] {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  background: var(--accent-subtle);
-}
-
-.trace-frozen-note {
-  flex: none;
-  margin: 0;
-  padding: 4px 12px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: color-mix(in oklab, var(--status-warning) 12%, transparent);
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-}
-
-/* Six facets, two arrangements of the same fixed channel order.
-
-   `grid-auto-flow: column` is what makes the matrix work without reordering the
-   markup: MOTION_CHANNELS is axis-major, so filling down two rows puts roll above
-   surge (both X), pitch above sway (both Y), yaw above heave (both Z). Column is the
-   axis, row is rotation-vs-translation, and the hue agrees with the column. */
-.plots-grid {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  gap: 1px;
-  background: var(--border-subtle);
-}
-/* Un etat vide DANS une grille de traces n'est pas une carte : il occupe les
-   cellules, il ne se pose pas dessus. Le contour en pointilles y dessinait une
-   boite dans la scene, ce qu'impeccable signale comme nested-cards. On retire le
-   contour et le rayon — le rayon etait de toute facon du texte mort, la grille
-   etant en overflow hidden — et on recentre le texte sur la grille entiere pour
-   qu'il se lise comme une absence de traces, pas comme un objet. */
-/* Un etat vide DANS une grille de traces n'est pas une carte : il occupe les
-   cellules, il ne se pose pas dessus. Le contour en pointilles y dessinait une
-   boite dans la scene, que le detecteur signale comme nested-cards. Le rayon
-   etait de toute facon du texte mort, la grille etant en overflow hidden. */
-.plots-grid > .empty-state {
-  grid-column: 1 / -1;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.plots-grid.grid-strip {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.plots-grid.grid-matrix {
-  grid-auto-flow: column;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-}
-
-.plot {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--viz-surface);
-}
-
-/* The header is a real figcaption in the flow, not an overlay. Floating it over the
-   plot meant the trace ran underneath the numbers describing it. */
-.plot-header {
-  flex: none;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 4px 6px 2px;
-  min-width: 0;
-}
-
-.plot-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  /* The shrink target is the label, never the readout. Both were shrinkable before, and the
-     probe measured the consequence: the numbers were the half that got cut. A truncated
-     channel name is still identified by its swatch, glyph and aria-label; a truncated figure
-     is indistinguishable from a smaller measurement. */
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.plot-legend small {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-}
-
-.plot-meta,
-.no-source-text {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.plot-meta {
-  flex: none;
-}
-
-.plot-canvas-wrap {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.plot-canvas-wrap canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* The canvas is focusable so the crosshair has keyboard parity; the ring goes inside
-   so it is not clipped by the facet's own edge. */
-.plot-canvas-wrap canvas:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: -2px;
-}
-
-.trace-tooltip {
-  position: absolute;
-  top: 4px;
-  z-index: 3;
-  transform: translateX(6px);
-  display: grid;
-  gap: 1px;
-  padding: 4px 6px;
-  max-width: calc(100% - 12px);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  box-shadow: var(--shadow-elevated);
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.trace-tooltip.flip {
-  transform: translateX(-100%) translateX(-6px);
-}
-
-.trace-tooltip strong {
-  font-size: var(--text-xs);
-  color: var(--text-primary);
-}
-
-.trace-tooltip span {
-  font-size: var(--text-2xs);
-  color: var(--text-secondary);
-}
-
-.trace-tooltip small {
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-}
-
-/* Table view: the same window as numbers. Required by the a11y pass, and the
-   documented relief for the one contrast WARN in the light palette. */
-.trace-table-wrap {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  background: var(--bg-card);
-}
-
-.trace-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-2xs);
-}
-
-.trace-table caption {
-  padding: 6px 10px;
-  text-align: left;
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-}
-
-.trace-table th,
-.trace-table td {
-  padding: 3px 10px;
-  text-align: right;
-  border-bottom: 1px solid var(--border-subtle);
-  white-space: nowrap;
-}
-
-.trace-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--bg-card-header);
-  color: var(--text-secondary);
-  font-weight: 700;
-}
-
-.trace-table thead th:first-child,
-.trace-table tbody th {
-  text-align: left;
-}
-
-.trace-table thead th .axis-swatch {
-  display: inline-block;
-  margin-right: 4px;
-  vertical-align: baseline;
-}
-
-.trace-table thead th small {
-  margin-left: 3px;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.trace-table tbody th {
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.trace-table tbody td {
-  color: var(--text-primary);
-}
-
-.trace-table tbody tr:hover td,
-.trace-table tbody tr:hover th {
-  background: var(--bg-card-hover);
-}
-
-
-/* role="separator", keyboard-resizable. It was a <button> that only listened
-   for pointerdown, so the traces height was unreachable without a mouse. */
-.panel-resize-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  height: 10px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-card-header);
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  cursor: ns-resize;
-  user-select: none;
-  transition: color 0.12s ease, background 0.12s ease;
-}
-
-.panel-resize-handle span {
-  display: none;
-}
-
-.panel-resize-handle:hover,
-.panel-resize-handle:focus-visible {
-  color: var(--text-primary);
-  background: var(--bg-card-hover);
-}
-
-.panel-resize-handle:focus-visible {
-  outline-offset: -2px;
-}
-
-/* ==========================================================================
-   SUMMARY CARDS — motion extrema and compact physical setup
-
-   The live band keeps only what changes the operator's next decision. Transport and
-   clock diagnostics live in Diagnostics, where there is room for evidence without
-   crowding the basin and trace view.
-   ========================================================================== */
-
-.ops-card {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 11px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-card);
-  overflow: auto;
-}
-
-.ops-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.ops-card-head h2 {
-  margin: 2px 0 0;
-  /* Le titre de carte etait a 13px pour un corps a 12px, un rapport de 1,08
-     pour 1,25 vise. impeccable l'a signale (flat-type-hierarchy) : les titres
-     ne se distinguaient pas du texte qu'ils coiffent. 15px donne 1,25 contre le
-     corps, ce qui suffit a faire lire une hierarchie sans casser la densite de
-     la planche d'instruments. */
-  font-size: 15px;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.ops-card-head .head-icon {
-  flex: none;
-  color: var(--text-muted);
-}
-
-.ops-card-window {
-  margin: -4px 0 0;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-}
-
-/* --- Field lists (transport, timing, setup) ------------------------------ */
-
-.ops-fields {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px 12px;
-}
-
-.ops-fields > div {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ops-fields .span-two {
-  grid-column: 1 / -1;
-}
-
-.ops-fields dt {
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  letter-spacing: 0.02em;
-}
-
-.ops-fields dd {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.utc-clock-readout {
-  font-size: var(--text-sm);
-  letter-spacing: -0.01em;
-}
-
-.setup-card-compact {
-  overflow: hidden;
-}
-
-.setup-live-summary {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
-}
-
-.setup-live-summary > div {
-  min-width: 0;
-}
-
-.setup-live-summary dt {
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-}
-
-.setup-live-summary dd {
-  margin: 2px 0 0;
-  color: var(--text-primary);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-/* --- Secondary field disclosure ----------------------------------------- */
-
-/* Recorded facts that do not change during a run. Closed by default so the card fits its
-   slot; the summary states what is inside so nothing is hidden without a name. */
-.ops-disclosure > summary {
-  cursor: pointer;
-  padding: 3px 0;
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  letter-spacing: 0.02em;
-}
-
-.ops-disclosure > summary:hover { color: var(--text-primary); }
-
-.ops-disclosure[open] > summary {
-  margin-bottom: 6px;
-  color: var(--text-primary);
-}
-
-/* --- Extrema table ------------------------------------------------------ */
-
-/* A real table, so the axis column is a row header and the whole card is
-   readable by a screen reader and copyable into a notebook. */
-.extrema-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-2xs);
-}
-
-.extrema-table th,
-.extrema-table td {
-  padding: 4px 6px;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.extrema-table thead th {
-  color: var(--text-muted);
-  font-weight: 650;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.extrema-table tbody th[scope="row"] {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  text-align: left;
-  color: var(--text-primary);
-  font-weight: 650;
-}
-
-.extrema-table tbody tr + tr th,
-.extrema-table tbody tr + tr td {
-  border-top: 1px solid var(--border-subtle);
-}
-
-.extrema-table td .not-measured {
-  justify-content: flex-end;
-}
-
-/* --- Setup completion footer ------------------------------------------- */
-
-.setup-completion {
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-}
-
-.setup-completion.incomplete {
-  color: var(--status-warning);
-}
-
-.setup-completion .action {
-  margin-left: auto;
-  height: 24px;
-  padding: 0 8px;
-  font-size: var(--text-2xs);
-}
-
-/* ==========================================================================
-   OPERATOR RAIL — provenance stack + the one recording control
-
-   The rail is two things and no more. Above: every channel with its clock and
-   its age, which is the app's thesis made concrete. Below: the single place a
-   run is started and stopped. The old rail had a status matrix, a recording
-   banner, a recording form and a save zone, which restated the same four
-   numbers up to four times.
-   ========================================================================== */
-
-.inclinometer-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 12px;
-  background: var(--bg-inset);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  margin-bottom: 4px;
-}
-
-.inclinometer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.inclinometer-kicker {
-  font-size: var(--text-2xs);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent-primary);
-}
-
-.inclinometer-status-pill {
-  font-size: var(--text-2xs);
-  font-family: var(--font-mono);
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--text-muted);
-}
-
-.inclinometer-status-pill.live {
-  border-color: rgba(46, 204, 113, 0.4);
-  background: rgba(46, 204, 113, 0.12);
-  color: #2ecc71;
-}
-
-.inclinometer-svg-wrap {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-}
-
-.inclinometer-svg {
-  width: 100%;
-  max-width: 220px;
-  height: auto;
-  overflow: visible;
-}
-
-.gauge-value-text {
-  fill: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.gauge-label-text {
-  fill: var(--text-muted);
-  font-family: var(--font-sans);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-
-.inclinometer-metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin-top: 2px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.gauge-metric-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.gauge-metric-item .metric-label {
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.gauge-metric-item .metric-value {
-  /* This is the gauge's actual reading — the one number the panel exists to deliver. At 11px
-     it sat on the legibility floor while its own caption also sat on it, so the value and its
-     label carried equal visual weight. Promoted to the 13px step so the hierarchy is
-     reading-first; the label stays at the floor as secondary. */
-  font-size: var(--text-sm);
-  font-family: var(--font-mono);
-  font-weight: 650;
-  color: var(--text-primary);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.gauge-metric-item .metric-value.tare-active {
-  color: var(--accent-primary);
-}
-
-.provenance-stack {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 9px 10px 10px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-card);
-}
-
-.provenance-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.provenance-head h2 {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.provenance-note {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.04em;
-}
-
-/* Panel-level notes that replace six identical per-row repetitions.
-   `-shared` is the loud one: it appears only when NO channel has a source, and it has to be
-   impossible to mistake for styling. It is a statement about the whole instrument, so it is
-   set above the rows in body ink, not muted — muting a system-level warning is how warnings
-   stop being read. `-group` is the quieter one: a standing property of the translation
-   channels, stated once, deliberately at muted weight so it does not compete.
-
-   `-shared-note` a d'abord porté une bordure gauche ambre de 2 px sur fond teinté. C'était le
-   premier jet, et le détecteur l'a nommé : `side-tab`, « la signature la plus reconnaissable
-   d'une interface générée ». Il avait raison. Une barre de couleur sur le bord d'un bloc est un
-   substitut de hiérarchie — elle attire l'œil sur elle-même au lieu du contenu qu'elle annonce.
-   La note n'a pas besoin d'une barre pour se distinguer : elle a besoin d'être lisible. L'état
-   est donc porté par la TYPOGRAPHIE (encre pleine, mot de tête) et non par un ornement.
-   Voir `docs/research/DIRECTION_VISUELLE.md` §7.2. */
-.provenance-shared-note {
-  margin: 6px 0 0;
-  padding: 0;
-  color: var(--text-primary);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
-
-.provenance-group-note {
-  margin: 4px 0 0;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  line-height: 1.45;
-}
-
-.provenance-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Three columns: identity, value, provenance. The value column is fixed-width
-   and right-aligned so six readouts form a scannable column rather than a
-   ragged edge that shifts on every digit change. */
-.provenance-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "identity value"
-    "meta     meta";
-  align-items: center;
-  gap: 1px 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.provenance-row:last-child { border-bottom: 0; }
-
-.provenance-identity {
-  grid-area: identity;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
 }
 
 .channel-name {
-  color: var(--text-primary);
   font-size: var(--text-xs);
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.channel-physics-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: var(--text-2xs);
-  font-family: var(--font-mono);
   font-weight: 600;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  user-select: none;
+  color: var(--text-primary);
 }
 
-.wave-filter-pill {
-  background: rgba(57, 135, 229, 0.14);
-  color: #64b5f6;
-  border: 1px solid rgba(57, 135, 229, 0.3);
-}
-
-.yaw-drift-pill {
-  background: rgba(250, 178, 25, 0.12);
-  color: #fbc02d;
-  border: 1px solid rgba(250, 178, 25, 0.28);
+.channel-axis-tag {
+  display: none;
 }
 
 .provenance-value {
-  grid-area: value;
   justify-self: end;
+  text-align: right;
 }
 
-/* The number is ink, not the series hue: text wears text tokens, and the
-   swatch beside the label already carries identity. */
-/* LA MESURE DOIT ÊTRE LE PLUS GROS CORPS DE L'ÉCRAN.
-   Elle était à `--text-base` (14 px), soit DEUX pixels de plus que les libellés
-   à 12 px qui l'entourent. Six valeurs de mouvement en direct, la raison d'être
-   de l'instrument, se lisaient donc à la taille d'une annotation.
-
-   Pendant ce temps les deux plus gros corps de la feuille allaient au minuteur
-   d'enregistrement (26 px) et au titre de page (20 px). La hiérarchie était
-   inversée : le décor plus gros que la donnée.
-
-   Passage au registre N1 de `DIRECTION_VISUELLE.md` §5.3. L'écart avec le
-   libellé passe de ×1,17 à ×1,71, ce qui se voit sans grossir le texte de
-   l'interface d'un seul cran ailleurs. */
 .provenance-value .readout {
-  color: var(--text-primary);
   font-size: var(--text-xl);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.provenance-row.state-stale .provenance-value .readout {
-  color: var(--status-warning);
-}
-
-.provenance-row.state-absent .channel-name,
-.provenance-row.state-absent .channel-axis-tag {
-  color: var(--text-muted);
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .provenance-meta {
-  grid-area: meta;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
+  gap: var(--space-2xs);
   font-size: var(--text-2xs);
-}
-
-.provenance-clock,
-.provenance-age {
-  white-space: nowrap;
+  color: var(--text-muted);
 }
 
 .provenance-age {
-  margin-left: auto;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-/* ==========================================================================
-   RECORDING — the only recording control in the application
-   ========================================================================== */
+.channel-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
 
-.rail-card {
-  min-width: 0;
-  min-height: 0;
-  flex: none;
+.channel-state-badge.state-live { color: var(--state-live); }
+.channel-state-badge.state-stale { color: var(--state-stale); }
+.channel-state-badge.state-absent { color: var(--state-absent); }
+
+.not-measured {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* Recording card fits visibly inside 768px & 900px operator rail */
+.recording-card {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 9px 10px 11px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-card);
+  gap: var(--space-2xs);
 }
 
 .rail-card-title {
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: var(--text-muted);
-}
-
-.rail-card-title h2 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-  font-weight: 700;
+  gap: var(--space-xs);
 }
 
 .recording-state-chip {
   margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-pill);
   background: var(--bg-inset);
-  color: var(--text-secondary);
   font-size: var(--text-2xs);
-  font-weight: 700;
-  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
-.recording-state-chip.recording-recording,
-.recording-state-chip.recording-saving {
-  border-color: var(--status-critical-border);
-  background: var(--status-recording-bg);
-  color: var(--status-recording);
-}
-
-.recording-state-chip.recording-interrupted {
-  border-color: var(--status-warning-border);
-  background: var(--status-warning-bg);
-  color: var(--status-warning);
+.recording-state-chip.recording-recording {
+  background: var(--status-critical-bg);
+  color: var(--status-critical);
 }
 
 .recording-hero {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-inset);
+  justify-content: space-between;
+  gap: var(--space-xs);
 }
 
 .recording-timer {
-  color: var(--text-primary);
-  font-size: var(--text-2xl);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.recording-sample-count {
-  margin-left: auto;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--status-critical);
 }
 
 .rail-form {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2xs);
+}
+
+.rail-form > label:last-child {
+  grid-column: 1 / -1;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-3xs);
   min-width: 0;
 }
 
-.field > span {
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 650;
+.field > span,
+.seakeeping-field > span {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 .field input,
-.field select {
+.seakeeping-field input {
   width: 100%;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--border-default);
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-inset);
   color: var(--text-primary);
   font-size: var(--text-xs);
 }
 
-.field input:disabled,
-.field select:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* Pinned to the bottom of the rail's scrollport. The negative side margins let the opaque
-   backing reach the card's edges so scrolling content passes behind it rather than beside it;
-   when the rail is scrolled to its end the row unsticks into its natural place. */
-.record-action {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0 -10px;
-  padding: 7px 10px;
-  background: var(--bg-card);
-}
-
-.record-buttons {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 7px;
-}
-
-/* The reason travels with the button it disables. Same ink as .preflight-check.bad, because
-   it is the same message; the icon and the text carry it, never the colour alone. */
-.record-blocked-reason {
-  display: flex;
-  align-items: flex-start;
-  gap: 5px;
-  margin: 0;
-  color: var(--status-warning);
-  font-size: var(--text-2xs);
-  line-height: 1.35;
-}
-
-.record-blocked-reason svg { flex: none; margin-top: 1px; }
-
-.command-feedback {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--border-subtle);
+.field select,
+.drawer-replay-select,
+.plot-actions select,
+.speed-control select {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  line-height: 1.4;
-}
-
-.command-feedback svg { flex: none; margin-top: 1px; }
-
-.command-feedback.ok {
+  background: var(--bg-card-header);
   color: var(--text-primary);
+  font-size: var(--text-xs);
 }
 
-.command-feedback.error {
-  border-color: var(--status-critical-border);
-  background: var(--status-critical-bg);
-  color: var(--status-critical);
-}
-
-/* Every failing blocking check is listed. The old panel rendered
-   `.slice(0, 2)`, so with three or more blockers the operator fixed two,
-   pressed start, and was refused with no visible reason. */
 .preflight-summary {
+  padding: var(--space-2xs) var(--space-xs);
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-inset);
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  /* 7px 0 0 + un filet : la synthese devient une section du rail, pas une
-     carte dans une carte. Le rayon de 6px a l'interieur du rayon de 16px de
-     .rail-card etait le signe le plus visible des nested-cards signales. */
-  padding: 7px 0 0;
-  border: 0;
-  border-top: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: none;
+  gap: var(--space-3xs);
+  font-size: var(--text-xs);
+}
+
+.preflight-summary.ready {
+  border-top-color: var(--accent-primary);
 }
 
 .preflight-summary.blocked {
@@ -2298,290 +1218,92 @@ code {
 
 .preflight-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  font-size: var(--text-2xs);
+  gap: var(--space-xs);
 }
 
-.preflight-head strong { color: var(--text-primary); font-weight: 700; }
-.preflight-head span { color: var(--text-muted); font-family: var(--font-mono); }
-
-.preflight-summary.blocked .preflight-head strong { color: var(--status-warning); }
-
-/* Le fond ambre de « blocked » a ete retire : cette synthese est desormais un
-   filet dans la carte du rail, pas une carte dans une carte. Ce commentaire
-   disait « sur la surface teintee d'ambre » — il serait devenu faux, et un
-   lecteur futur aurait pu reintroduire le fond pour le « justifier ».
-
-   La regle reste, et elle reste utile : --text-on-tinted-surface vaut
-   secondary ink, qui mesure 5.61:1 sur la carte comme sur l'ancien fond. On ne
-   redescend PAS a --text-muted ici — ce serait un second changement de
-   contraste non demande, et muted mesure 3.49:1. */
-.preflight-summary.blocked .preflight-head span { color: var(--text-on-tinted-surface); }
-
-.preflight-check {
+.preflight-check,
+.record-blocked-reason,
+.command-feedback,
+.inline-note {
+  margin: 0;
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--text-2xs);
-  line-height: 1.4;
+  gap: var(--space-2xs);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
 }
 
-.preflight-check svg { flex: none; margin-top: 2px; }
-.preflight-check.bad { color: var(--status-warning); }
-.preflight-check.warn { color: var(--text-muted); }
+.preflight-check.bad,
+.command-feedback.error,
+.record-blocked-reason {
+  color: var(--status-critical);
+}
 
-/* --- Session output ---------------------------------------------------- */
+.command-feedback.ok {
+  color: var(--state-live);
+}
 
-.session-output {
-  margin-top: auto;
-  padding-top: 9px;
-  border-top: 1px solid var(--border-subtle);
+.record-action {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--space-3xs);
 }
 
-.session-path {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.session-path code {
-  flex: 1;
-  min-width: 0;
-  padding: 5px 7px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  direction: rtl;
-  text-align: left;
-}
-
-.copy-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.copy-btn:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.copy-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
-/* ==========================================================================
-   SECONDARY WORKSPACES (Hardware, Diagnostics, Sessions)
-   ========================================================================== */
-
-.utility-workspace {
-  min-height: 0;
-  overflow: auto;
-  padding: 22px 28px;
-  background: var(--bg-canvas);
-}
-
-.workspace-intro {
-  max-width: 800px;
-  margin-bottom: 18px;
-}
-
-.workspace-intro h1 {
-  margin: 4px 0 6px;
-  font-size: var(--text-xl);
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
-.workspace-intro p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
-
-.utility-grid {
+.record-buttons {
   display: grid;
-  gap: 14px;
-  align-items: start;
-}
-
-.diagnostics-grid {
-  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
-}
-
-.sessions-grid {
-  grid-template-columns: minmax(380px, 0.8fr) minmax(0, 1.2fr);
-}
-
-.panel-stack {
-  display: grid;
-  gap: 12px;
-}
-
-.panel {
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.surface-panel {
-  background: var(--bg-card);
-  padding: 16px;
-  box-shadow: var(--shadow-card);
-}
-
-.panel-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.panel-heading h3 {
-  margin: 2px 0 0;
-  font-size: var(--text-base);
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-/* Count/status text in a panel heading, e.g. "12 stored" or the reason replay is
-   blocked. It had no rule and fell back to the body size, competing with the title. */
-.session-count {
-  flex: none;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-}
-
-.panel-heading svg {
-  color: var(--text-muted);
-}
-
-/* Forms & Fields */
-.form-grid {
-  display: grid;
-  gap: 10px;
-}
-
-.form-grid.two-columns { grid-template-columns: 1fr 1fr; }
-.form-grid.three-columns { grid-template-columns: 1fr 1fr 1fr; }
-.form-grid.four-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-
-.field {
-  display: grid;
-  gap: 4px;
-}
-
-.field > span, .speed-control > span {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.field input, .field select, .speed-control select {
-  width: 100%;
-  height: 32px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  outline: none;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  padding: 0 8px;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  transition: all 0.15s ease;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Without this the browser paints placeholders in its own default grey — #757575 on the card,
-   which measures 3.4:1, an AA failure nobody chose. Placeholders here carry real meaning
-   ("e.g. JONSWAP Hs=0.08 Tp=1.5"), so they are set to the muted step, which clears AA at
-   4.74:1. Deliberately lighter than typed input so an empty field still looks empty. */
-.field input::placeholder,
-.inline-field input::placeholder,
-.speed-control select::placeholder {
-  color: var(--text-muted);
-  opacity: 1;
-}
-
-.field input:focus, .field select:focus, .speed-control select:focus {
-  border-color: var(--border-focus);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent-primary) 15%, transparent);
-}
-
-.field input:disabled, .field select:disabled {
-  opacity: 0.5;
-  background: var(--bg-inset);
-}
-
-.inline-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
-}
-
-.action-row, .replay-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-xs);
 }
 
 .action {
-  min-height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
+  gap: var(--space-2xs);
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-header);
   color: var(--text-primary);
-  padding: 0 12px;
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
 
-.action:hover:not(:disabled) {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  background: var(--accent-subtle);
+.copy-btn,
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.action:hover:not(:disabled),
+.copy-btn:hover:not(:disabled),
+.icon-action:hover:not(:disabled) {
+  background: var(--bg-card-hover);
 }
 
 .action.primary {
   background: var(--accent-primary);
   border-color: var(--accent-primary);
   color: var(--text-on-accent);
+  font-weight: 600;
 }
 
 .action.primary:hover:not(:disabled) {
@@ -2589,1016 +1311,828 @@ code {
 }
 
 .action.danger {
-  background: var(--status-critical-bg);
   border-color: var(--status-critical-border);
+  background: var(--status-critical-bg);
   color: var(--status-critical);
 }
 
-.action.danger:hover:not(:disabled) {
-  background: var(--status-critical);
-  color: var(--text-on-accent);
+.action.quiet {
+  background: transparent;
 }
 
-.action:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.state-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-default);
-  background: var(--bg-inset);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-}
-
-.state-label.state-ok {
-  color: var(--text-secondary);
-  background: var(--bg-inset);
-  border-color: var(--border-subtle);
-}
-
-.state-label.state-recording {
-  color: var(--status-recording);
-  background: var(--status-recording-bg);
-  border-color: var(--status-critical-border);
-}
-
-.facts-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.facts-grid > div {
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-}
-
-.facts-grid span {
-  display: block;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.facts-grid strong {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-primary);
-  font-size: var(--text-xs);
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-
-/* Raw Frame Terminal */
-.raw-panel {
-  min-height: 480px;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-.icon-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.terminal {
-  min-height: 0;
-  height: 440px;
-  overflow: auto;
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 10px;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: 1.45;
-  user-select: text;
-}
-
-.terminal-line {
-  display: grid;
-  grid-template-columns: 78px 84px minmax(0, 1fr);
-  gap: 8px;
-  padding: 2px 0;
-  border-bottom: 1px solid var(--hud-border);
-}
-
-.terminal-line time { color: var(--text-muted); }
-.source-chip { color: var(--accent-primary); font-weight: 700; text-transform: uppercase; }
-.terminal-line code { color: var(--text-secondary); white-space: pre-wrap; word-break: break-all; }
-.terminal-empty { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
-
-/* Diagnostics Panel */
-.diagnostic-counts {
+.session-output {
   display: flex;
-  gap: 6px;
-}
-
-.diagnostic-counts span {
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-}
-
-.error-count {
-  background: var(--status-critical-bg);
-  border: 1px solid var(--status-critical-border);
-  color: var(--status-critical);
-}
-
-.warning-count {
-  background: var(--status-warning-bg);
-  border: 1px solid var(--status-warning-border);
-  color: var(--status-warning);
-}
-
-.diagnostic-list {
-  display: grid;
-  gap: 6px;
-  max-height: 420px;
-  overflow-y: auto;
-}
-
-.diagnostic-row {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-}
-
-/* La gravité est portée par l'ICÔNE, pas par une bordure latérale.
-   Ce bloc avait une `border-left-width: 4px` colorée par gravité — la « side
-   tab », l'anti-patron le plus reconnaissable d'une interface générée. Elle
-   était en plus redondante : la règle juste en dessous dit déjà que c'est
-   l'icône qui porte la teinte. Deux signaux pour la même information, dont un
-   qui coûte une bordure asymétrique.
-   La couleur reste donc sur l'icône, et le texte reste en encre. */
-.diagnostic-row.severity-error .diagnostic-icon { color: var(--status-critical); }
-.diagnostic-row.severity-warning .diagnostic-icon { color: var(--status-warning); }
-.diagnostic-row.severity-info .diagnostic-icon { color: var(--accent-primary); }
-
-/* The severity icon carries the hue; the message text stays in ink. Status is icon +
-   label + placement, never a coloured sentence. */
-.diagnostic-icon {
-  display: grid;
-  place-items: start center;
-  color: var(--text-muted);
-}
-
-.diagnostic-row.severity-error .diagnostic-icon { color: var(--status-critical); }
-.diagnostic-row.severity-warning .diagnostic-icon { color: var(--status-warning); }
-.diagnostic-row.severity-info .diagnostic-icon { color: var(--accent-primary); }
-
-.diagnostic-body > div:first-child {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.diagnostic-body strong { font-size: var(--text-xs); color: var(--text-primary); }
-.diagnostic-body time { color: var(--text-muted); font-size: var(--text-2xs); }
-.diagnostic-body p { margin: 3px 0 0; font-size: var(--text-sm); color: var(--text-secondary); line-height: 1.4; }
-.recommended-action { margin-top: 5px; color: var(--text-primary); font-size: var(--text-xs); font-weight: 600; border-top: 1px solid var(--border-subtle); padding-top: 5px; }
-.guidance-block { font-size: var(--text-2xs); line-height: 1.55; color: var(--text-secondary); }
-.guidance-block strong { color: var(--text-primary); }
-.path-note { margin-top: 8px; display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--text-muted); }
-
-.empty-state {
-  min-height: 120px;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 6px;
-  /* Le padding horizontal etait absent : impeccable a mesure 0 px d'espace de
-     part et d'autre du texte (cramped-padding), alors qu'il en faut 8 pour du
-     corps de texte. Un etat vide n'est pas un cas degrade, c'est un ecran que
-     l'operateur lit. */
-  padding: 12px 16px;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  border: 1px dashed var(--border-default);
-  border-radius: var(--radius-md);
-}
-
-.empty-state.compact-empty {
-  min-height: 66px;
-  padding: 10px;
-  text-align: center;
-}
-
-/* L'etat vide NE DOIT PAS etre mieux habille que l'etat rempli.
-   .success donnait a une liste vide un fond plein et une bordure continue,
-   alors que les rangees reellement mesurees (.diagnostic-row) n'ont qu'un
-   fond creux. Autrement dit : un ecran sans donnees avait l'air plus soigne
-   qu'un ecran avec donnees, ce qui est exactement l'inversion que PRODUCT.md
-   interdit. La couleur du texte suffit a dire « rien a signaler ». */
-/* L'ETAT VIDE NE DOIT PAS ETRE MIEUX HABILLE QUE L'ETAT REMPLI.
-   .success donnait a une liste vide un fond plein et une bordure continue
-   tandis que les rangees reellement mesurees (.diagnostic-row) n'ont qu'un
-   fond creux. Autrement dit : un ecran sans donnees avait l'air plus soigne
-   qu'un ecran avec donnees, ce qui est exactement l'inversion que PRODUCT.md
-   interdit — et c'est le seul des trois nested-cards ou l'imbrication MENTAIT,
-   plutot que de simplement ajouter du bruit.
-
-   On retire donc la boite entiere, pas seulement son fond : il ne reste qu'un
-   filet au-dessus de la phrase. Le texte, l'icone et min-height ne bougent pas. */
-.empty-state.success {
-  color: var(--text-secondary);
-  background: none;
-  border: 0;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding-top: var(--space-2xs);
   border-top: 1px solid var(--border-subtle);
-  border-radius: 0;
 }
 
-/* Variante silencieuse, pour un etat vide DANS un panneau qui est deja une
-   surface. Une bordure en pointilles y dessine une boite dans une boite, ce
-   qu'impeccable signale comme nested-cards. Ici l'etat n'a pas besoin d'un
-   contour : le panneau parent en fournit deja un, et la phrase se lit seule.
-   On garde le padding horizontal, verrouille par designAudit.test.ts, parce
-   qu'un texte colle au bord reste illisible meme sans bordure. */
-.empty-state.quiet-empty {
-  min-height: 0;
+.session-path {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.session-path code {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+/* TelemetryDrawer & GraphsSplitter */
+.panel-resize-handle {
+  height: 16px;
+  min-height: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  padding: 16px;
-}
-
-/* Experimental Setup Panel */
-.experimental-setup-panel { grid-column: 1 / -1; }
-.setup-callout {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--accent-subtle);
-  color: var(--accent-primary);
-  font-size: var(--text-xs);
-  line-height: 1.45;
-}
-
-.setup-callout-warning {
-  margin-top: 10px;
-  border-color: var(--status-warning-border);
-  background: var(--status-warning-bg);
-  color: var(--status-warning);
-}
-
-.setup-section {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.setup-subheading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.setup-subheading strong {
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.setup-subheading span {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-}
-
-.setup-points {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.setup-point-block {
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-}
-
-.setup-span-2 { grid-column: span 2; }
-.setup-derived-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 6px;
-}
-
-.setup-derived-grid > div {
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-}
-
-.setup-derived-grid span { display: block; color: var(--text-muted); font-size: var(--text-2xs); font-weight: 700; }
-.setup-derived-grid strong { display: block; margin-top: 2px; color: var(--text-primary); font-size: var(--text-xs); font-weight: 650; }
-
-.setup-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.setup-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-/* Sessions Register */
-.session-register { min-height: 310px; }
-.session-table {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.session-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 12px;
-  align-items: center;
-  padding: 8px 12px;
+  background: var(--bg-card-header);
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-card);
-  transition: background 0.15s ease;
-}
-
-.session-row:hover { background: var(--bg-card-hover); }
-.session-row:last-child { border-bottom: 0; }
-.session-row strong { display: block; color: var(--text-primary); font-size: var(--text-xs); font-weight: 700; }
-.session-setup-meta { margin: 2px 0 0; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.4; }
-
-.session-lifecycle {
-  margin: 4px 0 0;
-  display: inline-flex;
-  padding: 1px 5px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-default);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-}
-
-/* Complete is ink with a border, not green — same reason nominal is colourless
-   everywhere else. Legacy is muted: closure was never recorded, which is a
-   different statement from "it completed". */
-.session-lifecycle-complete { color: var(--text-secondary); }
-.session-lifecycle-legacy { color: var(--text-muted); border-style: dashed; }
-/* These two carry a tinted background, so their text uses the tint-safe ink rather than the
-   muted step, which cannot clear AA on a tint (3.49:1 amber, 4.03:1 red). */
-.session-lifecycle-recording { color: var(--status-recording); border-color: var(--status-critical-border); background: var(--status-recording-bg); }
-.session-lifecycle-interrupted { color: var(--status-warning); border-color: var(--status-warning-border); background: var(--status-warning-bg); }
-.session-lifecycle-recording, .session-lifecycle-interrupted { text-shadow: none; }
-
-.session-actions { display: flex; gap: 4px; }
-.session-actions a {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 6px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  text-decoration: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  transition: all 0.15s ease;
-}
-
-.session-actions a:hover {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  background: var(--accent-subtle);
-}
-
-/* Replay Panel */
-.replay-panel { min-height: 280px; }
-.replay-meta {
-  display: grid;
-  grid-template-columns: 1fr 1fr 2fr;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.replay-meta > div {
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-}
-
-.replay-meta span { display: block; color: var(--text-muted); font-size: var(--text-2xs); font-weight: 700; }
-.replay-meta strong { display: block; margin-top: 2px; color: var(--text-primary); font-size: var(--text-xs); }
-
-.timeline-block { margin-top: 14px; }
-.timeline-label { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--text-muted); }
-.timeline-label strong { color: var(--text-primary); font-family: var(--font-mono); font-weight: 700; }
-.timeline { width: 100%; margin-top: 6px; accent-color: var(--accent-primary); }
-
-/* Bottom Instrument Footer */
-.instrument-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 14px;
-  border-top: 1px solid var(--border-default);
-  background: var(--bg-card);
   color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 550;
-  z-index: 10;
+  cursor: row-resize;
+  flex-shrink: 0;
+  position: relative;
 }
 
-/* ==========================================================================
-   SLIDE-OVER — acquisition and physical setup
+.panel-resize-handle span {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
-   Configuration was a fourth workspace, which meant the operator lost sight of
-   the live basin to change a draft figure. It is a modal errand, not a place.
-   ========================================================================== */
-
-.slide-over-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
+.drawer-header {
   display: flex;
-  justify-content: flex-end;
-  background: color-mix(in oklab, #000000 55%, transparent);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-}
-
-.slide-over {
-  width: min(760px, 100%);
-  height: 100%;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  background: var(--bg-canvas);
-  border-left: 1px solid var(--border-default);
-  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45);
-}
-
-.slide-over-head {
-  display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-default);
-  background: var(--bg-card);
+  gap: var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
+  background: var(--bg-card-header);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
 }
 
-.slide-over-head h1 {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 700;
-  color: var(--text-primary);
+.telemetry-drawer.is-collapsed .drawer-header {
+  border-bottom: 0;
 }
 
-.slide-over-head p {
-  margin: 4px 0 0;
-  max-width: 60ch;
+.drawer-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  overflow-x: auto;
+}
+
+.drawer-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text-secondary);
   font-size: var(--text-xs);
-  line-height: 1.5;
-}
-
-.slide-over-body {
-  padding: 14px 16px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: auto;
-}
-
-/* ==========================================================================
-   SESSION REGISTER ROWS
-   ========================================================================== */
-
-.session-identity { min-width: 0; }
-
-.session-identity time {
-  display: block;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-}
-
-.session-counts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: right;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-}
-
-/* ==========================================================================
-   RESPONSIVE
-
-   The trust cluster and the provenance stack are the last things to go: a
-   narrow window is still an instrument, and an instrument that hides its
-   clock is back to the problem this redesign exists to fix.
-   ========================================================================== */
-
-@media (max-width: 1600px) {
-  .field-dashboard { --rail-width: 316px; }
-}
-
-@media (max-width: 1440px) {
-  .field-dashboard { --rail-width: 300px; }
-  .brand-subtitle { display: none; }
-}
-
-@media (max-width: 1180px) {
-  .field-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 42vh; }
-}
-
-@media (max-width: 1280px) {
-  .timing-chip-line span:first-of-type { display: none; }
-  .header-icon-btn span { display: none; }
-  .header-icon-btn { padding: 0 8px; }
-  .ws-indicator span:last-child { display: none; }
-}
-
-@media (max-width: 1100px) {
-  .field-dashboard {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(260px, 42vh) 220px max-content max-content;
-    grid-template-areas:
-      "stage"
-      "graphs"
-      "rail"
-      "cards";
-    align-content: start;
-    overflow: auto;
-  }
-  .operator-rail { grid-template-rows: auto auto; overflow: visible; }
-  .field-cards { max-height: none; }
-  .stage-layout-controls button span { display: none; }
-}
-
-@media (max-width: 900px) {
-  .instrument-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "brand actions"
-      "tabs tabs"
-      "trust trust";
-    gap: 10px;
-    padding: 8px 10px;
-  }
-  .instrument-app { grid-template-rows: auto minmax(0, 1fr) auto; }
-  .brand-block { grid-area: brand; }
-  .workspace-nav { grid-area: tabs; min-height: 34px; align-self: auto; }
-  .workspace-nav button { padding: 0 12px; }
-  .header-trust { grid-area: trust; min-width: 0; overflow-x: auto; }
-  .header-actions { grid-area: actions; }
-  .brand-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .field-cards { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 700px) {
-  .field-dashboard {
-    grid-template-rows: minmax(280px, 42vh) 360px max-content max-content;
-    gap: 6px;
-    padding: 6px;
-  }
-
-  .hud-top-ribbon {
-    left: 8px;
-    right: 8px;
-    gap: 6px;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-
-  .hud-ribbon-group {
-    flex: 1 1 155px;
-    min-width: 0;
-    white-space: normal;
-  }
-
-  .hud-control-cluster {
-    flex: 0 1 auto;
-    max-width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .hud-btn {
-    width: 28px;
-    padding: 0;
-    justify-content: center;
-  }
-
-  .hud-btn span {
-    display: none;
-  }
-
-  .stage-layout-controls {
-    top: 52px;
-    right: 8px;
-    max-width: calc(100% - 16px);
-    overflow-x: auto;
-  }
-
-  .hud-bottom-stack {
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
-  }
-
-  .hud-bottom-dock {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    overflow: visible;
-    padding-bottom: 2px;
-  }
-
-  .pose-integrity-banner {
-    max-width: 100%;
-  }
-
-  .field-graphs {
-    min-height: 360px;
-  }
-
-  .telemetry-toolbar {
-    height: auto;
-    min-height: 40px;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    padding: 6px 8px;
-  }
-
-  .plot-actions {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-
-  .plots-grid.grid-strip,
-  .plots-grid.grid-matrix {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
-  }
-
-  .ops-card {
-    overflow: visible;
-  }
-}
-
-@media (max-width: 480px) {
-  .field-dashboard {
-    grid-template-rows: minmax(300px, 42vh) 580px max-content max-content;
-  }
-
-  .field-graphs {
-    min-height: 580px;
-  }
-
-  .workspace-nav button {
-    padding: 0 10px;
-  }
-
-  .plots-grid.grid-strip,
-  .plots-grid.grid-matrix {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(6, minmax(70px, 1fr));
-  }
-
-  .hud-top-ribbon .hud-ribbon-group:nth-child(3) {
-    display: none;
-  }
-
-  .hud-bottom-dock {
-    justify-content: flex-start;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Frontend <-> hardware agent link health.
-
-   The banner lives in the Diagnostics workspace, not over the dashboard. A dead link
-   does invalidate the numbers on screen, but an operator reading roll and heave needs
-   the vessel, not a strip across it, and "is this link healthy?" is a question asked in
-   Diagnostics. Stale-agent is styled separately from link-down because the two need
-   opposite actions: one means "start the agent", the other "stop the running agent, it
-   is executing the wrong build".
-   --------------------------------------------------------------------------- */
-.agent-link-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 16px;
-  padding: 11px 14px;
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.agent-link-banner strong {
-  font-weight: 600;
-}
-
-.agent-link-critical {
-  border-color: #b23c3c;
-  background: rgba(88, 22, 22, 0.92);
-  color: #ffe4e4;
-}
-
-.agent-link-warn {
-  border-color: #a67c2e;
-  background: rgba(78, 58, 16, 0.92);
-  color: #fff2d6;
-}
-
-.agent-link-banner svg {
-  flex: 0 0 auto;
-  margin-top: 1px;
-}
-
-/* ---------------------------------------------------------------------------
-   Attitude-zero disclosure.
-
-   A zeroed angle is a DERIVED value, not the instrument's output, so the offsets that
-   produced it stay on screen for as long as it is active. Anything else lets a 0.00 deg
-   roll be mistaken for a level boat when the sensor is actually reporting +2.31 deg.
-   --------------------------------------------------------------------------- */
-.zero-disclosure {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 0 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
-  border-radius: var(--radius-sm, 6px);
-  background: rgba(120, 160, 220, 0.10);
-  font-size: var(--text-xs, 11px);
-  line-height: 1.5;
-  color: var(--text-secondary, #b9c4d6);
-}
-
-.zero-disclosure .action {
-  flex: 0 0 auto;
+  font-weight: 500;
   white-space: nowrap;
-}
-
-/* The Zero button lives in the channel header, which is a flex row. */
-.provenance-head .action {
-  flex: 0 0 auto;
-}
-
-/* ---------------------------------------------------------------------------
-   Length-unit switch (m / cm).
-
-   Presentation only. The switch changes what is rendered; metres remain the wire,
-   arithmetic and CSV unit, so no recorded value depends on it.
-   --------------------------------------------------------------------------- */
-.unit-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 4px 3px 8px;
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
-  border-radius: var(--radius-sm, 6px);
-  background: rgba(120, 160, 220, 0.06);
-}
-
-.unit-switch-label {
-  font-size: var(--text-xs, 11px);
-  color: var(--text-muted, #7d879b);
-  margin-right: 2px;
-  white-space: nowrap;
-}
-
-.unit-switch-btn {
-  min-width: 30px;
-  padding: 3px 7px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-secondary, #b9c4d6);
-  font-size: var(--text-xs, 11px);
-  font-family: var(--font-mono, ui-monospace, monospace);
   cursor: pointer;
 }
 
-.unit-switch-btn:hover {
-  background: rgba(120, 160, 220, 0.14);
+.drawer-tab:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
 }
 
-.unit-switch-btn.active {
-  background: rgba(120, 160, 220, 0.28);
-  border-color: rgba(150, 190, 240, 0.45);
-  color: var(--text-primary, #eef2f7);
-  font-weight: 650;
+.drawer-tab.active {
+  background: var(--bg-card);
+  border-color: var(--border-default);
+  color: var(--accent-primary);
+  font-weight: 600;
 }
 
-/* ---------------------------------------------------------------------------
-   Raw IMU panel.
-   Specific force, not position: the copy says so explicitly because "accelerometer
-   reads 9.81" is otherwise read as a broken scale.
-   --------------------------------------------------------------------------- */
-.imu-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-xs, 11px);
+.drawer-header-meta,
+.drawer-subtoggle,
+.drawer-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
 }
-.imu-table th, .imu-table td { padding: 4px 6px; border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,0.08)); text-align: right; }
-.imu-table thead th { color: var(--text-muted, #898781); font-weight: 600; }
-.imu-table tbody th { text-align: left; color: var(--text-secondary, #c3c2b7); font-weight: 700; }
 
-.imu-meta { display: grid; gap: 3px; margin: 8px 0 0; font-size: var(--text-xs, 11px); }
-.imu-meta > div { display: flex; justify-content: space-between; gap: 10px; }
-.imu-meta dt { color: var(--text-muted, #898781); }
-.imu-meta dd { margin: 0; }
-
-.imu-health {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: var(--text-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
-  padding: 2px 6px; border-radius: 4px; border: 1px solid;
+.drawer-subtoggle {
+  padding: var(--space-3xs);
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
 }
-.imu-health.ok { color: var(--axis-z, #199e70); border-color: var(--axis-z, #199e70); }
-.imu-health.warn { color: var(--axis-y, #d95926); border-color: var(--axis-y, #d95926); }
 
-/* ==========================================================================
-   SCREEN-READER-ONLY CONTENT
-
-   Visually removed but fully present in the accessibility tree. Deliberately
-   NOT `display: none` or `visibility: hidden`: both remove the element from
-   the accessibility tree, which would silence the live region entirely —
-   the exact failure this class exists to prevent. The 1px clip technique
-   keeps the node rendered, so an inserted announcement is spoken.
-   ========================================================================== */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
+.drawer-subtoggle button {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
   border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
 }
-/* --- Seakeeping prediction ---------------------------------------------
-   The predicted card is deliberately NOT styled like the measured ones.
-   PRODUCT.md: a redesign that makes an absent value look prettier than a
-   measured one is a failure. So the prediction rows carry a provenance tag
-   in muted ink, and the measured row carries a tag in the accent ink, and
-   the two tags never share a background. The table itself uses the same
-   rhythm as .extrema-table so the two cards read as siblings. */
+
+.drawer-subtoggle button.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-xs);
+}
+
+.drawer-body.drawer-body-flush {
+  padding: 0;
+}
+
+.drawer-grid-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.drawer-grid-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.drawer-card-compact,
+.ops-card {
+  background: var(--bg-card-header);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-xs) var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.ops-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.ops-card-head h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ops-card-window {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.seakeeping-card.compact-tab,
+.mooring-card.compact-tab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--space-xs);
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.seakeeping-card.compact-tab > div,
+.mooring-card.compact-tab > div {
+  min-width: 0;
+}
 
 .seakeeping-inputs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
 }
 
 .seakeeping-field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  flex: 1 1 0;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  font-weight: 650;
+  gap: var(--space-3xs);
+  min-width: 0;
 }
 
 .seakeeping-field input {
   width: 100%;
-  padding: 3px 6px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  background: var(--surface-sunken, rgba(0, 0, 0, 0.18));
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  min-width: 0;
+  box-sizing: border-box;
 }
 
-.seakeeping-field input:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 1px;
-}
-
-.seakeeping-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-
-.seakeeping-table th,
-.seakeeping-table td {
-  padding: 4px 6px;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.seakeeping-table tbody th[scope="row"] {
-  text-align: left;
-  color: var(--text-primary);
-  font-weight: 650;
-  white-space: normal;
-}
-
-.seakeeping-table tbody tr + tr th,
-.seakeeping-table tbody tr + tr td {
-  border-top: 1px solid var(--border-subtle);
-}
-
-.seakeeping-table td .not-measured {
-  justify-content: flex-end;
-}
-
-/* Provenance tag. Never colour alone: the word is always present. */
 .seakeeping-provenance {
-  display: block;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--text-muted);
-  letter-spacing: 0.01em;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  font-size: var(--text-2xs);
+  color: var(--text-secondary);
+  white-space: normal;
 }
 
 .seakeeping-provenance.measured {
   color: var(--accent-primary);
 }
 
-.seakeeping-notes {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 8px 0 0;
-  border-top: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.seakeeping-table,
+.imu-table,
+.trace-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
 }
 
-.seakeeping-notes li {
+.seakeeping-table th,
+.seakeeping-table td,
+.imu-table th,
+.imu-table td,
+.trace-table th,
+.trace-table td {
+  padding: 3px var(--space-2xs);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.seakeeping-note {
+  margin: 0;
+  padding-left: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rao-legend {
   display: flex;
-  gap: 6px;
-  align-items: flex-start;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
   font-size: var(--text-xs);
-  line-height: 1.4;
   color: var(--text-secondary);
 }
 
-.seakeeping-notes li svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--status-warning);
+.rao-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.rao-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-sm);
+  display: inline-block;
+}
+
+.setup-live-summary,
+.ops-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2xs) var(--space-sm);
+}
+
+.setup-live-summary dt,
+.ops-fields dt {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+.setup-live-summary dd,
+.ops-fields dd {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* TelemetryGraphs plots */
+.telemetry-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-xs);
+  gap: var(--space-xs);
+}
+
+.telemetry-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.telemetry-toolbar h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.plot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.plot-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.plot-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 var(--space-2xs);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-card-header);
+  cursor: pointer;
+}
+
+.plot-actions button[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.plots-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.plots-grid .empty-state {
+  grid-column: 1 / -1;
+  align-self: center;
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.plots-grid.grid-strip {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.plots-grid.grid-matrix {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.trace-frozen-note {
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border-top: 1px solid var(--status-warning-border);
+  background: var(--status-warning-bg);
+  font-size: var(--text-xs);
+}
+
+/* Shared cards, empty states & utility workspaces */
+.empty-state {
+  margin: 0;
+  padding: 20px 20px;
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.empty-state.success {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  color: var(--text-secondary);
+}
+
+.utility-workspace {
+  overflow-y: auto;
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-height: 0;
+}
+
+.workspace-intro h1 {
+  margin: 0 0 var(--space-2xs);
+  font-size: var(--text-lg);
+}
+
+.workspace-intro p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  max-width: 68ch;
+}
+
+.utility-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.surface-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.panel-heading h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.state-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.state-label.state-ok { color: var(--state-live); }
+.state-label.state-idle { color: var(--text-muted); }
+.state-label.state-recording { color: var(--status-critical); }
+
+.form-grid {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.form-grid.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid.three-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-grid.four-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  background: var(--bg-inset);
+  border-top: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.facts-grid span {
+  display: block;
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+.facts-grid strong {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-top: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  font-size: var(--text-xs);
+}
+
+.setup-callout-warning {
+  border-top-color: var(--status-warning-border);
+  background: var(--status-warning-bg);
+}
+
+.setup-callout > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.terminal {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: var(--space-xs);
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-inset);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.terminal-line {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: var(--space-xs);
+  padding: var(--space-3xs) 0;
+}
+
+.source-chip {
+  color: var(--accent-brass);
+}
+
+.session-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.session-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-card-header);
+}
+
+.session-setup-meta {
+  margin: var(--space-3xs) 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.session-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.session-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-2xs);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.agent-link-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-top: 1px solid var(--status-critical-border);
+  border-bottom: 1px solid var(--status-critical-border);
+  background: var(--status-critical-bg);
+  font-size: var(--text-xs);
+}
+
+.agent-link-warn {
+  border-top-color: var(--status-warning-border);
+  border-bottom-color: var(--status-warning-border);
+  background: var(--status-warning-bg);
+}
+
+/* SlideOver (.slide-over-scrim / .slide-over matching SlideOver.tsx) */
+.slide-over-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal, 400);
+  display: flex;
+  justify-content: flex-end;
+  background: var(--backdrop-scrim);
+}
+
+.slide-over {
+  width: min(680px, 92vw);
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+  border-left: 1px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.slide-over-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--bg-card-header);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.slide-over-head h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.slide-over-head p {
+  margin: var(--space-3xs) 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.slide-over-head .header-icon-btn {
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  cursor: pointer;
+}
+
+.slide-over-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* PanelErrorBoundary themed tokens (zero hex literals) */
+.panel-error-boundary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--status-critical-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.panel-error-title {
+  font-size: var(--text-base);
+  color: var(--status-critical);
+}
+
+.panel-error-copy {
+  color: var(--text-secondary);
+}
+
+.panel-error-detail {
+  display: block;
+  padding: var(--space-xs);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--status-critical);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.panel-error-hint {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.panel-error-retry {
+  align-self: flex-start;
+}
+
+/* Footer */
+.instrument-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-2xs) var(--space-sm);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-card-header);
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.readout {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1520px) {
+  .ekinox-header {
+    gap: var(--space-2xs);
+    padding: 6px var(--space-xs);
+  }
+
+  .ekinox-kbd {
+    display: none;
+  }
+
+  .ekinox-theme-btn span {
+    display: none;
+  }
+
+  .ekinox-nav-link {
+    padding: 0 var(--space-xs);
+  }
+}
+
+@media (max-width: 1440px) {
+  .ekinox-workspace {
+    --rail-width: 244px;
+  }
+
+  .drawer-tab {
+    padding: 0 var(--space-xs);
+    font-size: var(--text-2xs);
+  }
+
+  .drawer-subtoggle button,
+  .drawer-setup-chip {
+    padding: 0 var(--space-xs);
+    font-size: var(--text-2xs);
+  }
+}
+
+@media (max-width: 1120px) {
+  .ekinox-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    overflow-y: auto;
+  }
+
+  .operator-rail {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .telemetry-drawer {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .utility-grid,
+  .seakeeping-card.compact-tab,
+  .mooring-card.compact-tab,
+  .drawer-grid-two,
+  .drawer-grid-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

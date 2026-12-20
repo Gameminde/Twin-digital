@@ -42,7 +42,7 @@ impl StructureType {
     ///
     /// `vues.rs` énumérait les six types **à la main** :
     ///
-    /// ```rust,ignore
+    /// ```text
     /// for t in [ StructureType::Protection, Port, Navire, Sablette, Barrage, Dessalement ] {
     /// ```
     ///
@@ -143,6 +143,131 @@ impl StructureType {
                  dans crates/physics. Morison donne une FORCE sur un cylindre, pas \
                  un mouvement de navire — une digue n'est pas un navire",
             ),
+        }
+    }
+
+    /// Capacité réelle Wave 2 du domaine (sans casser `est_calculable()` utilisé par les vues V1).
+    #[must_use]
+    pub fn est_calculable_v2(self) -> bool {
+        matches!(self, Self::Protection | Self::Sablette | Self::Barrage)
+    }
+
+    /// Détail structuré de disponibilité Wave 2 (`Calculable` vs `EstimationNonDisponible [NV]`).
+    #[must_use]
+    pub fn capacite_v2(self) -> CapaciteDomaineV2 {
+        match self {
+            Self::Protection => CapaciteDomaineV2::Calculable {
+                modules: &["houle", "propagation", "dean", "spectre", "eurotop", "stabilite", "caisson"],
+            },
+            Self::Sablette => CapaciteDomaineV2::Calculable {
+                modules: &["houle", "propagation", "affouillement", "bassin"],
+            },
+            Self::Barrage => CapaciteDomaineV2::Calculable {
+                modules: &["barrage"],
+            },
+            Self::Port => CapaciteDomaineV2::EstimationNonDisponible {
+                tag: "[NV]",
+                raison: "agitation en bassin portuaire : aucun solveur BEM mild-slope / Boussinesq dans crates/physics (seule la diffraction semi-infinie Penny-Price est disponible).",
+            },
+            Self::Navire => CapaciteDomaineV2::EstimationNonDisponible {
+                tag: "[NV]",
+                raison: "tenue de navire 6 DOF : aucun module de radiation/diffraction hydrodynamique carène dans crates/physics.",
+            },
+            Self::Dessalement => CapaciteDomaineV2::EstimationNonDisponible {
+                tag: "[NV]",
+                raison: "rejet de saumure : aucun modèle de panache dense Cormix/jet dans crates/physics.",
+            },
+        }
+    }
+}
+
+/// Statut honnête d'un domaine d'ingénierie vis-à-vis des modules certifiés Wave 2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CapaciteDomaineV2 {
+    /// Domaine couvert par les modules physiques certifiés cités.
+    Calculable { modules: &'static [&'static str] },
+    /// Domaine hors périmètre physique — jamais simulé par un calcul étranger (`[NV]`).
+    EstimationNonDisponible {
+        tag: &'static str,
+        raison: &'static str,
+    },
+}
+
+/// Taxonomie complète Option A des ouvrages Wave 2 (séparant strictement talus rocheux,
+/// blocs artificiels Antifer/Accropode, caissons verticaux, pieux/conduites, barrages et
+/// domaines externes non modélisés).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DomaineOuvrageV2 {
+    ProtectionTalusEnrochement,
+    ProtectionTalusBlocsBeton,
+    CaissonVerticalComposite,
+    PieuOuConduiteMarine,
+    SabletteAffouillement,
+    BarrageDeversoir,
+    PortAgitationBassin,
+    NavireTenue6Dof,
+    DessalementRejetSaumure,
+}
+
+impl DomaineOuvrageV2 {
+    pub const TOUS: [Self; 9] = [
+        Self::ProtectionTalusEnrochement,
+        Self::ProtectionTalusBlocsBeton,
+        Self::CaissonVerticalComposite,
+        Self::PieuOuConduiteMarine,
+        Self::SabletteAffouillement,
+        Self::BarrageDeversoir,
+        Self::PortAgitationBassin,
+        Self::NavireTenue6Dof,
+        Self::DessalementRejetSaumure,
+    ];
+
+    #[must_use]
+    pub const fn est_calculable(self) -> bool {
+        matches!(
+            self,
+            Self::ProtectionTalusEnrochement
+                | Self::ProtectionTalusBlocsBeton
+                | Self::CaissonVerticalComposite
+                | Self::PieuOuConduiteMarine
+                | Self::SabletteAffouillement
+                | Self::BarrageDeversoir
+        )
+    }
+
+    #[must_use]
+    pub const fn capacite(self) -> CapaciteDomaineV2 {
+        match self {
+            Self::ProtectionTalusEnrochement => CapaciteDomaineV2::Calculable {
+                modules: &["houle", "propagation", "dean", "spectre", "eurotop", "stabilite"],
+            },
+            Self::ProtectionTalusBlocsBeton => CapaciteDomaineV2::Calculable {
+                modules: &["houle", "propagation", "eurotop", "stabilite::TypeBlocBeton"],
+            },
+            Self::CaissonVerticalComposite => CapaciteDomaineV2::Calculable {
+                modules: &["houle", "propagation", "caisson", "eurotop", "bassin", "affouillement"],
+            },
+            Self::PieuOuConduiteMarine => CapaciteDomaineV2::Calculable {
+                modules: &["houle", "dean", "morison", "affouillement"],
+            },
+            Self::SabletteAffouillement => CapaciteDomaineV2::Calculable {
+                modules: &["houle", "propagation", "affouillement", "bassin"],
+            },
+            Self::BarrageDeversoir => CapaciteDomaineV2::Calculable {
+                modules: &["barrage"],
+            },
+            Self::PortAgitationBassin => CapaciteDomaineV2::EstimationNonDisponible {
+                tag: "[NV]",
+                raison: "agitation portuaire multi-bassin non modélisée (absence de solveur BEM mild-slope/Boussinesq).",
+            },
+            Self::NavireTenue6Dof => CapaciteDomaineV2::EstimationNonDisponible {
+                tag: "[NV]",
+                raison: "tenue de navire 6 DOF et efforts d'amarrage non modélisés (absence de solveur hydrodynamique carène).",
+            },
+            Self::DessalementRejetSaumure => CapaciteDomaineV2::EstimationNonDisponible {
+                tag: "[NV]",
+                raison: "dispersion de saumure non modélisée.",
+            },
         }
     }
 }
@@ -601,5 +726,25 @@ mod tests {
 
         let q2 = Question::Charge { effort_admissible: f64::NAN };
         assert!(!q2.seuil_valide());
+    }
+
+    #[test]
+    fn v2_taxonomie_multi_domaines_separe_calculable_et_nv() {
+        assert_eq!(DomaineOuvrageV2::TOUS.len(), 9);
+        let calc_count = DomaineOuvrageV2::TOUS.iter().filter(|d| d.est_calculable()).count();
+        assert_eq!(calc_count, 6);
+        assert!(!DomaineOuvrageV2::PortAgitationBassin.est_calculable());
+        assert!(!DomaineOuvrageV2::NavireTenue6Dof.est_calculable());
+        assert!(!DomaineOuvrageV2::DessalementRejetSaumure.est_calculable());
+
+        // Rétrocompatibilité V1 préservée sur StructureType
+        assert!(!StructureType::Barrage.est_calculable());
+        assert!(StructureType::Barrage.est_calculable_v2());
+        assert!(StructureType::Sablette.est_calculable_v2());
+        assert!(!StructureType::Port.est_calculable_v2());
+        assert!(matches!(
+            StructureType::Port.capacite_v2(),
+            CapaciteDomaineV2::EstimationNonDisponible { tag: "[NV]", .. }
+        ));
     }
 }

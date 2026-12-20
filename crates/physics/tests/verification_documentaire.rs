@@ -345,11 +345,12 @@ fn d_06_les_valeurs_publiees_sont_executees() {
         xi / lem_physics::G
     );
 
-    // Les trois chiffres publiés doivent être ceux que le code produit.
+    // Les trois chiffres publiés doivent être ceux que le code produit
+    // au point fixe auto-cohérent (`Hs_adm = Ns(ξm(Hs_adm))·Δ·Dn50`).
     for (libelle, valeur, ecriture) in [
-        ("ξm", xi, "2,885159"),
-        ("Ns", r.nombre_stabilite, "1,596509"),
-        ("Hs admissible", r.hs_m, "2,634240"),
+        ("ξm (point fixe)", r.xi_m, "3,146398"),
+        ("Ns (point fixe)", r.nombre_stabilite, "1,528796"),
+        ("Hs admissible", r.hs_m, "2,522513"),
     ] {
         assert!(
             doc.contains(ecriture),
@@ -358,7 +359,7 @@ fn d_06_les_valeurs_publiees_sont_executees() {
         );
     }
 
-    // Et les valeurs FAUSSES ne doivent plus y figurer.
+    // Et les valeurs FAUSSES (ou périmées sans point fixe) ne doivent plus faire foi.
     for mensonge in ["0,294204", "4,999560", "8,249275"] {
         assert!(
             !doc.contains(mensonge),

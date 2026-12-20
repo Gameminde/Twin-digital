@@ -19,7 +19,6 @@ export function SetupPanel({ derived, onEditSetup }: { derived: DerivedTelemetry
     <article className="ops-card setup-card setup-card-compact">
       <header className="ops-card-head">
         <div>
-          <span className="section-kicker">Physical setup</span>
           <h2>Setup facts</h2>
         </div>
         <Ruler size={15} className="head-icon" aria-hidden />

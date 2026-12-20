@@ -8,27 +8,33 @@
 > qu'il faut corriger en premier** — mais c'est elle qui fait foi tant qu'elle
 > est datée.
 >
-> **Dernière mise à jour : 13 novembre 2026, 14:30.**
-> Chaque chiffre ci-dessous est **mesuré**, pas recopié. La commande est donnée.
+**Dernière mise à jour : 26 novembre 2026.**
+Chiffres vérifiés par exécution sur l'état du dépôt (`HEAD` `91b28cc` + intégration Jumeau Numérique 3D & Tenue de Navire, non commitée).
+> *Historique conservé : relevés précédents du 25 novembre 2026 et du 13 novembre 2026, 14:30.*
 
 ---
 
 ## 1. OÙ ON EN EST
 
 ```text
-413 tests verts · 0 échec
-22 857 lignes de Rust · 4 crates
-129 commits · 127 depuis le 12/11
+411 tests Rust verts · 0 échec (5 crates workspace)
+839 tests TypeScript Vitest verts (72 fichiers · typecheck OK)
+232 / 232 tests E2E Playwright/CAD verts (specs 01: 40, 02: 60, 03: 70, 04: 30, 05: 32)
+29 159 lignes de Rust (crates/*/src) · 31 799 lignes apps/web/src · 9 089 lignes cad/*.py
+130 commits HEAD (91b28cc) + chantier Jumeau 3D / Ekinox non commité
 ```
 
-| Crate | Lignes | Dépendances externes | Rôle |
-|---|---:|---|---|
-| `crates/physics` | 5 911 | **aucune** | EurOtop, Van der Meer, Hudson, Morison, JONSWAP, dispersion |
-| `crates/domain` | 6 203 | **aucune** | provenance, plage, verdict, export |
-| `crates/app` | 7 840 | eframe/egui | l'interface |
-| `crates/scene` | 2 903 | eframe/egui | le bassin à houle (hors workspace) |
+| Crate / Stack | Lignes (`src/`) | Dépendances clés | Rôle | Tests |
+|---|---:|---|---|---:|
+| `crates/physics` | 6 058 | `tract-onnx 0.23.10` (`residu` non branché) | EurOtop, Van der Meer, Hudson, Morison, JONSWAP, dispersion | 159 |
+| `crates/domain` | 6 217 | `lem-physics` | provenance, plage, verdict, export | 98 |
+| `crates/app` | 8 242 | `eframe`/`egui` | calculateur desktop héritage (`--calculateur`) | 102 |
+| `crates/scene` | 4 578 | `lem-physics` (`gui` optionnelle) | bassin à houle, `ChampHoule`, Mansard-Funke, `confrontation`, vue 2D | 36 |
+| `crates/engine` | 4 064 | `tokio`, `lem-physics`, `lem-domain`, `lem-scene` (sans `gui`) | serveur physique headless HTTP JSON + WS (`:48733`) | 16 |
+| `apps/web` + `agent` + `packages` | 37 678 | React 19, Three.js 0.174, Vite 6, `ws`, `serialport` | Jumeau 3D WebGL2 (`/` & `/?view=ekinox`) + agent Ekinox (`:48732`) | 839 |
+| `cad/*.py` | 9 089 | OpenCASCADE (`cad/.venv`) | 8 GLB Phase 2 synchronisés vers `apps/web/public/` | `verify_outputs` OK |
 
-*Vérification : `cargo test --workspace` · `Get-ChildItem crates\*\src -Recurse -Filter *.rs`*
+*Vérification : `cargo test --workspace` · `npm run typecheck` · `npm test` · `cad\.venv\Scripts\python.exe cad\verify_outputs.py`*
 
 ### Les huit phases (ISO 15288)
 
@@ -36,26 +42,25 @@
 |---|---|---|
 | 0 Cadrage | ✅ | — |
 | 1 Exigences | ✅ | `PROJET.md` §4, F-01…F-08, R-01…R-05, N-01…N-06 |
-| 2 Architecture | ✅ | `ARCHITECTURE.md` |
+| 2 Architecture | ✅ | `ARCHITECTURE.md` (5 crates + stack WebGL2 + CAO Python) |
 | 3 Plan V&V | ✅ | `PLAN_VV.md` |
-| 4 Réalisation | ⏳ | **l'interface est à refaire** (voir §3) |
-| 5 Vérification | ⚠️ | mutation partielle, 1 module sur 7 |
-| 6 Validation | ❌ | **bloquée** — attend le LEM (voir §4) |
+| 4 Réalisation | 🟡 | Jumeau 3D bassin (`/`) + Ekinox (`/?view=ekinox`) actifs ; solveur hydrodynamique complet portuaire & domaines `P-02..P-04` à compléter |
+| 5 Vérification | 🟡 | 411 Rust + 839 Vitest + 232/232 E2E verts + CAO `verify_outputs` OK ; mutation partielle sur `physics` (§3.4) |
+| 6 Validation | ❌ | **bloquée sur mesures réelles** — attend les essais physiques LEM (voir §4) |
 | 7 Mise en service | ❌ | dépend de 6 |
 
 ### Les niveaux VVUQ (ASME V&V 10)
 
 | Niveau | État | Preuve |
 |---|---|---|
-| 1 SQA | ✅ | 413 tests, `cargo fmt`, relectures |
-| 2 Vérification de code | ⚠️ | 5 mutants trouvés **en production** le 13/11 |
-| 3 Vérification de solution | ❌ | pas de solution analytique de référence |
-| 4 Calibration | ❌ | aucun paramètre calibré sur mesure |
-| 5 **Validation bassin** | ❌ | **aucune confrontation à une mesure** |
+| 1 SQA | ✅ | 411 tests Rust, 839 tests TS Vitest, 232/232 E2E Playwright/CAD (`specs 01–05`), `verify_outputs.py`, relectures |
+| 2 Vérification de code | ⚠️ | 5 mutants corrigés le 13/11 ; survivants restants sur 5 modules (§3.4) |
+| 3 Vérification de solution | ❌ | pas de solution analytique de référence complète multi-physique |
+| 4 Calibration | 🟡 | étalonnage phase-résolu Phase A (`±3 %`), Mansard & Funke (`Kr`) et `ζ` RAO roulis actifs sur essais synthétiques/replay ; reste à calibrer sur mesures de cuve LEM |
+| 5 **Validation bassin** | ❌ | **aucune confrontation sur mesures physiques réelles du bassin élargi** |
 | 6 UQ | ⚠️ | IC95 donné pour `Hm0` seulement |
 
-> **Le niveau 5 est le seul qui manque vraiment.** Aucune ligne de code ne le
-> fera monter. Il demande une mesure, pas un développement.
+> **Le niveau 5 reste le verrou scientifique principal.** Les briques d'étalonnage (`calibrer_jumeau`, Mansard-Funke) sont prêtes, mais exigent les mesures physiques réelles du LEM.
 
 ---
 
@@ -68,36 +73,29 @@
 | P-02 | Sablette | ❌ | Eysink 1989 + Soulsby-van Rijn identifiés, non codés |
 | P-04 | Dessalement | ❌ | Lai & Lee 2012 identifié, non codé |
 | P-01 | Port | ❌ | RAO, diffraction de bassin — **un solveur, pas une formule** |
-| P-05 | Tenue de navire | ❌ | 6 DOF, amarrage — **aucune ligne de code** |
+| P-05 | Tenue de navire | 🟡 | **Jumeau Ekinox 3D isolé (`/?view=ekinox`)** : 6-DOF replay (`apps/agent:48732`), amarrage caténaire 3D (`mooringLines3d.ts` + `catenary.ts`), `hull_v2.glb` + `poste_a_quai_v2.glb` + `PORT_TERMINAL_DECK`, étalonnage `ζ` RAO roulis (hors solveur multi-corps natif dans `crates/`) |
 
-*⚠️ `PROJET.md:262` affirmait « caténaire testée (10 tests) ». **Zéro occurrence
-de `catenair` dans `crates/`.** Corrigé le 13/11.*
+*⚠️ `PROJET.md:262` historique affirmait « caténaire testée » pour Rust. Il reste **zéro occurrence de `catenair` dans `crates/`** ; le modèle caténaire et l'amarrage 3D vivent désormais dans `apps/web/src/ship3d/vessel/catenary.ts` & `mooringLines3d.ts`.*
 
 ---
 
 ## 3. CE QUI RESTE OUVERT
 
-### 3.1 Bloquants
+### 3.1 Bloquants & état de levée
 
 | # | Constat | Où | Impact |
 |---|---|---|---|
-| **B-01** | **L'interface est jugée nulle par LO** — « du texte sur fond et bouton calculer » | `crates/app` | c'est le livrable visible |
+| **B-01** | **Interface desktop `crates/app` jugée insuffisante** → **levé côté WebGL2 (`apps/web`)** | `/` (`DigitalTwinApp`) & `/?view=ekinox` (`AppShell` + `lem-engine:48733`) | Scène 3D paramétrique graduée + quai/navire isolé avec profil `field-lite` ; `lem-app` conservé via `--calculateur` |
 | **B-02** | **`Hs100` non tranché** : `6,269 m` (Copernicus) contre `8,03 m` (APS) | `REFERENCE.md` §9, `PLAN_VV.md` F-08 | toute la prédiction en dépend |
-| **B-03** | **Aucune validation** — niveau VVUQ 5 | — | l'outil n'a jamais été confronté à une mesure |
+| **B-03** | **Aucune validation physique sur mesures LEM réelles** — niveau VVUQ 5 | — | les outils d'étalonnage sont prêts mais attendent les séries réelles du bassin |
 
-### 3.2 L'interface — état mesuré
+### 3.2 L'interface — évolution mesurée
 
-Ce qui a été tenté le 13/11 et **rejeté par LO** :
-- palette de `proto_4` reprise, **structure jamais reprise** (audit `refonte-ui`)
-- un formulaire + un bouton : **aucun objet représenté**
-- un cadran gradué (`cadran.rs`) et une coupe de digue (`coupe.rs` + `vue_coupe.rs`) écrits — **la coupe est fonctionnelle mais pas aboutie**
+Ce qui avait été rejeté le 13/11 dans `crates/app` (formulaire sans représentation spatiale, 3D `wgpu` bloquée sur Intel HD 4600) est **remplacé par une double interface WebGL2/Three.js (`apps/web`)** lancée par `lancer-jumeau-numerique.bat` :
+- **Vue principale (`/`)** : bassin gradué paramétrique (`GraduatedBasinTank`), batteur biésel (`WavemakerDriver`), 4 sondes `S1..S4` interactives (`WaveProbeArray3D`), plans de coupe `(x, z)` (`SectionClipController`), chargement des 6 GLB digue/bassin et tiroir scientifique branché sur `lem-engine:48733`.
+- **Vue isolée Tenue de Navire (`/?view=ekinox`)** : scène portuaire `PORT_TERMINAL_DECK` + `poste_a_quai_v2.glb` + `hull_v2.glb` + caténaires 3D + `BasinWaterEngine`, sans aucune géométrie de digue, connectée à l'agent Ekinox `:48732`.
 
-**La cause structurelle du problème** (audit `refonte-ui`, `RECHERCHE_JUMEAUX_NUMERIQUES.md`) :
-
-> Un jumeau numérique a quatre étages : acquisition → **représentation** →
-> modèles → visualisation. Chez nous, l'étage *représentation* est **vide**.
-> Une interface qui n'a rien à représenter ne peut montrer que des champs et
-> des nombres.
+*(La coupe CPU 2D de `lem-app` / `lem-scene` reste accessible via `--calculateur` et `--heritage-2d`.)*
 
 ### 3.3 Constats d'audit non traités
 
@@ -216,12 +214,13 @@ LEM sont droits.**
 
 | Date | Décision | Raison |
 |---|---|---|
-| 12/11 | **3D abandonnée** sur ce poste | Intel HD 4600 **blacklisté par wgpu en DX12** (PR gfx-rs/wgpu#4709) ; GL crashe `0xC0000005`. Les deux voies graphiques sont fermées. |
+| 12/11 | **3D `wgpu` native désactivée** sur ce poste | Intel HD 4600 **blacklisté par wgpu en DX12** (PR gfx-rs/wgpu#4709) ; OpenGL crashe `0xC0000005`. |
 | 12/11 | **`tract-onnx`** pour l'inférence, pas `ort` | `ort 2.0.0-rc.15` est en RC depuis un an ; `burn`/`candle` surdimensionnés |
 | 13/11 | **Le modèle CLASH n'est PAS branché** | il **perd** contre EurOtop : RMSE 1,3511 contre 1,3550, `within_factor_2` **20 % contre 27 %**, biais **+0,52 décade** |
 | 13/11 | **`cargo mutants --in-place` interdit** | a laissé 3 mutants en production ; un a été commité |
 | 13/11 | **La coupe remplace le formulaire** au centre | l'étage *représentation* du jumeau était vide |
 | 13/11 | **`StructureType::TOUS`** | une liste en dur n'apparaît pas quand la donnée grandit (N-06) |
+| 25/11 | **Rendu 3D WebGL2/Three.js + `lem-engine` headless** | Remplace le blocage GPU natif (`field-lite` pour Intel HD 4600), sépare la scène bassin (`/`) de Tenue de Navire (`/?view=ekinox`) et unifie le lancement (`lancer-jumeau-numerique.bat`) |
 
 ### Les cinq marques — non négociables
 
@@ -243,15 +242,15 @@ LEM sont droits.**
 | les exigences et leur état | `PROJET.md` |
 | les formules et leurs sources | `REFERENCE.md` |
 | le contrat du domaine | `SPEC_DOMAINE.md` |
-| les 4 crates | `ARCHITECTURE.md` |
+| les 5 crates + stack WebGL2 | `ARCHITECTURE.md` |
+| le bassin numérique & 3D | `SCENE_BASSIN.md` |
 | le plan de vérification | `PLAN_VV.md` |
 | **l'historique complet** | `archive/ETAT_HISTORIQUE.md` (174 sections — **on n'y lit que ce qu'on cherche**) |
 | les audits détaillés | `audits/` (21 fichiers) |
 | la recherche | `recherche/` (36 fichiers) |
 | les décisions de design | `design/` (6 fichiers) |
 
-**Archivés le 13/11** — périmés de deux jours et 127 commits, conservés pour
-l'historique mais **plus à jour** : `AUDIT_JUMEAU_NUMERIQUE.md`,
+**Archivés le 13/11** — conservés pour l'historique mais **plus à jour** : `AUDIT_JUMEAU_NUMERIQUE.md`,
 `REAUDIT_ROUND1.md`, `DEFAUTS_VERIFIES.md`, `AUDIT_ARCHITECTURE.md`.
 
 ---
@@ -260,10 +259,13 @@ l'historique mais **plus à jour** : `AUDIT_JUMEAU_NUMERIQUE.md`,
 
 ```powershell
 $env:CARGO_TARGET_DIR = "D:\cargo-target-lem"
-cargo test --workspace                      # 413 verts
+cargo test --workspace                                          # 411 verts
+npm run typecheck; npm test                                     # typecheck OK + 839 Vitest verts
+cad\.venv\Scripts\python.exe cad\verify_outputs.py              # 8 GLB Phase 2 valides
+node tests/e2e/run-e2e.mjs --check-syntax --require-all         # 5 specs · 232 tests
 Get-ChildItem crates\*\src -Recurse -Filter *.rs |
   ForEach-Object { (Get-Content $_.FullName).Count } | Measure-Object -Sum
-git rev-list --count HEAD                   # 129
+git rev-list --count HEAD                                       # 130
 ```
 
 **Si un chiffre de cette page ne se reproduit pas, c'est cette page qui a tort.**

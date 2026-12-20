@@ -47,8 +47,45 @@ describe("agentEndpoint", () => {
     expect(agentWebSocketUrl().startsWith("ws")).toBe(true);
   });
 
-  it("defaults to loopback when the page is served locally", () => {
+  it("defaults to loopback when the page is served locally or inside Tauri", () => {
     expect(agentHttpBase()).toBe(`http://127.0.0.1:${DEFAULT_AGENT_PORT}`);
+
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    try {
+      for (const loc of [
+        { protocol: "http:", hostname: "tauri.localhost" },
+        { protocol: "https:", hostname: "tauri.localhost" },
+        { protocol: "tauri:", hostname: "localhost" },
+        { protocol: "http:", hostname: "sub.tauri.localhost" },
+        { protocol: "http:", hostname: "[::1]" }
+      ]) {
+        Object.defineProperty(globalThis, "window", {
+          value: { location: loc },
+          configurable: true,
+          writable: true
+        });
+        expect(agentHttpBase()).toBe(`http://127.0.0.1:${DEFAULT_AGENT_PORT}`);
+        expect(agentWebSocketUrl()).toBe(`ws://127.0.0.1:${DEFAULT_AGENT_PORT}`);
+      }
+
+      Object.defineProperty(globalThis, "window", {
+        value: { location: { protocol: "http:", hostname: "192.168.1.50" } },
+        configurable: true,
+        writable: true
+      });
+      expect(agentHttpBase()).toBe(`http://192.168.1.50:${DEFAULT_AGENT_PORT}`);
+      expect(agentWebSocketUrl()).toBe(`ws://192.168.1.50:${DEFAULT_AGENT_PORT}`);
+    } finally {
+      if (originalWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        Object.defineProperty(globalThis, "window", {
+          value: originalWindow,
+          configurable: true,
+          writable: true
+        });
+      }
+    }
   });
 
   it("explains a 1006 close as the actionable case it is", () => {

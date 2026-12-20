@@ -77,8 +77,7 @@ export function GraphsSplitter({ height, onHeightChange }: { height: number; onH
       onKeyDown={onKeyDown}
       title="Drag, or focus and use the arrow keys, to resize the traces"
     >
-      <GripHorizontal size={13} aria-hidden />
-      <span>Traces height</span>
+      <GripHorizontal size={12} aria-hidden />
     </div>
   );
 }

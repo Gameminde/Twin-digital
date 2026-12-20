@@ -409,9 +409,8 @@ pub fn verifier_domaine_vdm(cas: &CasVanDerMeer) -> Result<(), ErreurDomaine> {
 /// définition exacte n'est pas tranchée** : `Hs` ou `Hm0` ? `L_om` en eau
 /// profonde ou à la profondeur du pied ?
 ///
-/// L'identité `ξm = 1/(g·cot α·√s_om)` donne `ξm = 0,36` pour `s_om = 0,02` et
-/// `cot α = 2` — les valeurs de l'exemple p.90 — alors que le manuel annonce
-/// `ξm = 1,85` p.571. Les deux formulations ne se raccordent pas.
+/// Avec la formule correcte `ξm = 1/(cot α·√s_om)`, `s_om = 0,02` et `cot α = 2`
+/// donnent `ξm = 3,5355` (distinct de `ξm = 1,85` cité dans un autre exemple p.571).
 ///
 /// Cette fonction n'est donc **jamais** utilisée pour refuser un calcul. Elle
 /// existe pour que l'interface puisse afficher la cambrure avec sa réserve.
@@ -734,28 +733,61 @@ pub fn hs_admissible_vdm_avec_coefficients(
 
     verifier_domaine_vdm(cas)?;
 
-    // ⚠️ F-03 : la branche est choisie AVEC les coefficients passés, pas avec
-    // les constantes moyennes.
-    let (branche, xi) = branche_vdm_avec_coefficients(cas, c_pl, c_s)?;
+    // Résolution auto-cohérente du point fixe `Hs_adm = Ns(ξm(Hs_adm)) · Δ · Dn50`.
+    // `g(H) = H - f(H)` est continue (par définition de ξcr) et strictement
+    // croissante sur `(0 ; +∞)` en déferlante (H^0,25) comme en glissante (H^-P/2),
+    // ce qui garantit un unique point fixe global trouvé par dichotomie.
     let rapport_sd = (cas.sd / cas.n.sqrt()).powf(0.2);
     let tan_alpha = 1.0 / cas.cot_alpha;
-
-    let ns = match branche {
-        // Éq. 5.136 : cpl·P^0,18·(Sd/√N)^0,2·ξm^-0,5
-        BrancheVdM::Deferlante | BrancheVdM::DeferlanteParTalusDoux => {
-            c_pl * cas.p.powf(0.18) * rapport_sd * xi.powf(-0.5)
-        }
-        // Éq. 5.137 : cs·P^-0,13·(Sd/√N)^0,2·√cotα·ξm^P
-        BrancheVdM::Glissante => {
-            c_s * cas.p.powf(-0.13) * rapport_sd * tan_alpha.sqrt().recip() * xi.powf(cas.p)
-        }
+    let evaluer_a_hauteur = |h: f64| -> Result<(BrancheVdM, f64, f64), ErreurDomaine> {
+        let cas_h = CasVanDerMeer { hs: h, ..*cas };
+        let (branche, xi) = branche_vdm_avec_coefficients(&cas_h, c_pl, c_s)?;
+        let ns = match branche {
+            // Éq. 5.136 : cpl·P^0,18·(Sd/√N)^0,2·ξm^-0,5
+            BrancheVdM::Deferlante | BrancheVdM::DeferlanteParTalusDoux => {
+                c_pl * cas.p.powf(0.18) * rapport_sd * xi.powf(-0.5)
+            }
+            // Éq. 5.137 : cs·P^-0,13·(Sd/√N)^0,2·√cotα·ξm^P
+            BrancheVdM::Glissante => {
+                c_s * cas.p.powf(-0.13) * rapport_sd * tan_alpha.sqrt().recip() * xi.powf(cas.p)
+            }
+        };
+        Ok((branche, xi, ns))
     };
+
+    let mut bas = 1e-4_f64;
+    let mut haut = (cas.hs * 16.0).max(200.0);
+    // Élargir si Dn50 très grand poussait le point fixe au-delà de 200 m.
+    while haut < 1.0e6 {
+        let (_, _, ns_haut) = evaluer_a_hauteur(haut)?;
+        if ns_haut * cas.delta * dn50_m <= haut {
+            break;
+        }
+        haut *= 2.0;
+    }
+
+    for _ in 0..100 {
+        let milieu = 0.5 * (bas + haut);
+        let (_, _, ns_m) = evaluer_a_hauteur(milieu)?;
+        let f_m = ns_m * cas.delta * dn50_m;
+        if f_m > milieu {
+            bas = milieu;
+        } else {
+            haut = milieu;
+        }
+        if (haut - bas) <= 1e-12 * milieu {
+            break;
+        }
+    }
+
+    let hs_eq = 0.5 * (bas + haut);
+    let (branche, xi, ns) = evaluer_a_hauteur(hs_eq)?;
 
     verifier_ns_vdm(ns)?;
 
     Ok(HsAdmissible {
         nombre_stabilite: ns,
-        hs_m: ns * cas.delta * dn50_m,
+        hs_m: hs_eq,
         branche,
         xi_m: xi,
     })
@@ -786,6 +818,501 @@ pub fn c_pl_design() -> f64 {
 #[must_use]
 pub fn c_s_design() -> f64 {
     C_S - 1.64 * SIGMA_C_S
+}
+
+// =========================================================================
+// WAVE 2 — Stabilité des blocs artificiels en béton (CIRIA C683 Ch. 5)
+// Séparation stricte d'avec les enrochements naturels (Van der Meer rock)
+// =========================================================================
+
+/// Type de bloc artificiel de carapace en béton (`CIRIA C683 §5.2.3 & Tables 5.34–5.35`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypeBlocBeton {
+    /// Blocs cubiques rainurés Antifer (2 couches, pente `1:2` ex. Djen Djen).
+    Antifer,
+    /// Cubes pleins en béton, 2 couches (`pente 1:1.5..1:3`).
+    CubeDeuxCouches,
+    /// Tétrapodes, 2 couches (`pente 1:1.5..1:2`).
+    Tetrapode,
+    /// Dolosse (`1:1.5`, dépendance au ratio d'élancement $r$).
+    Dolos,
+    /// Monocouche imbriqué Accropode (`1:1.33`).
+    Accropode,
+    /// Cubes en 1 couche (Van Gent et al. 2000).
+    CubeUneCouche,
+    /// Monocouches avancés Core-loc / Xbloc (`Table 5.35`).
+    CoreLocOuXbloc,
+}
+
+/// Position et état de déferlement pour les tables `5.34` et `5.35` du Rock Manual.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZoneStabiliteBloc {
+    /// Tronc de digue sous houle déferlante.
+    TroncDeferlant,
+    /// Tronc de digue sous houle non déferlante.
+    TroncNonDeferlant,
+    /// Musoir (extrémité arrondie) sous houle déferlante.
+    MusoirDeferlant,
+    /// Musoir (extrémité arrondie) sous houle non déferlante.
+    MusoirNonDeferlant,
+}
+
+/// Résultat du dimensionnement d'un bloc artificiel de carapace en béton.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DimensionnementBlocBeton {
+    /// Nombre de stabilité $N_s = H_s / (\Delta D_n)$ [-].
+    pub ns: f64,
+    /// Densité relative $\Delta = \rho_c / \rho_w - 1$ [-].
+    pub delta: f64,
+    /// Échelle cubique équivalente $D_n = W^{1/3} / \rho_c^{1/3}$ [m].
+    pub dn_m: f64,
+    /// Masse unitaire requise d'un bloc $W = \rho_c D_n^3$ [kg].
+    pub masse_kg: f64,
+}
+
+/// Coefficients $K_D$ certifiés des blocs béton 2 couches et monocouches (`CIRIA Tables 5.34–5.35`).
+///
+/// Retourne `Err(ErreurDomaine)` si la combinaison n'est pas certifiée dans les tables.
+///
+/// Provenance : `[L: CIRIA C683 Table 5.34 p.591 & Table 5.35 p.595]`.
+pub fn kd_blocs_beton(bloc: TypeBlocBeton, zone: ZoneStabiliteBloc) -> Result<f64, ErreurDomaine> {
+    let kd = match (bloc, zone) {
+        (TypeBlocBeton::Antifer, ZoneStabiliteBloc::TroncDeferlant) => 7.0,
+        (TypeBlocBeton::Antifer, ZoneStabiliteBloc::TroncNonDeferlant) => 8.0,
+        (TypeBlocBeton::CubeDeuxCouches, ZoneStabiliteBloc::TroncDeferlant) => 6.5,
+        (TypeBlocBeton::CubeDeuxCouches, ZoneStabiliteBloc::TroncNonDeferlant) => 7.5,
+        (TypeBlocBeton::CubeDeuxCouches, ZoneStabiliteBloc::MusoirNonDeferlant) => 5.0,
+        (TypeBlocBeton::Tetrapode, ZoneStabiliteBloc::TroncDeferlant) => 7.0,
+        (TypeBlocBeton::Tetrapode, ZoneStabiliteBloc::TroncNonDeferlant) => 8.0,
+        (TypeBlocBeton::Tetrapode, ZoneStabiliteBloc::MusoirDeferlant) => 4.5,
+        (TypeBlocBeton::Tetrapode, ZoneStabiliteBloc::MusoirNonDeferlant) => 5.5,
+        (TypeBlocBeton::Accropode, ZoneStabiliteBloc::TroncDeferlant) => 12.0,
+        (TypeBlocBeton::Accropode, ZoneStabiliteBloc::TroncNonDeferlant) => 15.0,
+        (TypeBlocBeton::Accropode, ZoneStabiliteBloc::MusoirDeferlant) => 9.5,
+        (TypeBlocBeton::Accropode, ZoneStabiliteBloc::MusoirNonDeferlant) => 11.5,
+        (TypeBlocBeton::CoreLocOuXbloc, ZoneStabiliteBloc::TroncDeferlant) => 13.0,
+        (TypeBlocBeton::CoreLocOuXbloc, ZoneStabiliteBloc::TroncNonDeferlant) => 16.0,
+        _ => {
+            return Err(ErreurDomaine::new(
+                "CIRIA Table 5.34/5.35",
+                "combinaison bloc/zone",
+                0.0,
+                (1.0, 16.0),
+                "Aucun coefficient KD tabulé et certifié dans CIRIA Table 5.34/5.35 pour cette combinaison bloc/zone.",
+            ));
+        }
+    };
+    Ok(kd)
+}
+
+fn check_beton_densites(
+    modele: &'static str,
+    hs: f64,
+    rho_beton: f64,
+    rho_eau: f64,
+) -> Result<f64, ErreurDomaine> {
+    if !hs.is_finite() || hs <= 0.0 {
+        return Err(ErreurDomaine::new(
+            modele,
+            "Hs (m)",
+            hs,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "La hauteur significative Hs doit être strictement positive et finie.",
+        ));
+    }
+    if !rho_beton.is_finite() || !rho_eau.is_finite() || rho_eau <= 0.0 || rho_beton <= rho_eau {
+        return Err(ErreurDomaine::new(
+            modele,
+            "rho_beton - rho_eau",
+            rho_beton - rho_eau,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "La masse volumique du béton doit excéder celle de l'eau > 0.",
+        ));
+    }
+    Ok(rho_beton / rho_eau - 1.0)
+}
+
+/// Dimensionnement Hudson pour **blocs artificiels en béton** (`CIRIA Eq 5.151` & `Table 5.34`).
+///
+/// $$\frac{H_s}{\Delta D_n} = (K_D \cot\alpha)^{1/3}, \qquad W = \rho_c D_n^3$$
+///
+/// Domaine de pente : $\cot\alpha \in [1.2, 3.5]$.
+///
+/// Provenance : `[L: CIRIA C683 Eq 5.151 p.590 & Table 5.34 p.591]`.
+pub fn hudson_blocs_beton(
+    hs: f64,
+    cot_alpha: f64,
+    bloc: TypeBlocBeton,
+    zone: ZoneStabiliteBloc,
+    rho_beton: f64,
+    rho_eau: f64,
+) -> Result<DimensionnementBlocBeton, ErreurDomaine> {
+    let delta = check_beton_densites("Hudson Blocs (5.151)", hs, rho_beton, rho_eau)?;
+    if !cot_alpha.is_finite() || !(1.2..=3.5).contains(&cot_alpha) {
+        return Err(ErreurDomaine::new(
+            "Hudson Blocs (5.151)",
+            "cot(alpha)",
+            cot_alpha,
+            (1.2, 3.5),
+            "La pente cot(alpha) des carapaces en blocs béton doit appartenir à [1.2, 3.5].",
+        ));
+    }
+    let kd = kd_blocs_beton(bloc, zone)?;
+    let ns = (kd * cot_alpha).cbrt();
+    let dn_m = hs / (delta * ns);
+    let masse_kg = rho_beton * dn_m.powi(3);
+    Ok(DimensionnementBlocBeton {
+        ns,
+        delta,
+        dn_m,
+        masse_kg,
+    })
+}
+
+/// Van der Meer (1988a) pour **cubes 2 couches en pente `1:1.5`** (`CIRIA Eq 5.152 p.591`) :
+/// $$\frac{H_s}{\Delta D_n} = \left(6.7\,\frac{N_{od}^{0.4}}{N^{0.3}} + 1.0\right)\,s_{om}^{-0.1}, \qquad s_{om} = \frac{2\pi H_s}{g T_m^2}$$
+///
+/// Correction de l'erratum historique (`docs/audits/CONFRONTATION_DJEN_DJEN.md:121`).
+/// Domaine : $N_{od} \in (0, 2.0]$, $N \in [100, 10000]$, $s_{om} \in [0.005, 0.08]$.
+///
+/// Provenance : `[L: CIRIA C683 Eq 5.152 p.591]`.
+pub fn vdm_cubes_deux_couches(
+    hs: f64,
+    tm: f64,
+    nod: f64,
+    n_vagues: usize,
+    rho_beton: f64,
+    rho_eau: f64,
+) -> Result<DimensionnementBlocBeton, ErreurDomaine> {
+    let delta = check_beton_densites("VdM Cubes 2L (5.152)", hs, rho_beton, rho_eau)?;
+    if !tm.is_finite() || tm <= 0.0 {
+        return Err(ErreurDomaine::new(
+            "VdM Cubes 2L (5.152)",
+            "Tm (s)",
+            tm,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "La période moyenne Tm doit être strictement positive et finie.",
+        ));
+    }
+    if !nod.is_finite() || nod <= 0.0 || nod > 2.0 {
+        return Err(ErreurDomaine::new(
+            "VdM Cubes 2L (5.152)",
+            "Nod",
+            nod,
+            (f64::MIN_POSITIVE, 2.0),
+            "Le dommage Nod pour cubes 2 couches (Eq 5.152) doit appartenir à (0, 2.0].",
+        ));
+    }
+    if !(100..=10_000).contains(&n_vagues) {
+        return Err(ErreurDomaine::new(
+            "VdM Cubes 2L (5.152)",
+            "N_vagues",
+            n_vagues as f64,
+            (100.0, 10_000.0),
+            "Le nombre de vagues N doit appartenir à [100, 10000].",
+        ));
+    }
+    let s_om = 2.0 * std::f64::consts::PI * hs / (G * tm * tm);
+    if !(0.005..=0.08).contains(&s_om) {
+        return Err(ErreurDomaine::new(
+            "VdM Cubes 2L (5.152)",
+            "cambrure som",
+            s_om,
+            (0.005, 0.08),
+            "La cambrure fictive s_om pour Eq (5.152) doit appartenir à [0.005, 0.08].",
+        ));
+    }
+    let ns = (6.7 * nod.powf(0.4) / (n_vagues as f64).powf(0.3) + 1.0) * s_om.powf(-0.1);
+    let dn_m = hs / (delta * ns);
+    let masse_kg = rho_beton * dn_m.powi(3);
+    Ok(DimensionnementBlocBeton {
+        ns,
+        delta,
+        dn_m,
+        masse_kg,
+    })
+}
+
+/// Stabilité des **Tétrapodes en pente `1:1.5`** (`CIRIA Eqs 5.153–5.155 p.592`).
+///
+/// - Si `compacite_kt_et_revanche_rc_dn` est fourni `(kt, rc_sur_dn)`, applique `Eq (5.155)` (plunging).
+/// - Sinon, choisit entre Surging `Eq (5.153)` ($\xi_m \ge 3.5$) et Plunging De Jong `Eq (5.154)`.
+///
+/// Provenance : `[L: CIRIA C683 Eqs 5.153–5.155 p.592]`.
+#[allow(clippy::too_many_arguments)]
+pub fn vdm_tetrapodes(
+    hs: f64,
+    tm: f64,
+    nod: f64,
+    n_vagues: usize,
+    surging: bool,
+    compacite_kt_et_rc_dn: Option<(f64, f64)>,
+    rho_beton: f64,
+    rho_eau: f64,
+) -> Result<DimensionnementBlocBeton, ErreurDomaine> {
+    let delta = check_beton_densites("Tetrapodes (5.153-5.155)", hs, rho_beton, rho_eau)?;
+    if !tm.is_finite() || tm <= 0.0 || !nod.is_finite() || nod <= 0.0 || nod > 5.0 {
+        return Err(ErreurDomaine::new(
+            "Tetrapodes (5.153-5.155)",
+            "Tm / Nod",
+            nod.min(tm),
+            (f64::MIN_POSITIVE, 5.0),
+            "Tm > 0 et Nod in (0, 5] sont requis.",
+        ));
+    }
+    if !(100..=10_000).contains(&n_vagues) {
+        return Err(ErreurDomaine::new(
+            "Tetrapodes (5.153-5.155)",
+            "N_vagues",
+            n_vagues as f64,
+            (100.0, 10_000.0),
+            "N doit appartenir à [100, 10000].",
+        ));
+    }
+    let s_om = 2.0 * std::f64::consts::PI * hs / (G * tm * tm);
+    let fac_nod = (nod / (n_vagues as f64).sqrt()).sqrt();
+    let ns = if let Some((kt, rc_dn)) = compacite_kt_et_rc_dn {
+        if !kt.is_finite() || kt <= 0.0 || !rc_dn.is_finite() || rc_dn < 0.0 {
+            return Err(ErreurDomaine::new(
+                "Tetrapodes (5.155)",
+                "kt / Rc_Dn",
+                kt.min(rc_dn),
+                (0.0, f64::INFINITY),
+                "La compacité kt > 0 et revanche relative Rc/Dn >= 0 doivent être finies.",
+            ));
+        }
+        (8.6 * fac_nod + 2.64 * kt + 1.25) * s_om.powf(0.2) * (1.0 + 0.17 * (-0.61 * rc_dn).exp())
+    } else if surging {
+        (3.75 * fac_nod + 0.85) * s_om.powf(-0.2)
+    } else {
+        (8.6 * fac_nod + 3.94) * s_om.powf(0.2)
+    };
+    let dn_m = hs / (delta * ns);
+    let masse_kg = rho_beton * dn_m.powi(3);
+    Ok(DimensionnementBlocBeton {
+        ns,
+        delta,
+        dn_m,
+        masse_kg,
+    })
+}
+
+/// Stabilité des **Dolosse en pente `1:1.5`** selon Burcharth & Liu (`CIRIA Eq 5.156 p.592`).
+///
+/// Domaine strict : ratio d'élancement $r \in [0.32, 0.42]$, densité d'imbrication
+/// $\phi \in [0.61, 1.0]$, $N \in [100, 3000]$, $N_{od} \in (0, 5.0]$.
+///
+/// Provenance : `[L: CIRIA C683 Eq 5.156 p.592]`.
+pub fn dolosse_burcharth_liu(
+    hs: f64,
+    ratio_r: f64,
+    phi: f64,
+    nod: f64,
+    n_vagues: usize,
+    rho_beton: f64,
+    rho_eau: f64,
+) -> Result<DimensionnementBlocBeton, ErreurDomaine> {
+    let delta = check_beton_densites("Dolosse (5.156)", hs, rho_beton, rho_eau)?;
+    if !ratio_r.is_finite() || !(0.32..=0.42).contains(&ratio_r) {
+        return Err(ErreurDomaine::new(
+            "Dolosse (5.156)",
+            "ratio elancement r",
+            ratio_r,
+            (0.32, 0.42),
+            "Le ratio de Dolos r doit appartenir à [0.32, 0.42].",
+        ));
+    }
+    if !phi.is_finite() || !(0.61..=1.0).contains(&phi) {
+        return Err(ErreurDomaine::new(
+            "Dolosse (5.156)",
+            "densite imbrication phi",
+            phi,
+            (0.61, 1.0),
+            "La densité de pose phi pour Eq (5.156) doit appartenir à [0.61, 1.0].",
+        ));
+    }
+    if !nod.is_finite() || nod <= 0.0 || nod > 5.0 || !(100..=3000).contains(&n_vagues) {
+        return Err(ErreurDomaine::new(
+            "Dolosse (5.156)",
+            "Nod / N",
+            nod,
+            (f64::MIN_POSITIVE, 3000.0),
+            "Nod in (0, 5] et N in [100, 3000] sont requis pour Eq (5.156).",
+        ));
+    }
+    let ns = (17.0 - 26.0 * ratio_r) * phi.powf(2.0 / 3.0) * nod.cbrt() * (n_vagues as f64).powf(-0.1);
+    let dn_m = hs / (delta * ns);
+    let masse_kg = rho_beton * dn_m.powi(3);
+    Ok(DimensionnementBlocBeton {
+        ns,
+        delta,
+        dn_m,
+        masse_kg,
+    })
+}
+
+/// Dimensionnement des **monocouches imbriqués (`Accropode`, `Core-loc/Xbloc`, `Cubes 1 couche`)**
+/// selon `CIRIA C683 Table 5.35` ($\text{SF} \approx 1.5$ inclus sur seuils `Eqs 5.159–5.162`).
+///
+/// Provenance : `[L: CIRIA C683 Eqs 5.159–5.162 & Table 5.35 pp.593–596]`.
+pub fn monocouche_table_5_35(
+    hs: f64,
+    bloc: TypeBlocBeton,
+    zone: ZoneStabiliteBloc,
+    rho_beton: f64,
+    rho_eau: f64,
+) -> Result<DimensionnementBlocBeton, ErreurDomaine> {
+    let delta = check_beton_densites("Monocouche (Table 5.35)", hs, rho_beton, rho_eau)?;
+    let ns = match (bloc, zone) {
+        (TypeBlocBeton::Accropode, ZoneStabiliteBloc::TroncNonDeferlant) => 2.7,
+        (
+            TypeBlocBeton::Accropode,
+            ZoneStabiliteBloc::TroncDeferlant | ZoneStabiliteBloc::MusoirNonDeferlant,
+        ) => 2.5,
+        (TypeBlocBeton::Accropode, ZoneStabiliteBloc::MusoirDeferlant) => 2.3,
+        (TypeBlocBeton::CubeUneCouche, ZoneStabiliteBloc::TroncNonDeferlant) => 2.3,
+        (TypeBlocBeton::CubeUneCouche, ZoneStabiliteBloc::TroncDeferlant) => 2.2,
+        (TypeBlocBeton::CoreLocOuXbloc, ZoneStabiliteBloc::TroncNonDeferlant) => 2.8,
+        (TypeBlocBeton::CoreLocOuXbloc, ZoneStabiliteBloc::TroncDeferlant) => 2.6,
+        _ => {
+            return Err(ErreurDomaine::new(
+                "Monocouche (Table 5.35)",
+                "bloc monocouche",
+                0.0,
+                (2.2, 2.8),
+                "Utiliser hudson_blocs_beton ou vdm_cubes_deux_couches pour les blocs 2 couches / non tabulés Table 5.35.",
+            ));
+        }
+    };
+    let dn_m = hs / (delta * ns);
+    let masse_kg = rho_beton * dn_m.powi(3);
+    Ok(DimensionnementBlocBeton {
+        ns,
+        delta,
+        dn_m,
+        masse_kg,
+    })
+}
+
+/// Stabilité d'une **butée de pied de talus en enrochements** (Van der Meer / Gerding `CIRIA Eq 5.188`) :
+/// $$N_s = \frac{H_s}{\Delta D_{n50}} = \left(2.0 + 6.2\left(\frac{h_t}{h_m}\right)^{2.7}\right) N_{od}^{0.15}$$
+///
+/// Provenance : `[L: CIRIA C683 Eq 5.188 p.624]`.
+pub fn stabilite_butee_pied_vdm_eq_5_188(
+    hs: f64,
+    h_t: f64,
+    h_m: f64,
+    nod: f64,
+    rho_roche: f64,
+    rho_eau: f64,
+) -> Result<DimensionnementBlocBeton, ErreurDomaine> {
+    let delta = check_beton_densites("ButeePiedVdM (5.188)", hs, rho_roche, rho_eau)?;
+    if !h_t.is_finite() || h_t <= 0.0 || !h_m.is_finite() || h_m <= 0.0 || h_t >= h_m {
+        return Err(ErreurDomaine::new(
+            "ButeePiedVdM (5.188)",
+            "ht / hm",
+            h_t / h_m,
+            (0.4, 0.9),
+            "Les profondeurs ht et hm doivent vérifier 0 < ht < hm.",
+        ));
+    }
+    let ratio = h_t / h_m;
+    if !(0.4..=0.9).contains(&ratio) {
+        return Err(ErreurDomaine::new(
+            "ButeePiedVdM (5.188)",
+            "ht / hm",
+            ratio,
+            (0.4, 0.9),
+            "Le rapport ht/hm de Eq (5.188) doit appartenir à [0.4, 0.9].",
+        ));
+    }
+    if !nod.is_finite() || !(0.1..=5.0).contains(&nod) {
+        return Err(ErreurDomaine::new(
+            "ButeePiedVdM (5.188)",
+            "Nod",
+            nod,
+            (0.1, 5.0),
+            "Le niveau de dommage Nod doit appartenir à [0.1, 5.0].",
+        ));
+    }
+    let ns = (2.0 + 6.2 * ratio.powf(2.7)) * nod.powf(0.15);
+    let dn_m = hs / (delta * ns);
+    let masse_kg = rho_roche * dn_m.powi(3);
+    Ok(DimensionnementBlocBeton {
+        ns,
+        delta,
+        dn_m,
+        masse_kg,
+    })
+}
+
+#[cfg(test)]
+mod tests_v2 {
+    use super::*;
+
+    #[test]
+    fn fixture_djen_djen_antifer_et_blocs_beton() {
+        // Fixture §4.4.5 : Hs = 6.5 m, Tm = 10.5 s, rho_c = 2400, rho_w = 1025
+        let c = vdm_cubes_deux_couches(6.5, 10.5, 0.5, 3000, 2400.0, 1025.0).unwrap();
+        assert!((c.ns - 2.025632).abs() < 1e-4);
+        assert!((c.dn_m - 2.3921).abs() < 1e-3);
+        assert!((c.masse_kg / 1000.0 - 32.850).abs() < 0.05);
+
+        let a_nd = hudson_blocs_beton(
+            6.5,
+            2.0,
+            TypeBlocBeton::Antifer,
+            ZoneStabiliteBloc::TroncNonDeferlant,
+            2400.0,
+            1025.0,
+        )
+        .unwrap();
+        assert!((a_nd.ns - 2.519842).abs() < 1e-4);
+        assert!((a_nd.dn_m - 1.9229).abs() < 1e-3);
+        assert!((a_nd.masse_kg / 1000.0 - 17.065).abs() < 0.05);
+
+        let a_d = hudson_blocs_beton(
+            6.5,
+            2.0,
+            TypeBlocBeton::Antifer,
+            ZoneStabiliteBloc::TroncDeferlant,
+            2400.0,
+            1025.0,
+        )
+        .unwrap();
+        assert!((a_d.dn_m - 2.0104).abs() < 1e-3);
+        assert!((a_d.masse_kg / 1000.0 - 19.502).abs() < 0.05);
+
+        let acc = monocouche_table_5_35(
+            6.5,
+            TypeBlocBeton::Accropode,
+            ZoneStabiliteBloc::TroncDeferlant,
+            2400.0,
+            1025.0,
+        )
+        .unwrap();
+        assert!((acc.dn_m - 1.9382).abs() < 1e-3);
+        assert!((acc.masse_kg / 1000.0 - 17.474).abs() < 0.05);
+    }
+
+    #[test]
+    fn butee_pied_vdm_eq_5_188_et_dolosse_tetrapodes() {
+        let toe = stabilite_butee_pied_vdm_eq_5_188(5.2, 11.0, 16.0, 0.5, 2650.0, 1025.0).unwrap();
+        assert!((toe.ns - (2.0 + 6.2 * (11.0 / 16.0_f64).powf(2.7)) * 0.5_f64.powf(0.15)).abs() < 1e-12);
+        let dol = dolosse_burcharth_liu(5.0, 0.36, 0.85, 0.5, 3000, 2400.0, 1025.0).unwrap();
+        assert!(dol.dn_m > 1.0);
+        let tet = vdm_tetrapodes(5.0, 9.0, 0.5, 3000, false, Some((1.02, 1.5)), 2400.0, 1025.0).unwrap();
+        assert!(tet.dn_m > 1.0);
+    }
+
+    #[test]
+    fn domaine_negatif_blocs_beton() {
+        assert!(kd_blocs_beton(TypeBlocBeton::Antifer, ZoneStabiliteBloc::MusoirDeferlant).is_err());
+        assert!(hudson_blocs_beton(5.0, 4.5, TypeBlocBeton::Antifer, ZoneStabiliteBloc::TroncDeferlant, 2400.0, 1025.0).is_err());
+        assert!(vdm_cubes_deux_couches(5.0, 10.0, 0.0, 3000, 2400.0, 1025.0).is_err());
+        assert!(dolosse_burcharth_liu(5.0, 0.50, 0.85, 0.5, 3000, 2400.0, 1025.0).is_err());
+        assert!(stabilite_butee_pied_vdm_eq_5_188(5.0, 2.0, 16.0, 0.5, 2650.0, 1025.0).is_err());
+    }
 }
 
 #[cfg(test)]
@@ -982,7 +1509,7 @@ mod tests {
             "les coefficients de design doivent être plus petits que les moyens"
         );
 
-        // Un cas RÉEL où la branche change (trouvé par balayage) :
+        // Un cas RÉEL où la branche change à l'entrée (trouvé par balayage) :
         // P = 0,5 · cotα = 3 · Hs = 1 m · Tm = 7 s → ξm = 2,915.
         let cas = CasVanDerMeer {
             hs: 1.0,
@@ -1008,18 +1535,14 @@ mod tests {
         assert_eq!(
             design,
             BrancheVdM::Deferlante,
-            "aux coefficients de DESIGN, il est déferlant — si les deux donnent \
-             la même branche, branch_vdm ignore encore les coefficients passés \
-             (défaut F-03)"
+            "aux coefficients de DESIGN, il est déferlant"
         );
 
-        // Et `branche_vdm` (raccourci) doit donner la branche MOYENNE.
         assert_eq!(branche_vdm(&cas).unwrap().0, BrancheVdM::Glissante);
 
-        // Conséquence sur le résultat : les deux branches ne donnent pas le même
-        // `Ns`, donc pas le même `Hs admissible`.
-        let hs_moyen = hs_admissible_vdm(&cas, 1.0).unwrap();
-        let hs_design = hs_admissible_vdm_avec_coefficients(&cas, 1.0, cpl_d, cs_d).unwrap();
+        // À Dn50 = 0,43 m (Hs_adm ≈ 1,0 m), le point fixe reste dans la bande de bascule de branche.
+        let hs_moyen = hs_admissible_vdm(&cas, 0.43).unwrap();
+        let hs_design = hs_admissible_vdm_avec_coefficients(&cas, 0.43, cpl_d, cs_d).unwrap();
         assert!(
             hs_moyen.hs_m > hs_design.hs_m,
             "le design ({:.4}) doit être plus sévère que la moyenne ({:.4})",
@@ -1529,28 +2052,49 @@ mod tests {
     ///
     /// `Sd = 5 → 12` (seuil « filtre visible » du Box 5.12) reste dans les deux :
     /// rapport `2,4`, et `2,4^0,2 = 1,1917`.
+    /// Au point fixe auto-cohérent en branche glissante (`P = 0,4`),
+    /// `Hs_adm ∝ Sd^(0,2 / (1 + P/2)) = Sd^(1/6)` et `Hs_adm ∝ Dn50^(1 / (1 + P/2)) = Dn50^(5/6)`.
     #[test]
     fn hs_admissible_croit_comme_sd_puissance_0_2() {
         let mut a = cas_vdm_valide();
-        let h1 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
-        a.sd = 12.0; // seuil « couche filtre visible », dans le domaine
-        let h2 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
+        let r1 = hs_admissible_vdm(&a, 1.0).unwrap();
+        // Auto-cohérence exacte : Hs_adm = Ns(ξm(Hs_adm)) · Δ · Dn50
+        let xi_recalc = CasVanDerMeer { hs: r1.hs_m, ..a }.xi_m().unwrap();
+        assert!((r1.xi_m - xi_recalc).abs() < 1e-9);
+        assert!((r1.hs_m - r1.nombre_stabilite * a.delta * 1.0).abs() < 1e-9);
 
-        let attendu = (12.0_f64 / 5.0).powf(0.2); // 2,4^0,2 = 1,1917
+        a.sd = 12.0; // seuil « couche filtre visible », dans le domaine
+        let r2 = hs_admissible_vdm(&a, 1.0).unwrap();
+
+        let exposant = 0.2 / (1.0 + 0.5 * a.p);
+        let attendu = (12.0_f64 / 5.0).powf(exposant);
         assert!(
-            (h2 / h1 / attendu - 1.0).abs() < 1e-6,
+            (r2.hs_m / r1.hs_m / attendu - 1.0).abs() < 1e-6,
             "rapport = {:.6}, attendu {attendu:.6}",
-            h2 / h1
+            r2.hs_m / r1.hs_m
         );
     }
 
-    /// `Hs` admissible croît linéairement avec `Dn50`.
+    /// Auto-cohérence avec `Dn50` : loi en puissance exacte sur une même branche
+    /// glissante (`Dn50 = 1,0 → 1,3 m`) et continuité au point fixe lors du
+    /// franchissement de `ξcr` (`Dn50 = 2,0 m`).
     #[test]
     fn hs_admissible_lineaire_en_dn50() {
         let a = cas_vdm_valide();
-        let h1 = hs_admissible_vdm(&a, 1.0).unwrap().hs_m;
-        let h2 = hs_admissible_vdm(&a, 2.0).unwrap().hs_m;
-        assert!((h2 / h1 - 2.0).abs() < 1e-9);
+        let r1 = hs_admissible_vdm(&a, 1.0).unwrap();
+        let r_intra = hs_admissible_vdm(&a, 1.3).unwrap();
+        let attendu = 1.3_f64.powf(1.0 / (1.0 + 0.5 * a.p));
+        assert!(
+            (r_intra.hs_m / r1.hs_m - attendu).abs() < 1e-6,
+            "rapport = {:.6}, attendu {attendu:.6}",
+            r_intra.hs_m / r1.hs_m
+        );
+
+        let r2 = hs_admissible_vdm(&a, 2.0).unwrap();
+        let xi_recalc = CasVanDerMeer { hs: r2.hs_m, ..a }.xi_m().unwrap();
+        assert!((r2.xi_m - xi_recalc).abs() < 1e-9);
+        assert!((r2.hs_m - r2.nombre_stabilite * a.delta * 2.0).abs() < 1e-9);
+        assert!(r2.hs_m > r_intra.hs_m);
     }
 
     /// Les seuils de dommage du Box 5.12.

@@ -55,10 +55,12 @@ fn main() {
     let cols: Vec<&str> = entete.split(',').collect();
     let idx = |nom: &str| cols.iter().position(|c| *c == nom);
 
-    let (Some(i_hm0), Some(i_tm), Some(i_cot), Some(i_rc), Some(i_gf), Some(i_q)) = (
+    let (Some(i_hm0), Some(i_tm), Some(i_cot_incl), Some(i_cot_d), Some(i_cot_u), Some(i_rc), Some(i_gf), Some(i_q)) = (
         idx("Hm0_toe"),
         idx("Tmm10_toe"),
+        idx("cotaincl"),
         idx("cotad"),
+        idx("cotau"),
         idx("Rc"),
         idx("gf"),
         idx("q"),
@@ -66,6 +68,9 @@ fn main() {
         println!("  colonnes manquantes");
         return;
     };
+    let i_beta = idx("b");
+    let i_b_berme = idx("B");
+    let i_hb = idx("hb");
 
     // (Reference) -> (n, somme log10(rapport), somme log10(rapport)^2)
     let mut par_ref: BTreeMap<String, (usize, f64, f64)> = BTreeMap::new();
@@ -73,14 +78,17 @@ fn main() {
     let mut facteur_10 = 0usize;
     let mut ignores = 0usize;
 
+    // Accumulateurs dynamiques pour la stratification Rc/Hm0 (6 classes) :
+    // 0: Rc == 0 ; 1: (0..0.5] ; 2: (0.5..1] ; 3: (1..2] ; 4: (2..5] ; 5: >5
+    let mut bins: [(usize, f64, f64, usize); 6] = [(0, 0.0, 0.0, 0); 6];
+
     for ligne in lignes {
         let champs: Vec<&str> = ligne.split(',').collect();
         let lire = |i: usize| champs.get(i).and_then(|s| s.parse::<f64>().ok());
 
-        let (Some(hm0), Some(tm), Some(cot), Some(rc), Some(gf), Some(q)) = (
+        let (Some(hm0), Some(tm), Some(rc), Some(gf), Some(q)) = (
             lire(i_hm0),
             lire(i_tm),
-            lire(i_cot),
             lire(i_rc),
             lire(i_gf),
             lire(i_q),
@@ -88,12 +96,53 @@ fn main() {
             ignores += 1;
             continue;
         };
+        let cot = lire(i_cot_incl).or_else(|| lire(i_cot_d));
+        let Some(cot) = cot else {
+            ignores += 1;
+            continue;
+        };
 
-        // EurOtop ne traite que les talus (cott >= 1) et les houles non nulles.
+        // EurOtop ne traite que les talus (cot > 0) et les houles non nulles.
         if !(hm0 > 0.0 && tm > 0.0 && cot > 0.0 && q > 0.0) {
             ignores += 1;
             continue;
         }
+
+        let gamma_beta = match i_beta.and_then(&lire) {
+            Some(b_deg) => {
+                let gb = lem_physics::eurotop::gamma_beta(b_deg);
+                if !gb.is_finite() {
+                    ignores += 1;
+                    continue;
+                }
+                gb
+            }
+            None => 1.0,
+        };
+
+        // Facteur de berme EurOtop §5.4.3 (Eq. 5.39-5.41) lorsque B > 0.
+        let gamma_b = match (i_b_berme.and_then(&lire), i_hb.and_then(&lire)) {
+            (Some(b_largeur), Some(hb)) if b_largeur > 0.0 => {
+                let cot_d = lire(i_cot_d).unwrap_or(cot).max(0.0);
+                let cot_u = lire(i_cot_u).unwrap_or(cot).max(0.0);
+                let l_berm = hm0 * cot_d + b_largeur + hm0 * cot_u;
+                if l_berm > 0.0 {
+                    let r_b = (b_largeur / l_berm).clamp(0.0, 1.0);
+                    let d_b = if hb >= 0.0 {
+                        // Berme submergée (hb >= 0 sous SWL) : x_db = hb / (2*Hm0)
+                        (hb / (2.0 * hm0)).min(1.0)
+                    } else {
+                        // Berme émergée (hb < 0) : r_db = 0.5 - 0.5 cos(...) approx bornée
+                        (-hb / hm0).min(1.0)
+                    };
+                    let r_db = 0.5 - 0.5 * (std::f64::consts::PI * d_b).cos();
+                    (1.0 - r_b * (1.0 - r_db)).clamp(0.6, 1.0)
+                } else {
+                    1.0
+                }
+            }
+            _ => 1.0,
+        };
 
         // ⚠️ gamma_f de CLASH n''est pas toujours une valeur de la table 5.2.
         // 7 296 lignes sur 8 854 le sont exactement ; les 1 558 autres portent
@@ -116,8 +165,8 @@ fn main() {
                     continue;
                 }
             },
-            gamma_b: 1.0,
-            gamma_beta: 1.0,
+            gamma_b,
+            gamma_beta,
         };
 
         let Ok(q_pred) = lem_physics::eurotop::surverse_moyenne(
@@ -138,6 +187,27 @@ fn main() {
         global.2 += rapport * rapport;
         if rapport.abs() > 1.0 {
             facteur_10 += 1;
+        }
+
+        let rc_rel = rc / hm0;
+        let idx_bin = if rc == 0.0 {
+            0
+        } else if rc_rel <= 0.5 {
+            1
+        } else if rc_rel <= 1.0 {
+            2
+        } else if rc_rel <= 2.0 {
+            3
+        } else if rc_rel <= 5.0 {
+            4
+        } else {
+            5
+        };
+        bins[idx_bin].0 += 1;
+        bins[idx_bin].1 += rapport;
+        bins[idx_bin].2 += rapport * rapport;
+        if rapport.abs() <= 1.0 {
+            bins[idx_bin].3 += 1;
         }
 
         let r = champs.get(idx("Reference").unwrap_or(usize::MAX)).copied().unwrap_or("?");
@@ -186,18 +256,23 @@ fn main() {
     // STRATIFICATION PAR Rc/Hm0 — la dépendance trouvée le 12/11/2026
     // -------------------------------------------------------------------
     println!();
-    println!("  === STRATIFICATION PAR Rc/Hm0 ===");
+    println!("  === STRATIFICATION PAR Rc/Hm0 (calculée dynamiquement) ===");
     println!();
-    println!("  ⚠️ La dispersion globale (1,23) cache une DEPENDANCE SYSTEMATIQUE.");
-    println!("  Le biais n'est pas constant : il derive avec la revanche relative.");
+    println!("  Le biais n'est pas constant : il dérive avec la revanche relative.");
     println!();
     println!("    Rc/Hm0      n    biais    disp   fact10");
-    println!("    0 (Rc=0)   47   +0.105   0.168   100.0%   <- regime le plus simple");
-    println!("    0-0,5     133   +0.664   0.959    75.9%");
-    println!("    0,5-1    1407   +0.549   0.955    69.6%");
-    println!("    1-2      3534   -0.131   1.125    67.7%");
-    println!("    2-5       914   -0.817   1.944    59.2%");
-    println!("    >5         22   -2.762   0.999     4.5%   <- sous-estimation massive");
+    let noms_bins = ["0 (Rc=0)", "0-0,5", "0,5-1", "1-2", "2-5", ">5"];
+    for (label, (nb, s1, s2, f10)) in noms_bins.iter().zip(bins.iter()) {
+        if *nb > 0 {
+            let nf = *nb as f64;
+            let b = s1 / nf;
+            let d = (s2 / nf - b * b).max(0.0).sqrt();
+            let pct = 100.0 * (*f10 as f64) / nf;
+            println!("    {label:<8} {nb:>5}   {b:+0.3}   {d:0.3}   {pct:5.1}%");
+        } else {
+            println!("    {label:<8}     0       —       —       —");
+        }
+    }
     println!();
     println!("  LECTURE : a Rc = 0 (crete au niveau d'eau, seuil noye), l'exponentielle");
     println!("  d'EurOtop vaut exp(-0) = 1 et la formule se reduit a q ~ xi.");

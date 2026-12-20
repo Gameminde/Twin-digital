@@ -25,7 +25,6 @@ export function DiagnosticsWorkspace({
   return (
     <main className="utility-workspace" id="workspace-panel-diagnostics" role="tabpanel" aria-labelledby="workspace-tab-diagnostics" tabIndex={-1}>
       <div className="workspace-intro">
-        <span className="section-kicker">Diagnostics</span>
         <h1>Link and protocol health</h1>
         <p>Evidence reported by the agent, serial decoder and Ethernet probe. Operator guidance is kept separate from the evidence it is based on.</p>
       </div>

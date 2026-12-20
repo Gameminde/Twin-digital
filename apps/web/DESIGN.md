@@ -1,166 +1,101 @@
-# DESIGN.md — SBG Ops · Vessel Motion Lab
+# DESIGN.md — LEM Studio 2026 · Spatial Desktop (Modèle A & Modèle B)
 
-> Le monde visuel de l'instrument. Ce fichier décrit **à quoi le produit
-> ressemble et pourquoi**, jamais ce qu'il fait — c'est `PRODUCT.md`.
->
-> Il manquait. C'est la raison pour laquelle `impeccable context` répondait
-> `designPath: null` et pourquoi aucun audit ne pouvait se rattacher à une
-> direction : sans ce fichier, chaque correction était locale et rien
-> n'empêchait d'en défaire une autre.
+> Système visuel et architecture d'interface de **LEM Studio 2026** (Établi Spatial Option A Côtière + fenêtre secondaire isolée SBG Ekinox 6-DOF).
+> Sources canoniques : `apps/web/src/spatial/tokens.css`, `apps/web/src/spatial/spatial.css`, `apps/web/src/designTokens.ts` et `apps/web/src/styles.css`.
 
 ---
 
-## 1. Le monde : un instrument dans une salle sombre
+## 1. Le monde : atelier spatial d'hydraulique côtière et banc 6-DOF isolé
 
-L'opérateur travaille dans un local technique, souvent en lumière basse, face à
-un écran unique. Deux choses en découlent, et elles gouvernent tout le reste.
+L'ingénieur conduit des études d'ouvrages maritimes (digues à talus, caissons, pieux, conduites, déversoirs, fond sableux) dans **une scène 3D plein écran (`100%`)** couplant le solveur Rust `lem-engine`, le hall laboratoire fixe (`includeLabHall: true` permanent) et le plan de capteurs `3..N`, sans mur de formulaires ni mise en page compressée en 3 boîtes.
 
-**L'écran est la seule source lumineuse.** Un fond blanc dans une pièce sombre
-éblouit ; l'œil se ferme, et l'instrument devient plus difficile à lire que dans
-une pièce éclairée. Le thème sombre est donc le mode de travail, pas une
-préférence.
+L'application distingue strictement deux fenêtres :
 
-**Il y a quelqu'un d'autre dans la pièce, parfois.** La direction, un client, un
-ministère passe voir ce que le bassin démontre. Le visiteur veut comprendre en
-dix secondes. L'ingénieur veut la valeur, son incertitude, sa provenance. Un
-seul écran, deux publics, et l'obligation de ne mentir à aucun.
+1. **Fenêtre 1 (`/` — `LEM Studio 2026 · Option A Côtière`)** : scène bassin plein écran + HUD translucide flottant contextuel (pilules de flux en haut, rail mince à gauche, inspecteur contextuel minimaliste au clic 3D/rail, coupe 2D paramétrique cotée, pilule Verdict + barre commande `Ctrl+K` en bas, feuille VVUQ & CLASH `8 864` dépliable à la demande).
+2. **Fenêtre 2 (`/?window=ekinox`, `?view=ekinox`, `?bench=ekinox`, `/ekinox` — `LEM · Banc Ekinox 6-DOF`)** : fenêtre Desktop Tauri (ou popup navigateur) dédiée exclusivement au banc matériel SBG Ekinox (`COM4`, 24 sessions `apps/agent/sessions/`, scène `__sbgScene` totalement isolée du bassin hydraulique `__lemTwinScene`). L'ancienne 3e fenêtre `ValidationWorkbench` (`?bench=validation`) et l'habillage `Vantage` (`#080d14` / `#a3e635`) sont définitivement supprimés.
 
-**La pièce est un bassin.** Il y a de l'eau, du béton, des câbles, des
-enregistreurs qui ronronnent. L'interface n'a aucune raison d'être bruyante : le
-monde autour l'est déjà.
+### Trois invariants de conception
 
-Ce que ce monde interdit : les dégradés décoratifs, le verre dépoli, les
-animations d'accueil, les illustrations, les emojis, les ombres portées
-spectaculaires, tout ce qui dit « site web » plutôt que « appareil de mesure ».
+1. **Double polarité instantanée (Modèle A ↔ Modèle B).**
+   - **Modèle A · LEM Forma Spatial Sombre (`dark`, défaut)** : toile abyssale (`#070a0f..#162231`), surfaces verre liquide `.spatial-glass` (`oklch(0.22 0.022 252 / 0.72)`, `backdrop-filter: blur(20px) saturate(165%)`), accent cobalt `oklch(0.50 0.19 255)`, encre claire `oklch(0.968 0.007 248)`.
+   - **Modèle B · LEM Mica Studio Clair (`light`)** : toile Fluent 2 Mica (`#e8edf4..#d6e0ec`), surfaces `.spatial-glass` (`oklch(1 0 0 / 0.78)`, `backdrop-filter: blur(22px) saturate(180%)`), encre `#0f172a`, accent `#0369a1` / `oklch(0.50 0.14 238)`.
+   - Bascule immédiate via `[data-testid="theme-polarity-toggle"]` sur Fenêtre 1 et Fenêtre 2, synchronisée par `useThemeMode` (`localStorage["sbg-theme-mode"]`, attributs `data-mode`/`data-theme`, classe `.dark` et événement `storage` inter-fenêtres).
+2. **Scène 3D dégagée & divulgation progressive.**
+   - Le `<canvas>` WebGL2 (`BasinViewport3D`) occupe `100%` de la fenêtre (`position: relative; height: 100dvh`).
+   - Les réglages n'apparaissent que pour la zone inspectée (*Ouvrage*, *Batteurs β°*, *Bassin & Sondes 3..N* — toujours `<= 10` contrôles par zone) ; la note VVUQ complète et les `8 864` analogues CLASH vivent dans `VvuqClashSheet` ouvert sur demande.
+3. **Interdits stricts :**
+   - Zéro résidu Vantage (`#080d14`, `#a3e635`, `0xa3e635`, `.v-topbar`, `.twin-workbench-grid`, `.field-dashboard`, `ValidationWorkbench`) ;
+   - Zéro appel CDN ou police distante ;
+   - Zéro compteur simulé (`"60 fps"` banni — `fps` vaut `null` et affiche `"-- fps"` tant que le chronomètre `BasinSceneController` / `VesselMotionViewport` n'a pas mesuré de vraies images) ;
+   - Zéro repli numérique muet (`?? 0` / `|| 0` / `Number("") -> 0` proscrits dans `apps/web/src/spatial/`).
 
-## 2. Palette
+---
 
-Deux thèmes, une seule liste de jetons. Le thème sombre est canonique ; le clair
-existe pour l'impression d'écran et le local éclairé.
+## 2. Palette & jetons sémantiques (`oklch` Spatial 2026)
 
-| Rôle | Sombre | Clair |
-|---|---|---|
-| Toile | `#ded7cd` (clay-stone) | `#f9f9f7` |
-| Carte | `rgba(32,35,41,.92)` | `#ffffff` |
-| Creux | `rgba(22,24,28,.85)` | `#f4f4f1` |
-| Encre primaire | `#ffffff` | `#0b0b0b` |
-| Encre secondaire | `#c2c6cf` | `#52514e` |
-| Encre effacée | `#adb3c0` | `#6b6a65` |
-| Accent | `#ff9e3b` (ambre) | `#2a78d6` (bleu) |
+Source unique de vérité : `apps/web/src/spatial/tokens.css` (Tailwind CSS v4 `@import "tailwindcss"` + `@theme`) et son miroir JS `apps/web/src/designTokens.ts` vérifié aux seuils WCAG 2.1 AA (`>= 4.5:1`) et AAA (`>= 7.0:1`) par `apps/web/src/tokens.test.ts`.
 
-**Pourquoi la toile est claire en thème sombre.** Le clay-stone `#ded7cd` est un
-papier, pas un fond. Les cartes sont des voiles sombres posés dessus : le
-contraste de la composition est de **9,12:1**, et les interstices entre cartes
-laissent voir la toile. Un fond uniformément noir aurait rendu toutes les
-surfaces équivalentes et supprimé la profondeur sans rien apporter.
-
-**La couleur ne décore pas.** Un jeton coloré signifie un état. Si une teinte ne
-correspond à aucun état, elle n'a rien à faire dans la feuille.
-
-### Les états, et la hiérarchie qui les ordonne
-
-| Jeton | Sombre | Clair | Sens |
+| Rôle | Modèle A Spatial Sombre (`dark`) | Modèle B Mica Clair (`light`) | Usage |
 |---|---|---|---|
-| `--status-nominal` | `#c2c6cf` | `#52514e` | rien à signaler |
-| `--state-live` | `#6ee7b7` | `#0f6b46` | la voie parle, maintenant |
-| `--status-warning` | `#f0a80f` | `#8a5a06` | attention, dégradé mais utilisable |
-| `--status-critical` | `#ffb3b8` | `#b31b26` | alarme, dépassement |
-| `--status-critical-strong` | `#ff4d5a` | `#8f141d` | **aplat seulement** |
+| Toile & dégradé (`--bg-canvas`) | `#070a0f` / `#162231 → #070a0f` | `#e8edf4` / `#e8edf4 → #d6e0ec` | Fond du hall et de l'app |
+| Verre HUD (`.spatial-glass` / `--glass-bg`) | `oklch(0.22 0.022 252 / 0.72)` | `oklch(1 0 0 / 0.78)` | Pilules, rail, inspecteur, capsule Verdict |
+| Verre modale (`.spatial-sheet` / `--glass-sheet-bg`) | `oklch(0.175 0.018 252 / 0.90)` | `oklch(0.99 0.004 250 / 0.92)` | Palette `Ctrl+K`, feuille VVUQ & CLASH |
+| Carte / creux (`--bg-card` / `--bg-inset`) | `oklch(0.185 0.018 252)` / `oklch(0.225 0.022 252)` | `#ffffff` / `#dde5ef` | Champs, tableaux, cartes internes |
+| Encre primaire (`--text-primary`) | `oklch(0.968 0.007 248)` (`#f1f5f9`) | `#0f172a` | Titres, mesures, corps principal |
+| Encre secondaire / atténuée | `oklch(0.869 0.018 252)` / `oklch(0.71 0.028 255)` | `#334155` / `#475569` | Libellés, unités, métadonnées |
+| Accent actif (`--accent-primary`) | `oklch(0.50 0.19 255)` (`#3b82f6`) | `oklch(0.50 0.14 238)` (`#0369a1`) | Pilule active, focalisation, focus |
+| Signal secondaire (`--accent-brass`) | `oklch(0.83 0.11 225)` (`#7dd3fc`) | `#0369a1` | Coupe 2D, cotes hydrauliques |
+| État direct (`--state-live`) | `oklch(0.76 0.16 165)` (`#34d399`) | `#046c4e` | `TIENT`, R-04 certifié, lien actif |
+| Avertissement (`--status-warning`) | `oklch(0.77 0.16 75)` (`#f59e0b`) | `#92400e` | `[NV]`, état modifié/stale, `SANS_SEUIL` |
+| Critique (`--status-critical`) | `oklch(0.80 0.12 20)` (`#fca5a5`) | `#991b1b` | `NE TIENT PAS`, R-04 bloqué `403`, alertes |
+| Scène 3D (`--scene-bg`) | `#121c2a` | `#dce4ee` | Fond atmosphérique WebGL2 |
 
-**L'alarme doit dominer l'avertissement.** En thème sombre, l'ambre `#fab219`
-sortait à 7,09:1 quand le rouge `#ff8f97` sortait à 5,97:1 : l'avertissement
-attirait l'œil plus fort que l'alarme. Dans un instrument, un regard détourné au
-mauvais moment est un incident. Le critique a donc été éclairci et l'ambre
-assombri jusqu'à ce que l'ordre tienne — **7,68:1 contre 6,39:1**.
+**Primitives & matériaux :**
+- **Radix UI (`@radix-ui/react-dialog`, etc.)** pour la gestion native de la pile modale, du focus et de la fermeture par `Échap`.
+- **Axes Ekinox 6-DOF** (`--axis-x`, `--axis-y`, `--axis-z`) conservés pour la télémétrie inertielle dans Fenêtre 2.
 
-**Les jetons `-strong` sont des aplats.** Ils portent la teinte saturée pour les
-points, les barres et les arcs. Le seuil WCAG de contraste de texte ne
-s'applique pas à une forme pleine : les assombrir pour « corriger » un contraste
-de texte aurait affadi les pastilles sans raison. Ils sont vérifiés contre le
-seuil de composant (3:1), pas celui du texte (4,5:1).
+---
 
-**Le thème clair ne peut pas hériter des états.** C'est le défaut qui a survécu
-le plus longtemps : les couleurs d'état n'existaient que dans le thème sombre,
-donc en clair `--status-warning` s'affichait à **1,83:1** sur blanc et
-`--status-critical` à **2,18:1**. Une alarme invisible. `designTokens.ts` et
-`tokens.test.ts` (26 tests) verrouillent les deux thèmes séparément.
+## 3. Typographie hors-ligne (`Geologica Variable` & `IBM Plex Mono`)
 
-## 3. Typographie
+Deux familles embarquées localement dans `apps/web/src/main.tsx` via Fontsource (zéro requête externe) :
 
-Trois niveaux, pas cinq. Une échelle courte est ce qui distingue un appareil
-d'un site.
+| Famille | Paquet local | Jetons & Classes | Usage |
+|---|---|---|---|
+| **Geologica Variable** | `@fontsource-variable/geologica/shrp.css` | `--font-display`, `--font-body`, `.tabular-nums` | Titres, pilules HUD, inspecteur contextuel, prose technique |
+| **IBM Plex Mono** (`400`, `500`, `600`) | `@fontsource/ibm-plex-mono` | `--font-mono`, `.tabular-nums` | Badges `[V/L/C/F/NV]`, raccourci `Ctrl K`, tableaux CLASH & cotes |
 
-| Niveau | Taille | Usage |
-|---|---|---|
-| Valeur | 16–26 px, mono tabulaire | le chiffre qu'on est venu lire |
-| Libellé | 12–13 px, sans | ce que le chiffre mesure |
-| Note | 12 px, sans, encre effacée | provenance, âge, statut |
+**Plancher et hiérarchie verrouillés (`apps/web/src/designAudit.test.ts`) :**
+- `--text-2xs` et `--text-xs` restent `>= 12 px` ;
+- `.provenance-value .readout` (`--text-xl: 20px`) maintient un ratio `>= 1.6×` sur `--text-2xs`, et `.ops-card-head h2` garde `>= 1.25×` sur `--text-xs`, avec `body { line-height: 1.5 }`.
 
-**Plancher de 12 px.** `--text-2xs` existe encore à 11 px et reste employé
-**69 fois** : c'est un écart connu, pas un oubli. Il doit disparaître, et le
-remplacer aveuglément par 12 px ferait déborder les libellés denses du rail.
-C'est un chantier, pas une substitution.
+---
 
-**Les valeurs sont en mono tabulaire.** Une colonne de chiffres qui bougent doit
-garder ses chiffres alignés, sinon l'œil ne peut pas comparer deux lignes — et
-comparer deux lignes est tout ce qu'on fait dans un instrument.
+## 4. Architecture Desktop Tauri v2 & Frontend Spatial 2026
 
-Deux familles : `Inter` pour le texte, `JetBrains Mono` pour les valeurs. Pas de
-troisième.
+### 4.1 Coque Desktop Tauri v2 (`apps/desktop/src-tauri/`) & Mode Vite (`:5173`)
+- **Fenêtre 1 (`main`)** : barre de titre native sans chrome (`decorations: false`, `transparent: false`), instance unique (`tauri-plugin-single-instance`), démarrage in-process de `lem_engine::server::serve` sur `127.0.0.1:48733` (ou port libre avec réutilisation si déjà sain), origines `tauri.localhost` autorisées.
+- **Pont unifié `apps/web/src/lib/tauriBridge.ts`** : `getEngineEndpoints()`, `openEkinoxWindow()`, `readImportFile()` (dialogue natif Tauri ou `<input type="file">`), `writeExportFile()` (dialogue natif Tauri ou téléchargement Blob).
+- **Packaging Windows** : `tauri.conf.json` configure les cibles `nsis` et `msi` (`lem-studio.exe`) tout en préservant `http://localhost:5173` pour le développement, Vitest et Playwright.
 
-## 4. Absent n'est pas zéro
+### 4.2 Fenêtre 1 (`/`) — `SpatialStudio` (`apps/web/src/spatial/`)
+1. **Scène 3D plein écran (`BasinViewport3D` + `BasinSceneController`)** : intègre `GraduatedBasinTank`, `TestStructureBuilder`, `WaveProbeArray3D`, `WavemakerDriver`, `WaveDirectionIndicator`, `SectionClipController`, `LabHallEnvironment` (`includeLabHall: true` permanent) et `BasinWaterEngine`.
+2. **Raycasting 3 zones (`raycastBasinZone`)** : clic direct dans le bassin sur *Ouvrage* (`struct`), *Batteurs β°* (`wave`) ou *Sondes 3..N* (`probes`), synchronisé avec `SpatialLeftRail` (`rail-btn-*`) et `TopStudioBar` (`flow-pill-*`).
+3. **Barre supérieure (`TopStudioBar`)** : sélecteur de cas (`case-selector` : `Djen Djen A-0..A-8`, `Larhat V2`, `Arzew`, `Bou-Ismail`, `Alger`, `Béni Haoua`, `Libre`), import `.csv/.tsv/.json/.nc` (`import-data-btn`), cadence réelle mesurée (`-- fps` puis `N fps`), pilules de flux, bascule polarité (`theme-polarity-toggle`), déclencheur Fenêtre 2 (`open-ekinox-btn`) et `Évaluer Cas` (`evaluate-study-btn`).
+4. **Inspecteur contextuel & Coupe 2D (`ContextualInspector`, `ParametricCut2DSvg`)** : panneau flottant minimaliste limité à la zone active (`<= 10` contrôles/zone, incluant `basin-width-input`), accompagné à la demande de la coupe 2D paramétrique SVG cotée en temps réel.
+5. **Dock inférieur & Divulgation progressive (`VerdictCapsule`, `CommandBarDialog`, `VvuqClashSheet`)** :
+   - `VerdictCapsule` (`verdict-capsule`, `verdict-badge`, `verdict-open-sheet-btn`) : résume le verdict (`TIENT`, `NE TIENT PAS`, `SANS_SEUIL`, modifié/stale, en attente `[NV]` ou erreur HTTP), la grandeur principale, CLASH `d_mean`, `Re_bloc` (ou `--`) et la provenance `[V/L/C/F/NV]`.
+   - `CommandBarDialog` (`Ctrl+K` / `command-bar-trigger` / `command-bar-dialog` / `command-bar-input`) : recherche instantanée avec exécution par `Entrée`, inversion `±β°`, changement de cas/polarité/zone, évaluation et ouverture Ekinox.
+   - `VvuqClashSheet` (`vvuq-clash-sheet`) : note VVUQ complète défilante (`.spatial-sheet-body`), Propagation Large → Pied, Dean/Ursell, Spectres & Séparation oblique Zelt & Skjelbreia (`+` résidus calibration `±3 %`), 4 Biais Bassin LEM & garde-fous Froude (`Re_bloc`, `B/D`, `H/d`, tension superficielle), table `clash-analogues-table` (10 analogues sur `8 864` essais, `white-space: nowrap`) et verrou Export R-04 (`r04-status-badge`, `export-draft-checkbox`, `export-txt-btn`, `export-json-btn`, retour `403 r04_blocked`).
 
-C'est la règle qui prime sur toutes les autres, et elle est **visuelle** autant
-que logique.
+### 4.3 Fenêtre 2 (`/?window=ekinox`) — Banc matériel SBG Ekinox 6-DOF
+Montée par `App.tsx` via `<div className="ekinox-bench-root"><EkinoxApp /></div>` (`AppShell`, `InstrumentHeader` doté du bouton `theme-polarity-toggle`, `VesselMotionViewport` sur `__sbgScene`), sans aucun partage d'état avec le bassin hydraulique.
 
-Une valeur absente s'affiche comme une absence : pas de chiffre, une marque, et
-un mot qui dit pourquoi. Elle ne prend **jamais** la couleur, le poids ou la
-place d'une valeur mesurée. Une valeur périmée porte son âge. Une valeur
-incertaine est marquée incertaine.
+---
 
-**Toute refonte qui rend une valeur absente plus belle qu'une valeur mesurée est
-un échec, quel que soit son esthétique.** Cette phrase vient de `PRODUCT.md` et
-elle est le critère d'acceptation numéro un.
+## 5. Absent n'est pas zéro (règle numérique et d'honnêteté)
 
-## 5. Composition
-
-**Un seul niveau de surface.** Une carte peut contenir un creux, pas une carte
-dans une carte dans une carte. L'imbrication est le défaut le plus facile à
-introduire en ajoutant un panneau, et le plus difficile à voir quand on est
-l'auteur du panneau.
-
-**La scène 3D porte le sens, les chiffres restent honnêtes.** Le navire occupe
-l'espace pendant que le rail de six voies tient la lecture permanente. Aucun des
-deux ne recouvre la fonction de l'autre.
-
-**Pas de bordure décorative sur un texte.** Une bordure latérale colorée sur un
-paragraphe est l'anti-patron le plus reconnaissable d'une interface générée.
-J'en ai introduit une — `side-tab` sur `.provenance-shared-note` — en corrigeant
-un problème de contraste. L'audit l'a repérée. Retirée.
-
-## 6. Mouvement
-
-Le mouvement dit qu'une valeur a changé. Rien d'autre.
-
-Interdits : le compteur qui défile à l'arrivée d'un chiffre (il ment sur l'heure
-à laquelle la mesure est arrivée), l'inclinomètre qui oscille au repos (il ment
-sur le fait que le navire bouge), toute animation d'entrée qui retarde une
-lecture.
-
-Une transition ne dépasse pas 150 ms. Au-delà, l'opérateur attend une
-information qu'il avait déjà.
-
-## 7. Les critères d'acceptation
-
-1. **Aucune valeur absente ne ressemble à une valeur mesurée.** Éliminatoire.
-2. **Aucun état n'est illisible dans l'un des deux thèmes.** Éliminatoire.
-3. La hiérarchie visuelle place l'alarme au-dessus de l'avertissement.
-4. Un seul niveau de surface, aucune carte dans une carte.
-5. Les valeurs sont en mono tabulaire.
-6. Aucune bordure décorative portée par du texte.
-
-## 8. Ce que ce document ne décide pas
-
-La disposition exacte du rail, le nombre de voies visibles simultanément, la
-forme des jauges, l'ordre des onglets, la présence d'un mode plein écran. Ce sont
-des décisions d'écran, à prendre contre ce document et non d'après lui.
+1. Toute grandeur physique manquante reste `null` / `"--"` / `"[NV]"` (`parseOptionalNumberInput`, `toGuardrailInputs` retournant `LocalScaleGuardrails | null`, `validateStudyClient` avec gardes `Number.isFinite`).
+2. Aucun fichier non-test de `apps/web/src/spatial/` ne contient `?? <nombre>` ou `|| <nombre>` (invariant vérifié par `spatialLogic.test.ts`).
+3. En cas d'échec moteur (`HTTP 500`), aucun verdict `TIENT` ni valeur `0` n'est fabriqué ; un jeu `OutOfDomain` ou `[NV]` bloque l'export officiel par `403 r04_blocked` (`isR04BlockedError`), sauf dérogation explicite `allow_non_verifie_draft: true` estampillée `BROUILLON NON CERTIFIÉ [NV]`.
+4. Les transitions UI restent `<= 220 ms` et respectent `@media (prefers-reduced-motion: reduce)`.

@@ -1,0 +1,1012 @@
+{
+  "clash": {
+    "xls_sheets": [
+      "20050101",
+      "cross-section"
+    ],
+    "xls_nrows_total": 10534,
+    "xls_data_rows": 10532,
+    "xls_ncols": 33,
+    "xls_schema": [
+      {
+        "index": 0,
+        "header": "Name",
+        "unit": ""
+      },
+      {
+        "index": 1,
+        "header": "Hm0 deep",
+        "unit": "m"
+      },
+      {
+        "index": 2,
+        "header": "Tp deep",
+        "unit": "s"
+      },
+      {
+        "index": 3,
+        "header": "Tm deep",
+        "unit": "s"
+      },
+      {
+        "index": 4,
+        "header": "Tm-1,0 deep",
+        "unit": "s"
+      },
+      {
+        "index": 5,
+        "header": "h deep",
+        "unit": "m"
+      },
+      {
+        "index": 6,
+        "header": "m",
+        "unit": ""
+      },
+      {
+        "index": 7,
+        "header": "b",
+        "unit": "°"
+      },
+      {
+        "index": 8,
+        "header": "h",
+        "unit": "m"
+      },
+      {
+        "index": 9,
+        "header": "Hm0 toe",
+        "unit": "m"
+      },
+      {
+        "index": 10,
+        "header": "Tp toe",
+        "unit": "s"
+      },
+      {
+        "index": 11,
+        "header": "Tm toe",
+        "unit": "s"
+      },
+      {
+        "index": 12,
+        "header": "Tm-1,0 toe",
+        "unit": "s"
+      },
+      {
+        "index": 13,
+        "header": "ht",
+        "unit": "m"
+      },
+      {
+        "index": 14,
+        "header": "Bt",
+        "unit": "m"
+      },
+      {
+        "index": 15,
+        "header": "gf",
+        "unit": ""
+      },
+      {
+        "index": 16,
+        "header": "cotad",
+        "unit": ""
+      },
+      {
+        "index": 17,
+        "header": "cotau",
+        "unit": ""
+      },
+      {
+        "index": 18,
+        "header": "cotaexcl",
+        "unit": ""
+      },
+      {
+        "index": 19,
+        "header": "cotaincl",
+        "unit": ""
+      },
+      {
+        "index": 20,
+        "header": "Rc",
+        "unit": "m"
+      },
+      {
+        "index": 21,
+        "header": "B",
+        "unit": "m"
+      },
+      {
+        "index": 22,
+        "header": "hb",
+        "unit": "m"
+      },
+      {
+        "index": 23,
+        "header": "tanaB",
+        "unit": ""
+      },
+      {
+        "index": 24,
+        "header": "Bh",
+        "unit": "m"
+      },
+      {
+        "index": 25,
+        "header": "Ac",
+        "unit": "m"
+      },
+      {
+        "index": 26,
+        "header": "Gc",
+        "unit": "m"
+      },
+      {
+        "index": 27,
+        "header": "RF",
+        "unit": ""
+      },
+      {
+        "index": 28,
+        "header": "CF",
+        "unit": ""
+      },
+      {
+        "index": 29,
+        "header": "q",
+        "unit": "m3/s/m"
+      },
+      {
+        "index": 30,
+        "header": "Pow",
+        "unit": "%"
+      },
+      {
+        "index": 31,
+        "header": "Remark",
+        "unit": ""
+      },
+      {
+        "index": 32,
+        "header": "Reference",
+        "unit": ""
+      }
+    ],
+    "cross_section_text_sample": [
+      "Copy one row of the database to A7 to see the corresponding structure cross-section",
+      "Name",
+      "Hm0 deep",
+      "Tp deep",
+      "Tm deep",
+      "Tm-1,0 deep",
+      "h deep",
+      "m",
+      "b",
+      "h",
+      "Hm0 toe",
+      "Tp toe",
+      "Tm toe",
+      "Tm-1,0 toe",
+      "ht",
+      "Bt",
+      "gf",
+      "cotad",
+      "cotau",
+      "cotaexcl",
+      "cotaincl",
+      "Rc",
+      "B",
+      "hb",
+      "tanaB",
+      "Bh",
+      "Ac",
+      "Gc",
+      "RF",
+      "CF"
+    ],
+    "raw_unique_name_prefixes": 163,
+    "raw_reference_non_null_rows": 7716,
+    "raw_reference_null_rows": 2816,
+    "raw_reference_unique_strings": 101,
+    "raw_prefixes_with_reference": 77,
+    "raw_prefixes_without_reference": 86,
+    "raw_reference_institution_row_counts": {
+      "hr_wallingford": 1418,
+      "aalborg": 1232,
+      "lwi_braunschweig": 979,
+      "edinburgh": 785,
+      "cerc_wes": 787,
+      "wl_delft": 821,
+      "ghent": 261,
+      "upv_valencia": 153,
+      "modimar": 77,
+      "flanders_borgerhout": 64,
+      "sintef": 22,
+      "phri_japan": 346,
+      "french_sogreah_edf_cetmef_cerema": 0,
+      "dhi_pari_upc": 0
+    },
+    "raw_prefix_to_reference_sample": {
+      "028": "Herbert D.M., February 1993. Wave overtopping of vertical walls, Hydraulic Research Institute Wallingford, Report SR316.",
+      "030": "Owen M.W., June 1980. Design of seawalls allowing for wave overtopping, Hydraulic Research Institute Wallingford, Report EX924.",
+      "031": "Owen M.W., Steele A.A.J., April 1993. Effectiveness of recurved wave return walls, Hydraulic Research Institute Wallingford, Report SR261.",
+      "032": "Owen M.W., Steele A.A.J., April 1993. Effectiveness of recurved wave return walls, Hydraulic Research Institute Wallingford, Report SR261.",
+      "035": "Bradbury A.P., Allsop N.W.H., Stephens R.V., March 1988. Hydraulic performance of breakwater crown walls, Hydraulic Research Institute Wallingford, Report SR146.",
+      "042": "Coates T.T., Jones R.J., Bona P.F.D., February 1997. Wind/swell seas and steep approach slopes, Hydraulic Research Institute Wallingford, Technical Report on wave flume studies, TR24.",
+      "043": "Pullen, T., 2004. Final report on laboratory measurements, Samphire Hoe, CLASH WP4 report, Hydraulic Research Wallingford, Wallingford, United Kingdom.",
+      "044": "Pullen, T., 2004. Report on full scale measurements, Samphire Hoe, TR133, CLASH WP3 report, Hydraulic Research Wallingford, Wallingford, United Kindom.",
+      "045": "Stewart, T.P., Newberry, S.D., Simm, J.D., Latham, J.-P., 2002. The hydraulic performance of tighly packed rock armour layers, Proceedings of the 28th International Conference of Coastal Engineering, Vol.2, pp.1449-1461.",
+      "101": "Schuttrumpf, 2001. PhD study, Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany.",
+      "102": "Schuttrumpf, 2001. PhD study, Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany.",
+      "103": "Schuttrumpf, 2001. PhD study, Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany.",
+      "104": "Schüttrumpf H., Murphy, J., 2000. 3D Model Tests on Wave Overtopping For 1:6 Dike, Opticrest, MAS3-CT97-0116, LWI-report No.: 857, september 2000",
+      "107": "Smid, R., Schüttrumpf, H., Möller, J., 2001. Untersuchungen zur Ermittlung der mittleren Wellenüberlaufrate an einer senkrechten Wand und einer 1:1,5 geneigten Böschung für Versuche mit und ohne Freibord (Report on small scale tests, in German), Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany.",
+      "108": "Smid, R., Schüttrumpf, H., Möller, J., 2001. Untersuchungen zur Ermittlung der mittleren Wellenüberlaufrate an einer senkrechten Wand und einer 1:1,5 geneigten Böschung für Versuche mit und ohne Freibord (Report on small scale tests, in German), Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany.",
+      "110": "Oumeraci, H., Schüttrumpf, H., Möller, J., Kudella, M., 2001. Loading of the Inner Slope of Seadikes by Wave Overtopping, Report 858, Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany.",
+      "112": "Oumeraci, H., Schüttrumpf, H., Kudella, M., Möller, J., 1998. Wave run-up and wave overtopping on a high mound composite type breakwater - Experimental results from overtopping tests, Report 831, Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany.",
+      "113": "Oumeraci, H., Kortenhaus, A., Haupt, R., 2001. Untersuchung zur Abminderung des Wellenüberlaufs bei senkrechten Wänden durch Wellenabweiser (in German), Bericht Nr.865, Braunschweig.",
+      "114": "Kortenhaus, A., Medina, J., González-Escrivá, J., Garrido, J., 2004. Final report on laboratory measurements, Zeebrugge, CLASH WP4 report, Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany",
+      "217": "Burger, A.M., 2002. Taludbekledingen van gazette steen, Grootschalige golfoploop bij voor reflectie gecompenseerd golfaanval, Waterbouwkundig Laboratorium, Rapport M1881.02.",
+      "218": "Perdijk, H.W.R., 1987. Golfoverslag bij dijken, Waterloopkundig Laboratorium, Verslag modelonderzoek H181/M1256.",
+      "219": "Van der Meer, J.W., 1987. Golfoverslag Afsluitdijk, Waterloopkundig Laboratorium, Verslag modelonderzoek H24.",
+      "220": "Van der Meer, J.P., De Waal, J.P., 1990. Invloed van scheve inval en richtingspreiding op golfoploop en overslag, Waterloopkundig Laboratorium, Verslag modelonderzoek H638.",
+      "221": "Van der Meer, J.W., De Waal, J.P., 1993. Waterbeweging op taluds, Invloed van berm, ruwheid, ondiep voorland en scheve lang- en kortkammige golfaanval, Waterloopkundig Laboratorium, Verslag H1256.",
+      "222": "Van der Meer, J.W., De Waal, J.P, 1990. Invloed van scheve inval en richtingspreiding op golfoploop en overslag, Waterloopkundig Laboratorium, Verslag modelonderzoek H638.",
+      "223": "Den Heijer, F., 1998. Golfoverslag en krachten op verticale waterkeringsconstructies, Waterloopkundig Laboratorium, verslag H2014.",
+      "224": "De Waal, J.P., 1994. Wave overtopping of vertical structures, Influence of wave breaking and wind, Delft Hydraulics, report on physical model tests and desk study, H1635.",
+      "225": "De Waal, J.P., 1994. Wave overtopping of vertical structures, Influence of wave breaking and wind, Waterloopkundig Laboratorium, report H1635.",
+      "226": "Van Gent, M.R.A., 1999. Physical model investigations on coastal structures with shallow foreshores; 2D model tests with single and double-peaked wave energy spectra, Delft Hydraulics Report H3608, December 1999, Delft.",
+      "227": "Smith, G.M., 1999. Oploop- en overslagmetingen op een ondiep voorland, Delft Hydraulics Report H3471, September 1999, Delft",
+      "230": "1994, Grasdijken, graserosie, reststerkte en golfoverslag (in Dutch), Report H1565, Delft Hydraulics, The Netherlands.",
+      "331": "Aminti P., Franco L., 1988. Wave overtopping on rubble mound breakwaters, ICCE 1988, p. 770-781",
+      "379": "Franco L., Cavani A., 1999. Overtopping response of Core-Locs, Tetrapods and Antifer cubes,  Coastal Structures 1999, p. 383-384",
+      "381": "Franco, L., Briganti, R., Bellotti, G., 2004. Report on full scale measurements, Ostia, 2nd full winter season, CLASH WP3 report, Modimar, Rome, Italy.",
+      "501": "Universities of Edinburgh and Sheffield, UK, VOWS - Violent Overtopping of Waves at  Seawalls, physical model study",
+      "502": "Universities of Edinburgh and Sheffield, UK, VOWS - Violent Overtopping of Waves at  Seawalls, physical model study",
+      "503": "Universities of Edinburgh and Sheffield, UK, VOWS - Violent Overtopping of Waves at  Seawalls, physical model study",
+      "504": "Universities of Edinburgh and Sheffield, UK, VOWS - Violent Overtopping of Waves at  Seawalls, physical model study",
+      "505": "Universities of Edinburgh and Sheffield, UK, VOWS - Violent Overtopping of Waves at  Seawalls, physical model study",
+      "506": "Universities of Edinburgh and Sheffield, UK, VOWS - Violent Overtopping of Waves at  Seawalls, physical model study",
+      "507": "Universities of Edinburgh and Sheffield, UK, VOWS - Violent Overtopping of Waves at  Seawalls, physical model study",
+      "509": "Pullen, T., 2004. Final report on laboratory measurements, Samphire Hoe, CLASH WP4 report, Hydraulic Research Wallingford, Wallingford, United Kingdom.",
+      "510": "Pearson, J., Bruce, T., Franco, L., Van der Meer, J., 2004. Report on additional tests, part B, CLASH WP4 report, University of Edinburgh, Edinburgh, United Kingdom.",
+      "601": "Medina J.R., González-Escrivá J.A., Garrido J., April 2001. Opticrest - The optimisation of crest level design of sloping coastal structures through prototype monitoring and modelling (MAS3-CT97-0116), report: Laboratory investigations, two dimensional testing: Zeebrugge model tests performed in UPV",
+      "602": "Medina J.R., González-Escrivá J.A., Garrido J., April 2001. Opticrest - The optimisation of crest level design of sloping coastal structures through prototype monitoring and modelling (MAS3-CT97-0116), report: Laboratory investigations, two dimensional testing: Zeebrugge model tests performed in UPV",
+      "603": "Medina J.R., González-Escrivá J.A., Garrido J., April 2001. Opticrest - The optimisation of crest level design of sloping coastal structures through prototype monitoring and modelling (MAS3-CT97-0116), report: Laboratory investigations, two dimensional testing: Zeebrugge model tests performed in UPV",
+      "604": "Medina J.R., González-Escrivá J.A., Garrido J., April 2001. Opticrest - The optimisation of crest level design of sloping coastal structures through prototype monitoring and modelling (MAS3-CT97-0116), report: Laboratory investigations, two dimensional testing: Zeebrugge model tests performed in UPV",
+      "605": "Kortenhaus, A., Medina, J., González-Escrivá, J., Garrido, J., 2004. Final report on laboratory measurements, Zeebrugge, CLASH WP4 report, Leichtweiβ Institute for Hydraulics, Technical University of Braunschweig, Germany.",
+      "701": "Helgason E., 1999. Design basis for use of high density stones in rubble mound breakwaters, Aalborg University, M.Sc. thesis",
+      "702": "Pedersen, J., August 1996. Wave forces and overtopping on crown walls of rubble mound breakwaters, an experimental study, Aalborg, Ph.D thesis",
+      "703": "Kofoed J.P., December 2000. Optimization of overtopping ramps for utilisation of wave  energy, Aalborg University, Ph.D thesis",
+      "705": "Lykke Andersen, T., Burchart, H.F., 2004. Report on additional tests, part A, CLASH WP4 report, Aalborg University, Aalborg, Denmark.",
+      "706": "Lykke Andersen, T., Burchart, H.F., 2004. Report on additional tests, part D, CLASH WP4 report, Aalborg University, Aalborg, Denmark.",
+      "801": "Sakakiyama T., Kajima R., 1996. Wave overtopping and stability of armor units under multidirectional waves, ICCE 1996, p. 1862-1875",
+      "802": "Goda Y., Kishira Y. Kamiyama Y., 1975. Laboratory investigation on the overtopping rate of seawalls by irregular waves, Report of Port and Harbour Research Institute, Vol. 14, No.4, 1975",
+      "903": "Lissev N., 1993. Influence of the core configuration on the stability of berm breakwaters - Experimental model investigations, University of Trondheim - Sintef NHL",
+      "904": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "905": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "906": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "907": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "908": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "909": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "910": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "911": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "912": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "913": "Ahrens J.P., Heimbaugh M.S., Davidson D.D., 1986. Irregular wave overtopping of  seawall/revetment configurations, Roughans Point, Massachusetts - Experimental Model  Investigation, CERC - Department of the Army - Mississippi, final report",
+      "914": "Cornett, A., Li, Y., Budvietas, A., 1999. Wave overtopping at chamfered and overhanging vertical structures, Proceedings International Workshop on Natural Disasters by Storm Waves and Their Reproduction in Experimental Basins, Kyoto, Japan, 14pp.",
+      "917": "Ward, D.L., 1992. Final Report: Prediction of overtopping rates for irregular waves on riprap revetments, Coastal Engineering Research Center, Department of the Army, WES, Vicksburg, Mississippi.",
+      "918": "Heimbaugh, M.S., Grace, P.J., Ahrens, J.P., Davidson, D.D., 1998. Report 1 of a series: Coastal engineering studies in support of virginia beach, Virginia, beach erosion control and hurricane protection project, Physical model tests of irregular wave overtopping and pressure measurements, Department of the Army, WES, Vicksburg, Mississippi.",
+      "919": "Ward, D.L., 2003. Final Report: Overtopping Studies of a Stepped Revement for City of Chicago, Illinois, Coastal and Hydraulics Laboratory, US Army Engineer Research and Development Center, Vicksburg.",
+      "950": "1985. Waterbouwkundig laboratorium Borgerhout. Stabiliteitsproeven havendammen Zeebrugge (in Dutch), Report, MOD396.",
+      "951": "1987. Waterbouwkundig laboratorium Borgerhout, Stabiliteitsproeven binnenrede Zeebrugge (in Dutch), Report MOD438, rapport2.",
+      "952": "1985. Waterbouwkundig laboratorium Borgerhout, Stabiliteitsonderzoek binnenrede Zeebrugge (in Dutch), Report MOD438.",
+      "953": "Geeraerts J., Willems, M., 2004. Final report on laboratory measurements, Ostia, CLASH WP4 report, Ghent University, Belgium.",
+      "954": "Geeraerts J., Willems, M., 2004. Final report on laboratory measurements, Ostia, CLASH WP4 report, Ghent University, Belgium.",
+      "957": "Geeraerts, J., Boone, C., 2004. Report on full scale measurements Zeebrugge, 2nd full winter season, CLASH WP3 report, Ghent University, Belgium.",
+      "958": "Pearson, J., Bruce, T., Franco, L., Van der Meer, J., 2004. Report on additional tests, part B, CLASH WP4 report, University of Edinburgh, Edinburgh, United Kingdom."
+    },
+    "raw_missing_per_col": {
+      "Name": 0,
+      "Hm0 deep": 435,
+      "Tp deep": 379,
+      "Tm deep": 379,
+      "Tm-1,0 deep": 379,
+      "h deep": 1,
+      "m": 54,
+      "b": 24,
+      "h": 2,
+      "Hm0 toe": 35,
+      "Tp toe": 59,
+      "Tm toe": 59,
+      "Tm-1,0 toe": 25,
+      "ht": 1,
+      "Bt": 0,
+      "gf": 16,
+      "cotad": 0,
+      "cotau": 0,
+      "cotaexcl": 26,
+      "cotaincl": 26,
+      "Rc": 1,
+      "B": 0,
+      "hb": 0,
+      "tanaB": 0,
+      "Bh": 0,
+      "Ac": 0,
+      "Gc": 0,
+      "RF": 0,
+      "CF": 0,
+      "q": 20,
+      "Pow": 9792,
+      "Remark": 10023,
+      "Reference": 2816
+    },
+    "raw_remark_top20": [
+      [
+        "v = # m/s; do not use for neural network",
+        175
+      ],
+      [
+        "Shute on top of units; do not use for neural network",
+        154
+      ],
+      [
+        "Prototype; do not use for neural network!",
+        132
+      ],
+      [
+        "v = #m/s; do not use for neural network",
+        48
+      ]
+    ],
+    "raw_oblique_stats": {
+      "non_null": 10508,
+      "missing": 24,
+      "eq_0": 9200,
+      "gt_0": 1308,
+      "lt_0": 0,
+      "min": 0.0,
+      "max": 80.0
+    },
+    "clean_rows": 8864,
+    "clean_cols": [
+      "Name",
+      "Reference",
+      "Remark",
+      "Hm0_deep",
+      "Tp_deep",
+      "Tm_deep",
+      "Tmm10_deep",
+      "h_deep",
+      "m",
+      "b",
+      "h",
+      "Hm0_toe",
+      "Tp_toe",
+      "Tm_toe",
+      "Tmm10_toe",
+      "ht",
+      "Bt",
+      "gf",
+      "cotad",
+      "cotau",
+      "cotaincl",
+      "Rc",
+      "B",
+      "hb",
+      "tanaB",
+      "Ac",
+      "Gc",
+      "RF",
+      "CF",
+      "q"
+    ],
+    "clean_unique_references": 158,
+    "clean_missing_per_col": {
+      "Name": 0,
+      "Reference": 0,
+      "Remark": 8864,
+      "Hm0_deep": 418,
+      "Tp_deep": 369,
+      "Tm_deep": 369,
+      "Tmm10_deep": 369,
+      "h_deep": 0,
+      "m": 13,
+      "b": 2,
+      "h": 1,
+      "Hm0_toe": 0,
+      "Tp_toe": 34,
+      "Tm_toe": 34,
+      "Tmm10_toe": 0,
+      "ht": 0,
+      "Bt": 0,
+      "gf": 10,
+      "cotad": 0,
+      "cotau": 0,
+      "cotaincl": 9,
+      "Rc": 0,
+      "B": 0,
+      "hb": 0,
+      "tanaB": 0,
+      "Ac": 0,
+      "Gc": 0,
+      "RF": 0,
+      "CF": 0,
+      "q": 0
+    },
+    "clean_oblique_coverage": {
+      "missing_b": 2,
+      "b_eq_0": 7800,
+      "b_gt_0": 1062,
+      "b_0_15": 274,
+      "b_15_30": 297,
+      "b_30_45": 288,
+      "b_45_60": 180,
+      "b_gt_60": 23,
+      "b_max": 80.0,
+      "b_gt_0_pct": 11.981046931407942,
+      "n_refs_with_b_gt_0": 16,
+      "refs_with_b_gt_0": {
+        "705": 559,
+        "222": 169,
+        "30": 78,
+        "953": 71,
+        "6": 40,
+        "43": 23,
+        "402": 23,
+        "209": 22,
+        "704": 18,
+        "304": 17,
+        "951": 15,
+        "202": 8,
+        "310": 6,
+        "3": 5,
+        "18": 4,
+        "801": 4
+      }
+    },
+    "clean_structure_families": {
+      "vertical_cotad_le_0p05": 1739,
+      "vertical_cotad_eq_0": 1739,
+      "steep_0p05_to_0p5": 195,
+      "smooth_gf_ge_0p95_slope": 2377,
+      "rubble_gf_lt_0p95_slope": 4553,
+      "gf_na": 10,
+      "shallow_ht_hm0_le_1p5": 1935,
+      "shallow_ht_hm0_1p5_to_3": 3212,
+      "deep_ht_hm0_gt_3": 3717,
+      "rf_4_or_cf_4_excluded_by_WF": 669,
+      "wf_gt_0_count": 8195,
+      "berm_B_gt_0": 1489,
+      "cotaincl_le_0p01": 1401,
+      "cotaincl_lt_0": 335
+    },
+    "top_20_refs_clean": {
+      "705": 734,
+      "30": 463,
+      "802": 242,
+      "35": 239,
+      "113": 239,
+      "331": 224,
+      "914": 223,
+      "42": 219,
+      "222": 211,
+      "702": 198,
+      "918": 189,
+      "919": 182,
+      "45": 180,
+      "510": 179,
+      "954": 175,
+      "28": 173,
+      "956": 162,
+      "31": 155,
+      "221": 145,
+      "114": 123
+    }
+  },
+  "refs_and_eurotop_labs": {
+    "refs_dir_file_count": 49,
+    "refs_dir_files": [
+      "W1.npy",
+      "b1.npy",
+      "clash_probe.py",
+      "clash_probe2.py",
+      "clash_stats.py",
+      "clash_stats2.py",
+      "cr_fresh.py",
+      "crates_fresh.json",
+      "diag_inj.py",
+      "elm2019.html",
+      "ext_hrw.py",
+      "extgbdt.py",
+      "fix_lib.py",
+      "fix_lib2.py",
+      "fix_lib3.py",
+      "fix_mojibake.py",
+      "fix_mojibake2.py",
+      "gbdt_clash_2020.pdf",
+      "gbdt_clash_2020.txt",
+      "hrw_meta.php.pdf",
+      "hrw_meta.txt",
+      "hrw_tab.py",
+      "hrw_tab2.py",
+      "inj4.py",
+      "inj5.py",
+      "inj6.py",
+      "inj7.py",
+      "inj_manuel.py",
+      "injection.py",
+      "joet_pnn.html",
+      "jumelet2024.html",
+      "levee_dataset.html",
+      "model_v2_diag.py",
+      "model_v2_dump.py",
+      "model_v2_read.py",
+      "onnx_inspect.py",
+      "onnx_probe.py",
+      "onnx_weights.py",
+      "proarmour.html",
+      "saha2024.html",
+      "saha_doi.html",
+      "scarav_portal.html",
+      "scaravaglione_rev3.pdf",
+      "strip.py",
+      "strip2.py",
+      "strip_levee.py",
+      "xgb_deltares.html",
+      "zhu2024.html",
+      "zhu2024_deeplearning_armor.pdf"
+    ],
+    "refs_dir_lab_hits": {
+      "clash_probe.py": [
+        "database_20050101",
+        "clash"
+      ],
+      "clash_probe2.py": [
+        "database_20050101",
+        "clash"
+      ],
+      "clash_stats.py": [
+        "database_20050101",
+        "clash"
+      ],
+      "clash_stats2.py": [
+        "gent",
+        "database_20050101",
+        "clash"
+      ],
+      "extgbdt.py": [
+        "clash"
+      ],
+      "gbdt_clash_2020.txt": [
+        "delft",
+        "gent",
+        "pari",
+        "clash"
+      ],
+      "hrw_meta.txt": [
+        "sogreah",
+        "delft",
+        "wallingford",
+        "ghent",
+        "gent",
+        "pari",
+        "clash"
+      ],
+      "joet_pnn.html": [
+        "pari"
+      ],
+      "jumelet2024.html": [
+        "delft",
+        "gent"
+      ],
+      "levee_dataset.html": [
+        "delft",
+        "gent",
+        "pari",
+        "infram"
+      ],
+      "model_v2_diag.py": [
+        "clash"
+      ],
+      "model_v2_dump.py": [
+        "clash"
+      ],
+      "model_v2_read.py": [
+        "clash"
+      ],
+      "onnx_inspect.py": [
+        "clash"
+      ],
+      "onnx_weights.py": [
+        "clash"
+      ],
+      "proarmour.html": [
+        "edf",
+        "delft",
+        "gent"
+      ],
+      "saha_doi.html": [
+        "dhi"
+      ],
+      "scarav_portal.html": [
+        "delft",
+        "gent"
+      ],
+      "xgb_deltares.html": [
+        "delft",
+        "wallingford",
+        "ghent",
+        "gent",
+        "aalborg",
+        "leichtweiss",
+        "upc",
+        "upv"
+      ]
+    },
+    "eurotop_2018_lab_pages": {
+      "aalborg": [
+        205,
+        316
+      ],
+      "cetmef": [
+        6,
+        317
+      ],
+      "clash": [
+        5,
+        6,
+        10,
+        17,
+        67,
+        73,
+        74,
+        88,
+        89,
+        90,
+        91,
+        92,
+        94,
+        95,
+        114,
+        117,
+        180,
+        185,
+        186,
+        187
+      ],
+      "delft": [
+        3,
+        121,
+        187,
+        314,
+        317,
+        318
+      ],
+      "ghent": [
+        3,
+        156,
+        157,
+        319
+      ],
+      "lwi": [
+        125,
+        131,
+        132
+      ],
+      "wallingford": [
+        3,
+        207,
+        316
+      ]
+    }
+  },
+  "tenue_de_navire": {
+    "D_TENUE_DE_NAVIRE_exists": true,
+    "D_tenu_de_navir_exists": true,
+    "files": [
+      {
+        "name": "calibration.xlsx",
+        "size_bytes": 10043,
+        "sheets": [
+          "Feuil1",
+          "Feuil2",
+          "Feuil3"
+        ],
+        "shared_strings_count": 26,
+        "shared_strings": [
+          "C1",
+          "C2",
+          "C3",
+          "C6",
+          "C7",
+          "C8",
+          "C9",
+          "C10",
+          "D1",
+          "D2",
+          "D3",
+          "D4",
+          "D5",
+          "D6",
+          "D7",
+          "D8",
+          "D9",
+          "D10",
+          "a",
+          "b",
+          "TX",
+          "TY",
+          "TZ",
+          "RX",
+          "RY",
+          "TYL"
+        ],
+        "sheet1_dimension": "A1:C25",
+        "sheet1_row_tags_count": 25,
+        "sheet1_last_row_num": 25,
+        "calibration_rows": [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "C1",
+            99.66,
+            -0.37
+          ],
+          [
+            "C2",
+            83.62,
+            0.066
+          ],
+          [
+            "C3",
+            85.21,
+            -0.27
+          ],
+          [
+            "C6",
+            -78.25,
+            -0.344
+          ],
+          [
+            "C7",
+            98.35,
+            -0.32
+          ],
+          [
+            "C8",
+            98.07,
+            -0.054
+          ],
+          [
+            "C9",
+            -119.09,
+            -0.55
+          ],
+          [
+            "C10",
+            99.01,
+            -1.234
+          ],
+          [
+            "D1",
+            124.82,
+            -0.143
+          ],
+          [
+            "D2",
+            168.9,
+            -0.6153
+          ],
+          [
+            "D3",
+            194.28,
+            -0.819
+          ],
+          [
+            "D4",
+            77.54,
+            -0.12
+          ],
+          [
+            "D5",
+            52.03,
+            -0.43
+          ],
+          [
+            "D6",
+            55.75,
+            0.23
+          ],
+          [
+            "D7",
+            92.17,
+            1.85
+          ],
+          [
+            "D8",
+            111.88,
+            0.118
+          ],
+          [
+            "D9",
+            51.72,
+            -0.15
+          ],
+          [
+            "D10",
+            56.5,
+            -0.233
+          ],
+          [
+            "TX",
+            2.52,
+            0.089
+          ],
+          [
+            "TY",
+            2.53,
+            0.13
+          ],
+          [
+            "TZ",
+            2.51,
+            -0.32
+          ],
+          [
+            "TYL",
+            2.99,
+            -0.08
+          ],
+          [
+            "RX",
+            5.0,
+            0.0
+          ],
+          [
+            "RY",
+            5.0,
+            0.0
+          ]
+        ]
+      },
+      {
+        "name": "RESULTAT BRUT DES HOULE ANNUELE AVEC VENT.xlsx",
+        "size_bytes": 22926417,
+        "sheets": [
+          "Feuil1",
+          "Feuil2",
+          "Feuil3"
+        ],
+        "shared_strings_count": 24,
+        "shared_strings": [
+          "C6",
+          "C2",
+          "D5",
+          "D1",
+          "C9",
+          "D6",
+          "C1",
+          "D7",
+          "D8",
+          "C8",
+          "D9",
+          "D10",
+          "D4",
+          "C3",
+          "C10",
+          "D3",
+          "RX ",
+          "TYL ",
+          "RY ",
+          "TX ",
+          "TY ",
+          "D2 ",
+          "TZ ",
+          "C7 "
+        ],
+        "sheet1_dimension": "A1:X138245",
+        "sheet1_row_tags_count": 138245,
+        "sheet1_last_row_num": 138245,
+        "tail_row_nums": [
+          138240,
+          138241,
+          138242,
+          138243,
+          138244,
+          138245
+        ],
+        "has_formulas_in_tail": false
+      },
+      {
+        "name": "RESULTAT BRUT DES HOULE ANNUELE HOULE SEULE.xlsx",
+        "size_bytes": 23703449,
+        "sheets": [
+          "Feuil1",
+          "Feuil2",
+          "Feuil3"
+        ],
+        "shared_strings_count": 24,
+        "shared_strings": [
+          "C6",
+          "C2",
+          "D5",
+          "D1",
+          "C9",
+          "D6",
+          "C1",
+          "D7",
+          "D8",
+          "C8",
+          "D9",
+          "D10",
+          "D4",
+          "C3",
+          "C10",
+          "D3",
+          "RX ",
+          "TYL",
+          "RY ",
+          "TX ",
+          "TY ",
+          "D2 ",
+          "TZ ",
+          "C7 "
+        ],
+        "sheet1_dimension": "A1:X138241",
+        "sheet1_row_tags_count": 138241,
+        "sheet1_last_row_num": 138241,
+        "tail_row_nums": [
+          138236,
+          138237,
+          138238,
+          138239,
+          138240,
+          138241
+        ],
+        "has_formulas_in_tail": false
+      },
+      {
+        "name": "sbg_dashboard_light_1790668076962.jpg",
+        "size_bytes": 569962
+      }
+    ]
+  },
+  "temp_dir": {
+    "total_files": 377,
+    "total_bytes": 111751639,
+    "ext_counts": {
+      ".py": 93,
+      ".png": 87,
+      ".log": 61,
+      ".txt": 47,
+      ".diff": 35,
+      ".mjs": 17,
+      ".xml": 14,
+      ".json": 8,
+      ".pdb": 4,
+      ".rs": 4,
+      ".bak": 2,
+      ".md": 1,
+      ".lock": 1,
+      ".toml": 1,
+      ".c": 1
+    },
+    "notable_physical_extractions": [
+      ".temp/aps/aps_texte.txt",
+      ".temp/aps/note_texte.txt",
+      ".temp/djen/texte.txt",
+      ".temp/djen.txt",
+      ".temp/djen_tables.txt",
+      ".temp/ghaz_houle.txt",
+      ".temp/ghazaouet.txt",
+      ".temp/Houles_extrêmes_Larhat_xlsx.txt",
+      ".temp/larhat/methodo.txt",
+      ".temp/larhat/PREV_HOULE_LARHAT_LEM.md",
+      ".temp/Resultat_de_l_etude_de_la_propagation_de_la_houle_xlsx.txt"
+    ]
+  }
+}

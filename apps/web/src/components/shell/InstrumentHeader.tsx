@@ -1,25 +1,21 @@
-import { Monitor, Moon, Radio, Settings2, Square, Sun } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Command, Moon, Search, Settings2, Square, Sun, X } from "lucide-react";
 import type { ConnectionState } from "@sbg-ops/types";
-import { AcquisitionBadge, TimingChip } from "./TrustPrimitives";
 import { WorkspaceTabs, type Workspace } from "./WorkspaceTabs";
 import { formatDuration } from "../../lib/fieldDashboard";
-import { formatAge } from "../../lib/channelDisplay";
 import type { DerivedTelemetry } from "../../lib/useDerivedTelemetry";
-import type { ThemeMode } from "../../lib/useThemeMode";
+import { resolveEffectiveTheme, type ThemeMode } from "../../lib/useThemeMode";
 import { useUnitPreference } from "../../lib/unitPreference";
 
-/**
- * Application header.
- *
- * Carries exactly three things: identity, where you are, and whether the numbers below
- * can be trusted. The trust question is answered once, here, by the TimingChip — the old
- * header showed a WS dot, a link dot and a recording dot, none of which named the clock,
- * while the timing basis was buried in a tile at the bottom of the page.
- *
- * The chip reads the newest sample's own basis and quality. When there is no sample both
- * are `undefined`, which is what makes it say "no timing reference" instead of inventing
- * one — the old header fell back to the string "SCIENTIFIC".
- */
+export interface EkinoxCommand {
+  readonly id: string;
+  readonly label: string;
+  readonly category: string;
+  readonly disabled?: boolean;
+  readonly onSelect: () => void;
+}
+
 export function InstrumentHeader({
   workspace,
   onWorkspaceChange,
@@ -30,61 +26,131 @@ export function InstrumentHeader({
   onStopRecording,
   onOpenAcquisition,
   themeMode,
+  onThemeModeChange,
   onCycleTheme
 }: {
   workspace: Workspace;
-  onWorkspaceChange: (next: Workspace) => void;  derived: DerivedTelemetry;
+  onWorkspaceChange: (next: Workspace) => void;
+  derived: DerivedTelemetry;
   connectionState: ConnectionState | null;
   wsConnected: boolean;
   stopRequested: boolean;
   onStopRecording: () => void;
   onOpenAcquisition: () => void;
   themeMode: ThemeMode;
+  onThemeModeChange?: (next: ThemeMode) => void;
   onCycleTheme: () => void;
 }) {
   const serial = connectionState?.serial;
   const recording = derived.recordingState === "recording";
   const { distanceUnit, setDistanceUnit } = useUnitPreference();
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const commands = useMemo<readonly EkinoxCommand[]>(() => {
+    const items: EkinoxCommand[] = [
+      { id: "ws-live", label: "Workspace: Live stage", category: "Workspace", onSelect: () => onWorkspaceChange("live") },
+      { id: "ws-diag", label: "Workspace: Diagnostics", category: "Workspace", onSelect: () => onWorkspaceChange("diagnostics") },
+      { id: "ws-sessions", label: "Workspace: Sessions", category: "Workspace", onSelect: () => onWorkspaceChange("sessions") },
+      { id: "open-acq", label: "Acquisition & experimental setup", category: "Hardware", onSelect: onOpenAcquisition },
+      {
+        id: "unit-toggle",
+        label: `Switch length unit (${distanceUnit === "m" ? "cm" : "m"})`,
+        category: "Display",
+        onSelect: () => setDistanceUnit(distanceUnit === "m" ? "cm" : "m")
+      },
+      {
+        id: "theme-cycle",
+        label: "Basculer polarité Modèle A Sombre / Modèle B Clair",
+        category: "Display",
+        onSelect: () => {
+          if (onThemeModeChange) {
+            onThemeModeChange(themeMode === "dark" ? "light" : themeMode === "light" ? "system" : "dark");
+          } else {
+            onCycleTheme();
+          }
+        }
+      },
+      {
+        id: "route-studio",
+        label: "Ouvrir LEM Studio 2026 (Bassin 3D)",
+        category: "Navigation",
+        onSelect: () => {
+          window.location.assign("/");
+        }
+      }
+    ];
+    if (recording) {
+      items.push({
+        id: "stop-rec",
+        label: "Stop active recording",
+        category: "Recording",
+        disabled: stopRequested,
+        onSelect: onStopRecording
+      });
+    }
+    return items;
+  }, [distanceUnit, onCycleTheme, onOpenAcquisition, onStopRecording, onThemeModeChange, onWorkspaceChange, recording, setDistanceUnit, stopRequested, themeMode]);
+
+  const filteredCommands = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return commands;
+    return commands.filter(
+      (cmd) => cmd.label.toLowerCase().includes(needle) || cmd.category.toLowerCase().includes(needle)
+    );
+  }, [commands, query]);
+
+  const handleThemeSelect = (next: ThemeMode) => {
+    if (onThemeModeChange) {
+      onThemeModeChange(next);
+    } else {
+      onCycleTheme();
+    }
+  };
+
+  const effectivePolarity = resolveEffectiveTheme(themeMode);
 
   return (
-    <header className="instrument-header">
-      <div className="brand-block">
-        <div className="brand-mark" aria-hidden>
-          <span>SBG</span>
-        </div>
-        <div>
-          <div className="brand-title">LEM-INT-MOUVEMENT</div>
-          <div className="brand-subtitle">Towing tank motion acquisition</div>
-        </div>
-      </div>
-
-      <WorkspaceTabs active={workspace} onChange={onWorkspaceChange} />
-
-      <div className="header-trust">
-        <TimingChip
-          basis={derived.latestSample?.timingBasis}
-          quality={derived.latestSample?.timingQuality}
-          ageText={formatAge(derived.lastSampleAgeMs ?? undefined)}
-        />
-        <AcquisitionBadge mode={derived.acquisitionMode} />
-        <span
-          className={`health-chip severity-${derived.health.severity}`}
-          title="Worst current condition across diagnostics, data quality, pose completeness and physical setup"
-        >
-          {derived.health.label}
+    <header className="ekinox-header" role="banner">
+      <div className="ekinox-header-brand">
+        <span className="ekinox-brand-mark" aria-hidden>
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none">
+            <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.4" opacity="0.7" />
+            <path d="M10 1.5V5M10 15v3.5M1.5 10H5M15 10h3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="10" cy="10" r="1.8" fill="currentColor" />
+          </svg>
         </span>
+        <span className="ekinox-header-title">LEM-INT-MOUVEMENT</span>
+        <nav className="ekinox-header-nav" aria-label="Navigation fenêtres">
+          <a href="/" className="ekinox-nav-link" title="Retour au Studio 3D Bassin à Houle">
+            Studio 3D
+          </a>
+        </nav>
       </div>
 
-      <div className="header-actions">
-        {/* Unit switch. Presentation only: metres stay the wire, arithmetic and CSV unit,
-            so this changes what is displayed and nothing that is recorded. */}
-        <div className="unit-switch" role="group" aria-label="Length unit">
-          <span className="unit-switch-label">Length</span>
+      <div className="ekinox-header-center">
+        <WorkspaceTabs active={workspace} onChange={onWorkspaceChange} />
+      </div>
+
+      <div className="ekinox-header-utils">
+        <div className="unit-switch ekinox-seg" role="group" aria-label="Length unit">
+          <span className="visually-hidden-label">Length</span>
           {(["m", "cm"] as const).map((unit) => (
             <button
               key={unit}
               type="button"
-              className={`unit-switch-btn${distanceUnit === unit ? " active" : ""}`}
+              className={`unit-switch-btn ekinox-seg-btn${distanceUnit === unit ? " active is-active" : ""}`}
               aria-pressed={distanceUnit === unit}
               onClick={() => setDistanceUnit(unit)}
               title={unit === "cm" ? "Show lengths in centimetres" : "Show lengths in metres"}
@@ -93,40 +159,131 @@ export function InstrumentHeader({
             </button>
           ))}
         </div>
+
         {recording && (
-          <button className="header-stop-recording" type="button" disabled={stopRequested} onClick={onStopRecording}>
-            <Square size={13} aria-hidden />
-            <span>Stop · {formatDuration(derived.recordingElapsedMs)}</span>
+          <button
+            className="header-stop-recording ekinox-btn ekinox-btn-danger"
+            type="button"
+            disabled={stopRequested}
+            onClick={onStopRecording}
+          >
+            <Square size={12} aria-hidden />
+            <span>Stop</span>
+            <span className="readout">{formatDuration(derived.recordingElapsedMs)}</span>
           </button>
         )}
+
         <button
-          className="header-icon-btn"
           type="button"
+          className={`header-icon-btn ekinox-btn ekinox-btn-quiet${serial?.open ? " configured" : ""}`}
           onClick={onOpenAcquisition}
-          title={serial?.open ? `Acquisition — ${serial.port} open` : "Acquisition — serial link closed"}
+          title="Configure serial or Ethernet stream and experimental setup"
         >
-          <Settings2 size={15} aria-hidden />
-          <span>Acquisition</span>
+          <Settings2 size={14} aria-hidden />
+          <span>{serial?.open && serial.port ? serial.port : "Acquisition"}</span>
         </button>
-        <button
-          className="header-icon-btn"
-          type="button"
-          onClick={onCycleTheme}
-          title={`Appearance: ${THEME_LABEL[themeMode]}. Click to change.`}
-        >
-          {themeMode === "dark" ? <Moon size={15} aria-hidden /> : themeMode === "light" ? <Sun size={15} aria-hidden /> : <Monitor size={15} aria-hidden />}
-          <span>{THEME_LABEL[themeMode]}</span>
-        </button>
+
         <span
           className={`ws-indicator ${wsConnected ? "up" : "down"}`}
-          title={wsConnected ? "Agent websocket connected" : "Agent websocket offline"}
+          title={wsConnected ? "Live connection to local agent" : "Agent offline or starting"}
         >
-          <Radio size={12} aria-hidden />
-          <span>{wsConnected ? "Agent" : "No agent"}</span>
+          <span className="ws-dot" aria-hidden />
+          <span>{wsConnected ? "Agent live" : "No agent"}</span>
         </span>
+
+        <Dialog.Root
+          open={commandOpen}
+          onOpenChange={(open) => {
+            setCommandOpen(open);
+            if (!open) setQuery("");
+          }}
+        >
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              className="ekinox-cmd-trigger ekinox-btn ekinox-btn-quiet"
+              aria-label="Palette de commandes Ekinox (Ctrl+K)"
+              title="Palette de commandes (Ctrl+K)"
+            >
+              <Command size={13} aria-hidden />
+              <span className="ekinox-kbd">Ctrl K</span>
+            </button>
+          </Dialog.Trigger>
+
+          <Dialog.Portal>
+            <Dialog.Overlay className="ekinox-dialog-overlay" />
+            <Dialog.Content className="ekinox-dialog-content spatial-sheet">
+              <div className="ekinox-dialog-head">
+                <Dialog.Title className="ekinox-dialog-title">Commandes Banc Ekinox 6-DOF</Dialog.Title>
+                <Dialog.Close asChild>
+                  <button type="button" className="ekinox-btn ekinox-btn-quiet" aria-label="Fermer la palette">
+                    <X size={14} aria-hidden />
+                  </button>
+                </Dialog.Close>
+              </div>
+              <Dialog.Description className="visually-hidden-label">
+                Rechercher et exécuter une action du banc d&apos;acquisition inertielle 6-DOF.
+              </Dialog.Description>
+              <label className="ekinox-dialog-search">
+                <Search size={14} aria-hidden />
+                <input
+                  type="search"
+                  autoFocus
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Filtrer : Live, Diagnostics, Sessions, Acquisition, Polarité…"
+                  aria-label="Filtrer les commandes"
+                />
+              </label>
+              <ul className="ekinox-dialog-list" role="menu" aria-label="Actions disponibles">
+                {filteredCommands.length === 0 ? (
+                  <li className="ekinox-dialog-empty">Aucune commande correspondante.</li>
+                ) : (
+                  filteredCommands.map((cmd) => (
+                    <li key={cmd.id} role="none">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ekinox-dialog-item"
+                        disabled={cmd.disabled}
+                        onClick={() => {
+                          setCommandOpen(false);
+                          setQuery("");
+                          cmd.onSelect();
+                        }}
+                      >
+                        <span className="ekinox-dialog-item-label">{cmd.label}</span>
+                        <span className="ekinox-dialog-item-cat">{cmd.category}</span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+
+        <button
+          type="button"
+          data-testid="theme-polarity-toggle"
+          className="ekinox-btn ekinox-btn-quiet"
+          aria-label={
+            effectivePolarity === "dark"
+              ? "Modèle A — Basculer vers Modèle B Mica Clair"
+              : "Modèle B — Basculer vers Modèle A Spatial Sombre"
+          }
+          aria-pressed={effectivePolarity === "light"}
+          title={
+            effectivePolarity === "dark"
+              ? "Basculer vers Modèle B Mica Clair"
+              : "Basculer vers Modèle A Spatial Sombre"
+          }
+          onClick={() => handleThemeSelect(effectivePolarity === "dark" ? "light" : "dark")}
+        >
+          {effectivePolarity === "dark" ? <Sun size={13} aria-hidden /> : <Moon size={13} aria-hidden />}
+          <span>{effectivePolarity === "dark" ? "Modèle A" : "Modèle B"}</span>
+        </button>
       </div>
     </header>
   );
 }
-
-const THEME_LABEL: Record<ThemeMode, string> = { system: "System", dark: "Dark", light: "Light" };

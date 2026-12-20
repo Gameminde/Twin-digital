@@ -1,0 +1,4881 @@
+{
+  "n_nc_files_total": 31,
+  "elapsed_s": 22.85,
+  "netcdf_inventory": [
+    {
+      "file": "data/houle/tmp/alger_1985_1994.nc",
+      "size_bytes": 19308122,
+      "dims": {
+        "time": 87625,
+        "latitude": 6,
+        "longitude": 6
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.6875,
+      "lat_max": 36.89583206176758,
+      "lon_min": 2.958333969116211,
+      "lon_max": 3.1666672229766846,
+      "n_sea_pts": 36,
+      "n_total_pts": 36,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": {
+        "VHM0": {
+          "dtype": "int16",
+          "dims": [
+            "time",
+            "latitude",
+            "longitude"
+          ],
+          "shape": [
+            87625,
+            6,
+            6
+          ],
+          "attrs": {
+            "_FillValue": -32767.0,
+            "WMO": 100.0,
+            "long_name": "Spectral significant wave height (Hm0)",
+            "standard_name": "sea_surface_wave_significant_height",
+            "type_of_analysis": "spectral analysis",
+            "units": "m",
+            "valid_max": 30000.0,
+            "valid_min": 0.0,
+            "coordinates": "time latitude longitude",
+            "add_offset": 0.0,
+            "scale_factor": 0.0010000000474974513,
+            "missing_value": -32767.0
+          }
+        },
+        "VTPK": {
+          "dtype": "int16",
+          "dims": [
+            "time",
+            "latitude",
+            "longitude"
+          ],
+          "shape": [
+            87625,
+            6,
+            6
+          ],
+          "attrs": {
+            "_FillValue": -32767.0,
+            "WMO": 204.0,
+            "long_name": "Wave period at spectral peak / peak period (Tp)",
+            "standard_name": "sea_surface_wave_period_at_variance_spectral_density_maximum",
+            "type_of_analysis": "spectral analysis",
+            "units": "s",
+            "valid_max": 32000.0,
+            "valid_min": 0.0,
+            "coordinates": "time latitude longitude",
+            "add_offset": 0.0,
+            "scale_factor": 0.0010000000474974513,
+            "missing_value": -32767.0
+          }
+        },
+        "VMDR": {
+          "dtype": "int16",
+          "dims": [
+            "time",
+            "latitude",
+            "longitude"
+          ],
+          "shape": [
+            87625,
+            6,
+            6
+          ],
+          "attrs": {
+            "_FillValue": -32767.0,
+            "WMO": 200.0,
+            "long_name": "Mean wave direction from (Mdir)",
+            "standard_name": "sea_surface_wave_from_direction",
+            "type_of_analysis": "spectral analysis",
+            "units": "degree",
+            "valid_max": 18000.0,
+            "valid_min": -18000.0,
+            "coordinates": "time latitude longitude",
+            "add_offset": 180.0,
+            "scale_factor": 0.009999999776482582,
+            "missing_value": -32767.0
+          }
+        },
+        "latitude": {
+          "dtype": "float32",
+          "dims": [
+            "latitude"
+          ],
+          "shape": [
+            6
+          ],
+          "attrs": {
+            "long_name": "latitude",
+            "axis": "Y",
+            "units": "degrees_north",
+            "standard_name": "latitude"
+          }
+        },
+        "longitude": {
+          "dtype": "float32",
+          "dims": [
+            "longitude"
+          ],
+          "shape": [
+            6
+          ],
+          "attrs": {
+            "long_name": "longitude",
+            "axis": "X",
+            "units": "degrees_east",
+            "standard_name": "longitude"
+          }
+        },
+        "time": {
+          "dtype": "int32",
+          "dims": [
+            "time"
+          ],
+          "shape": [
+            87625
+          ],
+          "attrs": {
+            "long_name": "Time",
+            "axis": "T",
+            "standard_name": "time",
+            "unit_long": "Seconds Since 1970-01-01",
+            "units": "seconds since 1970-01-01",
+            "calendar": "standard"
+          }
+        }
+      }
+    },
+    {
+      "file": "data/houle/tmp/alger_1995_2004.nc",
+      "size_bytes": 19313016,
+      "dims": {
+        "time": 87649,
+        "latitude": 6,
+        "longitude": 6
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.6875,
+      "lat_max": 36.89583206176758,
+      "lon_min": 2.958333969116211,
+      "lon_max": 3.1666672229766846,
+      "n_sea_pts": 36,
+      "n_total_pts": 36,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/alger_2005_2014.nc",
+      "size_bytes": 19307736,
+      "dims": {
+        "time": 87625,
+        "latitude": 6,
+        "longitude": 6
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.6875,
+      "lat_max": 36.89583206176758,
+      "lon_min": 2.958333969116211,
+      "lon_max": 3.1666672229766846,
+      "n_sea_pts": 36,
+      "n_total_pts": 36,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/alger_2015_2024.nc",
+      "size_bytes": 19313016,
+      "dims": {
+        "time": 87649,
+        "latitude": 6,
+        "longitude": 6
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.6875,
+      "lat_max": 36.89583206176758,
+      "lon_min": 2.958333969116211,
+      "lon_max": 3.1666672229766846,
+      "n_sea_pts": 36,
+      "n_total_pts": 36,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/alger_2025_2026.nc",
+      "size_bytes": 3394202,
+      "dims": {
+        "time": 15289,
+        "latitude": 6,
+        "longitude": 6
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.6875,
+      "lat_max": 36.89583206176758,
+      "lon_min": 2.958333969116211,
+      "lon_max": 3.1666672229766846,
+      "n_sea_pts": 36,
+      "n_total_pts": 36,
+      "valid_hours_min_across_sea": 15289,
+      "valid_hours_max_across_sea": 15289,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/arzew_1985_1994.nc",
+      "size_bytes": 28771622,
+      "dims": {
+        "time": 87625,
+        "latitude": 6,
+        "longitude": 9
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.72916793823242,
+      "lat_max": 35.9375,
+      "lon_min": -0.499999463558197,
+      "lon_max": -0.16666613519191742,
+      "n_sea_pts": 54,
+      "n_total_pts": 54,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/arzew_1995_2004.nc",
+      "size_bytes": 28779108,
+      "dims": {
+        "time": 87649,
+        "latitude": 6,
+        "longitude": 9
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.72916793823242,
+      "lat_max": 35.9375,
+      "lon_min": -0.499999463558197,
+      "lon_max": -0.16666613519191742,
+      "n_sea_pts": 54,
+      "n_total_pts": 54,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/arzew_2005_2014.nc",
+      "size_bytes": 28771236,
+      "dims": {
+        "time": 87625,
+        "latitude": 6,
+        "longitude": 9
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.72916793823242,
+      "lat_max": 35.9375,
+      "lon_min": -0.499999463558197,
+      "lon_max": -0.16666613519191742,
+      "n_sea_pts": 54,
+      "n_total_pts": 54,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/arzew_2015_2024.nc",
+      "size_bytes": 28779108,
+      "dims": {
+        "time": 87649,
+        "latitude": 6,
+        "longitude": 9
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.72916793823242,
+      "lat_max": 35.9375,
+      "lon_min": -0.499999463558197,
+      "lon_max": -0.16666613519191742,
+      "n_sea_pts": 54,
+      "n_total_pts": 54,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/arzew_2025_2026.nc",
+      "size_bytes": 5045414,
+      "dims": {
+        "time": 15289,
+        "latitude": 6,
+        "longitude": 9
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.72916793823242,
+      "lat_max": 35.9375,
+      "lon_min": -0.499999463558197,
+      "lon_max": -0.16666613519191742,
+      "n_sea_pts": 54,
+      "n_total_pts": 54,
+      "valid_hours_min_across_sea": 15289,
+      "valid_hours_max_across_sea": 15289,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/benihaoua_1985_1994.nc",
+      "size_bytes": 10896122,
+      "dims": {
+        "time": 87625,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.47916793823242,
+      "lat_max": 36.60416793823242,
+      "lon_min": 1.5000005960464478,
+      "lon_max": 1.6666672229766846,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/benihaoua_1995_2004.nc",
+      "size_bytes": 10899098,
+      "dims": {
+        "time": 87649,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.47916793823242,
+      "lat_max": 36.60416793823242,
+      "lon_min": 1.5000005960464478,
+      "lon_max": 1.6666672229766846,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/benihaoua_2005_2014.nc",
+      "size_bytes": 10896122,
+      "dims": {
+        "time": 87625,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.47916793823242,
+      "lat_max": 36.60416793823242,
+      "lon_min": 1.5000005960464478,
+      "lon_max": 1.6666672229766846,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/benihaoua_2015_2024.nc",
+      "size_bytes": 10899098,
+      "dims": {
+        "time": 87649,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.47916793823242,
+      "lat_max": 36.60416793823242,
+      "lon_min": 1.5000005960464478,
+      "lon_max": 1.6666672229766846,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/benihaoua_2025_2026.nc",
+      "size_bytes": 1926458,
+      "dims": {
+        "time": 15289,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.47916793823242,
+      "lat_max": 36.60416793823242,
+      "lon_min": 1.5000005960464478,
+      "lon_max": 1.6666672229766846,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 15289,
+      "valid_hours_max_across_sea": 15289,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/bouismail_1985_1994.nc",
+      "size_bytes": 13524872,
+      "dims": {
+        "time": 87625,
+        "latitude": 5,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.5625,
+      "lat_max": 36.72916793823242,
+      "lon_min": 2.6250007152557373,
+      "lon_max": 2.7916672229766846,
+      "n_sea_pts": 25,
+      "n_total_pts": 25,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/bouismail_1995_2004.nc",
+      "size_bytes": 13528568,
+      "dims": {
+        "time": 87649,
+        "latitude": 5,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.5625,
+      "lat_max": 36.72916793823242,
+      "lon_min": 2.6250007152557373,
+      "lon_max": 2.7916672229766846,
+      "n_sea_pts": 25,
+      "n_total_pts": 25,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/bouismail_2005_2014.nc",
+      "size_bytes": 13524872,
+      "dims": {
+        "time": 87625,
+        "latitude": 5,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.5625,
+      "lat_max": 36.72916793823242,
+      "lon_min": 2.6250007152557373,
+      "lon_max": 2.7916672229766846,
+      "n_sea_pts": 25,
+      "n_total_pts": 25,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/bouismail_2015_2024.nc",
+      "size_bytes": 13528568,
+      "dims": {
+        "time": 87649,
+        "latitude": 5,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.5625,
+      "lat_max": 36.72916793823242,
+      "lon_min": 2.6250007152557373,
+      "lon_max": 2.7916672229766846,
+      "n_sea_pts": 25,
+      "n_total_pts": 25,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/bouismail_2025_2026.nc",
+      "size_bytes": 2385128,
+      "dims": {
+        "time": 15289,
+        "latitude": 5,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.5625,
+      "lat_max": 36.72916793823242,
+      "lon_min": 2.6250007152557373,
+      "lon_max": 2.7916672229766846,
+      "n_sea_pts": 25,
+      "n_total_pts": 25,
+      "valid_hours_min_across_sea": 15289,
+      "valid_hours_max_across_sea": 15289,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/djendjen_1985_1994.nc",
+      "size_bytes": 25617122,
+      "dims": {
+        "time": 87625,
+        "latitude": 6,
+        "longitude": 8
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.72916793823242,
+      "lat_max": 36.9375,
+      "lon_min": 5.625000476837158,
+      "lon_max": 5.916667461395264,
+      "n_sea_pts": 48,
+      "n_total_pts": 48,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/djendjen_1995_2004.nc",
+      "size_bytes": 25623744,
+      "dims": {
+        "time": 87649,
+        "latitude": 6,
+        "longitude": 8
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.72916793823242,
+      "lat_max": 36.9375,
+      "lon_min": 5.625000476837158,
+      "lon_max": 5.916667461395264,
+      "n_sea_pts": 48,
+      "n_total_pts": 48,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/djendjen_2005_2014.nc",
+      "size_bytes": 25616736,
+      "dims": {
+        "time": 87625,
+        "latitude": 6,
+        "longitude": 8
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.72916793823242,
+      "lat_max": 36.9375,
+      "lon_min": 5.625000476837158,
+      "lon_max": 5.916667461395264,
+      "n_sea_pts": 48,
+      "n_total_pts": 48,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/djendjen_2015_2024.nc",
+      "size_bytes": 25623744,
+      "dims": {
+        "time": 87649,
+        "latitude": 6,
+        "longitude": 8
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.72916793823242,
+      "lat_max": 36.9375,
+      "lon_min": 5.625000476837158,
+      "lon_max": 5.916667461395264,
+      "n_sea_pts": 48,
+      "n_total_pts": 48,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/djendjen_2025_2026.nc",
+      "size_bytes": 4495010,
+      "dims": {
+        "time": 15289,
+        "latitude": 6,
+        "longitude": 8
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.72916793823242,
+      "lat_max": 36.9375,
+      "lon_min": 5.625000476837158,
+      "lon_max": 5.916667461395264,
+      "n_sea_pts": 48,
+      "n_total_pts": 48,
+      "valid_hours_min_across_sea": 15289,
+      "valid_hours_max_across_sea": 15289,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/larhat_1985_1994.nc",
+      "size_bytes": 10896122,
+      "dims": {
+        "time": 87625,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.6875,
+      "lat_max": 35.8125,
+      "lon_min": 1.708333969116211,
+      "lon_max": 1.8750005960464478,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/larhat_1995_2004.nc",
+      "size_bytes": 10898712,
+      "dims": {
+        "time": 87649,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.6875,
+      "lat_max": 35.8125,
+      "lon_min": 1.708333969116211,
+      "lon_max": 1.8750005960464478,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/larhat_2005_2014.nc",
+      "size_bytes": 10895736,
+      "dims": {
+        "time": 87625,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.6875,
+      "lat_max": 35.8125,
+      "lon_min": 1.708333969116211,
+      "lon_max": 1.8750005960464478,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 87625,
+      "valid_hours_max_across_sea": 87625,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/larhat_2015_2024.nc",
+      "size_bytes": 10898712,
+      "dims": {
+        "time": 87649,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.6875,
+      "lat_max": 35.8125,
+      "lon_min": 1.708333969116211,
+      "lon_max": 1.8750005960464478,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 87649,
+      "valid_hours_max_across_sea": 87649,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/tmp/larhat_2025_2026.nc",
+      "size_bytes": 1926458,
+      "dims": {
+        "time": 15289,
+        "latitude": 4,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 35.6875,
+      "lat_max": 35.8125,
+      "lon_min": 1.708333969116211,
+      "lon_max": 1.8750005960464478,
+      "n_sea_pts": 20,
+      "n_total_pts": 20,
+      "valid_hours_min_across_sea": 15289,
+      "valid_hours_max_across_sea": 15289,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    },
+    {
+      "file": "data/houle/bouismail_2024_01.nc",
+      "size_bytes": 141656,
+      "dims": {
+        "time": 721,
+        "latitude": 5,
+        "longitude": 5
+      },
+      "variables": [
+        "VHM0",
+        "VTPK",
+        "VMDR",
+        "latitude",
+        "longitude",
+        "time"
+      ],
+      "has_VTM02": false,
+      "has_partition_vars": false,
+      "lat_min": 36.5625,
+      "lat_max": 36.72916793823242,
+      "lon_min": 2.6250007152557373,
+      "lon_max": 2.7916672229766846,
+      "n_sea_pts": 25,
+      "n_total_pts": 25,
+      "valid_hours_min_across_sea": 721,
+      "valid_hours_max_across_sea": 721,
+      "global_attrs": {
+        "Conventions": "CF-1.6",
+        "area": "MED",
+        "bulletin_date": "2025-10-20",
+        "bulletin_type": "interim",
+        "comment": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "contact": "servicedesk.cmems@mercator-ocean.eu",
+        "credit": "Copernicus Marine Environment Monitoring Service (CMEMS)",
+        "field_type": "hourly_instantaneous_at_time_field",
+        "institution": "Hellenic Centre for Marine Research (HCMR)- Athens,Greece",
+        "producer": "CMEMS-MED Monitoring and Forecasting Centre",
+        "references": "Please check in CMEMS catalogue the INFO section for product MEDSEA_MULTIYEAR_WAV_006_012 - http://marine.copernicus.eu",
+        "source": "MEDWAM3i",
+        "title": "Wave fields (2D) - Hourly Instantaneous",
+        "copernicusmarine_version": "2.5.1"
+      },
+      "vars_meta": null
+    }
+  ],
+  "bouismail_2024_01_audit": {
+    "present": true,
+    "file": "data/houle/bouismail_2024_01.nc",
+    "t0": "2024-01-01T00:00:00",
+    "t1": "2024-01-31T00:00:00",
+    "n_hours": 721,
+    "shape_vhm0": [
+      721,
+      5,
+      5
+    ],
+    "vs_bouismail_2015_2024": {
+      "VHM0": {
+        "max_abs_diff": 0.0,
+        "identical_nan_mask": true
+      },
+      "VTPK": {
+        "max_abs_diff": 0.0,
+        "identical_nan_mask": true
+      },
+      "VMDR": {
+        "max_abs_diff": 0.0,
+        "identical_nan_mask": true
+      }
+    }
+  },
+  "sites": {
+    "bouismail": {
+      "status": "VALID",
+      "configured_port": {
+        "lon": 2.72,
+        "lat": 36.63,
+        "label": "Bou-Ismail (LEM Hydra)"
+      },
+      "selected_point": 36.64583206176758,
+      "selected_lon": 2.6666672229766846,
+      "dist_km": 5.065395488317288,
+      "n_sea": 11,
+      "n_land": 14,
+      "raw_chunks": [
+        {
+          "file": "bouismail_1985_1994.nc",
+          "n_time": 87625,
+          "t0": "1985-01-01T00:00:00",
+          "t1": "1994-12-31T00:00:00"
+        },
+        {
+          "file": "bouismail_1995_2004.nc",
+          "n_time": 87649,
+          "t0": "1995-01-01T00:00:00",
+          "t1": "2004-12-31T00:00:00"
+        },
+        {
+          "file": "bouismail_2005_2014.nc",
+          "n_time": 87625,
+          "t0": "2005-01-01T00:00:00",
+          "t1": "2014-12-31T00:00:00"
+        },
+        {
+          "file": "bouismail_2015_2024.nc",
+          "n_time": 87649,
+          "t0": "2015-01-01T00:00:00",
+          "t1": "2024-12-31T00:00:00"
+        },
+        {
+          "file": "bouismail_2025_2026.nc",
+          "n_time": 15289,
+          "t0": "2025-01-01T00:00:00",
+          "t1": "2026-09-30T00:00:00"
+        }
+      ],
+      "n_raw_concat": 365837,
+      "n_overlap_dupes": 0,
+      "n_unique_time": 365837,
+      "n_nominal_hours": 365929,
+      "n_missing_calendar_hours": 92,
+      "n_gap_intervals": 4,
+      "gaps_sample": [
+        {
+          "from": "1994-12-31T00:00:00",
+          "to": "1995-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2004-12-31T00:00:00",
+          "to": "2005-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2014-12-31T00:00:00",
+          "to": "2015-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2024-12-31T00:00:00",
+          "to": "2025-01-01T00:00:00",
+          "gap_hours": 23
+        }
+      ],
+      "n_nan_at_selected_pt": 0,
+      "n_valid_records": 365837,
+      "reconcile_vs_extremes_results_json": {
+        "in_extremes_results_json": true,
+        "n_records_diff": 0,
+        "n_peaks_diff": 0,
+        "hs100_recomputed_minus_json": -3.382356501546724e-07,
+        "xi_diff": -7.296204296292075e-08,
+        "sigma_diff": 1.383585261915954e-07
+      },
+      "recomputed_pot": {
+        "threshold_p97_5": 2.1740000247955322,
+        "n_peaks": 542,
+        "xi": -0.1272589566783019,
+        "sigma": 0.870863830909464,
+        "hs100": 6.269098116641883
+      },
+      "box_sea_points_summary": {
+        "min_dist_km": 5.065,
+        "max_dist_km": 13.885,
+        "min_hs_max": 6.431,
+        "max_hs_max": 7.281,
+        "points": [
+          {
+            "lat": 36.64583206176758,
+            "lon": 2.6666672229766846,
+            "dist_port_km": 5.065,
+            "hs_mean": 0.6878,
+            "hs_max": 6.431
+          },
+          {
+            "lat": 36.6875,
+            "lon": 2.708333969116211,
+            "dist_port_km": 6.467,
+            "hs_mean": 0.7735,
+            "hs_max": 6.654
+          },
+          {
+            "lat": 36.6875,
+            "lon": 2.7500007152557373,
+            "dist_port_km": 6.919,
+            "hs_mean": 0.7105,
+            "hs_max": 6.667
+          },
+          {
+            "lat": 36.6875,
+            "lon": 2.6666672229766846,
+            "dist_port_km": 7.957,
+            "hs_mean": 0.8092,
+            "hs_max": 6.822
+          },
+          {
+            "lat": 36.64583206176758,
+            "lon": 2.6250007152557373,
+            "dist_port_km": 8.643,
+            "hs_mean": 0.7465,
+            "hs_max": 6.522
+          },
+          {
+            "lat": 36.6875,
+            "lon": 2.6250007152557373,
+            "dist_port_km": 10.599,
+            "hs_mean": 0.8312,
+            "hs_max": 6.891
+          },
+          {
+            "lat": 36.72916793823242,
+            "lon": 2.708333969116211,
+            "dist_port_km": 11.057,
+            "hs_mean": 0.8586,
+            "hs_max": 7.217
+          },
+          {
+            "lat": 36.72916793823242,
+            "lon": 2.7500007152557373,
+            "dist_port_km": 11.327,
+            "hs_mean": 0.8316,
+            "hs_max": 7.098
+          },
+          {
+            "lat": 36.72916793823242,
+            "lon": 2.6666672229766846,
+            "dist_port_km": 11.989,
+            "hs_mean": 0.8779,
+            "hs_max": 7.266
+          },
+          {
+            "lat": 36.72916793823242,
+            "lon": 2.7916672229766846,
+            "dist_port_km": 12.725,
+            "hs_mean": 0.787,
+            "hs_max": 6.856
+          },
+          {
+            "lat": 36.72916793823242,
+            "lon": 2.6250007152557373,
+            "dist_port_km": 13.885,
+            "hs_mean": 0.8915,
+            "hs_max": 7.281
+          }
+        ]
+      },
+      "joint_conditional_stats": {
+        "vtpk_discretization": {
+          "n_unique_tp_bands": 32,
+          "tp_min_s": 1.0,
+          "tp_max_s": 21.762,
+          "step_ratio_median": 1.1,
+          "pct_all_hours_tp_lt_3s": 2.8542766313959493,
+          "pct_all_hours_tp_gt_14s": 0.5108832622178731,
+          "pct_hs_ge_1m_tp_lt_3s": 0.0,
+          "pct_hs_ge_1m_tp_gt_14s": 0.013891011126699913,
+          "unique_bands_sample": [
+            1.0,
+            1.247,
+            1.371,
+            1.509,
+            1.66,
+            1.826,
+            2.008,
+            2.209,
+            2.43,
+            2.673,
+            2.94,
+            3.234,
+            3.558,
+            3.914,
+            4.305,
+            4.736,
+            5.209,
+            5.73,
+            6.303,
+            6.934,
+            7.627,
+            8.39,
+            9.229,
+            10.152,
+            11.167,
+            12.284,
+            13.513,
+            14.864,
+            16.35,
+            17.985,
+            19.784,
+            21.762
+          ]
+        },
+        "conditional_tp_by_hs_bin": {
+          "0-1": {
+            "n": 293848,
+            "pct_time": 80.32211066677236,
+            "hs_mean": 0.4726701409293469,
+            "tp_mean": 5.87810893681712,
+            "tp_std": 1.9223723389025322,
+            "tp_p05": 3.2340002059936523,
+            "tp_p25": 4.736000061035156,
+            "tp_p50": 5.7300004959106445,
+            "tp_p75": 6.934000492095947,
+            "tp_p95": 9.229000091552734,
+            "tp_min": 1.0,
+            "tp_max": 21.762001037597656,
+            "steepness_sp_p10": 0.00451981301073845,
+            "steepness_sp_p50": 0.008847172064951035,
+            "steepness_sp_p90": 0.016639959482918926
+          },
+          "1-2": {
+            "n": 59644,
+            "pct_time": 16.30343568310477,
+            "hs_mean": 1.3603942533024966,
+            "tp_mean": 7.7810807185236674,
+            "tp_std": 1.5070400602909384,
+            "tp_p05": 5.7300004959106445,
+            "tp_p25": 6.934000492095947,
+            "tp_p50": 7.627000331878662,
+            "tp_p75": 8.390000343322754,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 3.558000087738037,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.008437124454022907,
+            "steepness_sp_p50": 0.01533269359639972,
+            "steepness_sp_p90": 0.022909219862391285
+          },
+          "2-3": {
+            "n": 10256,
+            "pct_time": 2.8034343163758724,
+            "hs_mean": 2.3632729293403685,
+            "tp_mean": 8.64971854515641,
+            "tp_std": 1.188080104215125,
+            "tp_p05": 6.934000492095947,
+            "tp_p25": 7.627000331878662,
+            "tp_p50": 8.390000343322754,
+            "tp_p75": 9.229000091552734,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 6.303000450134277,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.014183792295987024,
+            "steepness_sp_p50": 0.021040171993165727,
+            "steepness_sp_p90": 0.027900370346183166
+          },
+          "3-4": {
+            "n": 1772,
+            "pct_time": 0.48436872158912303,
+            "hs_mean": 3.356155916207531,
+            "tp_mean": 9.44569782290448,
+            "tp_std": 1.0507305295876241,
+            "tp_p05": 8.390000343322754,
+            "tp_p25": 8.390000343322754,
+            "tp_p50": 9.229000091552734,
+            "tp_p75": 10.152000427246094,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 7.627000331878662,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.018917972133232402,
+            "steepness_sp_p50": 0.02437892687543226,
+            "steepness_sp_p90": 0.030871517688749222
+          },
+          "4-5": {
+            "n": 287,
+            "pct_time": 0.07845023876753855,
+            "hs_mean": 4.33586430964985,
+            "tp_mean": 10.06949863035089,
+            "tp_std": 0.8093287170468367,
+            "tp_p05": 9.229000091552734,
+            "tp_p25": 9.229000091552734,
+            "tp_p50": 10.152000427246094,
+            "tp_p75": 10.152000427246094,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 8.390000343322754,
+            "tp_max": 12.284000396728516,
+            "steepness_sp_p10": 0.022334039837970138,
+            "steepness_sp_p50": 0.027306602231577635,
+            "steepness_sp_p90": 0.03303562713975574
+          },
+          ">=5": {
+            "n": 30,
+            "pct_time": 0.00820037339033504,
+            "hs_mean": 5.603733603159586,
+            "tp_mean": 10.778000513712565,
+            "tp_std": 0.8139440308905176,
+            "tp_p05": 10.152000427246094,
+            "tp_p25": 10.152000427246094,
+            "tp_p50": 10.152000427246094,
+            "tp_p75": 11.167000770568848,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 10.152000427246094,
+            "tp_max": 12.284000396728516,
+            "steepness_sp_p10": 0.02643333342865791,
+            "steepness_sp_p50": 0.03197681499199471,
+            "steepness_sp_p90": 0.034559570574777945
+          }
+        },
+        "joint_sector_x_hs": {
+          "N": {
+            "n_total": 128328,
+            "pct_total": 35.07791721449717,
+            "hs_mean": 0.6566319508951748,
+            "hs_max": 5.562000274658203,
+            "tp_p50": 6.934000492095947,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 104293,
+                "pct_of_all": 28.50805139994041,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 6.303000450134277,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 6.252898230755949
+              },
+              "1-2": {
+                "n": 20431,
+                "pct_of_all": 5.58472762459784,
+                "tp_p10": 6.934000492095947,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 8.91722222951288
+              },
+              "2-3": {
+                "n": 3089,
+                "pct_of_all": 0.8443651134248312,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.65363520825708
+              },
+              "3-4": {
+                "n": 457,
+                "pct_of_all": 0.12491902131277044,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 10.416783808618458
+              },
+              ">=4": {
+                "n": 58,
+                "pct_of_all": 0.01585405522131441,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 10.5381556379384
+              }
+            }
+          },
+          "NE": {
+            "n_total": 93703,
+            "pct_total": 25.61331959315214,
+            "hs_mean": 0.4784438290981219,
+            "hs_max": 2.4570000171661377,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 90234,
+                "pct_of_all": 24.665083083449733,
+                "tp_p10": 4.305000305175781,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 5.843335640867211
+              },
+              "1-2": {
+                "n": 3451,
+                "pct_of_all": 0.9433162856682075,
+                "tp_p10": 6.934000492095947,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 8.6677071536254
+              },
+              "2-3": {
+                "n": 18,
+                "pct_of_all": 0.004920224034201024,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 9.690500259399414,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.85966698328654
+              }
+            }
+          },
+          "E": {
+            "n_total": 759,
+            "pct_total": 0.20746944677547652,
+            "hs_mean": 0.2797312384498292,
+            "hs_max": 1.1400001049041748,
+            "tp_p50": 5.209000110626221,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 756,
+                "pct_of_all": 0.206649409436443,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 5.209000110626221,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 5.466873291308287
+              },
+              "1-2": {
+                "n": 3,
+                "pct_of_all": 0.000820037339033504,
+                "tp_p10": 10.355000495910645,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.828667322794596
+              }
+            }
+          },
+          "SE": {
+            "n_total": 593,
+            "pct_total": 0.16209404734895597,
+            "hs_mean": 0.26729006344110123,
+            "hs_max": 0.7020000219345093,
+            "tp_p50": 5.209000110626221,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 593,
+                "pct_of_all": 0.16209404734895597,
+                "tp_p10": 1.8260000944137573,
+                "tp_p50": 5.209000110626221,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 4.823224539298432
+              }
+            }
+          },
+          "S": {
+            "n_total": 1967,
+            "pct_total": 0.5376711486263008,
+            "hs_mean": 0.2949806950308371,
+            "hs_max": 0.8470000624656677,
+            "tp_p50": 2.2090001106262207,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 1967,
+                "pct_of_all": 0.5376711486263008,
+                "tp_p10": 1.8260000944137573,
+                "tp_p50": 2.2090001106262207,
+                "tp_p90": 5.7300004959106445,
+                "tp_mean": 3.09100674825328
+              }
+            }
+          },
+          "SO": {
+            "n_total": 1162,
+            "pct_total": 0.3176277959856439,
+            "hs_mean": 0.27563770695007606,
+            "hs_max": 0.8810000419616699,
+            "tp_p50": 3.558000087738037,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 1162,
+                "pct_of_all": 0.3176277959856439,
+                "tp_p10": 1.8260000944137573,
+                "tp_p50": 3.558000087738037,
+                "tp_p90": 13.51300048828125,
+                "tp_mean": 5.63013191097985
+              }
+            }
+          },
+          "O": {
+            "n_total": 49712,
+            "pct_total": 13.588565399344517,
+            "hs_mean": 1.0385697709156982,
+            "hs_max": 6.380000114440918,
+            "tp_p50": 6.934000492095947,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 28145,
+                "pct_of_all": 7.693316969032657,
+                "tp_p10": 4.736000061035156,
+                "tp_p50": 6.303000450134277,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 6.1798816263538034
+              },
+              "1-2": {
+                "n": 17166,
+                "pct_of_all": 4.6922536539497095,
+                "tp_p10": 6.303000450134277,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 7.335006101098384
+              },
+              "2-3": {
+                "n": 3685,
+                "pct_of_all": 1.0072791981128206,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 9.229000091552734,
+                "tp_mean": 8.55106785268279
+              },
+              "3-4": {
+                "n": 611,
+                "pct_of_all": 0.16701427138315697,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 9.50248308228588
+              },
+              ">=4": {
+                "n": 105,
+                "pct_of_all": 0.02870130686617264,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.445495759873163
+              }
+            }
+          },
+          "NO": {
+            "n_total": 89613,
+            "pct_total": 24.4953353542698,
+            "hs_mean": 0.7770442491954914,
+            "hs_max": 6.431000232696533,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 66698,
+                "pct_of_all": 18.231616812952215,
+                "tp_p10": 3.558000087738037,
+                "tp_p50": 5.209000110626221,
+                "tp_p90": 6.934000492095947,
+                "tp_mean": 5.312323775517429
+              },
+              "1-2": {
+                "n": 18593,
+                "pct_of_all": 5.08231808154998,
+                "tp_p10": 5.7300004959106445,
+                "tp_p50": 6.934000492095947,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 6.779409072439275
+              },
+              "2-3": {
+                "n": 3464,
+                "pct_of_all": 0.9468697808040193,
+                "tp_p10": 6.934000492095947,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 7.853139491334523
+              },
+              "3-4": {
+                "n": 704,
+                "pct_of_all": 0.1924354288931956,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 9.229000091552734,
+                "tp_mean": 8.766035764732145
+              },
+              ">=4": {
+                "n": 154,
+                "pct_of_all": 0.04209525007038654,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 9.774649613863462
+              }
+            }
+          }
+        },
+        "storm_peaks_by_sector": {
+          "N": {
+            "n_peaks": 141,
+            "pct_peaks": 26.014760147601475,
+            "hs_mean": 2.863454037524284,
+            "hs_max": 5.562000274658203,
+            "tp_p10": 8.390000343322754,
+            "tp_p50": 9.229000091552734,
+            "tp_p90": 12.284000396728516,
+            "tp_max": 13.51300048828125
+          },
+          "O": {
+            "n_peaks": 230,
+            "pct_peaks": 42.435424354243544,
+            "hs_mean": 2.9239957923474518,
+            "hs_max": 6.380000114440918,
+            "tp_p10": 7.627000331878662,
+            "tp_p50": 9.229000091552734,
+            "tp_p90": 10.152000427246094,
+            "tp_max": 12.284000396728516
+          },
+          "NO": {
+            "n_peaks": 171,
+            "pct_peaks": 31.54981549815498,
+            "hs_mean": 3.048807153924864,
+            "hs_max": 6.431000232696533,
+            "tp_p10": 7.627000331878662,
+            "tp_p50": 8.390000343322754,
+            "tp_p90": 9.229000091552734,
+            "tp_max": 12.284000396728516
+          }
+        }
+      }
+    },
+    "alger": {
+      "status": "VALID",
+      "configured_port": {
+        "lon": 3.06,
+        "lat": 36.77,
+        "label": "Port d'Alger"
+      },
+      "selected_point": 36.77083206176758,
+      "selected_lon": 3.083333969116211,
+      "dist_km": 2.0768175234649684,
+      "n_sea": 18,
+      "n_land": 18,
+      "raw_chunks": [
+        {
+          "file": "alger_1985_1994.nc",
+          "n_time": 87625,
+          "t0": "1985-01-01T00:00:00",
+          "t1": "1994-12-31T00:00:00"
+        },
+        {
+          "file": "alger_1995_2004.nc",
+          "n_time": 87649,
+          "t0": "1995-01-01T00:00:00",
+          "t1": "2004-12-31T00:00:00"
+        },
+        {
+          "file": "alger_2005_2014.nc",
+          "n_time": 87625,
+          "t0": "2005-01-01T00:00:00",
+          "t1": "2014-12-31T00:00:00"
+        },
+        {
+          "file": "alger_2015_2024.nc",
+          "n_time": 87649,
+          "t0": "2015-01-01T00:00:00",
+          "t1": "2024-12-31T00:00:00"
+        },
+        {
+          "file": "alger_2025_2026.nc",
+          "n_time": 15289,
+          "t0": "2025-01-01T00:00:00",
+          "t1": "2026-09-30T00:00:00"
+        }
+      ],
+      "n_raw_concat": 365837,
+      "n_overlap_dupes": 0,
+      "n_unique_time": 365837,
+      "n_nominal_hours": 365929,
+      "n_missing_calendar_hours": 92,
+      "n_gap_intervals": 4,
+      "gaps_sample": [
+        {
+          "from": "1994-12-31T00:00:00",
+          "to": "1995-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2004-12-31T00:00:00",
+          "to": "2005-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2014-12-31T00:00:00",
+          "to": "2015-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2024-12-31T00:00:00",
+          "to": "2025-01-01T00:00:00",
+          "gap_hours": 23
+        }
+      ],
+      "n_nan_at_selected_pt": 0,
+      "n_valid_records": 365837,
+      "reconcile_vs_extremes_results_json": {
+        "in_extremes_results_json": true,
+        "n_records_diff": 0,
+        "n_peaks_diff": 0,
+        "hs100_recomputed_minus_json": -7.094701954812876e-07,
+        "xi_diff": -1.2379841859283536e-07,
+        "sigma_diff": 1.9781745952407448e-07
+      },
+      "recomputed_pot": {
+        "threshold_p97_5": 2.1019999980926514,
+        "n_peaks": 483,
+        "xi": -0.04421117024726357,
+        "sigma": 0.7201050857236703,
+        "hs100": 6.465779701433678
+      },
+      "box_sea_points_summary": {
+        "min_dist_km": 2.077,
+        "max_dist_km": 16.883,
+        "min_hs_max": 6.467,
+        "max_hs_max": 7.603,
+        "points": [
+          {
+            "lat": 36.77083206176758,
+            "lon": 3.083333969116211,
+            "dist_port_km": 2.077,
+            "hs_mean": 0.6774,
+            "hs_max": 6.486
+          },
+          {
+            "lat": 36.8125,
+            "lon": 3.083333969116211,
+            "dist_port_km": 5.154,
+            "hs_mean": 0.7734,
+            "hs_max": 6.843
+          },
+          {
+            "lat": 36.77083206176758,
+            "lon": 3.1250007152557373,
+            "dist_port_km": 5.78,
+            "hs_mean": 0.7047,
+            "hs_max": 6.593
+          },
+          {
+            "lat": 36.8125,
+            "lon": 3.1250007152557373,
+            "dist_port_km": 7.46,
+            "hs_mean": 0.817,
+            "hs_max": 7.012
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 3.0416672229766846,
+            "dist_port_km": 9.484,
+            "hs_mean": 0.979,
+            "hs_max": 7.281
+          },
+          {
+            "lat": 36.77083206176758,
+            "lon": 3.1666672229766846,
+            "dist_port_km": 9.485,
+            "hs_mean": 0.7018,
+            "hs_max": 6.467
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 3.083333969116211,
+            "dist_port_km": 9.57,
+            "hs_mean": 0.9767,
+            "hs_max": 7.301
+          },
+          {
+            "lat": 36.8125,
+            "lon": 3.1666672229766846,
+            "dist_port_km": 10.593,
+            "hs_mean": 0.8388,
+            "hs_max": 7.045
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 3.0000007152557373,
+            "dist_port_km": 10.759,
+            "hs_mean": 0.9821,
+            "hs_max": 7.206
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 3.1250007152557373,
+            "dist_port_km": 10.986,
+            "hs_mean": 0.9725,
+            "hs_max": 7.288
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 2.958333969116211,
+            "dist_port_km": 13.0,
+            "hs_mean": 0.988,
+            "hs_max": 7.275
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 3.1666672229766846,
+            "dist_port_km": 13.313,
+            "hs_mean": 0.9676,
+            "hs_max": 7.26
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 3.0416672229766846,
+            "dist_port_km": 14.062,
+            "hs_mean": 1.0261,
+            "hs_max": 7.507
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 3.083333969116211,
+            "dist_port_km": 14.121,
+            "hs_mean": 1.0245,
+            "hs_max": 7.483
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 3.0000007152557373,
+            "dist_port_km": 14.952,
+            "hs_mean": 1.0278,
+            "hs_max": 7.539
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 3.1250007152557373,
+            "dist_port_km": 15.116,
+            "hs_mean": 1.0219,
+            "hs_max": 7.446
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 2.958333969116211,
+            "dist_port_km": 16.637,
+            "hs_mean": 1.0303,
+            "hs_max": 7.603
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 3.1666672229766846,
+            "dist_port_km": 16.883,
+            "hs_mean": 1.0182,
+            "hs_max": 7.401
+          }
+        ]
+      },
+      "joint_conditional_stats": {
+        "vtpk_discretization": {
+          "n_unique_tp_bands": 28,
+          "tp_min_s": 1.247,
+          "tp_max_s": 16.35,
+          "step_ratio_median": 1.1,
+          "pct_all_hours_tp_lt_3s": 1.5282762541787736,
+          "pct_all_hours_tp_gt_14s": 0.007380336051301535,
+          "pct_hs_ge_1m_tp_lt_3s": 0.0,
+          "pct_hs_ge_1m_tp_gt_14s": 0.027689124003555866,
+          "unique_bands_sample": [
+            1.247,
+            1.371,
+            1.509,
+            1.66,
+            1.826,
+            2.008,
+            2.209,
+            2.43,
+            2.673,
+            2.94,
+            3.234,
+            3.558,
+            3.914,
+            4.305,
+            4.736,
+            5.209,
+            5.73,
+            6.303,
+            6.934,
+            7.627,
+            8.39,
+            9.229,
+            10.152,
+            11.167,
+            12.284,
+            13.513,
+            14.864,
+            16.35
+          ]
+        },
+        "conditional_tp_by_hs_bin": {
+          "0-1": {
+            "n": 297218,
+            "pct_time": 81.24328594428667,
+            "hs_mean": 0.4817003370050954,
+            "tp_mean": 6.040216527216097,
+            "tp_std": 1.6023005440292748,
+            "tp_p05": 3.558000087738037,
+            "tp_p25": 4.736000061035156,
+            "tp_p50": 5.7300004959106445,
+            "tp_p75": 6.934000492095947,
+            "tp_p95": 8.390000343322754,
+            "tp_min": 1.2470000982284546,
+            "tp_max": 16.350000381469727,
+            "steepness_sp_p10": 0.004117891956107138,
+            "steepness_sp_p50": 0.007754633796315111,
+            "steepness_sp_p90": 0.016523429708096768
+          },
+          "1-2": {
+            "n": 57823,
+            "pct_time": 15.805673018311433,
+            "hs_mean": 1.3344635640280367,
+            "tp_mean": 8.446498450954508,
+            "tp_std": 1.5332947957448704,
+            "tp_p05": 5.7300004959106445,
+            "tp_p25": 7.627000331878662,
+            "tp_p50": 8.390000343322754,
+            "tp_p75": 9.229000091552734,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 4.736000061035156,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.007970901658914802,
+            "steepness_sp_p50": 0.011708201400022015,
+            "steepness_sp_p90": 0.02007292472006814
+          },
+          "2-3": {
+            "n": 9152,
+            "pct_time": 2.5016605756115426,
+            "hs_mean": 2.367862001738765,
+            "tp_mean": 10.200279935829705,
+            "tp_std": 1.166796984035941,
+            "tp_p05": 8.390000343322754,
+            "tp_p25": 9.229000091552734,
+            "tp_p50": 10.152000427246094,
+            "tp_p75": 11.167000770568848,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 6.303000450134277,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.010970952164185189,
+            "steepness_sp_p50": 0.014569048314311526,
+            "steepness_sp_p90": 0.01982550377988834
+          },
+          "3-4": {
+            "n": 1363,
+            "pct_time": 0.3725702977008886,
+            "hs_mean": 3.3365203326708763,
+            "tp_mean": 11.09361390374814,
+            "tp_std": 1.0362789341171057,
+            "tp_p05": 9.229000091552734,
+            "tp_p25": 10.152000427246094,
+            "tp_p50": 11.167000770568848,
+            "tp_p75": 11.167000770568848,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 8.390000343322754,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.013658949111692941,
+            "steepness_sp_p50": 0.017380734726968806,
+            "steepness_sp_p90": 0.022302671401266645
+          },
+          "4-5": {
+            "n": 241,
+            "pct_time": 0.06587633290235816,
+            "hs_mean": 4.436884033234782,
+            "tp_mean": 11.762411343111538,
+            "tp_std": 0.759519601876081,
+            "tp_p05": 10.152000427246094,
+            "tp_p25": 11.167000770568848,
+            "tp_p50": 12.284000396728516,
+            "tp_p75": 12.284000396728516,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 9.229000091552734,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.017415371843563426,
+            "steepness_sp_p50": 0.020585694440778797,
+            "steepness_sp_p90": 0.02453539470220503
+          },
+          ">=5": {
+            "n": 40,
+            "pct_time": 0.010933831187113387,
+            "hs_mean": 5.342000257968903,
+            "tp_mean": 12.417925548553466,
+            "tp_std": 1.0679208750811846,
+            "tp_p05": 11.167000770568848,
+            "tp_p25": 11.167000770568848,
+            "tp_p50": 12.284000396728516,
+            "tp_p75": 13.51300048828125,
+            "tp_p95": 13.51300048828125,
+            "tp_min": 10.152000427246094,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.017831823790580563,
+            "steepness_sp_p50": 0.02192732380517127,
+            "steepness_sp_p90": 0.027427047187614687
+          }
+        },
+        "joint_sector_x_hs": {
+          "N": {
+            "n_total": 87646,
+            "pct_total": 23.957664205643496,
+            "hs_mean": 0.8020052294715309,
+            "hs_max": 6.4860005378723145,
+            "tp_p50": 7.627000331878662,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 62848,
+                "pct_of_all": 17.179235561192552,
+                "tp_p10": 4.736000061035156,
+                "tp_p50": 6.934000492095947,
+                "tp_p90": 9.229000091552734,
+                "tp_mean": 6.69462123014177
+              },
+              "1-2": {
+                "n": 19351,
+                "pct_of_all": 5.289514182545779,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.060956866665654
+              },
+              "2-3": {
+                "n": 4419,
+                "pct_of_all": 1.2079150003963515,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.1361972765028
+              },
+              "3-4": {
+                "n": 836,
+                "pct_of_all": 0.22851707181066977,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 10.927851024426912
+              },
+              ">=4": {
+                "n": 192,
+                "pct_of_all": 0.052482389698144255,
+                "tp_p10": 11.167000770568848,
+                "tp_p50": 12.284000396728516,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 11.78445890545845
+              }
+            }
+          },
+          "NE": {
+            "n_total": 229264,
+            "pct_total": 62.668346832059086,
+            "hs_mean": 0.6819481881017484,
+            "hs_max": 5.311000347137451,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 186870,
+                "pct_of_all": 51.08012584839696,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 5.687842297337121
+              },
+              "1-2": {
+                "n": 37058,
+                "pct_of_all": 10.129647903301198,
+                "tp_p10": 6.303000450134277,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.101652871527232
+              },
+              "2-3": {
+                "n": 4720,
+                "pct_of_all": 1.2901920800793796,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.260585000555395
+              },
+              "3-4": {
+                "n": 527,
+                "pct_of_all": 0.14405322589021888,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 11.356569818572709
+              },
+              ">=4": {
+                "n": 89,
+                "pct_of_all": 0.024327774391327286,
+                "tp_p10": 11.167000770568848,
+                "tp_p50": 12.284000396728516,
+                "tp_p90": 13.51300048828125,
+                "tp_mean": 12.00946118858423
+              }
+            }
+          },
+          "E": {
+            "n_total": 1685,
+            "pct_total": 0.4605876387571514,
+            "hs_mean": 0.289164405428868,
+            "hs_max": 0.984000027179718,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 1685,
+                "pct_of_all": 0.4605876387571514,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 5.585117216775255
+              }
+            }
+          },
+          "SE": {
+            "n_total": 1101,
+            "pct_total": 0.300953703425296,
+            "hs_mean": 0.26879020338771453,
+            "hs_max": 0.7440000176429749,
+            "tp_p50": 2.430000066757202,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 1101,
+                "pct_of_all": 0.300953703425296,
+                "tp_p10": 1.6600000858306885,
+                "tp_p50": 2.430000066757202,
+                "tp_p90": 6.934000492095947,
+                "tp_mean": 3.7019238946223454
+              }
+            }
+          },
+          "S": {
+            "n_total": 884,
+            "pct_total": 0.24163766923520585,
+            "hs_mean": 0.23788802004608903,
+            "hs_max": 0.6100000143051147,
+            "tp_p50": 2.2090001106262207,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 884,
+                "pct_of_all": 0.24163766923520585,
+                "tp_p10": 1.6600000858306885,
+                "tp_p50": 2.2090001106262207,
+                "tp_p90": 4.736000061035156,
+                "tp_mean": 2.643491076263367
+              }
+            }
+          },
+          "SO": {
+            "n_total": 227,
+            "pct_total": 0.06204949198686847,
+            "hs_mean": 0.2168810680869655,
+            "hs_max": 0.7760000228881836,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 227,
+                "pct_of_all": 0.06204949198686847,
+                "tp_p10": 1.6600000858306885,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 5.079246964223584
+              }
+            }
+          },
+          "O": {
+            "n_total": 2469,
+            "pct_total": 0.6748907300245738,
+            "hs_mean": 0.49748848043774463,
+            "hs_max": 1.0870000123977661,
+            "tp_p50": 7.627000331878662,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 2443,
+                "pct_of_all": 0.6677837397529501,
+                "tp_p10": 5.209000110626221,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 7.6336724533685345
+              },
+              "1-2": {
+                "n": 26,
+                "pct_of_all": 0.0071069902716237015,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.940616020789513
+              }
+            }
+          },
+          "NO": {
+            "n_total": 42561,
+            "pct_total": 11.633869728868321,
+            "hs_mean": 0.44463929174055355,
+            "hs_max": 2.513000011444092,
+            "tp_p50": 6.934000492095947,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 41160,
+                "pct_of_all": 11.250912291539676,
+                "tp_p10": 4.736000061035156,
+                "tp_p50": 6.934000492095947,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 6.7056558045834675
+              },
+              "1-2": {
+                "n": 1388,
+                "pct_of_all": 0.3794039421928345,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.0401984676504
+              },
+              "2-3": {
+                "n": 13,
+                "pct_of_all": 0.0035534951358118507,
+                "tp_p10": 9.413600158691406,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 10.088077325087328
+              }
+            }
+          }
+        },
+        "storm_peaks_by_sector": {
+          "N": {
+            "n_peaks": 219,
+            "pct_peaks": 45.3416149068323,
+            "hs_mean": 2.868452192985848,
+            "hs_max": 6.4860005378723145,
+            "tp_p10": 9.229000091552734,
+            "tp_p50": 10.152000427246094,
+            "tp_p90": 12.284000396728516,
+            "tp_max": 14.86400032043457
+          },
+          "NE": {
+            "n_peaks": 264,
+            "pct_peaks": 54.6583850931677,
+            "hs_mean": 2.727996341206811,
+            "hs_max": 5.311000347137451,
+            "tp_p10": 8.390000343322754,
+            "tp_p50": 11.167000770568848,
+            "tp_p90": 12.284000396728516,
+            "tp_max": 13.51300048828125
+          }
+        }
+      }
+    },
+    "arzew": {
+      "status": "VALID",
+      "configured_port": {
+        "lon": -0.32,
+        "lat": 35.85,
+        "label": "Arzew"
+      },
+      "selected_point": 35.89583206176758,
+      "selected_lon": -0.2916661500930786,
+      "dist_km": 5.690327161627737,
+      "n_sea": 17,
+      "n_land": 37,
+      "raw_chunks": [
+        {
+          "file": "arzew_1985_1994.nc",
+          "n_time": 87625,
+          "t0": "1985-01-01T00:00:00",
+          "t1": "1994-12-31T00:00:00"
+        },
+        {
+          "file": "arzew_1995_2004.nc",
+          "n_time": 87649,
+          "t0": "1995-01-01T00:00:00",
+          "t1": "2004-12-31T00:00:00"
+        },
+        {
+          "file": "arzew_2005_2014.nc",
+          "n_time": 87625,
+          "t0": "2005-01-01T00:00:00",
+          "t1": "2014-12-31T00:00:00"
+        },
+        {
+          "file": "arzew_2015_2024.nc",
+          "n_time": 87649,
+          "t0": "2015-01-01T00:00:00",
+          "t1": "2024-12-31T00:00:00"
+        },
+        {
+          "file": "arzew_2025_2026.nc",
+          "n_time": 15289,
+          "t0": "2025-01-01T00:00:00",
+          "t1": "2026-09-30T00:00:00"
+        }
+      ],
+      "n_raw_concat": 365837,
+      "n_overlap_dupes": 0,
+      "n_unique_time": 365837,
+      "n_nominal_hours": 365929,
+      "n_missing_calendar_hours": 92,
+      "n_gap_intervals": 4,
+      "gaps_sample": [
+        {
+          "from": "1994-12-31T00:00:00",
+          "to": "1995-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2004-12-31T00:00:00",
+          "to": "2005-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2014-12-31T00:00:00",
+          "to": "2015-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2024-12-31T00:00:00",
+          "to": "2025-01-01T00:00:00",
+          "gap_hours": 23
+        }
+      ],
+      "n_nan_at_selected_pt": 0,
+      "n_valid_records": 365837,
+      "reconcile_vs_extremes_results_json": {
+        "in_extremes_results_json": true,
+        "n_records_diff": 0,
+        "n_peaks_diff": 0,
+        "hs100_recomputed_minus_json": 4.289875121799014e-07,
+        "xi_diff": 3.621155342248272e-08,
+        "sigma_diff": -2.4143043286795063e-08
+      },
+      "recomputed_pot": {
+        "threshold_p97_5": 1.6090000867843628,
+        "n_peaks": 575,
+        "xi": 0.07673526292816313,
+        "sigma": 0.472145292227802,
+        "hs100": 6.170457715561789
+      },
+      "box_sea_points_summary": {
+        "min_dist_km": 5.69,
+        "max_dist_km": 18.884,
+        "min_hs_max": 5.538,
+        "max_hs_max": 6.874,
+        "points": [
+          {
+            "lat": 35.89583206176758,
+            "lon": -0.2916661500930786,
+            "dist_port_km": 5.69,
+            "hs_mean": 0.5951,
+            "hs_max": 6.111
+          },
+          {
+            "lat": 35.85416793823242,
+            "lon": -0.24999946355819702,
+            "dist_port_km": 6.315,
+            "hs_mean": 0.5242,
+            "hs_max": 5.675
+          },
+          {
+            "lat": 35.89583206176758,
+            "lon": -0.24999946355819702,
+            "dist_port_km": 8.096,
+            "hs_mean": 0.6351,
+            "hs_max": 5.988
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.3333328068256378,
+            "dist_port_km": 9.786,
+            "hs_mean": 0.8497,
+            "hs_max": 6.614
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.2916661500930786,
+            "dist_port_km": 10.041,
+            "hs_mean": 0.8344,
+            "hs_max": 6.486
+          },
+          {
+            "lat": 35.85416793823242,
+            "lon": -0.20833280682563782,
+            "dist_port_km": 10.057,
+            "hs_mean": 0.5535,
+            "hs_max": 5.572
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.374999463558197,
+            "dist_port_km": 10.9,
+            "hs_mean": 0.8647,
+            "hs_max": 6.71
+          },
+          {
+            "lat": 35.89583206176758,
+            "lon": -0.20833280682563782,
+            "dist_port_km": 11.261,
+            "hs_mean": 0.6514,
+            "hs_max": 5.898
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.24999946355819702,
+            "dist_port_km": 11.576,
+            "hs_mean": 0.8186,
+            "hs_max": 6.364
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.4166661500930786,
+            "dist_port_km": 13.037,
+            "hs_mean": 0.8813,
+            "hs_max": 6.787
+          },
+          {
+            "lat": 35.85416793823242,
+            "lon": -0.16666613519191742,
+            "dist_port_km": 13.803,
+            "hs_mean": 0.5646,
+            "hs_max": 5.538
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.20833280682563782,
+            "dist_port_km": 13.974,
+            "hs_mean": 0.8022,
+            "hs_max": 6.232
+          },
+          {
+            "lat": 35.89583206176758,
+            "lon": -0.16666613519191742,
+            "dist_port_km": 14.704,
+            "hs_mean": 0.6556,
+            "hs_max": 5.831
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.4583328068256378,
+            "dist_port_km": 15.787,
+            "hs_mean": 0.8991,
+            "hs_max": 6.836
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.16666613519191742,
+            "dist_port_km": 16.872,
+            "hs_mean": 0.7846,
+            "hs_max": 6.142
+          },
+          {
+            "lat": 35.89583206176758,
+            "lon": -0.499999463558197,
+            "dist_port_km": 16.975,
+            "hs_mean": 0.7845,
+            "hs_max": 6.64
+          },
+          {
+            "lat": 35.9375,
+            "lon": -0.499999463558197,
+            "dist_port_km": 18.884,
+            "hs_mean": 0.9241,
+            "hs_max": 6.874
+          }
+        ]
+      },
+      "joint_conditional_stats": {
+        "vtpk_discretization": {
+          "n_unique_tp_bands": 32,
+          "tp_min_s": 1.0,
+          "tp_max_s": 21.762,
+          "step_ratio_median": 1.1,
+          "pct_all_hours_tp_lt_3s": 1.9943308085294815,
+          "pct_all_hours_tp_gt_14s": 0.05685592217298961,
+          "pct_hs_ge_1m_tp_lt_3s": 0.0,
+          "pct_hs_ge_1m_tp_gt_14s": 0.011882599912860935,
+          "unique_bands_sample": [
+            1.0,
+            1.247,
+            1.371,
+            1.509,
+            1.66,
+            1.826,
+            2.008,
+            2.209,
+            2.43,
+            2.673,
+            2.94,
+            3.234,
+            3.558,
+            3.914,
+            4.305,
+            4.736,
+            5.209,
+            5.73,
+            6.303,
+            6.934,
+            7.627,
+            8.39,
+            9.229,
+            10.152,
+            11.167,
+            12.284,
+            13.513,
+            14.864,
+            16.35,
+            17.985,
+            19.784,
+            21.762
+          ]
+        },
+        "conditional_tp_by_hs_bin": {
+          "0-1": {
+            "n": 315343,
+            "pct_time": 86.19767820094742,
+            "hs_mean": 0.4709808653124367,
+            "tp_mean": 5.98934936896856,
+            "tp_std": 1.624519632585203,
+            "tp_p05": 3.558000087738037,
+            "tp_p25": 4.736000061035156,
+            "tp_p50": 5.7300004959106445,
+            "tp_p75": 6.934000492095947,
+            "tp_p95": 8.390000343322754,
+            "tp_min": 1.0,
+            "tp_max": 21.762001037597656,
+            "steepness_sp_p10": 0.003917621606164379,
+            "steepness_sp_p50": 0.008012583735370773,
+            "steepness_sp_p90": 0.01601565555355091
+          },
+          "1-2": {
+            "n": 47084,
+            "pct_time": 12.870212690351167,
+            "hs_mean": 1.2886230538011094,
+            "tp_mean": 7.664089491207125,
+            "tp_std": 1.350562073042162,
+            "tp_p05": 5.7300004959106445,
+            "tp_p25": 6.934000492095947,
+            "tp_p50": 7.627000331878662,
+            "tp_p75": 8.390000343322754,
+            "tp_p95": 10.152000427246094,
+            "tp_min": 3.558000087738037,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.009046221398328494,
+            "steepness_sp_p50": 0.014933058183651518,
+            "steepness_sp_p90": 0.021497261313834524
+          },
+          "2-3": {
+            "n": 2901,
+            "pct_time": 0.7929761068453983,
+            "hs_mean": 2.3165471637631154,
+            "tp_mean": 8.997500138872864,
+            "tp_std": 1.0849492639967142,
+            "tp_p05": 7.627000331878662,
+            "tp_p25": 8.390000343322754,
+            "tp_p50": 9.229000091552734,
+            "tp_p75": 9.229000091552734,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 6.934000492095947,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.01314371035008031,
+            "steepness_sp_p50": 0.01893472503078214,
+            "steepness_sp_p90": 0.02423390578360031
+          },
+          "3-4": {
+            "n": 425,
+            "pct_time": 0.11617195636307973,
+            "hs_mean": 3.3404307483224307,
+            "tp_mean": 9.88696034824147,
+            "tp_std": 0.8454460467801139,
+            "tp_p05": 8.390000343322754,
+            "tp_p25": 9.229000091552734,
+            "tp_p50": 10.152000427246094,
+            "tp_p75": 10.152000427246094,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 7.627000331878662,
+            "tp_max": 12.284000396728516,
+            "steepness_sp_p10": 0.018633956538158195,
+            "steepness_sp_p50": 0.022619313082362674,
+            "steepness_sp_p90": 0.026956686222223872
+          },
+          "4-5": {
+            "n": 69,
+            "pct_time": 0.01886085879777059,
+            "hs_mean": 4.375855314558831,
+            "tp_mean": 10.609130928481834,
+            "tp_std": 0.7860381324016298,
+            "tp_p05": 10.152000427246094,
+            "tp_p25": 10.152000427246094,
+            "tp_p50": 10.152000427246094,
+            "tp_p75": 11.167000770568848,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 9.229000091552734,
+            "tp_max": 12.284000396728516,
+            "steepness_sp_p10": 0.01957754297747105,
+            "steepness_sp_p50": 0.02544224793994712,
+            "steepness_sp_p90": 0.03012727793903103
+          },
+          ">=5": {
+            "n": 15,
+            "pct_time": 0.00410018669516752,
+            "hs_mean": 5.732266902923584,
+            "tp_mean": 11.390400695800782,
+            "tp_std": 0.46248178308664306,
+            "tp_p05": 11.167000770568848,
+            "tp_p25": 11.167000770568848,
+            "tp_p50": 11.167000770568848,
+            "tp_p75": 11.167000770568848,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 11.167000770568848,
+            "tp_max": 12.284000396728516,
+            "steepness_sp_p10": 0.025834003697287253,
+            "steepness_sp_p50": 0.028546726755508775,
+            "steepness_sp_p90": 0.030752190732416508
+          }
+        },
+        "joint_sector_x_hs": {
+          "N": {
+            "n_total": 66523,
+            "pct_total": 18.183781301508596,
+            "hs_mean": 0.5781837682951234,
+            "hs_max": 5.9160003662109375,
+            "tp_p50": 6.303000450134277,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 56858,
+                "pct_of_all": 15.541894340922322,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 6.014618269790175
+              },
+              "1-2": {
+                "n": 8466,
+                "pct_of_all": 2.314145370752548,
+                "tp_p10": 6.303000450134277,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 9.229000091552734,
+                "tp_mean": 7.605403284809141
+              },
+              "2-3": {
+                "n": 930,
+                "pct_of_all": 0.2542115751003862,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.876460499917307
+              },
+              "3-4": {
+                "n": 224,
+                "pct_of_all": 0.06122945464783496,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.90892445402486
+              },
+              ">=4": {
+                "n": 45,
+                "pct_of_all": 0.01230056008550256,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.426756074693468
+              }
+            }
+          },
+          "NE": {
+            "n_total": 198420,
+            "pct_total": 54.237269603675955,
+            "hs_mean": 0.6548060686290812,
+            "hs_max": 6.111000061035156,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 164899,
+                "pct_of_all": 45.07444572309526,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 5.86535444667242
+              },
+              "1-2": {
+                "n": 31403,
+                "pct_of_all": 8.583877519223043,
+                "tp_p10": 5.7300004959106445,
+                "tp_p50": 6.934000492095947,
+                "tp_p90": 9.229000091552734,
+                "tp_mean": 7.420717655388151
+              },
+              "2-3": {
+                "n": 1878,
+                "pct_of_all": 0.5133433742349734,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.981932152828342
+              },
+              "3-4": {
+                "n": 201,
+                "pct_of_all": 0.05494250171524477,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.862482936821173
+              },
+              ">=4": {
+                "n": 39,
+                "pct_of_all": 0.010660485407435551,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 11.120051824129545
+              }
+            }
+          },
+          "E": {
+            "n_total": 716,
+            "pct_total": 0.1957155782493296,
+            "hs_mean": 0.30384219383206945,
+            "hs_max": 1.0410000085830688,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 710,
+                "pct_of_all": 0.1940755035712626,
+                "tp_p10": 2.1889001131057753,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 5.354079146284453
+              },
+              "1-2": {
+                "n": 6,
+                "pct_of_all": 0.001640074678067008,
+                "tp_p10": 3.558000087738037,
+                "tp_p50": 3.558000087738037,
+                "tp_p90": 8.809500217437744,
+                "tp_mean": 5.3085001309712725
+              }
+            }
+          },
+          "SE": {
+            "n_total": 623,
+            "pct_total": 0.170294420739291,
+            "hs_mean": 0.26323757245897483,
+            "hs_max": 0.6910000443458557,
+            "tp_p50": 2.430000066757202,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 623,
+                "pct_of_all": 0.170294420739291,
+                "tp_p10": 1.8260000944137573,
+                "tp_p50": 2.430000066757202,
+                "tp_p90": 6.934000492095947,
+                "tp_mean": 3.384287475391529
+              }
+            }
+          },
+          "S": {
+            "n_total": 338,
+            "pct_total": 0.09239087353110811,
+            "hs_mean": 0.23997930167297993,
+            "hs_max": 0.6020000576972961,
+            "tp_p50": 2.2090001106262207,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 338,
+                "pct_of_all": 0.09239087353110811,
+                "tp_p10": 1.6600000858306885,
+                "tp_p50": 2.2090001106262207,
+                "tp_p90": 6.934000492095947,
+                "tp_mean": 3.13210073166345
+              }
+            }
+          },
+          "SO": {
+            "n_total": 265,
+            "pct_total": 0.07243663161462618,
+            "hs_mean": 0.24497736991857583,
+            "hs_max": 0.7740000486373901,
+            "tp_p50": 4.305000305175781,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 265,
+                "pct_of_all": 0.07243663161462618,
+                "tp_p10": 1.5090000629425049,
+                "tp_p50": 4.305000305175781,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 4.364083244665614
+              }
+            }
+          },
+          "O": {
+            "n_total": 18081,
+            "pct_total": 4.942365042354928,
+            "hs_mean": 0.47387906667641405,
+            "hs_max": 1.599000096321106,
+            "tp_p50": 6.303000450134277,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 17776,
+                "pct_of_all": 4.858994579553189,
+                "tp_p10": 4.736000061035156,
+                "tp_p50": 6.303000450134277,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 6.3406387028945765
+              },
+              "1-2": {
+                "n": 305,
+                "pct_of_all": 0.08337046280173957,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 9.229000091552734,
+                "tp_mean": 8.676151083336501
+              }
+            }
+          },
+          "NO": {
+            "n_total": 80871,
+            "pct_total": 22.105746548326167,
+            "hs_mean": 0.4975457815543121,
+            "hs_max": 2.6430001258850098,
+            "tp_p50": 6.303000450134277,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 73874,
+                "pct_of_all": 20.193146127920357,
+                "tp_p10": 4.736000061035156,
+                "tp_p50": 6.303000450134277,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 6.209126574874301
+              },
+              "1-2": {
+                "n": 6904,
+                "pct_of_all": 1.8871792628957704,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.800372506002976
+              },
+              "2-3": {
+                "n": 93,
+                "pct_of_all": 0.025421157510038622,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.522269407908121
+              }
+            }
+          }
+        },
+        "storm_peaks_by_sector": {
+          "N": {
+            "n_peaks": 175,
+            "pct_peaks": 30.434782608695652,
+            "hs_mean": 2.253428691455296,
+            "hs_max": 4.904000282287598,
+            "tp_p10": 7.627000331878662,
+            "tp_p50": 8.390000343322754,
+            "tp_p90": 10.152000427246094,
+            "tp_max": 13.51300048828125
+          },
+          "NE": {
+            "n_peaks": 346,
+            "pct_peaks": 60.17391304347826,
+            "hs_mean": 2.0841330441436328,
+            "hs_max": 6.111000061035156,
+            "tp_p10": 6.934000492095947,
+            "tp_p50": 7.627000331878662,
+            "tp_p90": 10.152000427246094,
+            "tp_max": 13.51300048828125
+          },
+          "NO": {
+            "n_peaks": 54,
+            "pct_peaks": 9.391304347826088,
+            "hs_mean": 1.9203334163736414,
+            "hs_max": 2.6430001258850098,
+            "tp_p10": 9.229000091552734,
+            "tp_p50": 10.152000427246094,
+            "tp_p90": 11.167000770568848,
+            "tp_max": 11.167000770568848
+          }
+        }
+      }
+    },
+    "djendjen": {
+      "status": "VALID",
+      "configured_port": {
+        "lon": 5.77,
+        "lat": 36.82,
+        "label": "Djen Djen"
+      },
+      "selected_point": 36.85416793823242,
+      "selected_lon": 5.750000476837158,
+      "dist_km": 4.188349502395276,
+      "n_sea": 26,
+      "n_land": 22,
+      "raw_chunks": [
+        {
+          "file": "djendjen_1985_1994.nc",
+          "n_time": 87625,
+          "t0": "1985-01-01T00:00:00",
+          "t1": "1994-12-31T00:00:00"
+        },
+        {
+          "file": "djendjen_1995_2004.nc",
+          "n_time": 87649,
+          "t0": "1995-01-01T00:00:00",
+          "t1": "2004-12-31T00:00:00"
+        },
+        {
+          "file": "djendjen_2005_2014.nc",
+          "n_time": 87625,
+          "t0": "2005-01-01T00:00:00",
+          "t1": "2014-12-31T00:00:00"
+        },
+        {
+          "file": "djendjen_2015_2024.nc",
+          "n_time": 87649,
+          "t0": "2015-01-01T00:00:00",
+          "t1": "2024-12-31T00:00:00"
+        },
+        {
+          "file": "djendjen_2025_2026.nc",
+          "n_time": 15289,
+          "t0": "2025-01-01T00:00:00",
+          "t1": "2026-09-30T00:00:00"
+        }
+      ],
+      "n_raw_concat": 365837,
+      "n_overlap_dupes": 0,
+      "n_unique_time": 365837,
+      "n_nominal_hours": 365929,
+      "n_missing_calendar_hours": 92,
+      "n_gap_intervals": 4,
+      "gaps_sample": [
+        {
+          "from": "1994-12-31T00:00:00",
+          "to": "1995-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2004-12-31T00:00:00",
+          "to": "2005-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2014-12-31T00:00:00",
+          "to": "2015-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2024-12-31T00:00:00",
+          "to": "2025-01-01T00:00:00",
+          "gap_hours": 23
+        }
+      ],
+      "n_nan_at_selected_pt": 0,
+      "n_valid_records": 365837,
+      "reconcile_vs_extremes_results_json": {
+        "in_extremes_results_json": true,
+        "n_records_diff": 0,
+        "n_peaks_diff": 0,
+        "hs100_recomputed_minus_json": -1.184691420519357e-07,
+        "xi_diff": 1.520168751989459e-08,
+        "sigma_diff": -9.179794724367696e-08
+      },
+      "recomputed_pot": {
+        "threshold_p97_5": 3.1550002098083496,
+        "n_peaks": 520,
+        "xi": -0.14867453915197207,
+        "sigma": 1.1433566873818795,
+        "hs100": 8.180189852314221
+      },
+      "box_sea_points_summary": {
+        "min_dist_km": 4.188,
+        "max_dist_km": 18.438,
+        "min_hs_max": 8.657,
+        "max_hs_max": 9.245,
+        "points": [
+          {
+            "lat": 36.85416793823242,
+            "lon": 5.750000476837158,
+            "dist_port_km": 4.188,
+            "hs_mean": 0.9452,
+            "hs_max": 8.906
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 5.791667461395264,
+            "dist_port_km": 4.253,
+            "hs_mean": 0.9396,
+            "hs_max": 8.898
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 5.708333969116211,
+            "dist_port_km": 6.664,
+            "hs_mean": 0.9506,
+            "hs_max": 8.919
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 5.833333969116211,
+            "dist_port_km": 6.786,
+            "hs_mean": 0.9332,
+            "hs_max": 8.885
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 5.750000476837158,
+            "dist_port_km": 8.603,
+            "hs_mean": 0.9807,
+            "hs_max": 9.088
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 5.791667461395264,
+            "dist_port_km": 8.635,
+            "hs_mean": 0.9754,
+            "hs_max": 9.082
+          },
+          {
+            "lat": 36.8125,
+            "lon": 5.666667461395264,
+            "dist_port_km": 9.22,
+            "hs_mean": 0.8558,
+            "hs_max": 8.657
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 5.666667461395264,
+            "dist_port_km": 9.934,
+            "hs_mean": 0.9564,
+            "hs_max": 8.931
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 5.708333969116211,
+            "dist_port_km": 10.044,
+            "hs_mean": 0.9855,
+            "hs_max": 9.087
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 5.875000953674316,
+            "dist_port_km": 10.072,
+            "hs_mean": 0.9255,
+            "hs_max": 8.885
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 5.833333969116211,
+            "dist_port_km": 10.125,
+            "hs_mean": 0.9696,
+            "hs_max": 9.072
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 5.666667461395264,
+            "dist_port_km": 12.456,
+            "hs_mean": 0.9905,
+            "hs_max": 9.087
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 5.875000953674316,
+            "dist_port_km": 12.566,
+            "hs_mean": 0.9632,
+            "hs_max": 9.054
+          },
+          {
+            "lat": 36.8125,
+            "lon": 5.625000476837158,
+            "dist_port_km": 12.911,
+            "hs_mean": 0.8951,
+            "hs_max": 8.72
+          },
+          {
+            "lat": 36.9375,
+            "lon": 5.750000476837158,
+            "dist_port_km": 13.163,
+            "hs_mean": 1.0131,
+            "hs_max": 9.243
+          },
+          {
+            "lat": 36.9375,
+            "lon": 5.791667461395264,
+            "dist_port_km": 13.184,
+            "hs_mean": 1.0083,
+            "hs_max": 9.245
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 5.625000476837158,
+            "dist_port_km": 13.431,
+            "hs_mean": 0.9608,
+            "hs_max": 8.936
+          },
+          {
+            "lat": 36.85416793823242,
+            "lon": 5.916667461395264,
+            "dist_port_km": 13.573,
+            "hs_mean": 0.9152,
+            "hs_max": 8.876
+          },
+          {
+            "lat": 36.9375,
+            "lon": 5.708333969116211,
+            "dist_port_km": 14.147,
+            "hs_mean": 1.0173,
+            "hs_max": 9.233
+          },
+          {
+            "lat": 36.9375,
+            "lon": 5.833333969116211,
+            "dist_port_km": 14.205,
+            "hs_mean": 1.003,
+            "hs_max": 9.24
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 5.625000476837158,
+            "dist_port_km": 15.39,
+            "hs_mean": 0.9946,
+            "hs_max": 9.082
+          },
+          {
+            "lat": 36.89583206176758,
+            "lon": 5.916667461395264,
+            "dist_port_km": 15.515,
+            "hs_mean": 0.956,
+            "hs_max": 9.027
+          },
+          {
+            "lat": 36.9375,
+            "lon": 5.666667461395264,
+            "dist_port_km": 15.95,
+            "hs_mean": 1.0213,
+            "hs_max": 9.22
+          },
+          {
+            "lat": 36.9375,
+            "lon": 5.875000953674316,
+            "dist_port_km": 16.036,
+            "hs_mean": 0.9971,
+            "hs_max": 9.225
+          },
+          {
+            "lat": 36.9375,
+            "lon": 5.625000476837158,
+            "dist_port_km": 18.333,
+            "hs_mean": 1.0248,
+            "hs_max": 9.204
+          },
+          {
+            "lat": 36.9375,
+            "lon": 5.916667461395264,
+            "dist_port_km": 18.438,
+            "hs_mean": 0.9905,
+            "hs_max": 9.201
+          }
+        ]
+      },
+      "joint_conditional_stats": {
+        "vtpk_discretization": {
+          "n_unique_tp_bands": 32,
+          "tp_min_s": 1.0,
+          "tp_max_s": 21.762,
+          "step_ratio_median": 1.1,
+          "pct_all_hours_tp_lt_3s": 1.1600794889527304,
+          "pct_all_hours_tp_gt_14s": 0.034441568239407166,
+          "pct_hs_ge_1m_tp_lt_3s": 0.0,
+          "pct_hs_ge_1m_tp_gt_14s": 0.0,
+          "unique_bands_sample": [
+            1.0,
+            1.247,
+            1.371,
+            1.509,
+            1.66,
+            1.826,
+            2.008,
+            2.209,
+            2.43,
+            2.673,
+            2.94,
+            3.234,
+            3.558,
+            3.914,
+            4.305,
+            4.736,
+            5.209,
+            5.73,
+            6.303,
+            6.934,
+            7.627,
+            8.39,
+            9.229,
+            10.152,
+            11.167,
+            12.284,
+            13.513,
+            14.864,
+            16.35,
+            17.985,
+            19.784,
+            21.762
+          ]
+        },
+        "conditional_tp_by_hs_bin": {
+          "0-1": {
+            "n": 246665,
+            "pct_time": 67.42483674423309,
+            "hs_mean": 0.5182708249953761,
+            "tp_mean": 5.639973782449632,
+            "tp_std": 1.4154230576932567,
+            "tp_p05": 3.558000087738037,
+            "tp_p25": 4.736000061035156,
+            "tp_p50": 5.7300004959106445,
+            "tp_p75": 6.934000492095947,
+            "tp_p95": 7.627000331878662,
+            "tp_min": 1.0,
+            "tp_max": 21.762001037597656,
+            "steepness_sp_p10": 0.006396398225077689,
+            "steepness_sp_p50": 0.009965816767288653,
+            "steepness_sp_p90": 0.01641932665579555
+          },
+          "1-2": {
+            "n": 83298,
+            "pct_time": 22.76915675560427,
+            "hs_mean": 1.3993518395442093,
+            "tp_mean": 8.1677455509458,
+            "tp_std": 1.1524702938190805,
+            "tp_p05": 6.303000450134277,
+            "tp_p25": 7.627000331878662,
+            "tp_p50": 8.390000343322754,
+            "tp_p75": 9.229000091552734,
+            "tp_p95": 10.152000427246094,
+            "tp_min": 3.9140002727508545,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.00984496488504887,
+            "steepness_sp_p50": 0.012827123790177938,
+            "steepness_sp_p90": 0.020136252492137706
+          },
+          "2-3": {
+            "n": 24828,
+            "pct_time": 6.786629017841279,
+            "hs_mean": 2.409032416781577,
+            "tp_mean": 9.558632859404735,
+            "tp_std": 1.1435030146458194,
+            "tp_p05": 7.627000331878662,
+            "tp_p25": 8.390000343322754,
+            "tp_p50": 10.152000427246094,
+            "tp_p75": 10.152000427246094,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 5.7300004959106445,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.012795697252644532,
+            "steepness_sp_p50": 0.016265151067319975,
+            "steepness_sp_p90": 0.024170190183740756
+          },
+          "3-4": {
+            "n": 7938,
+            "pct_time": 2.1698187990826514,
+            "hs_mean": 3.405383005133802,
+            "tp_mean": 10.551396692210645,
+            "tp_std": 1.0780023056524861,
+            "tp_p05": 8.390000343322754,
+            "tp_p25": 10.152000427246094,
+            "tp_p50": 11.167000770568848,
+            "tp_p75": 11.167000770568848,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 6.934000492095947,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.01562417110443178,
+            "steepness_sp_p50": 0.019271227678199006,
+            "steepness_sp_p90": 0.026368645293243002
+          },
+          "4-5": {
+            "n": 2370,
+            "pct_time": 0.6478294978364681,
+            "hs_mean": 4.3693567430922755,
+            "tp_mean": 11.403857479417374,
+            "tp_std": 1.0101345467379321,
+            "tp_p05": 9.229000091552734,
+            "tp_p25": 11.167000770568848,
+            "tp_p50": 11.167000770568848,
+            "tp_p75": 12.284000396728516,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 8.390000343322754,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.017521485891709238,
+            "steepness_sp_p50": 0.021047946349951788,
+            "steepness_sp_p90": 0.0281107624273877
+          },
+          ">=5": {
+            "n": 738,
+            "pct_time": 0.201729185402242,
+            "hs_mean": 5.666253656552736,
+            "tp_mean": 12.163896160074042,
+            "tp_std": 0.9998450887368154,
+            "tp_p05": 10.152000427246094,
+            "tp_p25": 11.167000770568848,
+            "tp_p50": 12.284000396728516,
+            "tp_p75": 12.284000396728516,
+            "tp_p95": 13.51300048828125,
+            "tp_min": 9.229000091552734,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.020461103822103494,
+            "steepness_sp_p50": 0.024290386708697646,
+            "steepness_sp_p90": 0.031123885371737162
+          }
+        },
+        "joint_sector_x_hs": {
+          "N": {
+            "n_total": 171156,
+            "pct_total": 46.78477026653947,
+            "hs_mean": 1.0726918817367785,
+            "hs_max": 8.872000694274902,
+            "tp_p50": 7.627000331878662,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 103359,
+                "pct_of_all": 28.252746441721314,
+                "tp_p10": 4.305000305175781,
+                "tp_p50": 6.303000450134277,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 6.043961033475193
+              },
+              "1-2": {
+                "n": 46229,
+                "pct_of_all": 12.63650204872662,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.64984135949152
+              },
+              "2-3": {
+                "n": 14278,
+                "pct_of_all": 3.9028310422401233,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.137821290786567
+              },
+              "3-4": {
+                "n": 5035,
+                "pct_of_all": 1.3762960006778975,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 11.065355716845485
+              },
+              ">=4": {
+                "n": 2255,
+                "pct_of_all": 0.6163947331735171,
+                "tp_p10": 11.167000770568848,
+                "tp_p50": 12.284000396728516,
+                "tp_p90": 13.51300048828125,
+                "tp_mean": 11.963318930074012
+              }
+            }
+          },
+          "NE": {
+            "n_total": 87556,
+            "pct_total": 23.93306308547249,
+            "hs_mean": 0.5130722409035869,
+            "hs_max": 3.616000175476074,
+            "tp_p50": 5.209000110626221,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 81958,
+                "pct_of_all": 22.402873410835973,
+                "tp_p10": 3.558000087738037,
+                "tp_p50": 5.209000110626221,
+                "tp_p90": 6.934000492095947,
+                "tp_mean": 5.106218990999113
+              },
+              "1-2": {
+                "n": 5271,
+                "pct_of_all": 1.4408056046818665,
+                "tp_p10": 6.303000450134277,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 9.229000091552734,
+                "tp_mean": 7.839829409016171
+              },
+              "2-3": {
+                "n": 320,
+                "pct_of_all": 0.0874706494969071,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 9.131944049894809
+              },
+              "3-4": {
+                "n": 7,
+                "pct_of_all": 0.0019134204577448426,
+                "tp_p10": 8.893400192260742,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 10.812571934291295
+              }
+            }
+          },
+          "E": {
+            "n_total": 797,
+            "pct_total": 0.21785658640323421,
+            "hs_mean": 0.2927804401090633,
+            "hs_max": 0.8320000171661377,
+            "tp_p50": 4.736000061035156,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 797,
+                "pct_of_all": 0.21785658640323421,
+                "tp_p10": 3.2340002059936523,
+                "tp_p50": 4.736000061035156,
+                "tp_p90": 6.303000450134277,
+                "tp_mean": 4.742610031418699
+              }
+            }
+          },
+          "SE": {
+            "n_total": 340,
+            "pct_total": 0.09293756509046379,
+            "hs_mean": 0.29095589590861515,
+            "hs_max": 0.6840000152587891,
+            "tp_p50": 3.9140002727508545,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 340,
+                "pct_of_all": 0.09293756509046379,
+                "tp_p10": 1.8260000944137573,
+                "tp_p50": 3.9140002727508545,
+                "tp_p90": 6.303000450134277,
+                "tp_mean": 4.05549430531614
+              }
+            }
+          },
+          "S": {
+            "n_total": 714,
+            "pct_total": 0.19516888668997395,
+            "hs_mean": 0.29212746497880177,
+            "hs_max": 0.8350000381469727,
+            "tp_p50": 2.430000066757202,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 714,
+                "pct_of_all": 0.19516888668997395,
+                "tp_p10": 1.8260000944137573,
+                "tp_p50": 2.430000066757202,
+                "tp_p90": 5.7300004959106445,
+                "tp_mean": 3.5080519914627075
+              }
+            }
+          },
+          "SO": {
+            "n_total": 1120,
+            "pct_total": 0.30614727323917484,
+            "hs_mean": 0.3333839438323464,
+            "hs_max": 1.4760000705718994,
+            "tp_p50": 3.9140002727508545,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 1117,
+                "pct_of_all": 0.3053272359001413,
+                "tp_p10": 2.2090001106262207,
+                "tp_p50": 3.9140002727508545,
+                "tp_p90": 6.934000492095947,
+                "tp_mean": 4.415668976979268
+              },
+              "1-2": {
+                "n": 3,
+                "pct_of_all": 0.000820037339033504,
+                "tp_p10": 4.830600070953369,
+                "tp_p50": 5.209000110626221,
+                "tp_p90": 10.869000339508057,
+                "tp_mean": 7.409666856129964
+              }
+            }
+          },
+          "O": {
+            "n_total": 5957,
+            "pct_total": 1.628320809540861,
+            "hs_mean": 0.8535812054756846,
+            "hs_max": 4.714000225067139,
+            "tp_p50": 6.934000492095947,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 4181,
+                "pct_of_all": 1.1428587048330268,
+                "tp_p10": 4.736000061035156,
+                "tp_p50": 6.934000492095947,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 6.550613138214363
+              },
+              "1-2": {
+                "n": 1397,
+                "pct_of_all": 0.381864054209935,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.625460572130098
+              },
+              "2-3": {
+                "n": 321,
+                "pct_of_all": 0.08774399527658493,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.51641468541273
+              },
+              "3-4": {
+                "n": 55,
+                "pct_of_all": 0.015034017882280907,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.9714731129733
+              },
+              ">=4": {
+                "n": 3,
+                "pct_of_all": 0.000820037339033504,
+                "tp_p10": 10.578400421142579,
+                "tp_p50": 12.284000396728516,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 11.573333740234375
+              }
+            }
+          },
+          "NO": {
+            "n_total": 98197,
+            "pct_total": 26.84173552702433,
+            "hs_mean": 1.1330663083142216,
+            "hs_max": 8.906000137329102,
+            "tp_p50": 6.934000492095947,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 54199,
+                "pct_of_all": 14.81506791275896,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 5.682890373729367
+              },
+              "1-2": {
+                "n": 30398,
+                "pct_of_all": 8.309165010646819,
+                "tp_p10": 6.303000450134277,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 7.470478796631077
+              },
+              "2-3": {
+                "n": 9909,
+                "pct_of_all": 2.708583330827664,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.73922020723245
+              },
+              "3-4": {
+                "n": 2841,
+                "pct_of_all": 0.7765753600647283,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.651109427559842
+              },
+              ">=4": {
+                "n": 850,
+                "pct_of_all": 0.23234391272615945,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 10.57893341625438
+              }
+            }
+          }
+        },
+        "storm_peaks_by_sector": {
+          "N": {
+            "n_peaks": 327,
+            "pct_peaks": 62.88461538461539,
+            "hs_mean": 4.234770840461101,
+            "hs_max": 7.4860005378723145,
+            "tp_p10": 10.152000427246094,
+            "tp_p50": 11.167000770568848,
+            "tp_p90": 12.284000396728516,
+            "tp_max": 13.51300048828125
+          },
+          "NE": {
+            "n_peaks": 1,
+            "pct_peaks": 0.19230769230769232,
+            "hs_mean": 3.2140002250671387,
+            "hs_max": 3.2140002250671387,
+            "tp_p10": 12.284000396728516,
+            "tp_p50": 12.284000396728516,
+            "tp_p90": 12.284000396728516,
+            "tp_max": 12.284000396728516
+          },
+          "O": {
+            "n_peaks": 2,
+            "pct_peaks": 0.38461538461538464,
+            "hs_mean": 3.6695001125335693,
+            "hs_max": 3.7130000591278076,
+            "tp_p10": 9.422800159454345,
+            "tp_p50": 10.198000431060791,
+            "tp_p90": 10.973200702667237,
+            "tp_max": 11.167000770568848
+          },
+          "NO": {
+            "n_peaks": 190,
+            "pct_peaks": 36.53846153846154,
+            "hs_mean": 4.023010731998243,
+            "hs_max": 8.906000137329102,
+            "tp_p10": 9.229000091552734,
+            "tp_p50": 10.152000427246094,
+            "tp_p90": 11.167000770568848,
+            "tp_max": 13.51300048828125
+          }
+        }
+      }
+    },
+    "larhat": {
+      "status": "LAND_MASKED_ZERO_SEA_POINTS",
+      "configured_port": {
+        "lon": 1.8,
+        "lat": 35.75,
+        "label": "Larhat (El Marssa) — large"
+      },
+      "raw_chunks": [
+        {
+          "file": "larhat_1985_1994.nc",
+          "n_time": 87625,
+          "t0": "1985-01-01T00:00:00",
+          "t1": "1994-12-31T00:00:00"
+        },
+        {
+          "file": "larhat_1995_2004.nc",
+          "n_time": 87649,
+          "t0": "1995-01-01T00:00:00",
+          "t1": "2004-12-31T00:00:00"
+        },
+        {
+          "file": "larhat_2005_2014.nc",
+          "n_time": 87625,
+          "t0": "2005-01-01T00:00:00",
+          "t1": "2014-12-31T00:00:00"
+        },
+        {
+          "file": "larhat_2015_2024.nc",
+          "n_time": 87649,
+          "t0": "2015-01-01T00:00:00",
+          "t1": "2024-12-31T00:00:00"
+        },
+        {
+          "file": "larhat_2025_2026.nc",
+          "n_time": 15289,
+          "t0": "2025-01-01T00:00:00",
+          "t1": "2026-09-30T00:00:00"
+        }
+      ],
+      "n_raw_concat": 365837,
+      "n_unique_time": 365837,
+      "n_overlap_dupes": 0,
+      "n_nominal_hours": 365929,
+      "n_missing_calendar_hours": 92,
+      "grid_lat": [
+        35.6875,
+        35.72916793823242,
+        35.77083206176758,
+        35.8125
+      ],
+      "grid_lon": [
+        1.708333969116211,
+        1.7500005960464478,
+        1.7916672229766846,
+        1.833333969116211,
+        1.8750005960464478
+      ],
+      "n_grid_total": 20,
+      "n_sea": 0,
+      "n_land": 20,
+      "in_extremes_results_json": false,
+      "root_cause_note": "All 20 grid points in [35.6875..35.8125N, 1.7083..1.8750E] lie on inland land mask (1.0 deg south of real Larhat coast ~36.56N, 1.80E) due to la1=35.48, la2=35.64 typo in cad/_dl_waves_2sites.ps1."
+    },
+    "benihaoua": {
+      "status": "VALID",
+      "configured_port": {
+        "lon": 1.58326,
+        "lat": 36.53607,
+        "label": "Béni Haoua"
+      },
+      "selected_point": 36.5625,
+      "selected_lon": 1.583333969116211,
+      "dist_km": 2.9337374173483406,
+      "n_sea": 10,
+      "n_land": 10,
+      "raw_chunks": [
+        {
+          "file": "benihaoua_1985_1994.nc",
+          "n_time": 87625,
+          "t0": "1985-01-01T00:00:00",
+          "t1": "1994-12-31T00:00:00"
+        },
+        {
+          "file": "benihaoua_1995_2004.nc",
+          "n_time": 87649,
+          "t0": "1995-01-01T00:00:00",
+          "t1": "2004-12-31T00:00:00"
+        },
+        {
+          "file": "benihaoua_2005_2014.nc",
+          "n_time": 87625,
+          "t0": "2005-01-01T00:00:00",
+          "t1": "2014-12-31T00:00:00"
+        },
+        {
+          "file": "benihaoua_2015_2024.nc",
+          "n_time": 87649,
+          "t0": "2015-01-01T00:00:00",
+          "t1": "2024-12-31T00:00:00"
+        },
+        {
+          "file": "benihaoua_2025_2026.nc",
+          "n_time": 15289,
+          "t0": "2025-01-01T00:00:00",
+          "t1": "2026-09-30T00:00:00"
+        }
+      ],
+      "n_raw_concat": 365837,
+      "n_overlap_dupes": 0,
+      "n_unique_time": 365837,
+      "n_nominal_hours": 365929,
+      "n_missing_calendar_hours": 92,
+      "n_gap_intervals": 4,
+      "gaps_sample": [
+        {
+          "from": "1994-12-31T00:00:00",
+          "to": "1995-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2004-12-31T00:00:00",
+          "to": "2005-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2014-12-31T00:00:00",
+          "to": "2015-01-01T00:00:00",
+          "gap_hours": 23
+        },
+        {
+          "from": "2024-12-31T00:00:00",
+          "to": "2025-01-01T00:00:00",
+          "gap_hours": 23
+        }
+      ],
+      "n_nan_at_selected_pt": 0,
+      "n_valid_records": 365837,
+      "reconcile_vs_extremes_results_json": {
+        "in_extremes_results_json": true,
+        "n_records_diff": 0,
+        "n_peaks_diff": 0,
+        "hs100_recomputed_minus_json": -1.3312126423414838e-07,
+        "xi_diff": -2.373302984692849e-08,
+        "sigma_diff": 3.680557802976381e-08
+      },
+      "recomputed_pot": {
+        "threshold_p97_5": 2.2060000896453857,
+        "n_peaks": 562,
+        "xi": -0.06296304552661847,
+        "sigma": 0.7231860175534618,
+        "hs100": 6.395001107978574
+      },
+      "box_sea_points_summary": {
+        "min_dist_km": 2.934,
+        "max_dist_km": 10.605,
+        "min_hs_max": 7.225,
+        "max_hs_max": 7.651,
+        "points": [
+          {
+            "lat": 36.5625,
+            "lon": 1.583333969116211,
+            "dist_port_km": 2.934,
+            "hs_mean": 0.8142,
+            "hs_max": 7.356
+          },
+          {
+            "lat": 36.5625,
+            "lon": 1.5416672229766846,
+            "dist_port_km": 4.729,
+            "hs_mean": 0.8226,
+            "hs_max": 7.438
+          },
+          {
+            "lat": 36.5625,
+            "lon": 1.6250005960464478,
+            "dist_port_km": 4.74,
+            "hs_mean": 0.8043,
+            "hs_max": 7.297
+          },
+          {
+            "lat": 36.60416793823242,
+            "lon": 1.583333969116211,
+            "dist_port_km": 7.559,
+            "hs_mean": 0.8787,
+            "hs_max": 7.456
+          },
+          {
+            "lat": 36.5625,
+            "lon": 1.5000005960464478,
+            "dist_port_km": 7.984,
+            "hs_mean": 0.8302,
+            "hs_max": 7.556
+          },
+          {
+            "lat": 36.5625,
+            "lon": 1.6666672229766846,
+            "dist_port_km": 7.996,
+            "hs_mean": 0.7912,
+            "hs_max": 7.225
+          },
+          {
+            "lat": 36.60416793823242,
+            "lon": 1.5416672229766846,
+            "dist_port_km": 8.42,
+            "hs_mean": 0.8839,
+            "hs_max": 7.536
+          },
+          {
+            "lat": 36.60416793823242,
+            "lon": 1.6250005960464478,
+            "dist_port_km": 8.426,
+            "hs_mean": 0.8739,
+            "hs_max": 7.406
+          },
+          {
+            "lat": 36.60416793823242,
+            "lon": 1.5000005960464478,
+            "dist_port_km": 10.596,
+            "hs_mean": 0.8893,
+            "hs_max": 7.651
+          },
+          {
+            "lat": 36.60416793823242,
+            "lon": 1.6666672229766846,
+            "dist_port_km": 10.605,
+            "hs_mean": 0.8693,
+            "hs_max": 7.348
+          }
+        ]
+      },
+      "joint_conditional_stats": {
+        "vtpk_discretization": {
+          "n_unique_tp_bands": 31,
+          "tp_min_s": 1.0,
+          "tp_max_s": 21.762,
+          "step_ratio_median": 1.1000054177050602,
+          "pct_all_hours_tp_lt_3s": 1.020126449757679,
+          "pct_all_hours_tp_gt_14s": 0.42231922960225454,
+          "pct_hs_ge_1m_tp_lt_3s": 0.0,
+          "pct_hs_ge_1m_tp_gt_14s": 0.029850746268656716,
+          "unique_bands_sample": [
+            1.0,
+            1.371,
+            1.509,
+            1.66,
+            1.826,
+            2.008,
+            2.209,
+            2.43,
+            2.673,
+            2.94,
+            3.234,
+            3.558,
+            3.914,
+            4.305,
+            4.736,
+            5.209,
+            5.73,
+            6.303,
+            6.934,
+            7.627,
+            8.39,
+            9.229,
+            10.152,
+            11.167,
+            12.284,
+            13.513,
+            14.864,
+            16.35,
+            17.985,
+            19.784,
+            21.762
+          ]
+        },
+        "conditional_tp_by_hs_bin": {
+          "0-1": {
+            "n": 268687,
+            "pct_time": 73.44445750429836,
+            "hs_mean": 0.5617438548964289,
+            "tp_mean": 5.867996196636316,
+            "tp_std": 1.7549197164668047,
+            "tp_p05": 3.9140002727508545,
+            "tp_p25": 4.736000061035156,
+            "tp_p50": 5.7300004959106445,
+            "tp_p75": 6.303000450134277,
+            "tp_p95": 8.390000343322754,
+            "tp_min": 1.0,
+            "tp_max": 21.762001037597656,
+            "steepness_sp_p10": 0.0058127425587944145,
+            "steepness_sp_p50": 0.011093524157975798,
+            "steepness_sp_p90": 0.018152167803442792
+          },
+          "1-2": {
+            "n": 83476,
+            "pct_time": 22.817812304386926,
+            "hs_mean": 1.3479360454128986,
+            "tp_mean": 7.6287709906039645,
+            "tp_std": 1.4051854258847691,
+            "tp_p05": 5.7300004959106445,
+            "tp_p25": 6.934000492095947,
+            "tp_p50": 7.627000331878662,
+            "tp_p75": 8.390000343322754,
+            "tp_p95": 10.152000427246094,
+            "tp_min": 3.9140002727508545,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.009526505146695053,
+            "steepness_sp_p50": 0.015741026194372454,
+            "steepness_sp_p90": 0.022126503553168995
+          },
+          "2-3": {
+            "n": 11670,
+            "pct_time": 3.1899452488403304,
+            "hs_mean": 2.345526675352605,
+            "tp_mean": 8.96036278423123,
+            "tp_std": 1.197976815056037,
+            "tp_p05": 7.627000331878662,
+            "tp_p25": 8.390000343322754,
+            "tp_p50": 9.229000091552734,
+            "tp_p75": 9.229000091552734,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 5.7300004959106445,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.013218285114408364,
+            "steepness_sp_p50": 0.01926390105688023,
+            "steepness_sp_p90": 0.025986341115581475
+          },
+          "3-4": {
+            "n": 1697,
+            "pct_time": 0.46386778811328544,
+            "hs_mean": 3.3459477126773978,
+            "tp_mean": 9.788520678956859,
+            "tp_std": 1.0108752537867423,
+            "tp_p05": 8.390000343322754,
+            "tp_p25": 9.229000091552734,
+            "tp_p50": 10.152000427246094,
+            "tp_p75": 10.152000427246094,
+            "tp_p95": 11.167000770568848,
+            "tp_min": 7.627000331878662,
+            "tp_max": 14.86400032043457,
+            "steepness_sp_p10": 0.017484485536019858,
+            "steepness_sp_p50": 0.022912582346681025,
+            "steepness_sp_p90": 0.02880352923584877
+          },
+          "4-5": {
+            "n": 266,
+            "pct_time": 0.07270997739430402,
+            "hs_mean": 4.2843761426165585,
+            "tp_mean": 10.628406513902478,
+            "tp_std": 0.9043930457674711,
+            "tp_p05": 9.229000091552734,
+            "tp_p25": 10.152000427246094,
+            "tp_p50": 10.152000427246094,
+            "tp_p75": 11.167000770568848,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 9.229000091552734,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.02034293417524984,
+            "steepness_sp_p50": 0.02499216697701548,
+            "steepness_sp_p90": 0.030936120906436736
+          },
+          ">=5": {
+            "n": 41,
+            "pct_time": 0.011207176966791221,
+            "hs_mean": 5.799683221956578,
+            "tp_mean": 11.382829828960139,
+            "tp_std": 0.870825912216346,
+            "tp_p05": 10.152000427246094,
+            "tp_p25": 11.167000770568848,
+            "tp_p50": 11.167000770568848,
+            "tp_p75": 12.284000396728516,
+            "tp_p95": 12.284000396728516,
+            "tp_min": 10.152000427246094,
+            "tp_max": 13.51300048828125,
+            "steepness_sp_p10": 0.024516498281704893,
+            "steepness_sp_p50": 0.029234972514365444,
+            "steepness_sp_p90": 0.03320008011148416
+          }
+        },
+        "joint_sector_x_hs": {
+          "N": {
+            "n_total": 49616,
+            "pct_total": 13.562324204495445,
+            "hs_mean": 0.8601718604922359,
+            "hs_max": 7.3560004234313965,
+            "tp_p50": 6.934000492095947,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 34788,
+                "pct_of_all": 9.509152983432513,
+                "tp_p10": 4.305000305175781,
+                "tp_p50": 6.303000450134277,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 6.405697900590725
+              },
+              "1-2": {
+                "n": 11809,
+                "pct_of_all": 3.2279403122155497,
+                "tp_p10": 6.934000492095947,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.2310532955829
+              },
+              "2-3": {
+                "n": 2445,
+                "pct_of_all": 0.6683304313123057,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.956129957171793
+              },
+              "3-4": {
+                "n": 446,
+                "pct_of_all": 0.12191221773631426,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.691137075424194
+              },
+              ">=4": {
+                "n": 128,
+                "pct_of_all": 0.034988259798762834,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 10.54189107567072
+              }
+            }
+          },
+          "NE": {
+            "n_total": 195381,
+            "pct_total": 53.406571779235016,
+            "hs_mean": 0.7525550947103321,
+            "hs_max": 6.533000469207764,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 153259,
+                "pct_of_all": 41.892700847645266,
+                "tp_p10": 4.305000305175781,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 5.760670756258255
+              },
+              "1-2": {
+                "n": 37761,
+                "pct_of_all": 10.321809986414715,
+                "tp_p10": 5.7300004959106445,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 7.74989649470411
+              },
+              "2-3": {
+                "n": 3744,
+                "pct_of_all": 1.023406599113813,
+                "tp_p10": 7.627000331878662,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 9.51957090007953
+              },
+              "3-4": {
+                "n": 526,
+                "pct_of_all": 0.14377988011054102,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.150369190897779
+              },
+              ">=4": {
+                "n": 91,
+                "pct_of_all": 0.024874465950682954,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 12.284000396728516,
+                "tp_mean": 11.172110463236715
+              }
+            }
+          },
+          "E": {
+            "n_total": 674,
+            "pct_total": 0.18423505550286057,
+            "hs_mean": 0.3788190088856645,
+            "hs_max": 1.8220001459121704,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 662,
+                "pct_of_all": 0.18095490614672655,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 5.940231414720011
+              },
+              "1-2": {
+                "n": 12,
+                "pct_of_all": 0.003280149356134016,
+                "tp_p10": 7.703300333023071,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 11.065500736236572,
+                "tp_mean": 9.019333759943644
+              }
+            }
+          },
+          "SE": {
+            "n_total": 320,
+            "pct_total": 0.0874706494969071,
+            "hs_mean": 0.34905626680701973,
+            "hs_max": 0.7510000467300415,
+            "tp_p50": 5.209000110626221,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 320,
+                "pct_of_all": 0.0874706494969071,
+                "tp_p10": 2.008000135421753,
+                "tp_p50": 5.209000110626221,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 5.6605252712965015
+              }
+            }
+          },
+          "S": {
+            "n_total": 422,
+            "pct_total": 0.11535191902404623,
+            "hs_mean": 0.3208151809270913,
+            "hs_max": 0.6850000619888306,
+            "tp_p50": 2.430000066757202,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 422,
+                "pct_of_all": 0.11535191902404623,
+                "tp_p10": 1.8260000944137573,
+                "tp_p50": 2.430000066757202,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 4.250211079256229
+              }
+            }
+          },
+          "SO": {
+            "n_total": 457,
+            "pct_total": 0.12491902131277044,
+            "hs_mean": 0.33382933699328216,
+            "hs_max": 0.9620000720024109,
+            "tp_p50": 4.736000061035156,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 457,
+                "pct_of_all": 0.12491902131277044,
+                "tp_p10": 2.2090001106262207,
+                "tp_p50": 4.736000061035156,
+                "tp_p90": 13.51300048828125,
+                "tp_mean": 6.459418214906488
+              }
+            }
+          },
+          "O": {
+            "n_total": 72716,
+            "pct_total": 19.876611715053425,
+            "hs_mean": 0.9851755925308551,
+            "hs_max": 5.207000255584717,
+            "tp_p50": 6.303000450134277,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 44040,
+                "pct_of_all": 12.038148137011838,
+                "tp_p10": 4.305000305175781,
+                "tp_p50": 5.7300004959106445,
+                "tp_p90": 6.934000492095947,
+                "tp_mean": 5.984298625961961
+              },
+              "1-2": {
+                "n": 24273,
+                "pct_of_all": 6.634922110120081,
+                "tp_p10": 6.303000450134277,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 7.390119901110273
+              },
+              "2-3": {
+                "n": 3847,
+                "pct_of_all": 1.0515612144206299,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 8.90803818941922
+              },
+              "3-4": {
+                "n": 500,
+                "pct_of_all": 0.13667288983891734,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 10.152000427246094,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.041184396743775
+              },
+              ">=4": {
+                "n": 56,
+                "pct_of_all": 0.01530736366195874,
+                "tp_p10": 10.152000427246094,
+                "tp_p50": 11.167000770568848,
+                "tp_p90": 11.167000770568848,
+                "tp_mean": 10.973089950425285
+              }
+            }
+          },
+          "NO": {
+            "n_total": 46251,
+            "pct_total": 12.642515655879532,
+            "hs_mean": 0.77566177371902,
+            "hs_max": 5.789000511169434,
+            "tp_p50": 5.7300004959106445,
+            "by_hs_bin": {
+              "0-1": {
+                "n": 34739,
+                "pct_of_all": 9.495759040228299,
+                "tp_p10": 3.9140002727508545,
+                "tp_p50": 5.209000110626221,
+                "tp_p90": 7.627000331878662,
+                "tp_mean": 5.667992173525579
+              },
+              "1-2": {
+                "n": 9621,
+                "pct_of_all": 2.6298597462804474,
+                "tp_p10": 5.7300004959106445,
+                "tp_p50": 6.934000492095947,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 7.014481336953251
+              },
+              "2-3": {
+                "n": 1634,
+                "pct_of_all": 0.4466470039935818,
+                "tp_p10": 6.934000492095947,
+                "tp_p50": 7.627000331878662,
+                "tp_p90": 8.390000343322754,
+                "tp_mean": 7.808567675703742
+              },
+              "3-4": {
+                "n": 225,
+                "pct_of_all": 0.0615028004275128,
+                "tp_p10": 8.390000343322754,
+                "tp_p50": 8.390000343322754,
+                "tp_p90": 9.229000091552734,
+                "tp_mean": 8.574160283406576
+              },
+              ">=4": {
+                "n": 32,
+                "pct_of_all": 0.008747064949690709,
+                "tp_p10": 9.229000091552734,
+                "tp_p50": 9.229000091552734,
+                "tp_p90": 10.152000427246094,
+                "tp_mean": 9.791719019412994
+              }
+            }
+          }
+        },
+        "storm_peaks_by_sector": {
+          "N": {
+            "n_peaks": 123,
+            "pct_peaks": 21.88612099644128,
+            "hs_mean": 3.0178212828752473,
+            "hs_max": 7.3560004234313965,
+            "tp_p10": 8.390000343322754,
+            "tp_p50": 9.229000091552734,
+            "tp_p90": 10.152000427246094,
+            "tp_max": 12.284000396728516
+          },
+          "NE": {
+            "n_peaks": 158,
+            "pct_peaks": 28.11387900355872,
+            "hs_mean": 2.8119368356994436,
+            "hs_max": 5.063000202178955,
+            "tp_p10": 7.627000331878662,
+            "tp_p50": 9.690500259399414,
+            "tp_p90": 12.284000396728516,
+            "tp_max": 13.51300048828125
+          },
+          "O": {
+            "n_peaks": 220,
+            "pct_peaks": 39.145907473309606,
+            "hs_mean": 2.8478092312812806,
+            "hs_max": 5.207000255584717,
+            "tp_p10": 8.390000343322754,
+            "tp_p50": 9.229000091552734,
+            "tp_p90": 10.152000427246094,
+            "tp_max": 12.284000396728516
+          },
+          "NO": {
+            "n_peaks": 61,
+            "pct_peaks": 10.854092526690392,
+            "hs_mean": 2.955590314552432,
+            "hs_max": 5.789000511169434,
+            "tp_p10": 7.627000331878662,
+            "tp_p50": 8.390000343322754,
+            "tp_p90": 9.229000091552734,
+            "tp_max": 12.284000396728516
+          }
+        }
+      }
+    }
+  },
+  "larhat_physical_gap_note": {
+    "larhat_real_coast_deg": [
+      36.564,
+      1.8
+    ],
+    "simar_2108084_offshore_deg": [
+      37.0,
+      2.0
+    ],
+    "current_wrong_nc_box": {
+      "la1": 35.48,
+      "la2": 35.64,
+      "lo1": 1.7,
+      "lo2": 1.9
+    },
+    "recommended_fixed_nc_box": {
+      "la1": 36.5,
+      "la2": 36.75,
+      "lo1": 1.7,
+      "lo2": 1.95
+    },
+    "recommended_offshore_simar_box": {
+      "la1": 36.9,
+      "la2": 37.1,
+      "lo1": 1.9,
+      "lo2": 2.1
+    },
+    "closest_existing_benihaoua_sea_pts_to_larhat": [
+      {
+        "benihaoua_grid_lat": 36.5625,
+        "benihaoua_grid_lon": 1.6666672229766846,
+        "dist_to_real_larhat_km": 11.89,
+        "hs_max": 7.225
+      },
+      {
+        "benihaoua_grid_lat": 36.60416793823242,
+        "benihaoua_grid_lon": 1.6666672229766846,
+        "dist_to_real_larhat_km": 12.7,
+        "hs_max": 7.348
+      },
+      {
+        "benihaoua_grid_lat": 36.5625,
+        "benihaoua_grid_lon": 1.6250005960464478,
+        "dist_to_real_larhat_km": 15.6,
+        "hs_max": 7.297
+      },
+      {
+        "benihaoua_grid_lat": 36.60416793823242,
+        "benihaoua_grid_lon": 1.6250005960464478,
+        "dist_to_real_larhat_km": 16.23,
+        "hs_max": 7.406
+      }
+    ]
+  }
+}

@@ -179,14 +179,11 @@ pub struct ProvenanceEntrees {
 }
 
 impl ProvenanceEntrees {
-    /// Les entrées `[NV]` qui rendent le résultat non présentable, nommées.
-    ///
-    /// Sert au message d'erreur et à la ligne de manque : l'ingénieur doit
-    /// lire **quoi** lui coûte la présentabilité.
+    /// Les entrées `[NV]` qui rendent le résultat non présentable, nommées
+    /// (tous champs confondus).
     #[must_use]
     pub fn entrees_non_verifiees(&self) -> Vec<&'static str> {
-        let mut v = Vec::new();
-        let paires: [(&'static str, Option<Niveau>); 11] = [
+        self.filtrer_nv(&[
             ("Hm0", self.hm0),
             ("Tm-1,0", self.tm_minus_1_0),
             ("cot α", self.cot_alpha),
@@ -198,8 +195,42 @@ impl ProvenanceEntrees {
             ("P", self.permeabilite),
             ("Tm", self.tm),
             ("seuil q admissible", self.q_admissible_l),
+        ])
+    }
+
+    /// Entrées `[NV]` qui participent réellement au calcul de **dépassement**.
+    #[must_use]
+    pub fn entrees_non_verifiees_depassement(&self, avec_seuil: bool) -> Vec<&'static str> {
+        let mut paires = vec![
+            ("Hm0", self.hm0),
+            ("Tm-1,0", self.tm_minus_1_0),
+            ("cot α", self.cot_alpha),
+            ("Rc", self.rc),
         ];
-        for (nom, niveau) in paires {
+        if avec_seuil {
+            paires.push(("seuil q admissible", self.q_admissible_l));
+        }
+        self.filtrer_nv(&paires)
+    }
+
+    /// Entrées `[NV]` qui participent réellement au calcul de **stabilité**.
+    #[must_use]
+    pub fn entrees_non_verifiees_stabilite(&self) -> Vec<&'static str> {
+        self.filtrer_nv(&[
+            ("Hm0", self.hm0),
+            ("Tm", self.tm),
+            ("cot α", self.cot_alpha),
+            ("Dn50", self.dn50),
+            ("Δ", self.delta),
+            ("N vagues", self.n_vagues),
+            ("Sd", self.sd),
+            ("P", self.permeabilite),
+        ])
+    }
+
+    fn filtrer_nv(&self, paires: &[(&'static str, Option<Niveau>)]) -> Vec<&'static str> {
+        let mut v = Vec::new();
+        for &(nom, niveau) in paires {
             if niveau.is_some_and(|n| !n.est_presentable()) {
                 v.push(nom);
             }
@@ -400,10 +431,7 @@ pub fn manques_stabilite(e: &EntreesTalus) -> Vec<String> {
     if e.hm0.is_none() {
         m.push("Hm0 au pied".to_string());
     }
-    if e.tm_minus_1_0.is_none() {
-        m.push("Tm-1,0 — NI Tp ni Tm-1,0 n'est interchangeable ici".to_string());
-    }
-    // ⚠️ F-04 : Van der Meer veut `Tm`, pas `Tm-1,0`.
+    // ⚠️ F-04 : Van der Meer veut `Tm`, pas `Tm-1,0`. (calculer_stabilite ne lit jamais tm_minus_1_0.)
     if e.tm.is_none() {
         m.push(
             "Tm (période moyenne TEMPORELLE) — Van der Meer ne prend ni Tp ni \
@@ -716,40 +744,26 @@ pub fn calculer_depassement<'a>(
         "q = {q} sort de sa propre plage [{q_bas} ; {q_haut}]"
     );
 
+    const LITRES_PAR_M3: f64 = 1000.0;
+    let verdict = juger(q * LITRES_PAR_M3, e.q_admissible_l);
+    let avec_seuil = !matches!(verdict, Verdict::SansSeuil);
+
     let resultat = construire_resultat_selon_entrees(
         q,
         "m³/s/m",
         plage,
         Provenance::livre("EurOtop 2018 p.115-116, éq. 5.10/5.11"),
-        e,
+        e.provenance_entrees.entrees_non_verifiees_depassement(avec_seuil),
     )?
     .avec_biais_bassin()
     .avec_biais(BiaisConnu::DepassementRugueuxSousEstime);
 
-    // ⚠️ CONSTAT G-05 DE L'AUDIT DU 12/11/2026 — posé EXPLICITEMENT ici.
-    //
-    // `avec_biais_bassin()` ne pose plus le biais de la formule EurOtop (il le
-    // posait aussi sur Van der Meer, ce qui était faux). On le pose donc ici,
-    // où il est vrai : ce résultat-ci sort de `eurotop::surverse_moyenne`, et sa
-    // plage a bien été comparée aux 6 057 essais CLASH.
-    //
-    // ⚠️ Et une seule source de vérité : on itère `de_la_formule_eurotop()`
-    // plutôt que d'écrire la constante en dur. C'est le but de cette méthode —
-    // au round 61 elle avait été créée puis **jamais appelée** (constat G-24).
-    // Si un jour un deuxième biais EurOtop s'ajoute, il arrivera ici tout seul.
     let mut resultat = resultat;
     for b in BiaisConnu::de_la_formule_eurotop() {
         resultat = resultat.avec_biais(*b);
     }
     let resultat = resultat
     .avec_manque("la houle au pied dépend du coefficient de réflexion de l'ouvrage, non mesuré ici");
-
-    // ⚠️ `q` est en **m³/s/m**, le seuil saisi est en **l/s/m**. Comparer
-    // directement comparait 0,0009 avec 1,0 : le verdict aurait été « TIENT »
-    // pour un dépassement 1000× supérieur au seuil. Le champ s'appelle
-    // `q_admissible_l` pour que l'unité soit dans le NOM, pas dans un commentaire.
-    const LITRES_PAR_M3: f64 = 1000.0;
-    let verdict = juger(q * LITRES_PAR_M3, e.q_admissible_l);
 
     Ok(ReponseCalcul {
         resultat,
@@ -822,10 +836,8 @@ fn construire_resultat_selon_entrees(
     unite: &'static str,
     plage: Plage,
     provenance_formule: Provenance<'static>,
-    entrees: &EntreesTalus,
+    non_verifiees: Vec<&'static str>,
 ) -> Result<Resultat<'static>, CalculImpossible> {
-    let non_verifiees = entrees.provenance_entrees.entrees_non_verifiees();
-
     let resultat = if non_verifiees.is_empty() {
         Resultat::new(valeur, unite, plage, provenance_formule)
     } else {
@@ -945,10 +957,12 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
     .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
 
     let hs_min = stabilite_design.hs_m;
+    // Table 5.25 CIRIA C683 : c_pl_design / c_s_design = μ - 1,64·σ (5 % dépassement,
+    // 90 % bilatéral, et non 0,68).
     let plage = Plage::avec_origines(
         hs_min.min(admis.hs_m),
         hs_min.max(admis.hs_m),
-        0.68,
+        0.90,
         if hs_min < admis.hs_m {
             OrigineBorne::CasDesign
         } else {
@@ -967,7 +981,7 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
         "m",
         plage,
         Provenance::livre("CIRIA C683 ch.5 p.567, éq. 5.136-5.138"),
-        e,
+        e.provenance_entrees.entrees_non_verifiees_stabilite(),
     )?
     .avec_biais_bassin()
     .avec_biais(BiaisConnu::SeuilsDommageVariables)
@@ -1029,6 +1043,1394 @@ pub fn calculer_stabilite<'a>(e: &EntreesTalus) -> Result<ReponseCalcul<'a>, Cal
         // pas de sens, et `Absente` le dit sans ambiguïté.
         sensibilite_hm0: Sensibilite::Absente,
     })
+}
+
+// =========================================================================
+// WAVE 2B-1 — Évaluateur unifié Option A multi-domaines (`evaluer_cas_etude_v2`)
+// Zero `.unwrap_or(0.0)`, séparation stricte blocs béton vs roche, transfert large->pied,
+// caisson Goda-Takahashi + berme Tanimoto + affouillement Sumer & Fredsøe / Shields-Swart.
+// =========================================================================
+
+/// Entrée unifiée d'un cas d'étude Option A Wave 2.
+#[derive(Debug, Clone)]
+pub struct CasEtudeV2<'a> {
+    pub id: &'a str,
+    pub titre: &'a str,
+    pub structure: crate::structure::StructureV2<'a>,
+    pub etat_mer: crate::site::EtatMerV2,
+    pub q_admissible_l_s_m: Option<f64>,
+    pub sf_caisson_min: Option<f64>,
+    pub duree_affouillement_s: Option<f64>,
+    pub surete: eurotop::NiveauSurete,
+}
+
+/// Indicateurs synthétiques d'un caisson composite et de sa berme sous attaque oblique.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IndicateursCaissonV2 {
+    pub p1_kpa: f64,
+    pub alpha_2: f64,
+    pub alpha_i: f64,
+    pub p_total_kn_par_m: f64,
+    pub u_total_kn_par_m: f64,
+    pub sf_glissement: Option<f64>,
+    pub sf_renversement: Option<f64>,
+    pub berme_ns: Option<f64>,
+    pub berme_dn50_m: Option<f64>,
+    pub berme_m50_t: Option<f64>,
+    pub gamma_beta_vertical: f64,
+    pub clapotis_shields_pied_ratio: Option<f64>,
+    pub clapotis_shields_noeud_ratio: Option<f64>,
+}
+
+/// Indicateurs d'affouillement (`Sumer & Fredsøe`) et de mobilité sédimentaire (`Shields–Swart`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IndicateursAffouillementV2 {
+    pub kc: f64,
+    pub s_m_m: Option<f64>,
+    pub ratio_shields: Option<f64>,
+    pub echelle_temps_s: Option<f64>,
+    pub en_mouvement: Option<bool>,
+}
+
+/// Indicateurs couplés d'agitation portuaire (`Goda 2010` / `Jarlan 1961` / `PIANC WG 115`)
+/// et de tenue dynamique 6-DOF du navire amarré (`Cummins 1962` / `Perez & Fossen 2008` / `OCIMF MEG4`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IndicateursPortNavireV2 {
+    pub hs_poste_m: f64,
+    pub hs_adm_pianc_m: f64,
+    pub hs_onde_longue_m: f64,
+    pub kd_diffraction_poste: f64,
+    pub kr_quai_nord: f64,
+    pub facteur_reverberation_bassin: f64,
+    pub roulis_max_deg: f64,
+    pub cavalement_max_m: f64,
+    pub embardee_max_m: f64,
+    pub tension_max_kn: f64,
+    pub tension_mbl_pct: f64,
+    pub compression_defense_kn: f64,
+    pub cummins_roulis_dyn_deg: Option<f64>,
+    pub cummins_tension_dyn_kn: Option<f64>,
+    pub cummins_defense_dyn_kn: Option<f64>,
+}
+
+/// Entrées complètes et traçables (`Option<f64>` strict, zéro `0.0` implicite — `AG-04`)
+/// pour l'évaluation du domaine `PortAgitation` via `lem_physics::port_agitation`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EntreesPortDomaineV2 {
+    pub dir_houle_deg: Option<f64>,
+    pub niveau_zh_m: Option<f64>,
+    pub profondeur_bassin_m: Option<f64>,
+    pub digue_architecture: Option<lem_physics::port_agitation::ArchitectureDigue>,
+    pub digue_angle_deg: Option<f64>,
+    pub digue_longueur_m: Option<f64>,
+    pub digue_rc_m: Option<f64>,
+    pub digue_dn_m: Option<f64>,
+    pub digue_cot_alpha: Option<f64>,
+    pub digue_kd: Option<f64>,
+    pub largeur_passe_m: Option<f64>,
+    pub quai_nord_arch: Option<lem_physics::port_agitation::ArchitectureQuai>,
+    pub quai_nord_longueur_m: Option<f64>,
+    pub quai_nord_cote_m: Option<f64>,
+    pub quai_est_arch: Option<lem_physics::port_agitation::ArchitectureQuai>,
+    pub fond_darse_arch: Option<lem_physics::port_agitation::ArchitectureQuai>,
+    pub navire_classe: Option<lem_physics::port_agitation::ClasseNavirePortuaire>,
+    pub amarrage_mou_pct: Option<f64>,
+    pub nb_aussieres: Option<u32>,
+    /// Seuil opérationnel d'agitation admissible au poste $H_{s,\text{adm}}$ (m) (`PIANC WG 115`).
+    pub seuil_hs_poste_m: Option<f64>,
+    /// Niveau de provenance des paramètres géométriques et portuaires saisis (`AG-05` / `D-01`).
+    pub provenance_parametres: Niveau,
+}
+
+/// Entrées complètes et traçables (`AG-04`) pour la tenue dynamique 6-DOF d'un navire amarré
+/// (`lem_physics::port_agitation` + `lem_physics::cummins_6dof::SimulateurCumminsNavire6Dof`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EntreesNavire6DofDomaineV2 {
+    pub port: EntreesPortDomaineV2,
+    /// Durée d'intégration temporelle RK4 de Cummins (s) (ex. `180.0`).
+    pub duree_simulation_s: Option<f64>,
+    /// Pas d'échantillonnage d'excitation (s) (ex. `0.10`, sous-divisé en RK4 `<= 0.02 s`).
+    pub pas_temps_dt_s: Option<f64>,
+    /// Seuil admissible de tension des aussières en `% MBL` (ex. `50.0` selon `OCIMF MEG4`).
+    pub seuil_tension_mbl_pct: Option<f64>,
+}
+
+/// Liste exhaustive des paramètres manquants pour une étude d'agitation portuaire (`AG-04`).
+#[must_use]
+pub fn manques_port_agitation_v2(
+    mer: &crate::site::EtatMerV2,
+    e: &EntreesPortDomaineV2,
+) -> Vec<String> {
+    let mut m = Vec::new();
+    if mer.hm0_m.is_none() {
+        m.push("Hm0 au large (m)".to_string());
+    }
+    if mer.tp_s.is_none() {
+        m.push("période de pic Tp (s)".to_string());
+    }
+    if e.dir_houle_deg.is_none() {
+        m.push("direction nautique de provenance de la houle (deg)".to_string());
+    }
+    if e.niveau_zh_m.is_none() {
+        m.push("niveau d'eau statique ZH (m)".to_string());
+    }
+    if e.profondeur_bassin_m.is_none() {
+        m.push("profondeur draguée du bassin portuaire (m)".to_string());
+    }
+    if e.digue_architecture.is_none() {
+        m.push("architecture de la digue extérieure".to_string());
+    }
+    if e.digue_angle_deg.is_none() {
+        m.push("orientation de la digue extérieure (deg)".to_string());
+    }
+    if e.digue_longueur_m.is_none() {
+        m.push("longueur de la digue extérieure (m)".to_string());
+    }
+    if e.digue_rc_m.is_none() {
+        m.push("cote de crête Rc de la digue extérieure (m)".to_string());
+    }
+    if e.digue_dn_m.is_none() {
+        m.push("diamètre nominal Dn de carapace de digue (m)".to_string());
+    }
+    if e.digue_cot_alpha.is_none() {
+        m.push("pente cot(alpha) de la digue extérieure".to_string());
+    }
+    if e.digue_kd.is_none() {
+        m.push("coefficient de stabilité Kd de la digue extérieure".to_string());
+    }
+    if e.largeur_passe_m.is_none() {
+        m.push("largeur de la passe d'entrée portuaire (m)".to_string());
+    }
+    if e.quai_nord_arch.is_none() {
+        m.push("architecture constructive du Quai Nord".to_string());
+    }
+    if e.quai_nord_longueur_m.is_none() {
+        m.push("longueur du Quai Nord (m)".to_string());
+    }
+    if e.quai_nord_cote_m.is_none() {
+        m.push("cote d'arase du Quai Nord (m)".to_string());
+    }
+    if e.quai_est_arch.is_none() {
+        m.push("architecture constructive du Quai Est".to_string());
+    }
+    if e.fond_darse_arch.is_none() {
+        m.push("architecture d'amortissement du fond de darse".to_string());
+    }
+    if e.navire_classe.is_none() {
+        m.push("classe de navire de projet au poste".to_string());
+    }
+    if e.amarrage_mou_pct.is_none() {
+        m.push("mou initial des lignes d'amarrage (%)".to_string());
+    }
+    if e.nb_aussieres.is_none() {
+        m.push("nombre d'aussières d'amarrage".to_string());
+    }
+    m
+}
+
+/// Liste exhaustive des paramètres manquants pour une étude 6-DOF de tenue à quai (`AG-04`).
+#[must_use]
+pub fn manques_navire_tenue_6dof_v2(
+    mer: &crate::site::EtatMerV2,
+    e: &EntreesNavire6DofDomaineV2,
+) -> Vec<String> {
+    let mut m = manques_port_agitation_v2(mer, &e.port);
+    if e.duree_simulation_s.is_none() {
+        m.push("durée d'intégration temporelle Cummins 6-DOF (s)".to_string());
+    }
+    if e.pas_temps_dt_s.is_none() {
+        m.push("pas de temps d'excitation 6-DOF dt (s)".to_string());
+    }
+    m
+}
+
+fn combiner_verdicts(a: Verdict, b: Verdict) -> Verdict {
+    match (a, b) {
+        (Verdict::NeTientPas, _) | (_, Verdict::NeTientPas) => Verdict::NeTientPas,
+        (Verdict::Tient, _) | (_, Verdict::Tient) => Verdict::Tient,
+        (Verdict::SansSeuil, Verdict::SansSeuil) => Verdict::SansSeuil,
+    }
+}
+
+/// Réponse complète de [`evaluer_cas_etude_v2`] portant diagnostics, résultats traçables `[V]/[L]/[C]/[NV]`,
+/// verdict explicite et liste des manques éventuels.
+#[derive(Debug)]
+pub struct ReponseEtudeV2<'a> {
+    pub domaine: crate::cas::DomaineOuvrageV2,
+    pub capacite: crate::cas::CapaciteDomaineV2,
+    pub est_presentable: bool,
+    pub transfert_pied: Option<lem_physics::propagation::TransfertPiedOuvrage>,
+    pub diagnostic_dean: Option<lem_physics::dean::DiagnosticFentonMcKee>,
+    pub surverse_q_l_s_m: Option<Resultat<'a>>,
+    pub grandeur_principale: Option<Resultat<'a>>,
+    pub indicateurs_caisson: Option<IndicateursCaissonV2>,
+    pub affouillement: Option<IndicateursAffouillementV2>,
+    pub indicateurs_port_navire: Option<IndicateursPortNavireV2>,
+    pub verdict: Verdict,
+    pub entrees_non_verifiees: Vec<&'static str>,
+    pub manques: Vec<String>,
+    pub message_indisponibilite: Option<&'static str>,
+}
+
+fn envelopper_resultat_v2<'a>(
+    valeur: f64,
+    unite: &'static str,
+    min: f64,
+    max: f64,
+    niveau_plage: f64,
+    prov: Provenance<'a>,
+    force_nv: bool,
+) -> Result<Resultat<'a>, CalculImpossible> {
+    let lo = min.min(max).min(valeur);
+    let hi = min.max(max).max(valeur);
+    let plage = Plage::new(lo, hi, niveau_plage)
+        .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+    let r = if !force_nv && prov.est_presentable() {
+        Resultat::new(valeur, unite, plage, prov)
+    } else {
+        Resultat::non_verifie(valeur, unite, plage, prov)
+    };
+    r.map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))
+}
+
+fn conditions_au_pied_v2(
+    mer: &crate::site::EtatMerV2,
+    besoin_profondeur: bool,
+    besoin_obliquite_stricte: bool,
+) -> Result<
+    (
+        f64,
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+        f64,
+        Option<f64>,
+        Option<lem_physics::propagation::TransfertPiedOuvrage>,
+        Vec<&'static str>,
+        Vec<String>,
+    ),
+    CalculImpossible,
+> {
+    let mut manques_crit = Vec::new();
+    let Some(hm0_raw) = mer.hm0_m else {
+        manques_crit.push(String::from("Hm0 / Hs manquant"));
+        return Err(CalculImpossible::nouveau(manques_crit));
+    };
+
+    let mut nv_list: Vec<&'static str> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    if !mer.provenance_houle.est_presentable() {
+        nv_list.push("état de mer [NV]");
+    }
+
+    if mer.est_au_large {
+        let Some(tp) = mer.tp_s else {
+            manques_crit.push(String::from("Tp manquant pour le transfert large -> pied"));
+            return Err(CalculImpossible::nouveau(manques_crit));
+        };
+        let Some(beta) = mer.beta_rad else {
+            manques_crit.push(String::from("angle d'incidence β manquant pour la réfraction de Snell (jamais 0 par défaut)"));
+            return Err(CalculImpossible::nouveau(manques_crit));
+        };
+        let Some(bathy) = mer.bathymetrie_transfert else {
+            manques_crit.push(String::from("bathymétrie large -> pied absente"));
+            return Err(CalculImpossible::nouveau(manques_crit));
+        };
+        let Some(pente) = bathy.pente_avant_plage_tan else {
+            manques_crit.push(String::from("pente d'avant-plage tan(θ) absente (jamais 0 par défaut)"));
+            return Err(CalculImpossible::nouveau(manques_crit));
+        };
+        let kd = match bathy.k_d {
+            Some(v) => v,
+            None => {
+                nv_list.push("Kd diffraction supposé = 1.0");
+                notes.push(String::from("Kd non fourni -> 1.0 appliqué [NV]"));
+                1.0
+            }
+        };
+        let tr = lem_physics::propagation::transferer_large_vers_pied(
+            hm0_raw,
+            tp,
+            bathy.d_large_m,
+            beta.to_degrees(),
+            bathy.d_toe_m,
+            pente,
+            kd,
+        )
+        .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+
+        let tm_m10 = mer.tm_minus_1_0_s.unwrap_or(tr.t_m_minus_1_0);
+        if mer.tm_minus_1_0_s.is_none() {
+            notes.push(String::from("Tm-1,0 au pied estimé via Tp/1.1 [C]"));
+        }
+        return Ok((
+            tr.h_1_3_toe,
+            Some(tm_m10),
+            mer.tm_s,
+            Some(tp),
+            tr.beta_toe_deg,
+            Some(bathy.d_toe_m),
+            Some(tr),
+            nv_list,
+            notes,
+        ));
+    }
+
+    // Conditions locales déjà au pied
+    let beta_deg = match mer.beta_rad {
+        Some(b) => b.to_degrees(),
+        None if besoin_obliquite_stricte => {
+            manques_crit.push(String::from("angle d'attaque β (radians) manquant"));
+            return Err(CalculImpossible::nouveau(manques_crit));
+        }
+        None => {
+            nv_list.push("incidence β non renseignée (normale supposée)");
+            notes.push(String::from("incidence β absente -> 0° supposée [NV]"));
+            0.0
+        }
+    };
+    if besoin_profondeur && mer.profondeur_toe_m.is_none() {
+        manques_crit.push(String::from("profondeur au pied d_toe manquante"));
+        return Err(CalculImpossible::nouveau(manques_crit));
+    }
+
+    Ok((
+        hm0_raw,
+        mer.tm_minus_1_0_s,
+        mer.tm_s,
+        mer.tp_s,
+        beta_deg,
+        mer.profondeur_toe_m,
+        None,
+        nv_list,
+        notes,
+    ))
+}
+
+fn calculer_surverse_beton_v2(
+    hm0_toe: f64,
+    tm_m10_toe: f64,
+    cot_alpha: f64,
+    rc_m: f64,
+    revetement: eurotop::TypeRevetementBeton,
+    beta_deg: f64,
+    surete: eurotop::NiveauSurete,
+) -> Result<f64, CalculImpossible> {
+    let (hm0_eff, tm_eff, fact_diff) =
+        eurotop::diffraction_grand_angle_eq_5_31(hm0_toe, tm_m10_toe, beta_deg)
+            .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+    if fact_diff == 0.0 || hm0_eff <= 0.0 || tm_eff <= 0.0 {
+        return Ok(0.0);
+    }
+    let xi_eff = eurotop::xi_m_minus_1_0(1.0 / cot_alpha, hm0_eff, tm_eff)
+        .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+    let gf_mod_cubes = eurotop::gamma_f_modifie_avec_noyau(
+        eurotop::Revetement::Cubes.gamma_f(),
+        xi_eff,
+        true,
+    );
+
+    let (rev_map, ratio_gf) = match revetement {
+        eurotop::TypeRevetementBeton::Tetrapodes => (eurotop::Revetement::Tetrapodes, 1.0),
+        eurotop::TypeRevetementBeton::Dolos => (eurotop::Revetement::Dolos, 1.0),
+        eurotop::TypeRevetementBeton::AccropodeI => (eurotop::Revetement::Accropode, 1.0),
+        eurotop::TypeRevetementBeton::CubesDeuxCouches => (eurotop::Revetement::Cubes, 1.0),
+        other => {
+            let gf_mod_cible = eurotop::gamma_f_modifie_avec_noyau(other.gamma_f(), xi_eff, true);
+            (eurotop::Revetement::Cubes, gf_mod_cible / gf_mod_cubes)
+        }
+    };
+    let tal = eurotop::Talus {
+        hm0: hm0_toe,
+        tm_minus_1_0: tm_m10_toe,
+        tan_alpha: 1.0 / cot_alpha,
+        // `surverse_moyenne_v2` applique `γf,mod(Cubes, ξ_eff)` au dénominateur ; diviser `Rc`
+        // par `γf,mod(cible, ξ_eff) / γf,mod(Cubes, ξ_eff)` restitue la loi Eq 6.7 exacte.
+        rc: rc_m / ratio_gf,
+        revetement: rev_map,
+        gamma_b: 1.0,
+        gamma_beta: 1.0,
+    };
+    eurotop::surverse_moyenne_v2(&tal, beta_deg, true, surete)
+        .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))
+}
+
+fn construire_entrees_port_physique(
+    mer: &crate::site::EtatMerV2,
+    e: &EntreesPortDomaineV2,
+) -> Result<lem_physics::port_agitation::EntreesPortUnifie1_1, CalculImpossible> {
+    let manques = manques_port_agitation_v2(mer, e);
+    if !manques.is_empty() {
+        return Err(CalculImpossible::nouveau(manques));
+    }
+    let nb_auss = e.nb_aussieres.unwrap();
+    if !(4..=24).contains(&nb_auss) {
+        return Err(CalculImpossible::nouveau(vec![format!(
+            "nombre d'aussières hors domaine OCIMF MEG4 [4 ; 24] : {nb_auss}"
+        )]));
+    }
+    let mou = e.amarrage_mou_pct.unwrap();
+    if !mou.is_finite() || !(0.3..=12.0).contains(&mou) {
+        return Err(CalculImpossible::nouveau(vec![format!(
+            "mou d'amarrage hors domaine [0,3 % ; 12,0 %] : {mou}"
+        )]));
+    }
+    let passe = e.largeur_passe_m.unwrap();
+    let long_digue = e.digue_longueur_m.unwrap();
+    if !passe.is_finite() || passe <= 0.0 || !long_digue.is_finite() || long_digue <= 0.0 {
+        return Err(CalculImpossible::nouveau(vec![
+            "largeur_passe_m et digue_longueur_m doivent être strictement positifs et finis"
+                .to_string(),
+        ]));
+    }
+    Ok(lem_physics::port_agitation::EntreesPortUnifie1_1 {
+        hm0_large_m: mer.hm0_m.unwrap(),
+        tp_s: mer.tp_s.unwrap(),
+        dir_houle_deg: e.dir_houle_deg.unwrap(),
+        niveau_zh_m: e.niveau_zh_m.unwrap(),
+        profondeur_bassin_m: e.profondeur_bassin_m.unwrap(),
+        digue_architecture: e.digue_architecture.unwrap(),
+        digue_angle_deg: e.digue_angle_deg.unwrap(),
+        digue_longueur_m: long_digue,
+        digue_rc_m: e.digue_rc_m.unwrap(),
+        digue_dn_m: e.digue_dn_m.unwrap(),
+        digue_cot_alpha: e.digue_cot_alpha.unwrap(),
+        digue_kd: e.digue_kd.unwrap(),
+        largeur_passe_m: passe,
+        quai_nord_arch: e.quai_nord_arch.unwrap(),
+        quai_nord_longueur_m: e.quai_nord_longueur_m.unwrap(),
+        quai_nord_cote_m: e.quai_nord_cote_m.unwrap(),
+        quai_est_arch: e.quai_est_arch.unwrap(),
+        fond_darse_arch: e.fond_darse_arch.unwrap(),
+        navire_classe: e.navire_classe.unwrap(),
+        amarrage_mou_pct: mou,
+        nb_aussieres: nb_auss,
+    })
+}
+
+/// Calcule l'agitation portuaire 1:1 (`[L]` Goda 2010 ch. 3.4 + Jarlan 1961 + PIANC WG 115)
+/// lorsque toutes les entrées géométriques et océano-météo sont renseignées, ou refuse avec
+/// [`CalculImpossible`] si une entrée obligatoire manque (`AG-04`, `R-04`).
+pub fn calculer_port_agitation_v2(
+    mer: &crate::site::EtatMerV2,
+    e: &EntreesPortDomaineV2,
+) -> Result<ReponseEtudeV2<'static>, CalculImpossible> {
+    let ent_phys = construire_entrees_port_physique(mer, e)?;
+    let out = lem_physics::port_agitation::evaluer_port_unifie_1_1(&ent_phys)
+        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+
+    let mut nvs = Vec::new();
+    let mut manques = Vec::new();
+    if !mer.provenance_houle.est_presentable() {
+        nvs.push("état de mer [NV]");
+        manques.push("état de mer non vérifié [NV]".to_string());
+    }
+    if !e.provenance_parametres.est_presentable() {
+        nvs.push("géométrie portuaire [NV]");
+        manques.push("paramètres géométriques portuaires marqués [NV]".to_string());
+    }
+
+    let hs_poste = out.quai_nord.hs_devant_quai_m;
+    let r_hs = envelopper_resultat_v2(
+        hs_poste,
+        "m",
+        hs_poste * 0.85,
+        hs_poste * 1.18,
+        0.90,
+        Provenance::livre(
+            "Goda (2010) Random Seas ch.3.4 + Jarlan (1961) + PIANC WG 115 (Agitation portuaire)",
+        ),
+        !nvs.is_empty(),
+    )?;
+    let r_q = envelopper_resultat_v2(
+        out.digue.q_surverse_l_s_m,
+        "l/s/m",
+        out.digue.q_surverse_l_s_m * 0.80,
+        out.digue.q_surverse_l_s_m * 1.25,
+        0.68,
+        Provenance::livre("EurOtop 2018 (franchissement digue extérieure portuaire)"),
+        !nvs.is_empty(),
+    )?;
+
+    let verdict = juger(hs_poste, e.seuil_hs_poste_m);
+    let est_presentable = nvs.is_empty() && r_hs.est_presentable() && r_q.est_presentable();
+
+    Ok(ReponseEtudeV2 {
+        domaine: crate::cas::DomaineOuvrageV2::PortAgitationBassin,
+        capacite: crate::cas::CapaciteDomaineV2::Calculable {
+            modules: &["port_agitation", "houle", "eurotop"],
+        },
+        est_presentable,
+        transfert_pied: None,
+        diagnostic_dean: None,
+        surverse_q_l_s_m: Some(r_q),
+        grandeur_principale: Some(r_hs),
+        indicateurs_caisson: None,
+        affouillement: None,
+        indicateurs_port_navire: Some(IndicateursPortNavireV2 {
+            hs_poste_m: hs_poste,
+            hs_adm_pianc_m: out.navire.hs_adm_pianc_m,
+            hs_onde_longue_m: out.quai_nord.hs_onde_longue_m,
+            kd_diffraction_poste: out.quai_nord.kd_diffraction,
+            kr_quai_nord: out.quai_nord.kr_effectif,
+            facteur_reverberation_bassin: out.facteur_reverberation_bassin,
+            roulis_max_deg: out.navire.roulis_max_deg,
+            cavalement_max_m: out.navire.cavalement_max_m,
+            embardee_max_m: out.navire.embardee_max_m,
+            tension_max_kn: out.navire.tension_max_kn,
+            tension_mbl_pct: out.navire.tension_mbl_pct,
+            compression_defense_kn: out.navire.compression_defense_kn,
+            cummins_roulis_dyn_deg: None,
+            cummins_tension_dyn_kn: None,
+            cummins_defense_dyn_kn: None,
+        }),
+        verdict,
+        entrees_non_verifiees: nvs,
+        manques,
+        message_indisponibilite: None,
+    })
+}
+
+/// Calcule la tenue dynamique 6-DOF à quai (`[C]` Cummins 1962 + Perez & Fossen 2008 RK4 + OCIMF MEG4)
+/// lorsque toutes les entrées portuaires et d'amarrage sont fournies, ou refuse avec [`CalculImpossible`] (`AG-04`).
+pub fn calculer_navire_tenue_6dof_v2(
+    mer: &crate::site::EtatMerV2,
+    e: &EntreesNavire6DofDomaineV2,
+) -> Result<ReponseEtudeV2<'static>, CalculImpossible> {
+    let manques_init = manques_navire_tenue_6dof_v2(mer, e);
+    if !manques_init.is_empty() {
+        return Err(CalculImpossible::nouveau(manques_init));
+    }
+    let duree_s = e.duree_simulation_s.unwrap();
+    let dt_s = e.pas_temps_dt_s.unwrap();
+    if !duree_s.is_finite() || !(10.0..=7200.0).contains(&duree_s) {
+        return Err(CalculImpossible::nouveau(vec![format!(
+            "durée de simulation Cummins hors domaine [10 ; 7200] s : {duree_s}"
+        )]));
+    }
+    if !dt_s.is_finite() || !(0.01..=1.0).contains(&dt_s) {
+        return Err(CalculImpossible::nouveau(vec![format!(
+            "pas de temps dt_s hors domaine [0,01 ; 1,0] s : {dt_s}"
+        )]));
+    }
+
+    let ent_phys = construire_entrees_port_physique(mer, &e.port)?;
+    let out_port = lem_physics::port_agitation::evaluer_port_unifie_1_1(&ent_phys)
+        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+
+    let d_poste = (ent_phys.profondeur_bassin_m + ent_phys.niveau_zh_m).max(4.0);
+    let k_poste = lem_physics::houle::resoudre_k(ent_phys.tp_s, d_poste)
+        .map_err(|err| CalculImpossible::nouveau(vec![err.to_string()]))?;
+    let omega = 2.0 * std::f64::consts::PI / ent_phys.tp_s;
+    let omega_ig = omega / 6.5;
+    let k_ig = omega_ig / (lem_physics::G * d_poste).sqrt();
+    let a_ss = 0.5 * out_port.quai_nord.hs_devant_quai_m;
+    let a_ig = 0.5 * out_port.quai_nord.hs_onde_longue_m;
+
+    let mut sim = lem_physics::cummins_6dof::SimulateurCumminsNavire6Dof::nouveau(
+        ent_phys.navire_classe,
+        "quai_nord".to_string(),
+        ent_phys.nb_aussieres,
+        ent_phys.amarrage_mou_pct,
+        d_poste,
+    );
+
+    let n_steps = (duree_s / dt_s).ceil() as usize;
+    for step in 0..n_steps {
+        let t = (step as f64) * dt_s;
+        let eta_ss = a_ss * (omega * t).sin();
+        let eta_ig = a_ig * (omega_ig * t + 0.4).sin();
+        let eta = eta_ss + eta_ig;
+        let deta_along = a_ss * k_poste * 0.65 * (omega * t).cos()
+            + a_ig * k_ig * 0.85 * (omega_ig * t + 0.4).cos();
+        let deta_normal = a_ss * k_poste * 0.75 * (omega * t + 0.6).cos()
+            + a_ig * k_ig * 0.50 * (omega_ig * t + 0.9).cos();
+        let u_orb = omega * a_ss / (k_poste * d_poste).tanh().max(0.2);
+        let u_ig = (lem_physics::G / d_poste).sqrt() * eta_ig;
+        sim.avancer_rk4(
+            dt_s,
+            eta,
+            deta_along,
+            deta_normal,
+            0.65 * u_orb * (omega * t).sin() + u_ig,
+            0.75 * u_orb * (omega * t + 0.6).sin() + 0.5 * u_ig,
+        );
+    }
+
+    let tension_ret_kn = out_port.navire.tension_max_kn.max(sim.tension_max_kn);
+    let mbl_pct_ret = ((tension_ret_kn / sim.mbl_kn) * 100.0).max(out_port.navire.tension_mbl_pct);
+    let roulis_dyn_deg = sim.max_abs_xi[3].to_degrees();
+
+    let mut nvs = Vec::new();
+    let mut manques = Vec::new();
+    if !mer.provenance_houle.est_presentable() {
+        nvs.push("état de mer [NV]");
+        manques.push("état de mer non vérifié [NV]".to_string());
+    }
+    if !e.port.provenance_parametres.est_presentable() {
+        nvs.push("paramètres navire/amarrage [NV]");
+        manques.push("paramètres d'amarrage / bassin marqués [NV]".to_string());
+    }
+
+    let r_mbl = envelopper_resultat_v2(
+        mbl_pct_ret,
+        "% MBL",
+        mbl_pct_ret * 0.88,
+        mbl_pct_ret * 1.15,
+        0.90,
+        Provenance::calculee(
+            "Cummins (1962) + Perez & Fossen (2008) RK4 + Goda (2010) + PIANC WG 115 / OCIMF MEG4",
+        ),
+        !nvs.is_empty(),
+    )?;
+
+    let verdict = juger(mbl_pct_ret, e.seuil_tension_mbl_pct);
+    let est_presentable = nvs.is_empty() && r_mbl.est_presentable();
+
+    Ok(ReponseEtudeV2 {
+        domaine: crate::cas::DomaineOuvrageV2::NavireTenue6Dof,
+        capacite: crate::cas::CapaciteDomaineV2::Calculable {
+            modules: &["port_agitation", "cummins_6dof", "houle"],
+        },
+        est_presentable,
+        transfert_pied: None,
+        diagnostic_dean: None,
+        surverse_q_l_s_m: None,
+        grandeur_principale: Some(r_mbl),
+        indicateurs_caisson: None,
+        affouillement: None,
+        indicateurs_port_navire: Some(IndicateursPortNavireV2 {
+            hs_poste_m: out_port.quai_nord.hs_devant_quai_m,
+            hs_adm_pianc_m: out_port.navire.hs_adm_pianc_m,
+            hs_onde_longue_m: out_port.quai_nord.hs_onde_longue_m,
+            kd_diffraction_poste: out_port.quai_nord.kd_diffraction,
+            kr_quai_nord: out_port.quai_nord.kr_effectif,
+            facteur_reverberation_bassin: out_port.facteur_reverberation_bassin,
+            roulis_max_deg: out_port.navire.roulis_max_deg.max(roulis_dyn_deg),
+            cavalement_max_m: out_port.navire.cavalement_max_m.max(sim.max_abs_xi[0]),
+            embardee_max_m: out_port.navire.embardee_max_m.max(sim.max_abs_xi[1]),
+            tension_max_kn: tension_ret_kn,
+            tension_mbl_pct: mbl_pct_ret,
+            compression_defense_kn: out_port.navire.compression_defense_kn.max(sim.defense_max_kn),
+            cummins_roulis_dyn_deg: Some(roulis_dyn_deg),
+            cummins_tension_dyn_kn: Some(sim.tension_max_kn),
+            cummins_defense_dyn_kn: Some(sim.defense_max_kn),
+        }),
+        verdict,
+        entrees_non_verifiees: nvs,
+        manques,
+        message_indisponibilite: None,
+    })
+}
+
+/// Évaluateur unifié Wave 2 Option A avec extensions optionnelles pour `PortAgitation` et `NavireTenue6Dof` :
+/// - si les entrées complètes portuaires / 6-DOF sont fournies, délègue proprement à `lem_physics` avec provenance `[L]` / `[C]` ;
+/// - si les entrées portuaires / 6-DOF manquent (`None` ou incomplètes), conserve le verrou explicite `[NV]` / `EstimationNonDisponible` (`R-04`).
+pub fn evaluer_cas_etude_v2_avec_extensions<'a>(
+    cas: &CasEtudeV2<'a>,
+    port_ext: Option<&EntreesPortDomaineV2>,
+    navire_ext: Option<&EntreesNavire6DofDomaineV2>,
+) -> Result<ReponseEtudeV2<'static>, CalculImpossible> {
+    cas.structure
+        .verifier()
+        .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+    let domaine = cas.structure.domaine_v2();
+    let capacite = domaine.capacite();
+
+    match cas.structure {
+        crate::structure::StructureV2::PortAgitation { .. } => {
+            if let Some(ext) = port_ext {
+                let manques_p = manques_port_agitation_v2(&cas.etat_mer, ext);
+                if manques_p.is_empty() {
+                    return calculer_port_agitation_v2(&cas.etat_mer, ext);
+                }
+                let msg = "entrées géométriques portuaires incomplètes -> blocage [NV] (R-04)";
+                return Ok(ReponseEtudeV2 {
+                    domaine,
+                    capacite,
+                    est_presentable: false,
+                    transfert_pied: None,
+                    diagnostic_dean: None,
+                    surverse_q_l_s_m: None,
+                    grandeur_principale: None,
+                    indicateurs_caisson: None,
+                    affouillement: None,
+                    indicateurs_port_navire: None,
+                    verdict: Verdict::SansSeuil,
+                    entrees_non_verifiees: vec!["entrées portuaires incomplètes [NV]"],
+                    manques: manques_p,
+                    message_indisponibilite: Some(msg),
+                });
+            }
+            let msg = match capacite {
+                crate::cas::CapaciteDomaineV2::EstimationNonDisponible { raison, .. } => Some(raison),
+                _ => None,
+            };
+            return Ok(ReponseEtudeV2 {
+                domaine,
+                capacite,
+                est_presentable: false,
+                transfert_pied: None,
+                diagnostic_dean: None,
+                surverse_q_l_s_m: None,
+                grandeur_principale: None,
+                indicateurs_caisson: None,
+                affouillement: None,
+                indicateurs_port_navire: None,
+                verdict: Verdict::SansSeuil,
+                entrees_non_verifiees: vec!["domaine hors périmètre sans géométrie portuaire complète [NV]"],
+                manques: vec![msg.unwrap_or("EstimationNonDisponible [NV]").to_string()],
+                message_indisponibilite: msg,
+            });
+        }
+        crate::structure::StructureV2::NavireTenue6Dof { .. } => {
+            if let Some(ext) = navire_ext {
+                let manques_n = manques_navire_tenue_6dof_v2(&cas.etat_mer, ext);
+                if manques_n.is_empty() {
+                    return calculer_navire_tenue_6dof_v2(&cas.etat_mer, ext);
+                }
+                let msg = "entrées d'amarrage / carène 6-DOF incomplètes -> blocage [NV] (R-04)";
+                return Ok(ReponseEtudeV2 {
+                    domaine,
+                    capacite,
+                    est_presentable: false,
+                    transfert_pied: None,
+                    diagnostic_dean: None,
+                    surverse_q_l_s_m: None,
+                    grandeur_principale: None,
+                    indicateurs_caisson: None,
+                    affouillement: None,
+                    indicateurs_port_navire: None,
+                    verdict: Verdict::SansSeuil,
+                    entrees_non_verifiees: vec!["entrées 6-DOF incomplètes [NV]"],
+                    manques: manques_n,
+                    message_indisponibilite: Some(msg),
+                });
+            }
+            let msg = match capacite {
+                crate::cas::CapaciteDomaineV2::EstimationNonDisponible { raison, .. } => Some(raison),
+                _ => None,
+            };
+            return Ok(ReponseEtudeV2 {
+                domaine,
+                capacite,
+                est_presentable: false,
+                transfert_pied: None,
+                diagnostic_dean: None,
+                surverse_q_l_s_m: None,
+                grandeur_principale: None,
+                indicateurs_caisson: None,
+                affouillement: None,
+                indicateurs_port_navire: None,
+                verdict: Verdict::SansSeuil,
+                entrees_non_verifiees: vec!["domaine hors périmètre sans paramètres 6-DOF complets [NV]"],
+                manques: vec![msg.unwrap_or("EstimationNonDisponible [NV]").to_string()],
+                message_indisponibilite: msg,
+            });
+        }
+        crate::structure::StructureV2::BarrageDeversoir {
+            largeur_m,
+            hauteur_crete_p_m,
+            charge_h0_m,
+            forme,
+            coeff_c_impose,
+            ..
+        } => {
+            let dev = lem_physics::barrage::Deversoir {
+                largeur_m,
+                charge_m: charge_h0_m,
+                hauteur_crete_m: hauteur_crete_p_m,
+                forme,
+                coefficient_impose: coeff_c_impose,
+            };
+            let q_m3s = lem_physics::barrage::debit_deversoir(&dev)
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+            let mut manques = Vec::new();
+            let mut nvs = Vec::new();
+            if hauteur_crete_p_m.is_none() {
+                nvs.push("hauteur de crête P absente (contrôle H <= 1.25 P non vérifié)");
+                manques.push(String::from("hauteur P absente — contrôle H/P <= 1.25 impossible [NV]"));
+            }
+            let force_nv = !nvs.is_empty();
+            let r = envelopper_resultat_v2(
+                q_m3s,
+                "m³/s",
+                q_m3s * 0.95,
+                q_m3s * 1.05,
+                0.90,
+                Provenance::livre("USBR Design of Small Dams / HEC-HMS (SI)"),
+                force_nv,
+            )?;
+            let verdict = juger(q_m3s * 1000.0, cas.q_admissible_l_s_m);
+            return Ok(ReponseEtudeV2 {
+                domaine,
+                capacite,
+                est_presentable: r.est_presentable(),
+                transfert_pied: None,
+                diagnostic_dean: None,
+                surverse_q_l_s_m: Some(r),
+                grandeur_principale: None,
+                indicateurs_caisson: None,
+                affouillement: None,
+                indicateurs_port_navire: None,
+                verdict,
+                entrees_non_verifiees: nvs,
+                manques,
+                message_indisponibilite: None,
+            });
+        }
+        _ => {}
+    }
+
+    let besoin_prof = matches!(
+        cas.structure,
+        crate::structure::StructureV2::CaissonComposite { .. }
+            | crate::structure::StructureV2::Pieu { .. }
+            | crate::structure::StructureV2::ConduiteSousMarine { .. }
+            | crate::structure::StructureV2::SabletteFond { .. }
+    );
+    let besoin_obl_stricte = matches!(
+        cas.structure,
+        crate::structure::StructureV2::CaissonComposite { .. }
+    );
+    let (hm0_toe, tm_m10_opt, tm_opt, tp_opt, beta_deg, d_toe_opt, transfert_pied, mut nvs, mut manques) =
+        conditions_au_pied_v2(&cas.etat_mer, besoin_prof, besoin_obl_stricte)?;
+
+    let diagnostic_dean = match (d_toe_opt, tp_opt.or(tm_m10_opt).or(tm_opt)) {
+        (Some(d), Some(t)) => lem_physics::dean::diagnostiquer_regime(hm0_toe, t, d).ok(),
+        _ => None,
+    };
+
+    let mut surverse_q = None;
+    let mut grandeur_principale = None;
+    let mut ind_caisson = None;
+    let mut ind_aff = None;
+    let mut verdict = Verdict::SansSeuil;
+
+    match cas.structure {
+        crate::structure::StructureV2::TalusEnrochement {
+            cot_alpha,
+            dn50_m,
+            delta,
+            permeabilite,
+            n_vagues,
+            sd_admissible,
+            rc_m,
+            revetement,
+            ..
+        } => {
+            if let (Some(rc), Some(tm10), Some(rev)) = (rc_m, tm_m10_opt, revetement) {
+                let tal = eurotop::Talus {
+                    hm0: hm0_toe,
+                    tm_minus_1_0: tm10,
+                    tan_alpha: 1.0 / cot_alpha,
+                    rc,
+                    revetement: rev,
+                    gamma_b: 1.0,
+                    gamma_beta: 1.0,
+                };
+                let est_rug = !rev.est_lisse();
+                let q_moy = eurotop::surverse_moyenne_v2(&tal, beta_deg, est_rug, eurotop::NiveauSurete::Moyenne)
+                    .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?
+                    * 1000.0;
+                let q_des = eurotop::surverse_moyenne_v2(&tal, beta_deg, est_rug, eurotop::NiveauSurete::Design)
+                    .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?
+                    * 1000.0;
+                let q_val = if cas.surete == eurotop::NiveauSurete::Design { q_des } else { q_moy };
+                let r_q = envelopper_resultat_v2(
+                    q_val,
+                    "l/s/m",
+                    q_moy,
+                    q_des,
+                    0.68,
+                    Provenance::livre("EurOtop 2018 Eqs 5.10/5.11 + Eq 6.9/5.31"),
+                    !nvs.is_empty(),
+                )?;
+                verdict = juger(q_val, cas.q_admissible_l_s_m);
+                surverse_q = Some(r_q);
+            }
+            if let (Some(dn50), Some(del), Some(p), Some(nv), Some(sd), Some(tm)) = (
+                dn50_m,
+                delta,
+                permeabilite,
+                n_vagues,
+                sd_admissible,
+                tm_opt,
+            ) {
+                let c_vdm = stabilite::CasVanDerMeer {
+                    hs: hm0_toe,
+                    tm,
+                    n: nv,
+                    sd,
+                    p,
+                    cot_alpha,
+                    delta: del,
+                };
+                let adm = stabilite::hs_admissible_vdm(&c_vdm, dn50)
+                    .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+                let des = stabilite::hs_admissible_vdm_avec_coefficients(
+                    &c_vdm,
+                    dn50,
+                    stabilite::c_pl_design(),
+                    stabilite::c_s_design(),
+                )
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+                grandeur_principale = Some(envelopper_resultat_v2(
+                    adm.hs_m,
+                    "m",
+                    des.hs_m,
+                    adm.hs_m,
+                    0.90,
+                    Provenance::livre("CIRIA C683 Eqs 5.136-5.138 (Enrochement)"),
+                    !nvs.is_empty(),
+                )?);
+                verdict = combiner_verdicts(verdict, juger(hm0_toe, Some(adm.hs_m)));
+            }
+        }
+        crate::structure::StructureV2::TalusBlocsBeton {
+            cot_alpha,
+            dn_m,
+            rho_beton,
+            bloc,
+            zone,
+            nod_admissible,
+            n_vagues,
+            rc_m,
+            revetement_eurotop,
+            ..
+        } => {
+            if let (Some(rc), Some(tm10)) = (rc_m, tm_m10_opt) {
+                let q_moy = calculer_surverse_beton_v2(
+                    hm0_toe,
+                    tm10,
+                    cot_alpha,
+                    rc,
+                    revetement_eurotop,
+                    beta_deg,
+                    eurotop::NiveauSurete::Moyenne,
+                )? * 1000.0;
+                let q_des = calculer_surverse_beton_v2(
+                    hm0_toe,
+                    tm10,
+                    cot_alpha,
+                    rc,
+                    revetement_eurotop,
+                    beta_deg,
+                    eurotop::NiveauSurete::Design,
+                )? * 1000.0;
+                let q_val = if cas.surete == eurotop::NiveauSurete::Design { q_des } else { q_moy };
+                surverse_q = Some(envelopper_resultat_v2(
+                    q_val,
+                    "l/s/m",
+                    q_moy,
+                    q_des,
+                    0.68,
+                    Provenance::livre("EurOtop 2018 Table 6.2 + Eq 6.9 / 5.31 (Blocs béton)"),
+                    !nvs.is_empty(),
+                )?);
+                verdict = juger(q_val, cas.q_admissible_l_s_m);
+            }
+            let rho_eau = lem_physics::dean::RHO_EAU_MER;
+            let dim = match bloc {
+                stabilite::TypeBlocBeton::CubeDeuxCouches => {
+                    let tm = tm_opt.ok_or_else(|| {
+                        CalculImpossible::nouveau(vec![String::from("Tm temporelle requise pour VdM Eq 5.152")])
+                    })?;
+                    let nv = n_vagues.ok_or_else(|| {
+                        CalculImpossible::nouveau(vec![String::from("N_vagues requis pour VdM Eq 5.152")])
+                    })?;
+                    stabilite::vdm_cubes_deux_couches(hm0_toe, tm, nod_admissible, nv, rho_beton, rho_eau)
+                }
+                stabilite::TypeBlocBeton::Accropode
+                | stabilite::TypeBlocBeton::CubeUneCouche
+                | stabilite::TypeBlocBeton::CoreLocOuXbloc => {
+                    stabilite::monocouche_table_5_35(hm0_toe, bloc, zone, rho_beton, rho_eau)
+                }
+                _ => stabilite::hudson_blocs_beton(hm0_toe, cot_alpha, bloc, zone, rho_beton, rho_eau),
+            }
+            .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+
+            grandeur_principale = Some(envelopper_resultat_v2(
+                dim.dn_m,
+                "m",
+                dim.dn_m * 0.90,
+                dim.dn_m * 1.10,
+                0.90,
+                Provenance::livre("CIRIA C683 Eqs 5.151-5.162 & Tables 5.34-5.35 (Blocs béton)"),
+                !nvs.is_empty(),
+            )?);
+            if let Some(dn_en_place) = dn_m {
+                verdict = combiner_verdicts(verdict, juger(dim.dn_m, Some(dn_en_place)));
+            }
+        }
+        crate::structure::StructureV2::CaissonComposite {
+            d_berme_m,
+            h_prime_m,
+            h_c_m,
+            largeur_b_m,
+            largeur_berme_bm_m,
+            w_eff_kn_par_m,
+            mu_frottement,
+            regle_moins_15_deg,
+            rho_roche_berme,
+            reflexion_clapotis,
+            d50_sediment_m,
+            ..
+        } => {
+            let h_pied = d_toe_opt.ok_or_else(|| {
+                CalculImpossible::nouveau(vec![String::from("profondeur devant caisson d_toe manquante")])
+            })?;
+            let periode_c = tp_opt.or(tm_m10_opt).or(tm_opt).ok_or_else(|| {
+                CalculImpossible::nouveau(vec![String::from("période Tp/Tm-1,0 manquante pour caisson Goda")])
+            })?;
+            let slope = match cas
+                .etat_mer
+                .bathymetrie_transfert
+                .and_then(|b| b.pente_avant_plage_tan)
+            {
+                Some(s) => s,
+                None => {
+                    nvs.push("pente avant-plage absente pour hb Goda -> 0 supposé");
+                    manques.push(String::from(
+                        "pente avant-plage absente pour hb Goda -> fond horizontal supposé [NV]",
+                    ));
+                    0.0
+                }
+            };
+            let mut pc = lem_physics::caisson::ParamsCaissonGoda::standard(
+                h_pied,
+                d_berme_m,
+                h_prime_m,
+                h_c_m,
+                largeur_b_m,
+                largeur_berme_bm_m,
+                hm0_toe,
+                periode_c,
+                slope,
+                beta_deg,
+            );
+            pc.regle_moins_15_deg = regle_moins_15_deg;
+            pc.mu_frottement = mu_frottement;
+            pc.w_eff_n_par_m = w_eff_kn_par_m.map(|w| w * 1000.0);
+
+            let res_c = lem_physics::caisson::goda_takahashi_caisson(&pc)
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+            let (berme_ns, berme_dn50_m, berme_m50_t) = if largeur_berme_bm_m > 0.0 {
+                let berme = lem_physics::caisson::tanimoto_berme_oblique(
+                    hm0_toe,
+                    periode_c,
+                    h_pied,
+                    d_berme_m,
+                    largeur_berme_bm_m,
+                    beta_deg,
+                    rho_roche_berme,
+                    lem_physics::dean::RHO_EAU_MER,
+                    lem_physics::caisson::VarianteLongueurTanimoto::CiriaLpProfondeurPied,
+                    true,
+                )
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+                (
+                    Some(berme.nombre_stabilite_ns),
+                    Some(berme.dn50_m),
+                    Some(berme.masse_m50_kg / 1000.0),
+                )
+            } else {
+                nvs.push("berme frontale BM = 0 : stabilité Tanimoto non évaluée [NV]");
+                manques.push(String::from(
+                    "largeur de berme BM = 0 : aucune assise frontale pour Tanimoto [NV]",
+                ));
+                (None, None, None)
+            };
+            let gb_vert = eurotop::gamma_beta_mur_vertical_verifie(beta_deg)
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+
+            let (sh_pied, sh_noeud) = if let (Some(refl), Some(d50)) = (reflexion_clapotis, d50_sediment_m) {
+                let clap = lem_physics::bassin::ClapotisPartielOblique::nouveau(
+                    hm0_toe,
+                    periode_c,
+                    d_berme_m,
+                    refl,
+                    0.0,
+                    beta_deg,
+                )
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+                let v0 = clap.vitesses_fond(0.0);
+                let vn = clap.vitesses_fond(clap.distance_premier_noeud());
+                let s0 = lem_physics::affouillement::cisaillement_swart_fond(
+                    v0.u_bed_abs,
+                    periode_c,
+                    d50,
+                    lem_physics::affouillement::RHO_QUARTZ,
+                    lem_physics::affouillement::RHO_EAU_MER,
+                    lem_physics::affouillement::NU_EAU_MER,
+                )
+                .ok()
+                .map(|r| r.ratio_shields);
+                let sn = lem_physics::affouillement::cisaillement_swart_fond(
+                    vn.u_bed_abs,
+                    periode_c,
+                    d50,
+                    lem_physics::affouillement::RHO_QUARTZ,
+                    lem_physics::affouillement::RHO_EAU_MER,
+                    lem_physics::affouillement::NU_EAU_MER,
+                )
+                .ok()
+                .map(|r| r.ratio_shields);
+                (s0, sn)
+            } else {
+                (None, None)
+            };
+
+            let p_kn = res_c.p_total_n_par_m / 1000.0;
+            grandeur_principale = Some(envelopper_resultat_v2(
+                p_kn,
+                "kN/m",
+                p_kn * 0.90,
+                p_kn * 1.15,
+                0.90,
+                Provenance::livre("Goda (2000) / Takahashi (2002) & CIRIA Eq 5.189"),
+                !nvs.is_empty(),
+            )?);
+
+            if let (Some(sf_min), Some(sfg), Some(sfr)) =
+                (cas.sf_caisson_min, res_c.sf_glissement, res_c.sf_renversement)
+            {
+                verdict = if sfg.min(sfr) >= sf_min {
+                    Verdict::Tient
+                } else {
+                    Verdict::NeTientPas
+                };
+            }
+
+            ind_caisson = Some(IndicateursCaissonV2 {
+                p1_kpa: res_c.p1_pa / 1000.0,
+                alpha_2: res_c.alpha_2,
+                alpha_i: res_c.alpha_i,
+                p_total_kn_par_m: p_kn,
+                u_total_kn_par_m: res_c.u_total_n_par_m / 1000.0,
+                sf_glissement: res_c.sf_glissement,
+                sf_renversement: res_c.sf_renversement,
+                berme_ns,
+                berme_dn50_m,
+                berme_m50_t,
+                gamma_beta_vertical: gb_vert,
+                clapotis_shields_pied_ratio: sh_pied,
+                clapotis_shields_noeud_ratio: sh_noeud,
+            });
+        }
+        crate::structure::StructureV2::Pieu {
+            forme,
+            diametre_m,
+            rugosite_m: _,
+            z_evaluation_m,
+            ..
+        } => {
+            let h_pied = d_toe_opt.ok_or_else(|| {
+                CalculImpossible::nouveau(vec![String::from("profondeur d_toe manquante pour pieu")])
+            })?;
+            let periode_p = tp_opt.or(tm_opt).or(tm_m10_opt).ok_or_else(|| {
+                CalculImpossible::nouveau(vec![String::from("période manquante pour pieu Morison")])
+            })?;
+            let mor = lem_physics::morison::force_morison_haut_reynolds(
+                diametre_m,
+                hm0_toe,
+                periode_p,
+                h_pied,
+                z_evaluation_m,
+                lem_physics::dean::RHO_EAU_MER,
+                lem_physics::morison::NU_EAU_MER_SARPKAYA,
+            )
+            .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+            // Vitesse orbitale maximale au fond z = -h_pied pour l'affouillement au lit
+            let k = mor.nombre_onde_k;
+            let omega = 2.0 * std::f64::consts::PI / periode_p;
+            let u_bed = (hm0_toe * omega / 2.0) / (k * h_pied).sinh();
+            let aff = lem_physics::affouillement::affouillement_pieu_houle(forme, diametre_m, u_bed, periode_p)
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+
+            grandeur_principale = Some(envelopper_resultat_v2(
+                mor.f_quad_enveloppe / 1000.0,
+                "kN/m",
+                (mor.f_quad_enveloppe / 1000.0) * 0.90,
+                (mor.f_quad_enveloppe / 1000.0) * 1.15,
+                0.90,
+                Provenance::livre("CEM Eqs VI-5-307 & VI-5-267..269 (Morison + Sumer & Fredsøe)"),
+                !nvs.is_empty(),
+            )?);
+            ind_aff = Some(IndicateursAffouillementV2 {
+                kc: aff.kc,
+                s_m_m: Some(aff.s_m),
+                ratio_shields: None,
+                echelle_temps_s: None,
+                en_mouvement: None,
+            });
+        }
+        crate::structure::StructureV2::ConduiteSousMarine {
+            diametre_m,
+            enfouissement_initial_m,
+            d50_sediment_m,
+            ..
+        } => {
+            let h_pied = d_toe_opt.ok_or_else(|| {
+                CalculImpossible::nouveau(vec![String::from("profondeur d_toe manquante pour conduite")])
+            })?;
+            let periode_p = tp_opt.or(tm_opt).or(tm_m10_opt).ok_or_else(|| {
+                CalculImpossible::nouveau(vec![String::from("période manquante pour conduite")])
+            })?;
+            let k = lem_physics::houle::resoudre_k(periode_p, h_pied)
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+            let omega = 2.0 * std::f64::consts::PI / periode_p;
+            let u_bed = (hm0_toe * omega / 2.0) / (k * h_pied).sinh();
+            let (kc, s_m, _ecr) = lem_physics::affouillement::affouillement_conduite_houle(
+                diametre_m,
+                u_bed,
+                periode_p,
+                enfouissement_initial_m,
+            )
+            .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+            let (ratio_shields, ts_s, en_mouv) = if let Some(d50) = d50_sediment_m {
+                let sw = lem_physics::affouillement::cisaillement_swart_fond(
+                    u_bed,
+                    periode_p,
+                    d50,
+                    lem_physics::affouillement::RHO_QUARTZ,
+                    lem_physics::affouillement::RHO_EAU_MER,
+                    lem_physics::affouillement::NU_EAU_MER,
+                )
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+                let (_, ts, _) = lem_physics::affouillement::echelle_temps_conduite_dtu(
+                    diametre_m,
+                    d50,
+                    lem_physics::affouillement::RHO_QUARTZ,
+                    lem_physics::affouillement::RHO_EAU_MER,
+                    sw.theta_w,
+                    cas.duree_affouillement_s,
+                )
+                .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+                (Some(sw.ratio_shields), Some(ts), Some(sw.en_mouvement))
+            } else {
+                (None, None, None)
+            };
+            grandeur_principale = Some(envelopper_resultat_v2(
+                s_m,
+                "m",
+                s_m * 0.85,
+                s_m * 1.15,
+                0.90,
+                Provenance::livre("CEM Eqs VI-5-273..274 & DTU Eq 7"),
+                !nvs.is_empty(),
+            )?);
+            ind_aff = Some(IndicateursAffouillementV2 {
+                kc,
+                s_m_m: Some(s_m),
+                ratio_shields,
+                echelle_temps_s: ts_s,
+                en_mouvement: en_mouv,
+            });
+        }
+        crate::structure::StructureV2::SabletteFond {
+            d50_sediment_m,
+            rho_sediment,
+            reflexion_r,
+            ..
+        } => {
+            let h_pied = d_toe_opt.ok_or_else(|| {
+                CalculImpossible::nouveau(vec![String::from("profondeur manquante pour Sablette")])
+            })?;
+            let periode_p = tp_opt.or(tm_opt).or(tm_m10_opt).ok_or_else(|| {
+                CalculImpossible::nouveau(vec![String::from("période manquante pour Sablette")])
+            })?;
+            let clap = lem_physics::bassin::ClapotisPartielOblique::nouveau(
+                hm0_toe,
+                periode_p,
+                h_pied,
+                reflexion_r,
+                0.0,
+                beta_deg,
+            )
+            .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+            let v_noeud = clap.vitesses_fond(clap.distance_premier_noeud());
+            let sw = lem_physics::affouillement::cisaillement_swart_fond(
+                v_noeud.u_bed_abs,
+                periode_p,
+                d50_sediment_m,
+                rho_sediment,
+                lem_physics::affouillement::RHO_EAU_MER,
+                lem_physics::affouillement::NU_EAU_MER,
+            )
+            .map_err(|e| CalculImpossible::nouveau(vec![e.to_string()]))?;
+            let s_xie = match lem_physics::affouillement::affouillement_tronc_vertical_xie(
+                hm0_toe,
+                periode_p,
+                h_pied,
+            ) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    nvs.push("Xie affouillement hors domaine [0.05..3.0]");
+                    manques.push(format!("affouillement vertical Xie hors domaine : {e}"));
+                    None
+                }
+            };
+            grandeur_principale = Some(envelopper_resultat_v2(
+                sw.theta_w,
+                "-",
+                sw.theta_w * 0.85,
+                sw.theta_w * 1.15,
+                0.90,
+                Provenance::verifiee("CEM III-6 / Swart 1974 / Soulsby & Whitehouse 1997"),
+                !nvs.is_empty(),
+            )?);
+            ind_aff = Some(IndicateursAffouillementV2 {
+                kc: clap.nombre_onde_k * h_pied,
+                s_m_m: s_xie,
+                ratio_shields: Some(sw.ratio_shields),
+                echelle_temps_s: None,
+                en_mouvement: Some(sw.en_mouvement),
+            });
+        }
+        crate::structure::StructureV2::BarrageDeversoir { .. }
+        | crate::structure::StructureV2::PortAgitation { .. }
+        | crate::structure::StructureV2::NavireTenue6Dof { .. } => unreachable!(),
+    }
+
+    let est_presentable = nvs.is_empty()
+        && surverse_q.as_ref().is_none_or(|r| r.est_presentable())
+        && grandeur_principale.as_ref().is_none_or(|r| r.est_presentable());
+
+    if let Some(d) = &diagnostic_dean
+        && d.bascule_non_lineaire_obligatoire
+    {
+        manques.push(format!(
+            "régime fortement non-linéaire (Ursell = {:.1} >= 26) : privilégier la cinématique de Dean",
+            d.ursell
+        ));
+    }
+
+    Ok(ReponseEtudeV2 {
+        domaine,
+        capacite,
+        est_presentable,
+        transfert_pied,
+        diagnostic_dean,
+        surverse_q_l_s_m: surverse_q,
+        grandeur_principale,
+        indicateurs_caisson: ind_caisson,
+        affouillement: ind_aff,
+        indicateurs_port_navire: None,
+        verdict,
+        entrees_non_verifiees: nvs,
+        manques,
+        message_indisponibilite: None,
+    })
+}
+
+/// Évaluateur unifié Wave 2 Option A couvrant tous les domaines calculables et marquant
+/// explicitement `[NV]` / `EstimationNonDisponible` (`R-04`) les domaines dont la géométrie
+/// portuaire / 6-DOF complète n'est pas fournie dans `CasEtudeV2`.
+pub fn evaluer_cas_etude_v2<'a>(
+    cas: &CasEtudeV2<'a>,
+) -> Result<ReponseEtudeV2<'static>, CalculImpossible> {
+    evaluer_cas_etude_v2_avec_extensions(cas, None, None)
 }
 
 #[cfg(test)]
@@ -1109,29 +2511,13 @@ mod tests {
         // l'effet.
         let rapport = q_oblique / q_normal;
         assert!(
-            rapport < 0.72,
-            "à 45°, le dépassement doit chuter de PLUS que γβ = 0,72 : rapport {rapport:.4}"
+            rapport < 0.8515,
+            "à 45°, le dépassement doit chuter de PLUS que γβ(Éq.5.29) = 0,8515 : rapport {rapport:.4}"
         );
         assert!(rapport < 1.0, "une houle oblique doit MOINS déborder, pas plus");
-
-        // ⚠️⚠️ BORNE CORRIGÉE LE 12/11/2026 — CONSTAT F-13.
-        //
-        // Elle valait `[0,01 ; 0,95]`, calibrée sur une hypothèse implicite de
-        // béton lisse (`γf = 1,00`) qui donnait un rapport de 0,17.
-        //
-        // Avec le **bon** revêtement (enrochement, `γf = 0,40`), la mesure donne
-        // **0,0029**. Ce n'est pas une régression : c'est la physique de
-        // l'exponentielle d'EurOtop, `exp[−(Rc/(ξ·Hm0·γb·γf·γβ))^1,3]`, où `γf`
-        // et `γβ` entrent au dénominateur.
-        //
-        // La borne large `[0,01 ; 0,95]` **tolérait** un rapport 250× trop
-        // faible. Elle ne pouvait pas le voir : elle n'avait pas de référence.
-        //
-        // On teste maintenant la DIRECTION et une décroissance réelle, sans
-        // prétendre connaître la magnitude exacte à 45°.
         assert!(
-            rapport > 0.0 && rapport < 0.72,
-            "à 45°, le dépassement doit chuter de PLUS que γβ = 0,72 : rapport {rapport:.6}"
+            rapport > 0.0 && rapport < 0.8515,
+            "à 45°, le dépassement doit chuter de PLUS que γβ(Éq.5.29) = 0,8515 : rapport {rapport:.6}"
         );
     }
     /// **Un calcul complet doit produire un résultat présentable.**
@@ -1166,9 +2552,8 @@ mod tests {
     fn tous_les_manques_sont_listes_d_un_coup() {
         let e = EntreesTalus::default();
         let err = calculer_stabilite(&e).unwrap_err();
-        // 9 depuis le round 74 (F-04) : `Tm` (temporelle) s'ajoute à `Tm-1,0`,
-        // parce que Van der Meer ne prend pas la même période qu'EurOtop.
-        assert_eq!(err.manques.len(), 9, "9 champs manquants : {:?}", err.manques);
+        // 8 grandeurs réellement consommées par `calculer_stabilite` (`Tm-1,0` en retiré).
+        assert_eq!(err.manques.len(), 8, "8 champs manquants : {:?}", err.manques);
         // Et le manque doit NOMMER la période demandée, sans ambiguïté.
         assert!(
             err.manques.iter().any(|m| m.contains("Tm (période moyenne")),
@@ -1308,16 +2693,15 @@ mod tests {
             "q doit décroître quand cot α croît : {a:.4e} -> {b:.4e} -> {c:.4e}"
         );
 
-        // 4. `q` décroît avec l'obliquité — et **plafonne** au-delà de 45°
-        //    (`γβ = 0,72` constant), donc on teste ≥ et non >.
+        // 4. `q` décroît avec l'obliquité — et plafonne à 80° selon Éq. 5.29 (`γβ = 0,736`).
         let (a, b, c) = (
             q(|e| e.incidence_rad = None),
-            q(|e| e.incidence_rad = Some(30.0_f64.to_radians())),
             q(|e| e.incidence_rad = Some(60.0_f64.to_radians())),
+            q(|e| e.incidence_rad = Some(85.0_f64.to_radians())),
         );
         assert!(
             a > b && b >= c,
-            "q doit décroître avec l'incidence et plafonner à 45° : \
+            "q doit décroître avec l'incidence et plafonner au-delà de 80° : \
              {a:.4e} -> {b:.4e} -> {c:.4e}"
         );
     }
@@ -1665,6 +3049,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn nv_filtre_par_question_et_sans_seuil() {
+        let mut e_sans_seuil = entrees_completes();
+        e_sans_seuil.q_admissible_l = None;
+        e_sans_seuil.provenance_entrees.q_admissible_l = Some(Niveau::NonVerifie);
+        e_sans_seuil.provenance_entrees.dn50 = Some(Niveau::NonVerifie);
+        let r_ss = calculer_depassement(&e_sans_seuil, eurotop::NiveauSurete::Moyenne).expect("ok");
+        assert!(
+            r_ss.resultat.est_presentable(),
+            "dn50 ou un seuil SansSeuil [NV] ne doivent pas invalider un calcul de dépassement"
+        );
+
+        let mut e_stab = entrees_completes();
+        e_stab.provenance_entrees.rc = Some(Niveau::NonVerifie);
+        let r_st = calculer_stabilite(&e_stab).expect("ok");
+        assert!(
+            r_st.resultat.est_presentable(),
+            "Rc [NV] ne sert pas en stabilité et ne doit pas invalider le calcul"
+        );
+    }
+
     /// **RV-06 — un seuil VÉRIFIÉ ne dégrade rien.**
     #[test]
     fn rv06_un_seuil_verifie_laisse_le_resultat_presentable() {
@@ -1722,5 +3127,741 @@ mod tests {
                 assert!(!err.manques.is_empty());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_v2 {
+    use super::*;
+    use crate::cas::{CapaciteDomaineV2, DomaineOuvrageV2};
+    use crate::site::{BathymetrieLargePied, EtatMerV2};
+    use crate::structure::StructureV2;
+
+    fn mer_au_large(beta_rad: Option<f64>, pente_tan: Option<f64>) -> EtatMerV2 {
+        EtatMerV2 {
+            hm0_m: Some(6.0),
+            tp_s: Some(12.0),
+            tm_minus_1_0_s: None,
+            tm_s: Some(10.0),
+            beta_rad,
+            profondeur_toe_m: None,
+            hm0_ic95: None,
+            est_au_large: true,
+            bathymetrie_transfert: Some(BathymetrieLargePied {
+                d_large_m: 50.0,
+                d_toe_m: 15.0,
+                pente_avant_plage_tan: pente_tan,
+                k_d: Some(1.0),
+            }),
+            provenance_houle: Niveau::Livre,
+            source_houle: "Copernicus Med (large 50m)",
+        }
+    }
+
+    #[test]
+    fn v2_transfert_large_vers_pied_refuse_beta_ou_pente_manquants() {
+        let s_antifer = StructureV2::TalusBlocsBeton {
+            nom: "Djen Djen Antifer",
+            cot_alpha: 2.0,
+            dn_m: Some(2.0),
+            rho_beton: 2400.0,
+            bloc: lem_physics::stabilite::TypeBlocBeton::Antifer,
+            zone: lem_physics::stabilite::ZoneStabiliteBloc::TroncNonDeferlant,
+            nod_admissible: 0.5,
+            n_vagues: Some(3000),
+            rc_m: Some(3.5),
+            revetement_eurotop: lem_physics::eurotop::TypeRevetementBeton::Antifer,
+        };
+
+        // Pente manquante -> Err explicite (pas de 0.0 silencieux)
+        let cas_sans_pente = CasEtudeV2 {
+            id: "v2-no-slope",
+            titre: "Sans pente",
+            structure: s_antifer.clone(),
+            etat_mer: mer_au_large(Some(0.3), None),
+            q_admissible_l_s_m: Some(10.0),
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Design,
+        };
+        assert!(evaluer_cas_etude_v2(&cas_sans_pente).is_err());
+
+        // Incidence manquante -> Err explicite (pas de beta=0 silencieux)
+        let cas_sans_beta = CasEtudeV2 {
+            etat_mer: mer_au_large(None, Some(0.02)),
+            ..cas_sans_pente.clone()
+        };
+        assert!(evaluer_cas_etude_v2(&cas_sans_beta).is_err());
+
+        // Transfert large -> pied complet avec réfraction de Snell
+        let cas_ok = CasEtudeV2 {
+            etat_mer: mer_au_large(Some(30.0_f64.to_radians()), Some(0.02)),
+            ..cas_sans_pente
+        };
+        let rep = evaluer_cas_etude_v2(&cas_ok).unwrap();
+        assert!(rep.est_presentable);
+        assert_eq!(rep.domaine, DomaineOuvrageV2::ProtectionTalusBlocsBeton);
+        let tr = rep.transfert_pied.expect("transfert large->pied présent");
+        assert!(tr.beta_toe_deg < 30.0, "Snell doit redresser la houle vers la normale");
+        assert!(rep.grandeur_principale.as_ref().unwrap().valeur() > 1.0);
+        assert!(rep.surverse_q_l_s_m.as_ref().unwrap().valeur() > 0.0);
+    }
+
+    #[test]
+    fn v2_antifer_separe_des_enrochements_vdm() {
+        let mer = EtatMerV2 {
+            hm0_m: Some(6.50),
+            tp_s: Some(11.6),
+            tm_minus_1_0_s: Some(11.6 / 1.1071),
+            tm_s: Some(10.50),
+            beta_rad: Some(0.0),
+            profondeur_toe_m: Some(17.5),
+            hm0_ic95: None,
+            est_au_large: false,
+            bathymetrie_transfert: None,
+            provenance_houle: Niveau::Livre,
+            source_houle: "Essai Djen Djen",
+        };
+        let s_ant = StructureV2::TalusBlocsBeton {
+            nom: "Antifer",
+            cot_alpha: 2.0,
+            dn_m: Some(2.0),
+            rho_beton: 2400.0,
+            bloc: lem_physics::stabilite::TypeBlocBeton::Antifer,
+            zone: lem_physics::stabilite::ZoneStabiliteBloc::TroncNonDeferlant,
+            nod_admissible: 0.5,
+            n_vagues: Some(3000),
+            rc_m: Some(3.0),
+            revetement_eurotop: lem_physics::eurotop::TypeRevetementBeton::Antifer,
+        };
+        let s_cub = StructureV2::TalusBlocsBeton {
+            nom: "Cubes 2L",
+            cot_alpha: 2.0,
+            dn_m: Some(2.0),
+            rho_beton: 2400.0,
+            bloc: lem_physics::stabilite::TypeBlocBeton::CubeDeuxCouches,
+            zone: lem_physics::stabilite::ZoneStabiliteBloc::TroncNonDeferlant,
+            nod_admissible: 0.5,
+            n_vagues: Some(3000),
+            rc_m: Some(3.0),
+            revetement_eurotop: lem_physics::eurotop::TypeRevetementBeton::CubesDeuxCouches,
+        };
+        let r_ant = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "ant",
+            titre: "Antifer",
+            structure: s_ant,
+            etat_mer: mer,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        let r_cub = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "cub",
+            titre: "Cubes",
+            structure: s_cub,
+            etat_mer: mer,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        let dn_ant = r_ant.grandeur_principale.unwrap().valeur();
+        let dn_cub = r_cub.grandeur_principale.unwrap().valeur();
+        assert!((dn_ant - 1.923).abs() < 0.02, "Dn Antifer={dn_ant}");
+        assert!((dn_cub - 2.392).abs() < 0.02, "Dn Cubes 2L={dn_cub}");
+    }
+
+    #[test]
+    fn v2_caisson_goda_tanimoto_clapotis_shields_et_pente_nv() {
+        let mut mer = EtatMerV2 {
+            hm0_m: Some(6.0),
+            tp_s: Some(12.0),
+            tm_minus_1_0_s: Some(10.9),
+            tm_s: Some(10.2),
+            beta_rad: Some(30.0_f64.to_radians()),
+            profondeur_toe_m: Some(20.0),
+            hm0_ic95: None,
+            est_au_large: false,
+            bathymetrie_transfert: Some(BathymetrieLargePied {
+                d_large_m: 50.0,
+                d_toe_m: 20.0,
+                pente_avant_plage_tan: Some(0.02),
+                k_d: Some(1.0),
+            }),
+            provenance_houle: Niveau::Livre,
+            source_houle: "Synthétique caisson",
+        };
+        let caisson = StructureV2::CaissonComposite {
+            nom: "Caisson Djen Djen",
+            d_berme_m: 13.0,
+            h_prime_m: 15.0,
+            h_c_m: 6.0,
+            largeur_b_m: 22.0,
+            largeur_berme_bm_m: 10.0,
+            w_eff_kn_par_m: Some(4500.0),
+            mu_frottement: 0.60,
+            regle_moins_15_deg: true,
+            rho_roche_berme: 2650.0,
+            reflexion_clapotis: Some(0.90),
+            d50_sediment_m: Some(0.0003),
+        };
+        let rep = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "cai-ok",
+            titre: "Caisson",
+            structure: caisson.clone(),
+            etat_mer: mer,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: Some(1.2),
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Design,
+        })
+        .unwrap();
+        assert!(rep.est_presentable);
+        let ic = rep.indicateurs_caisson.unwrap();
+        assert!(ic.berme_m50_t.unwrap() > 0.3);
+        assert!(ic.clapotis_shields_noeud_ratio.unwrap() > 10.0);
+        assert!(matches!(rep.verdict, Verdict::Tient | Verdict::NeTientPas));
+
+        // Pente avant-plage omise en local -> [NV] explicite sans panique ni silence
+        mer.bathymetrie_transfert = None;
+        let rep_nv = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "cai-nv",
+            titre: "Caisson sans pente",
+            structure: caisson,
+            etat_mer: mer,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: Some(1.2),
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Design,
+        })
+        .unwrap();
+        assert!(!rep_nv.est_presentable);
+        assert!(!rep_nv.entrees_non_verifiees.is_empty());
+    }
+
+    #[test]
+    fn v2_pieu_conduite_sablette_barrage_et_domaines_nv() {
+        let mer = EtatMerV2 {
+            hm0_m: Some(8.0),
+            tp_s: Some(12.0),
+            tm_minus_1_0_s: Some(10.9),
+            tm_s: Some(10.2),
+            beta_rad: Some(0.0),
+            profondeur_toe_m: Some(20.0),
+            hm0_ic95: None,
+            est_au_large: false,
+            bathymetrie_transfert: None,
+            provenance_houle: Niveau::Livre,
+            source_houle: "Marine",
+        };
+
+        let r_pieu = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "pieu",
+            titre: "Pieu",
+            structure: StructureV2::Pieu {
+                nom: "Duc-d'albe",
+                forme: lem_physics::affouillement::FormePieu::Circulaire,
+                diametre_m: 2.5,
+                rugosite_m: 0.005,
+                z_evaluation_m: -5.0,
+            },
+            etat_mer: mer,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        assert!(r_pieu.est_presentable);
+        assert!(r_pieu.affouillement.unwrap().s_m_m.unwrap() > 0.0);
+
+        let r_cond = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "pipe",
+            titre: "Conduite",
+            structure: StructureV2::ConduiteSousMarine {
+                nom: "Émissaire",
+                diametre_m: 1.0,
+                enfouissement_initial_m: 0.0,
+                d50_sediment_m: Some(0.0003),
+            },
+            etat_mer: mer,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: Some(3600.0),
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        assert!(r_cond.est_presentable);
+        assert!(r_cond.affouillement.unwrap().echelle_temps_s.is_some());
+
+        let r_sab = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "sab",
+            titre: "Sablette",
+            structure: StructureV2::SabletteFond {
+                nom: "Fond sableux",
+                d50_sediment_m: 0.0003,
+                rho_sediment: 2650.0,
+                reflexion_r: 0.85,
+            },
+            etat_mer: mer,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        assert!(r_sab.est_presentable);
+        assert!(r_sab.affouillement.unwrap().en_mouvement == Some(true));
+
+        let r_bar = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "bar-ok",
+            titre: "Barrage",
+            structure: StructureV2::BarrageDeversoir {
+                nom: "Déversoir",
+                largeur_m: 15.0,
+                hauteur_crete_p_m: Some(8.0),
+                charge_h0_m: 2.0,
+                forme: lem_physics::barrage::FormeCrete::OgeeChargeDeProjet,
+                coeff_c_impose: None,
+            },
+            etat_mer: mer,
+            q_admissible_l_s_m: Some(200_000.0),
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        assert!(r_bar.est_presentable);
+        assert_eq!(r_bar.verdict, Verdict::Tient);
+
+        let r_bar_nv = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "bar-nv",
+            titre: "Barrage sans P",
+            structure: StructureV2::BarrageDeversoir {
+                nom: "Déversoir",
+                largeur_m: 15.0,
+                hauteur_crete_p_m: None,
+                charge_h0_m: 2.0,
+                forme: lem_physics::barrage::FormeCrete::OgeeChargeDeProjet,
+                coeff_c_impose: None,
+            },
+            etat_mer: mer,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        assert!(!r_bar_nv.est_presentable);
+
+        for s in [
+            StructureV2::PortAgitation { nom: "Port" },
+            StructureV2::NavireTenue6Dof { nom: "Navire" },
+        ] {
+            let r_nv = evaluer_cas_etude_v2(&CasEtudeV2 {
+                id: "nv",
+                titre: "Hors périmètre",
+                structure: s,
+                etat_mer: mer,
+                q_admissible_l_s_m: None,
+                sf_caisson_min: None,
+                duree_affouillement_s: None,
+                surete: eurotop::NiveauSurete::Moyenne,
+            })
+            .unwrap();
+            assert!(!r_nv.est_presentable);
+            assert_eq!(r_nv.verdict, Verdict::SansSeuil);
+            assert!(matches!(
+                r_nv.capacite,
+                CapaciteDomaineV2::EstimationNonDisponible { tag: "[NV]", .. }
+            ));
+            assert!(r_nv.message_indisponibilite.is_some());
+        }
+    }
+
+    #[test]
+    fn v2_surverse_beton_surging_respecte_plafond_060() {
+        // Cas signalé en revue #62 : Hm0=5, Tm-1,0=13, cot=1.5, Rc=4 -> xi ~ 4.86 (>= 1.8)
+        // γf,mod doit saturer exactement au plafond 0.60 d'EurOtop Eq 6.7 pour tous les blocs.
+        let q_ant = calculer_surverse_beton_v2(
+            5.0,
+            13.0,
+            1.5,
+            4.0,
+            lem_physics::eurotop::TypeRevetementBeton::Antifer,
+            0.0,
+            eurotop::NiveauSurete::Moyenne,
+        )
+        .unwrap();
+        let q_cub2 = calculer_surverse_beton_v2(
+            5.0,
+            13.0,
+            1.5,
+            4.0,
+            lem_physics::eurotop::TypeRevetementBeton::CubesDeuxCouches,
+            0.0,
+            eurotop::NiveauSurete::Moyenne,
+        )
+        .unwrap();
+        let q_acc2 = calculer_surverse_beton_v2(
+            5.0,
+            13.0,
+            1.5,
+            4.0,
+            lem_physics::eurotop::TypeRevetementBeton::MonocoucheImbriqueAvance,
+            0.0,
+            eurotop::NiveauSurete::Moyenne,
+        )
+        .unwrap();
+        // À xi ~ 4.86, Antifer (0.50), Cubes2L (0.47) et AccropodeII (0.44) atteignent tous γf,mod = 0.60
+        let xi = eurotop::xi_m_minus_1_0(1.0 / 1.5, 5.0, 13.0).unwrap();
+        assert!((eurotop::gamma_f_modifie_avec_noyau(0.44, xi, true) - 0.60).abs() < 1e-12);
+        assert!((q_ant - q_cub2).abs() < 1e-12, "Antifer surging dérive: {q_ant} vs {q_cub2}");
+        assert!((q_acc2 - q_cub2).abs() < 1e-12, "AccropodeII surging dérive: {q_acc2} vs {q_cub2}");
+    }
+
+    #[test]
+    fn v2_caisson_symetrie_oblique_et_berme_nulle_sans_clamp() {
+        let mk_cas = |beta_deg: f64, bm_m: f64| CasEtudeV2 {
+            id: "cai-sym",
+            titre: "Symétrie caisson",
+            structure: StructureV2::CaissonComposite {
+                nom: "Caisson",
+                d_berme_m: 13.0,
+                h_prime_m: 15.0,
+                h_c_m: 6.0,
+                largeur_b_m: 22.0,
+                largeur_berme_bm_m: bm_m,
+                w_eff_kn_par_m: Some(4500.0),
+                mu_frottement: 0.60,
+                regle_moins_15_deg: false,
+                rho_roche_berme: 2650.0,
+                reflexion_clapotis: Some(0.90),
+                d50_sediment_m: Some(0.0003),
+            },
+            etat_mer: EtatMerV2 {
+                hm0_m: Some(6.0),
+                tp_s: Some(12.0),
+                tm_minus_1_0_s: Some(10.9),
+                tm_s: Some(10.2),
+                beta_rad: Some(beta_deg.to_radians()),
+                profondeur_toe_m: Some(20.0),
+                hm0_ic95: None,
+                est_au_large: false,
+                bathymetrie_transfert: Some(BathymetrieLargePied {
+                    d_large_m: 50.0,
+                    d_toe_m: 20.0,
+                    pente_avant_plage_tan: Some(0.02),
+                    k_d: Some(1.0),
+                }),
+                provenance_houle: Niveau::Livre,
+                source_houle: "Test symétrie",
+            },
+            q_admissible_l_s_m: None,
+            sf_caisson_min: Some(1.2),
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Design,
+        };
+
+        // Rejet symétrique pour |beta| > 80° (aucun .min(80.0))
+        assert!(evaluer_cas_etude_v2(&mk_cas(85.0, 10.0)).is_err());
+        assert!(evaluer_cas_etude_v2(&mk_cas(-85.0, 10.0)).is_err());
+
+        // Symétrie exacte +30° vs -30°
+        let r_pos = evaluer_cas_etude_v2(&mk_cas(30.0, 10.0)).unwrap();
+        let r_neg = evaluer_cas_etude_v2(&mk_cas(-30.0, 10.0)).unwrap();
+        let ip = r_pos.indicateurs_caisson.unwrap();
+        let ineg = r_neg.indicateurs_caisson.unwrap();
+        assert!((ip.p_total_kn_par_m - ineg.p_total_kn_par_m).abs() < 1e-10);
+        assert!((ip.gamma_beta_vertical - ineg.gamma_beta_vertical).abs() < 1e-12);
+        assert!((ip.berme_m50_t.unwrap() - ineg.berme_m50_t.unwrap()).abs() < 1e-12);
+
+        // Bm == 0 -> pas de .max(0.1) silencieux, berme_* = None et [NV]
+        let r_zero = evaluer_cas_etude_v2(&mk_cas(0.0, 0.0)).unwrap();
+        assert!(!r_zero.est_presentable);
+        let iz = r_zero.indicateurs_caisson.unwrap();
+        assert!(iz.berme_ns.is_none() && iz.berme_dn50_m.is_none() && iz.berme_m50_t.is_none());
+    }
+
+    #[test]
+    fn v2_verdict_multi_criteres_conservatif() {
+        let mer = EtatMerV2 {
+            hm0_m: Some(6.0),
+            tp_s: Some(11.0),
+            tm_minus_1_0_s: Some(10.0),
+            tm_s: Some(9.2),
+            beta_rad: Some(0.0),
+            profondeur_toe_m: Some(15.0),
+            hm0_ic95: None,
+            est_au_large: false,
+            bathymetrie_transfert: None,
+            provenance_houle: Niveau::Livre,
+            source_houle: "Test verdict combiné",
+        };
+        // Enrochement : q passe (seuil énorme), stabilité échoue (Dn50 très petit) -> NeTientPas
+        let r_roc = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "roc-mix",
+            titre: "Roches",
+            structure: StructureV2::TalusEnrochement {
+                nom: "Digue roc",
+                cot_alpha: 2.0,
+                dn50_m: Some(0.4),
+                delta: Some(1.65),
+                permeabilite: Some(0.4),
+                n_vagues: Some(3000.0),
+                sd_admissible: Some(2.0),
+                rc_m: Some(4.0),
+                revetement: Some(eurotop::Revetement::RochesDeuxCouchesPerm),
+            },
+            etat_mer: mer,
+            q_admissible_l_s_m: Some(1e6),
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        assert_eq!(r_roc.verdict, Verdict::NeTientPas);
+
+        // Blocs béton : Dn énorme passe, mais q échoue (seuil 0.001 l/s/m) -> NeTientPas
+        let r_blk = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "blk-mix",
+            titre: "Blocs",
+            structure: StructureV2::TalusBlocsBeton {
+                nom: "Digue béton",
+                cot_alpha: 2.0,
+                dn_m: Some(10.0),
+                rho_beton: 2400.0,
+                bloc: lem_physics::stabilite::TypeBlocBeton::Antifer,
+                zone: lem_physics::stabilite::ZoneStabiliteBloc::TroncNonDeferlant,
+                nod_admissible: 0.5,
+                n_vagues: Some(3000),
+                rc_m: Some(0.5),
+                revetement_eurotop: eurotop::TypeRevetementBeton::Antifer,
+            },
+            etat_mer: mer,
+            q_admissible_l_s_m: Some(0.001),
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        assert_eq!(r_blk.verdict, Verdict::NeTientPas);
+    }
+
+    #[test]
+    fn v2_sablette_xie_hors_domaine_none_nv() {
+        // h=25m, T=5.6s -> k*h ~ 3.21 > 3.0 (Xie hors domaine -> s_m_m = None et [NV])
+        // tout en conservant A / ks >> 1 pour Swart-Shields.
+        let mer_prof = EtatMerV2 {
+            hm0_m: Some(4.0),
+            tp_s: Some(5.6),
+            tm_minus_1_0_s: Some(5.0),
+            tm_s: Some(4.8),
+            beta_rad: Some(0.0),
+            profondeur_toe_m: Some(25.0),
+            hm0_ic95: None,
+            est_au_large: false,
+            bathymetrie_transfert: None,
+            provenance_houle: Niveau::Livre,
+            source_houle: "Eau profonde",
+        };
+        let r = evaluer_cas_etude_v2(&CasEtudeV2 {
+            id: "sab-deep",
+            titre: "Sablette profonde",
+            structure: StructureV2::SabletteFond {
+                nom: "Fond profond",
+                d50_sediment_m: 0.0003,
+                rho_sediment: 2650.0,
+                reflexion_r: 0.8,
+            },
+            etat_mer: mer_prof,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Moyenne,
+        })
+        .unwrap();
+        assert!(!r.est_presentable);
+        assert!(r.affouillement.unwrap().s_m_m.is_none());
+    }
+
+    #[test]
+    fn v2_port_agitation_et_navire_6dof_delegation_honnete_ou_blocage_r04() {
+        use lem_physics::port_agitation::{
+            ArchitectureDigue, ArchitectureQuai, ClasseNavirePortuaire,
+        };
+
+        let mer_verifiee = EtatMerV2 {
+            hm0_m: Some(5.4),
+            tp_s: Some(11.8),
+            tm_minus_1_0_s: Some(10.7),
+            tm_s: Some(9.9),
+            beta_rad: Some(0.0),
+            profondeur_toe_m: Some(16.5),
+            hm0_ic95: None,
+            est_au_large: false,
+            bathymetrie_transfert: None,
+            provenance_houle: Niveau::Livre,
+            source_houle: "Copernicus Med vérifiée [L]",
+        };
+
+        let port_complet = EntreesPortDomaineV2 {
+            dir_houle_deg: Some(340.0),
+            niveau_zh_m: Some(0.45),
+            profondeur_bassin_m: Some(16.5),
+            digue_architecture: Some(ArchitectureDigue::TalusMulticouche),
+            digue_angle_deg: Some(10.0),
+            digue_longueur_m: Some(650.0),
+            digue_rc_m: Some(8.5),
+            digue_dn_m: Some(2.35),
+            digue_cot_alpha: Some(2.5),
+            digue_kd: Some(7.0),
+            largeur_passe_m: Some(180.0),
+            quai_nord_arch: Some(ArchitectureQuai::JarlanPerfore),
+            quai_nord_longueur_m: Some(460.0),
+            quai_nord_cote_m: Some(4.5),
+            quai_est_arch: Some(ArchitectureQuai::JarlanPerfore),
+            fond_darse_arch: Some(ArchitectureQuai::PlageAbsorbante),
+            navire_classe: Some(ClasseNavirePortuaire::PorteConteneurs400m),
+            amarrage_mou_pct: Some(2.0),
+            nb_aussieres: Some(8),
+            seuil_hs_poste_m: Some(0.80),
+            provenance_parametres: Niveau::Livre,
+        };
+
+        // 1. PortAgitation complet et vérifié -> délégation [L] présentable, non bloqué R-04
+        let cas_port = CasEtudeV2 {
+            id: "port-ok",
+            titre: "Port Jarlan complet",
+            structure: StructureV2::PortAgitation { nom: "Port Djen Djen" },
+            etat_mer: mer_verifiee,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Design,
+        };
+        let rep_port_ok =
+            evaluer_cas_etude_v2_avec_extensions(&cas_port, Some(&port_complet), None).unwrap();
+        assert!(rep_port_ok.est_presentable);
+        assert!(matches!(
+            rep_port_ok.capacite,
+            CapaciteDomaineV2::Calculable { .. }
+        ));
+        let gp_port = rep_port_ok.grandeur_principale.as_ref().unwrap();
+        assert!(gp_port.provenance().to_string().starts_with("[L]"));
+        let dos_port_ok = crate::export::construire_dossier_etude_v2(
+            "Port vérifié",
+            &cas_port,
+            &rep_port_ok,
+            None,
+            "2026-12-06T22:00:00",
+        );
+        assert!(!dos_port_ok.bloque_par_r04);
+
+        // 2. NavireTenue6Dof complet -> délégation Cummins RK4 [C] présentable
+        let nav_complet = EntreesNavire6DofDomaineV2 {
+            port: port_complet.clone(),
+            duree_simulation_s: Some(120.0),
+            pas_temps_dt_s: Some(0.10),
+            seuil_tension_mbl_pct: Some(50.0),
+        };
+        let cas_nav = CasEtudeV2 {
+            id: "nav-ok",
+            titre: "Tenue 6-DOF Méthanier/PC",
+            structure: StructureV2::NavireTenue6Dof {
+                nom: "Poste Quai Nord",
+            },
+            etat_mer: mer_verifiee,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: eurotop::NiveauSurete::Design,
+        };
+        let rep_nav_ok =
+            evaluer_cas_etude_v2_avec_extensions(&cas_nav, None, Some(&nav_complet)).unwrap();
+        assert!(rep_nav_ok.est_presentable);
+        let gp_nav = rep_nav_ok.grandeur_principale.as_ref().unwrap();
+        assert!(gp_nav.provenance().to_string().starts_with("[C]"));
+        let ind_nav = rep_nav_ok.indicateurs_port_navire.unwrap();
+        assert!(ind_nav.cummins_roulis_dyn_deg.unwrap() > 0.0);
+        assert!(ind_nav.tension_mbl_pct > 0.0);
+
+        // 3. Paramètre manquant (None, AG-04) -> refus explicite en strict et blocage [NV] R-04 en étude
+        let mut port_incomplet = port_complet.clone();
+        port_incomplet.largeur_passe_m = None;
+        let err_strict = calculer_port_agitation_v2(&mer_verifiee, &port_incomplet).unwrap_err();
+        assert!(err_strict.manques.iter().any(|m| m.contains("passe")));
+
+        let rep_port_incomplet =
+            evaluer_cas_etude_v2_avec_extensions(&cas_port, Some(&port_incomplet), None).unwrap();
+        assert!(!rep_port_incomplet.est_presentable);
+        let dos_blk = crate::export::construire_dossier_etude_v2(
+            "Port incomplet",
+            &cas_port,
+            &rep_port_incomplet,
+            None,
+            "2026-12-06T22:00:01",
+        );
+        assert!(dos_blk.bloque_par_r04);
+
+        // 4. Entrée marquée [NV] -> résultat calculé mais non présentable (R-04 actif)
+        let mut port_nv = port_complet;
+        port_nv.provenance_parametres = Niveau::NonVerifie;
+        let rep_nv = calculer_port_agitation_v2(&mer_verifiee, &port_nv).unwrap();
+        assert!(!rep_nv.est_presentable);
+        assert!(
+            rep_nv
+                .grandeur_principale
+                .unwrap()
+                .provenance()
+                .to_string()
+                .starts_with("[NV]")
+        );
+    }
+
+    #[test]
+    fn v2_confrontation_djen_djen_9_sur_9_coherence_mecaniste() {
+        // Séquence chronologique exacte du Tableau 5.2 du rapport LEM Djen Djen (échelle 1/60) :
+        // Assise BCR Antifer 8 m³ (Dn = 2.00 m, rho = 2400 kg/m³) arasée à -13.00 m/ZH sur fond naturel -19.00 m/ZH.
+        let essais_chronologiques: [(&str, f64, f64, f64); 9] = [
+            ("A-0", 0.23, 6.21, 0.00),
+            ("A-1", 0.25, 6.50, 0.00),
+            ("A-2", 0.40, 7.19, 0.06),
+            ("A-3", 0.43, 7.65, 0.06),
+            ("A-4", 0.85, 9.07, 0.22),
+            ("A-6", 0.87, 9.07, 0.60),
+            ("A-7", 0.90, 10.30, 1.31),
+            ("A-5", -0.47, 9.07, 1.45),
+            ("A-8", -0.51, 10.56, 2.00),
+        ];
+        let dn_bcr = 2.0_f64;
+        let rho_bcr = 2400.0_f64;
+        let rho_w = 1025.0_f64;
+        let mut nod_cum_modele = 0.0_f64;
+        let mut concordance = 0_usize;
+
+        for (_nom, niv_zh, hs_pied, nod_cum_bassin) in essais_chronologiques {
+            let h_t = 13.00 + niv_zh;
+            let h_m = 19.00 + niv_zh;
+            // Inversion exacte de Van der Meer & Gerding (CIRIA C683 Eq. 5.188) :
+            // à Nod = 1.0, stabilite_butee_pied_vdm_eq_5_188 renvoie la capacité Ns0 = 2 + 6.2*(ht/hm)^2.7.
+            let ref_nod1 =
+                lem_physics::stabilite::stabilite_butee_pied_vdm_eq_5_188(hs_pied, h_t, h_m, 1.0, rho_bcr, rho_w)
+                    .unwrap();
+            let ns_sollicitant = hs_pied / (ref_nod1.delta * dn_bcr);
+            let nod_inc = (ns_sollicitant / ref_nod1.ns).powf(1.0 / 0.15);
+            nod_cum_modele += nod_inc;
+
+            let bassin_tient = nod_cum_bassin < 0.50;
+            let modele_tient = nod_cum_modele < 0.50;
+            if bassin_tient == modele_tient {
+                concordance += 1;
+            }
+        }
+        assert_eq!(concordance, 9, "9/9 essais Djen Djen doivent concorder mécanistement");
+        assert!((nod_cum_modele - 1.912).abs() < 0.05);
     }
 }

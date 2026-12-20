@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SeakeepingPanel } from "./SeakeepingPanel";
+import { calibrateDampingRatio, SeakeepingPanel } from "./SeakeepingPanel";
+import { parseOptionalNumberInput } from "../../lib/numberInput";
+import { computeVesselHydrostatics } from "../../ship3d/vessel/vesselHydrostatics";
 import type { ChannelExtrema, DerivedTelemetry } from "../../lib/useDerivedTelemetry";
 import { MOTION_CHANNELS } from "../../lib/channelDisplay";
 
@@ -11,7 +13,6 @@ import { MOTION_CHANNELS } from "../../lib/channelDisplay";
  * serait tenté de produire un rapport flatteur à partir d'un modèle invalide.
  */
 
-/** Construit un extrema de roulis avec l'amplitude crête-à-crête demandée. */
 function rollExtrema(peakToPeak: number | null, min = -1, max = 1): ChannelExtrema {
   const descriptor = MOTION_CHANNELS.find((entry) => entry.key === "rollDeg");
   if (!descriptor) throw new Error("rollDeg descriptor missing");
@@ -19,13 +20,11 @@ function rollExtrema(peakToPeak: number | null, min = -1, max = 1): ChannelExtre
     descriptor,
     extent: peakToPeak === null ? null : { min, max, count: 100 },
     crossings: null,
-    peakToPeak
+    peakToPeak,
   };
 }
 
 function makeDerived(extrema: ChannelExtrema[]): DerivedTelemetry {
-  // On ne remplit que ce que la carte lit. Le reste est typé mais non consulté,
-  // et le déclarer explicitement vaut mieux qu'un cast.
   return {
     nowMs: 0,
     latestSample: undefined,
@@ -35,7 +34,7 @@ function makeDerived(extrema: ChannelExtrema[]): DerivedTelemetry {
     decode: null,
     intervals: null,
     windowSpanSec: null,
-    extrema
+    extrema,
   } as unknown as DerivedTelemetry;
 }
 
@@ -46,7 +45,6 @@ function render(derived: DerivedTelemetry): string {
 describe("SeakeepingPanel — la prédiction ne se déguise jamais en mesure", () => {
   it("affiche une prédiction chiffrée sans mesure", () => {
     const markup = render(makeDerived([]));
-    // Une prédiction existe toujours : elle ne dépend pas des données.
     expect(markup).toMatch(/\d+\.\d{2}°/);
   });
 
@@ -59,14 +57,10 @@ describe("SeakeepingPanel — la prédiction ne se déguise jamais en mesure", (
   it("n'affiche pas de rapport quand il n'y a aucune mesure", () => {
     const markup = render(makeDerived([]));
     expect(markup).toContain("not-measured");
-    // Le rapport ne doit pas être un nombre déguisé en résultat.
     expect(markup).not.toMatch(/\d+\.\d{2} ×/);
   });
 
   it("refuse le rapport quand la prédiction sort du domaine linéaire", () => {
-    // Une amplitude mesurée de 20° rendrait le rapport « flatteur » si on le
-    // calculait contre une prédiction que le modèle lui-même juge invalide.
-    // C'est exactement le chiffre fabriqué que PRODUCT.md interdit.
     const markup = render(makeDerived([rollExtrema(40)]));
     expect(markup).not.toMatch(/\d+\.\d{2} ×/);
     expect(markup).toContain("not-provided");
@@ -74,16 +68,11 @@ describe("SeakeepingPanel — la prédiction ne se déguise jamais en mesure", (
 
   it("affiche les avertissements du modèle en clair", () => {
     const markup = render(makeDerived([]));
-    // Au moins une note doit être présente : le modèle rappelle toujours qu'il
-    // est un oscillateur à un degré de liberté, pas une RAO calculée.
     expect(markup).toContain("seakeeping-notes");
     expect(markup).toMatch(/degré de liberté|Amortissement/);
   });
 
   it("ne rend jamais une valeur absente plus belle qu'une valeur mesurée", () => {
-    // La mesure porte la classe de provenance accentuée, la prédiction la
-    // version discrète. Si les deux se ressemblaient, l'opérateur ne pourrait
-    // plus distinguer l'instrument du modèle.
     const markup = render(makeDerived([rollExtrema(6)]));
     expect(markup).toContain("seakeeping-provenance measured");
     expect(markup).toContain("seakeeping-provenance");
@@ -95,5 +84,43 @@ describe("SeakeepingPanel — la prédiction ne se déguise jamais en mesure", (
     expect(markup).toContain("GM transversal");
     expect(markup).toMatch(/\d\.\d{3} s/);
     expect(markup).toMatch(/\d\.\d{3} m/);
+  });
+
+  it("rend le graphe JONSWAP + RAO, l'entrée ζ et le bouton de calibration en mode tiroir", () => {
+    const markup = renderToStaticMarkup(
+      <SeakeepingPanel derived={makeDerived([rollExtrema(6)])} showRaoChart compact />,
+    );
+    expect(markup).toContain('data-testid="zeta-input"');
+    expect(markup).toContain('class="rao-svg"');
+    expect(markup).toContain("Caler ζ sur mesure");
+    expect(markup).toContain("calculé · hypothèses");
+    expect(markup).toContain("mesuré · centrale");
+  });
+
+  it("signale hors domaine linéaire même sans mesure lorsque Hs=0.45 Tp=0.5", () => {
+    const markup = renderToStaticMarkup(
+      <SeakeepingPanel derived={makeDerived([])} hsM={0.45} tpS={0.5} showRaoChart compact />,
+    );
+    expect(markup).toMatch(/not provided|Hors domaine/i);
+  });
+
+  it("calibre ζ par dichotomie pour rejoindre la cible de roulis mesurée", () => {
+    const stats = computeVesselHydrostatics();
+    const z = calibrateDampingRatio(4.0, { hsM: 0.05, tpS: 1.5, waterDepthM: 1.0, headingRad: Math.PI / 2 }, stats);
+    expect(z).not.toBeNull();
+    expect(z!).toBeGreaterThanOrEqual(0.005);
+    expect(z!).toBeLessThanOrEqual(0.45);
+  });
+
+  it("AG-04: refuse de traiter un champ Cap/Hs/Tp vide comme 0 et affiche -- quand ζ/Hs est invalide", () => {
+    expect(parseOptionalNumberInput("")).toBeNull();
+    expect(parseOptionalNumberInput("  ")).toBeNull();
+    expect(parseOptionalNumberInput("0")).toBe(0);
+
+    const htmlInvalid = renderToStaticMarkup(
+      <SeakeepingPanel derived={makeDerived([])} hsM={0} tpS={0} dampingRatio={0} showRaoChart compact />,
+    );
+    expect(htmlInvalid).toContain("not-measured");
+    expect(htmlInvalid).not.toMatch(/\d+\.\d{2}°/);
   });
 });

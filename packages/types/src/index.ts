@@ -459,3 +459,4 @@ export type WebSocketClientMessage =
 // Model/full-scale excitation analysis lives in its own module to keep the type surface
 // readable; re-exported here so every consumer keeps importing from "@sbg-ops/types".
 export * from "./excitation.js";
+export * from "./lemEngine.js";

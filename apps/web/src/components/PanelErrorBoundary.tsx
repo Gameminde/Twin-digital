@@ -71,57 +71,23 @@ export class PanelErrorBoundary extends Component<Props, State> {
       <div
         role="alert"
         data-testid="panel-error-boundary"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "0.5rem",
-          padding: "0.75rem 0.875rem",
-          border: "1px solid #a3403a",
-          borderLeftWidth: "3px",
-          borderRadius: "6px",
-          background: "#1d1412",
-          color: "#f3dedb",
-          font: "inherit",
-          fontSize: "0.8125rem",
-          lineHeight: 1.45
-        }}
+        className="panel-error-boundary"
       >
-        <strong style={{ fontSize: "0.875rem", letterSpacing: "0.01em" }}>
-          {this.props.name} — panneau hors service
+        <strong className="panel-error-title">
+          {this.props.name}: panneau hors service
         </strong>
-        <span style={{ opacity: 0.85 }}>
+        <span className="panel-error-copy">
           Le reste du tableau de bord continue de fonctionner et l&apos;enregistrement n&apos;est pas interrompu.
           {" "}Les autres panneaux et les commandes d&apos;acquisition restent disponibles.
         </span>
-        <code
-          style={{
-            display: "block",
-            padding: "0.375rem 0.5rem",
-            borderRadius: "4px",
-            background: "#120d0c",
-            color: "#e8b7b0",
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            fontSize: "0.75rem",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word"
-          }}
-        >
+        <code className="panel-error-detail">
           {error.message || String(error)}
         </code>
-        {this.props.fallbackHint ? <span style={{ opacity: 0.7 }}>{this.props.fallbackHint}</span> : null}
+        {this.props.fallbackHint ? <span className="panel-error-hint">{this.props.fallbackHint}</span> : null}
         <button
           type="button"
           onClick={this.handleRetry}
-          style={{
-            alignSelf: "flex-start",
-            padding: "0.25rem 0.625rem",
-            border: "1px solid #5c4a47",
-            borderRadius: "4px",
-            background: "#2a1e1c",
-            color: "inherit",
-            font: "inherit",
-            cursor: "pointer"
-          }}
+          className="action panel-error-retry"
         >
           Réessayer
         </button>

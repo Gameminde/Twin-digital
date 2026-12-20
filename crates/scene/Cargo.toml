@@ -11,44 +11,18 @@ path = "src/lib.rs"
 [[bin]]
 name = "lem-scene"
 path = "src/main.rs"
+required-features = ["gui"]
 
 [dependencies]
-eframe = "0.37"
-egui = "0.37"
-glam = { version = "0.34" }
-# ⚠️ PAS de `lem-physics` en dépendance AUJOURD'HUI — et c'est contraint, pas voulu.
-#
-# Le principe est bon : `lem-physics` doit être la source UNIQUE de la gravité et
-# de la dispersion, et deux copies d'un même fichier sont un piège. Ce projet
-# traque ce défaut depuis le début, et le contournement ci-dessous n'y échappe
-# pas — il est temporaire et le prix est assumé.
-#
-# Mais le 13/11/2026, `crates/physics` NE COMPILE PAS, quel que soit ce que le
-# commentaire précédent affirmait :
-#
-#     $ cargo build -p lem-physics
-#     error[E0432]: unresolved import `tract_onnx::tract_core::typed`
-#     error[E0425]: cannot find type `TypedRunnableModel` in this scope
-#
-# `residu.rs` utilise l'API de `tract-onnx` d'une version qui n'est pas celle du
-# `Cargo.toml`. Déclarer la dépendance rend donc `lem-scene` incompilable à
-# cause d'un module que le bassin n'utilise pas — un perceptron CLASH documenté
-# comme « INACTIF, VOLONTAIREMENT NON BRANCHÉ ».
-#
-# Contournement : `src/physique.rs` inclut par `#[path]` les trois fichiers
-# (houle, spectre, erreur), SANS en modifier une ligne. Une correction dans
-# `crates/physics/src/houle.rs` se propage donc quand même à la recompilation.
-# Ce n'est pas une copie ; c'est une inclusion.
-#
-# DÈS QUE `crates/physics` RECOMPILE, remettre la ligne suivante :
-#     lem-physics = { path = "../physics" }
-# puis, dans les sources, remplacer `crate::physique::` par `lem_physics::`
-# (4 occurrences : bassin.rs × 2, houle.rs × 2) et supprimer `pub mod physique;`
-# ainsi que les deux réexports de `lib.rs`.
+eframe = { version = "0.37", optional = true }
+egui = { version = "0.37", optional = true }
+glam = { version = "0.34", optional = true }
+lem-physics = { path = "../physics" }
 
 [features]
 default = []
+gui = ["dep:eframe", "dep:egui"]
 # La vue 3D n'est compilée que sur demande. La machine de LO a un Intel HD 4600
 # (Haswell 2013) blacklisté par wgpu en DX12, et le pilote OpenGL NVIDIA y
 # plante. La v1 est donc en 2D pure egui, qui ne demande AUCUN GPU.
-gpu3d = []
+gpu3d = ["dep:glam"]

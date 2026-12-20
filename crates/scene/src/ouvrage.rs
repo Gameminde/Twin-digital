@@ -84,95 +84,110 @@ pub struct Ouvrage {
     pub cube_modele_m: f64,
     /// Position du pied du talus, en m modèle depuis l'origine du bassin.
     pub pied_x_modele: f64,
-    /// Position de crête (haut du caisson), en m modèle.
+    /// Position horizontale de la face avant du caisson de crête (m modèle).
+    pub crete_talus_x_modele: f64,
+    /// Position horizontale de la face arrière du caisson de crête (m modèle).
+    pub caisson_fin_x_modele: f64,
+    /// Hauteur du talus jusqu'à l'assise du caisson depuis le fond (m modèle).
+    pub hauteur_talus_modele: f64,
+    /// Position de crête (haut du caisson), en m modèle depuis le fond.
     pub crete_z_modele: f64,
 }
 
 impl Ouvrage {
-    /// Génère la maquette d'un ouvrage posé en bout de bassin.
+    /// Génère la maquette d'un ouvrage posé en bout de bassin (`[0 ; L_bassin]`).
     ///
-    /// # Géométrie
-    ///
-    /// Le talus part du fond (`z = 0`) à `pied_x_modele` et monte vers
-    /// `+x` avec une pente `1/cot α`. La berme est une plateforme horizontale
-    /// insérée à `berme_a_m` du sommet, de largeur `berme_largeur_m`. Le caisson
-    /// couronne le tout.
-    ///
-    /// **Ce que le module ne fait pas** : il ne vérifie pas la stabilité des
-    /// cubes (c'est `lem_physics::stabilite`, Van der Meer), il ne connaît pas
-    /// la pondération. Il pose des cubes là où le profil en demande.
-    ///
-    /// # Paramètres
-    ///
-    /// - `bassin` : la cuve, pour l'échelle et la profondeur ;
-    /// - `cotes` : les cotes réelles ;
-    /// - `marge_bout_m` : distance en m **modèle** entre le pied du talus et la
-    ///   paroi du fond du bassin.
+    /// Les coordonnées des cubes partent du pied côté large `pied_x_modele`,
+    /// remontent la pente inférieure, parcourent la berme horizontale puis la
+    /// pente supérieure jusqu'au caisson en bout de bassin. Les couches
+    /// successives sont décalées le long de la **normale sortante côté mer**.
     #[must_use]
     pub fn generer(bassin: &Bassin, cotes: CotesOuvrage, marge_bout_m: f64) -> Self {
         let lambda = bassin.lambda();
-        let cube_modele = cotes.cube_m * lambda;
+        let cube_modele = (cotes.cube_m * lambda).max(1e-4);
+        let cot = cotes.cot_alpha.max(0.1);
+        let norm_pente = (1.0 + cot * cot).sqrt();
+        // Vecteur normal unitaire sortant côté mer pour un talus montant vers (+x, +z) :
+        // tangente = (cot, 1)/|| ||  =>  normale vers le haut/large = (-1, cot)/|| ||.
+        let (nx_pente, nz_pente) = (-1.0 / norm_pente, cot / norm_pente);
 
-        // Toutes les cotes réelles passent en modèle ICI, une seule fois.
+        let (longueur_bassin, _, _) = bassin.dimensions_modele();
+        let prof_modele = bassin.profondeur_modele();
         let revanche_m = cotes.revanche_m * lambda;
         let berme_a_m = cotes.berme_a_m * lambda;
-        let berme_largeur_m = cotes.berme_largeur_m * lambda;
+        let berme_largeur_m = cotes.berme_largeur_m.max(0.0) * lambda;
         let caisson_h_m = cotes.caisson_hauteur_m * lambda;
         let caisson_l_m = cotes.caisson_largeur_m * lambda;
 
-        // Le pied du talus part du bout du bassin, moins la marge.
-        let pied_x = (bassin.longueur_m * lambda - marge_bout_m).max(0.0);
+        let hauteur_talus = (prof_modele + revanche_m).max(cube_modele);
+        let z_berme = if berme_largeur_m > 1e-6 {
+            (hauteur_talus - berme_a_m).clamp(cube_modele * 0.5, hauteur_talus - cube_modele * 0.5)
+        } else {
+            hauteur_talus
+        };
 
-        // Le sommet du talus théorique (sans caisson) est à revanche_m.
-        // Hauteur à franchir : revanche + profondeur d'eau.
-        let hauteur_talus = revanche_m + bassin.profondeur_modele();
+        let emprise_ouvrage = hauteur_talus * cot + berme_largeur_m + caisson_l_m;
+        let pied_x = (longueur_bassin - marge_bout_m - emprise_ouvrage).max(0.0);
+        let x_berme_debut = pied_x + z_berme * cot;
+        let x_berme_fin = x_berme_debut + berme_largeur_m;
+        let crete_talus = x_berme_fin + (hauteur_talus - z_berme) * cot;
+        let caisson_fin = crete_talus + caisson_l_m;
+        let crete_z = hauteur_talus + caisson_h_m;
 
         let mut cubes = Vec::new();
         let nb_couches = cotes.couches.max(1);
 
         for couche in 0..nb_couches {
-            // Le centre de la couche k est décalé d'une demi-arête vers le
-            // large, plus k arêtes pour les couches suivantes.
             let decalage = cube_modele * (0.5 + couche as f64);
-
-            // On avance le long du talus par pas verticaux d'une arête.
-            let mut z = decalage;
             let mut rang = 0usize;
-            while z <= hauteur_talus + 1e-9 {
-                // Position horizontale : le talus remonte vers +x avec la pente.
-                // À z donné, la distance horizontale depuis le pied vaut
-                // z · cot α.
-                let sur_berme =
-                    z > (berme_a_m - berme_largeur_m / 2.0) && z < (berme_a_m + berme_largeur_m / 2.0);
 
-                // Sur la berme, la surface est HORIZONTALE : on n'avance plus.
-                let x = if sur_berme {
-                    pied_x + (berme_a_m - berme_largeur_m / 2.0) * cotes.cot_alpha
-                } else {
-                    pied_x + z * cotes.cot_alpha
-                };
-                // Le décalage de couche se fait **le long du talus**, donc en
-                // normal à la pente, pas seulement horizontalement.
-                let nx = decalage / (1.0_f64 + cotes.cot_alpha * cotes.cot_alpha).sqrt();
-                let nz = decalage * cotes.cot_alpha / (1.0_f64 + cotes.cot_alpha * cotes.cot_alpha).sqrt();
-
+            // 1. Pente inférieure : pas curviligne exact = cube_modele le long du talus.
+            let len_bas = z_berme * norm_pente;
+            let mut s = 0.5 * cube_modele;
+            while s <= len_bas + 1e-9 {
+                let z_axe = s / norm_pente;
+                let x_axe = pied_x + z_axe * cot;
                 cubes.push(Cube {
-                    x_modele: x + nx,
-                    z_modele: (z + nz).max(cube_modele * 0.5),
+                    x_modele: x_axe + decalage * nx_pente,
+                    z_modele: (z_axe + decalage * nz_pente).max(cube_modele * 0.5),
                     couche,
                     rang,
                 });
                 rang += 1;
-                z += cube_modele;
+                s += cube_modele;
+            }
+
+            // 2. Berme horizontale : pas horizontal = cube_modele, normale (0, +1).
+            if berme_largeur_m > 1e-6 {
+                let mut xb = x_berme_debut + 0.5 * cube_modele;
+                while xb <= x_berme_fin + 1e-9 {
+                    cubes.push(Cube {
+                        x_modele: xb,
+                        z_modele: z_berme + decalage,
+                        couche,
+                        rang,
+                    });
+                    rang += 1;
+                    xb += cube_modele;
+                }
+            }
+
+            // 3. Pente supérieure au-dessus de la berme jusqu'au pied du caisson.
+            let len_haut = (hauteur_talus - z_berme).max(0.0) * norm_pente;
+            let mut sh = 0.5 * cube_modele;
+            while sh <= len_haut + 1e-9 {
+                let z_axe = z_berme + sh / norm_pente;
+                let x_axe = x_berme_fin + (z_axe - z_berme) * cot;
+                cubes.push(Cube {
+                    x_modele: x_axe + decalage * nx_pente,
+                    z_modele: z_axe + decalage * nz_pente,
+                    couche,
+                    rang,
+                });
+                rang += 1;
+                sh += cube_modele;
             }
         }
-
-        // Le caisson couronne la crête : sa base est au sommet du talus.
-        let crete_talus = pied_x + hauteur_talus * cotes.cot_alpha;
-        let crete_z = hauteur_talus + caisson_h_m;
-        // Le caisson n'est pas une liste de cubes : c'est un bloc unique, que
-        // la vue dessine à partir de `caisson_longueur_modele`.
-        let _ = (caisson_l_m, crete_talus);
 
         Self {
             cubes,
@@ -180,6 +195,9 @@ impl Ouvrage {
             lambda,
             cube_modele_m: cube_modele,
             pied_x_modele: pied_x,
+            crete_talus_x_modele: crete_talus,
+            caisson_fin_x_modele: caisson_fin,
+            hauteur_talus_modele: hauteur_talus,
             crete_z_modele: crete_z,
         }
     }
@@ -196,11 +214,10 @@ impl Ouvrage {
         self.cube_modele_m
     }
 
-    /// La position horizontale du sommet du talus, en m modèle.
+    /// La position horizontale du sommet du talus (face avant du caisson), en m modèle.
     #[must_use]
-    pub fn sommet_x_modele(&self, profondeur_modele: f64) -> f64 {
-        let hauteur = self.cotes.revanche_m * self.lambda + profondeur_modele;
-        self.pied_x_modele + hauteur * self.cotes.cot_alpha
+    pub fn sommet_x_modele(&self, _profondeur_modele: f64) -> f64 {
+        self.crete_talus_x_modele - self.pied_x_modele
     }
 }
 
@@ -241,9 +258,9 @@ mod tests {
     #[test]
     fn cubes_dans_le_bassin() {
         let b = Bassin::default();
-        let o = Ouvrage::generer(&b, CotesOuvrage::default(), 1.0);
+        let o = Ouvrage::generer(&b, CotesOuvrage::default(), 0.2);
         assert!(o.nb_cubes() > 0, "aucun cube généré");
-        let l = b.longueur_m * b.lambda();
+        let (l, _, _) = b.dimensions_modele();
         for c in &o.cubes {
             assert!(
                 c.x_modele >= 0.0 && c.x_modele <= l + 1e-6,
@@ -256,6 +273,12 @@ mod tests {
                 "position non finie"
             );
         }
+        // Deuxième couche doit se trouver côté mer (à gauche / au-dessus) de la couche 0.
+        let z_moy_0 = o.cubes.iter().filter(|c| c.couche == 0).map(|c| c.z_modele).sum::<f64>()
+            / o.cubes.iter().filter(|c| c.couche == 0).count() as f64;
+        let z_moy_1 = o.cubes.iter().filter(|c| c.couche == 1).map(|c| c.z_modele).sum::<f64>()
+            / o.cubes.iter().filter(|c| c.couche == 1).count() as f64;
+        assert!(z_moy_1 > z_moy_0, "couche 1 doit être au-dessus de la couche 0");
     }
 
     /// Deux couches couvrent la même étendue et posent au moins autant de

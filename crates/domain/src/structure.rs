@@ -221,6 +221,249 @@ impl fmt::Display for ErreurStructure {
 
 impl std::error::Error for ErreurStructure {}
 
+/// Description géométrique et matérielle complète d'un ouvrage Wave 2 Option A.
+///
+/// Sépare strictement les enrochements naturels, les carapaces en blocs artificiels
+/// en béton (`Antifer`, `Accropode`, etc.), les caissons composites (`Goda–Takahashi`),
+/// les pieux/conduites (`Morison` + `Sumer & Fredsøe`), les déversoirs (`barrage`), et
+/// nomme explicitement les domaines absents (`Port`, `Navire`) sans simulation détournée.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StructureV2<'a> {
+    TalusEnrochement {
+        nom: &'a str,
+        cot_alpha: f64,
+        dn50_m: Option<f64>,
+        delta: Option<f64>,
+        permeabilite: Option<f64>,
+        n_vagues: Option<f64>,
+        sd_admissible: Option<f64>,
+        rc_m: Option<f64>,
+        revetement: Option<lem_physics::eurotop::Revetement>,
+    },
+    TalusBlocsBeton {
+        nom: &'a str,
+        cot_alpha: f64,
+        dn_m: Option<f64>,
+        rho_beton: f64,
+        bloc: lem_physics::stabilite::TypeBlocBeton,
+        zone: lem_physics::stabilite::ZoneStabiliteBloc,
+        nod_admissible: f64,
+        n_vagues: Option<usize>,
+        rc_m: Option<f64>,
+        revetement_eurotop: lem_physics::eurotop::TypeRevetementBeton,
+    },
+    CaissonComposite {
+        nom: &'a str,
+        d_berme_m: f64,
+        h_prime_m: f64,
+        h_c_m: f64,
+        largeur_b_m: f64,
+        largeur_berme_bm_m: f64,
+        w_eff_kn_par_m: Option<f64>,
+        mu_frottement: f64,
+        regle_moins_15_deg: bool,
+        rho_roche_berme: f64,
+        reflexion_clapotis: Option<f64>,
+        d50_sediment_m: Option<f64>,
+    },
+    Pieu {
+        nom: &'a str,
+        forme: lem_physics::affouillement::FormePieu,
+        diametre_m: f64,
+        rugosite_m: f64,
+        z_evaluation_m: f64,
+    },
+    ConduiteSousMarine {
+        nom: &'a str,
+        diametre_m: f64,
+        enfouissement_initial_m: f64,
+        d50_sediment_m: Option<f64>,
+    },
+    BarrageDeversoir {
+        nom: &'a str,
+        largeur_m: f64,
+        hauteur_crete_p_m: Option<f64>,
+        charge_h0_m: f64,
+        forme: lem_physics::barrage::FormeCrete,
+        coeff_c_impose: Option<f64>,
+    },
+    /// Fond marin / berme meuble ou plage exposé au clapotis et transport sédimentaire (`Sablette`).
+    SabletteFond {
+        nom: &'a str,
+        d50_sediment_m: f64,
+        rho_sediment: f64,
+        reflexion_r: f64,
+    },
+    /// Domaine d'agitation portuaire — estimation hydrodynamique non disponible `[NV]`.
+    PortAgitation { nom: &'a str },
+    /// Domaine de tenue de navire 6 DOF — estimation hydrodynamique non disponible `[NV]`.
+    NavireTenue6Dof { nom: &'a str },
+}
+
+impl<'a> StructureV2<'a> {
+    #[must_use]
+    pub fn nom(&self) -> &'a str {
+        match self {
+            Self::TalusEnrochement { nom, .. }
+            | Self::TalusBlocsBeton { nom, .. }
+            | Self::CaissonComposite { nom, .. }
+            | Self::Pieu { nom, .. }
+            | Self::ConduiteSousMarine { nom, .. }
+            | Self::BarrageDeversoir { nom, .. }
+            | Self::SabletteFond { nom, .. }
+            | Self::PortAgitation { nom }
+            | Self::NavireTenue6Dof { nom } => nom,
+        }
+    }
+
+    #[must_use]
+    pub fn domaine_v2(&self) -> crate::cas::DomaineOuvrageV2 {
+        match self {
+            Self::TalusEnrochement { .. } => crate::cas::DomaineOuvrageV2::ProtectionTalusEnrochement,
+            Self::TalusBlocsBeton { .. } => crate::cas::DomaineOuvrageV2::ProtectionTalusBlocsBeton,
+            Self::CaissonComposite { .. } => crate::cas::DomaineOuvrageV2::CaissonVerticalComposite,
+            Self::Pieu { .. } | Self::ConduiteSousMarine { .. } => {
+                crate::cas::DomaineOuvrageV2::PieuOuConduiteMarine
+            }
+            Self::BarrageDeversoir { .. } => crate::cas::DomaineOuvrageV2::BarrageDeversoir,
+            Self::SabletteFond { .. } => crate::cas::DomaineOuvrageV2::SabletteAffouillement,
+            Self::PortAgitation { .. } => crate::cas::DomaineOuvrageV2::PortAgitationBassin,
+            Self::NavireTenue6Dof { .. } => crate::cas::DomaineOuvrageV2::NavireTenue6Dof,
+        }
+    }
+
+    /// Valide la cohérence géométrique de l'ouvrage Wave 2 (pas de valeur par défaut silencieuse).
+    pub fn verifier(&self) -> Result<(), ErreurStructure> {
+        if self.nom().trim().is_empty() {
+            return Err(ErreurStructure::NomVide);
+        }
+        fn pos(cote: &'static str, v: f64) -> Result<(), ErreurStructure> {
+            if v.is_finite() && v > 0.0 {
+                Ok(())
+            } else {
+                Err(ErreurStructure::CoteInvalide {
+                    cote,
+                    valeur: v,
+                    strictement_positif: true,
+                })
+            }
+        }
+        fn pos0(cote: &'static str, v: f64) -> Result<(), ErreurStructure> {
+            if v.is_finite() && v >= 0.0 {
+                Ok(())
+            } else {
+                Err(ErreurStructure::CoteInvalide {
+                    cote,
+                    valeur: v,
+                    strictement_positif: false,
+                })
+            }
+        }
+        match self {
+            Self::TalusEnrochement {
+                cot_alpha,
+                dn50_m,
+                delta,
+                rc_m,
+                ..
+            } => {
+                pos("cot α enrochement", *cot_alpha)?;
+                if let Some(v) = dn50_m {
+                    pos("Dn50", *v)?;
+                }
+                if let Some(v) = delta {
+                    pos("densité relative Δ", *v)?;
+                }
+                if let Some(v) = rc_m {
+                    pos0("revanche Rc", *v)?;
+                }
+            }
+            Self::TalusBlocsBeton {
+                cot_alpha,
+                dn_m,
+                rho_beton,
+                nod_admissible,
+                rc_m,
+                ..
+            } => {
+                pos("cot α blocs béton", *cot_alpha)?;
+                pos("rho_beton", *rho_beton)?;
+                pos("Nod admissible", *nod_admissible)?;
+                if let Some(v) = dn_m {
+                    pos("Dn blocs", *v)?;
+                }
+                if let Some(v) = rc_m {
+                    pos0("revanche Rc", *v)?;
+                }
+            }
+            Self::CaissonComposite {
+                d_berme_m,
+                h_prime_m,
+                h_c_m,
+                largeur_b_m,
+                largeur_berme_bm_m,
+                mu_frottement,
+                rho_roche_berme,
+                ..
+            } => {
+                pos("d_berme", *d_berme_m)?;
+                pos("h' caisson", *h_prime_m)?;
+                pos0("hc revanche caisson", *h_c_m)?;
+                pos("largeur B caisson", *largeur_b_m)?;
+                pos0("largeur berme BM", *largeur_berme_bm_m)?;
+                pos("mu frottement", *mu_frottement)?;
+                pos("rho_roche_berme", *rho_roche_berme)?;
+            }
+            Self::Pieu {
+                diametre_m,
+                rugosite_m,
+                ..
+            } => {
+                pos("diamètre pieu D", *diametre_m)?;
+                pos0("rugosité k", *rugosite_m)?;
+            }
+            Self::ConduiteSousMarine {
+                diametre_m,
+                enfouissement_initial_m,
+                ..
+            } => {
+                pos("diamètre conduite D", *diametre_m)?;
+                pos0("enfouissement initial", *enfouissement_initial_m)?;
+            }
+            Self::BarrageDeversoir {
+                largeur_m,
+                hauteur_crete_p_m,
+                charge_h0_m,
+                ..
+            } => {
+                pos("largeur déversoir", *largeur_m)?;
+                if let Some(p) = hauteur_crete_p_m {
+                    pos("hauteur crête P", *p)?;
+                }
+                pos("charge H0", *charge_h0_m)?;
+            }
+            Self::SabletteFond {
+                d50_sediment_m,
+                rho_sediment,
+                reflexion_r,
+                ..
+            } => {
+                pos("d50 sédiment", *d50_sediment_m)?;
+                pos("rho sédiment", *rho_sediment)?;
+                if !reflexion_r.is_finite() || !(0.0..=1.0).contains(reflexion_r) {
+                    return Err(ErreurStructure::CoteInvalide {
+                        cote: "réflexion R",
+                        valeur: *reflexion_r,
+                        strictement_positif: false,
+                    });
+                }
+            }
+            Self::PortAgitation { .. } | Self::NavireTenue6Dof { .. } => {}
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,5 +555,35 @@ mod tests {
             d_m: None,
         };
         assert_eq!(s.verifier().unwrap_err(), ErreurStructure::NomVide);
+    }
+
+    #[test]
+    fn structure_v2_antifer_caisson_sablette_validation() {
+        let ant = StructureV2::TalusBlocsBeton {
+            nom: "Digue Djen Djen",
+            cot_alpha: 2.0,
+            dn_m: Some(2.0),
+            rho_beton: 2400.0,
+            bloc: lem_physics::stabilite::TypeBlocBeton::Antifer,
+            zone: lem_physics::stabilite::ZoneStabiliteBloc::TroncNonDeferlant,
+            nod_admissible: 0.5,
+            n_vagues: Some(3000),
+            rc_m: Some(3.5),
+            revetement_eurotop: lem_physics::eurotop::TypeRevetementBeton::Antifer,
+        };
+        assert_eq!(ant.domaine_v2(), crate::cas::DomaineOuvrageV2::ProtectionTalusBlocsBeton);
+        assert!(ant.verifier().is_ok());
+
+        let sab_bad = StructureV2::SabletteFond {
+            nom: "Sablette",
+            d50_sediment_m: 0.0003,
+            rho_sediment: 2650.0,
+            reflexion_r: 1.2,
+        };
+        assert!(matches!(sab_bad.verifier(), Err(ErreurStructure::CoteInvalide { .. })));
+
+        let port = StructureV2::PortAgitation { nom: "Bassin Nord" };
+        assert_eq!(port.domaine_v2(), crate::cas::DomaineOuvrageV2::PortAgitationBassin);
+        assert!(port.verifier().is_ok());
     }
 }

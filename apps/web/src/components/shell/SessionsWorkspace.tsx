@@ -35,7 +35,6 @@ export function SessionsWorkspace({
   return (
     <main className="utility-workspace" id="workspace-panel-sessions" role="tabpanel" aria-labelledby="workspace-tab-sessions" tabIndex={-1}>
       <div className="workspace-intro">
-        <span className="section-kicker">Session archive</span>
         <h1>Recorded runs and replay</h1>
         <p>Every run states how it ended and exposes its evidence files. Replay feeds the same telemetry path as live acquisition.</p>
       </div>
@@ -54,7 +53,6 @@ export function SessionsWorkspace({
         <section className="panel surface-panel session-register">
           <div className="panel-heading">
             <div>
-              <span className="section-kicker">Register</span>
               <h3>Recorded sessions</h3>
             </div>
             <Disc size={18} aria-hidden />
@@ -70,9 +68,10 @@ export function SessionsWorkspace({
                     <strong>{session.deviceLabel || "Unnamed run"}</strong>
                     <time dateTime={new Date(session.startedAtMs).toISOString()}>{new Date(session.startedAtMs).toLocaleString()}</time>
                     <p className="session-setup-meta">
-                      Draft {dim(session.experimentalSetup?.measuredDraftM, 3, "m")} · Water level {dim(session.experimentalSetup?.waterLevelM, 3, "m")}
-                      {" · "}Timing {session.recordingMode ?? "legacy"}/{session.timingPolicy?.qualityAtStart ?? "unknown"}
-                      {" · "}SW {session.softwareVersion ?? "legacy"}
+                      <span>Draft {dim(session.experimentalSetup?.measuredDraftM, 3, "m")}</span>
+                      <span>Water level {dim(session.experimentalSetup?.waterLevelM, 3, "m")}</span>
+                      <span>Timing {session.recordingMode ?? "legacy"}/{session.timingPolicy?.qualityAtStart ?? "unknown"}</span>
+                      <span>SW {session.softwareVersion ?? "legacy"}</span>
                     </p>
                     <p className={`session-lifecycle session-lifecycle-${lifecycleKind(session, connectionState)}`}>{lifecycleText(session, connectionState)}</p>
                   </div>
@@ -125,8 +124,8 @@ function lifecycleKind(session: SessionMetadata, connectionState: ConnectionStat
 
 function lifecycleText(session: SessionMetadata, connectionState: ConnectionState | null): string {
   if (connectionState?.activeSessionId === session.id) return "Recording now";
-  if (session.completionStatus === "interrupted") return `Interrupted — ${session.endReason ?? "reason not recorded"}`;
-  if (session.completionStatus === "recording") return "Incomplete — the session was never closed";
+  if (session.completionStatus === "interrupted") return `Interrupted: ${session.endReason ?? "reason not recorded"}`;
+  if (session.completionStatus === "recording") return "Incomplete: the session was never closed";
   if (session.completionStatus === "complete") return "Complete";
-  return session.endedAtMs ? "Legacy — ended, closure not recorded" : "Legacy — closure unknown";
+  return session.endedAtMs ? "Legacy: ended, closure not recorded" : "Legacy: closure unknown";
 }

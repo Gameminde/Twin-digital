@@ -26,7 +26,6 @@ export function LinkPanel({ derived, connectionState }: { derived: DerivedTeleme
     <article className="ops-card link-card">
       <header className="ops-card-head">
         <div>
-          <span className="section-kicker">Transport</span>
           <h2>Link and decode</h2>
         </div>
         <Cpu size={15} className="head-icon" aria-hidden />

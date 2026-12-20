@@ -20,7 +20,7 @@ export function AgentLinkBanner({ status, stale }: { status: AgentLinkStatus; st
           <strong>Stale agent process.</strong> The link is open, but the agent serving it was
           built from different source than this page, so the dashboard is running old logic and
           any recent fix will appear to do nothing. Stop the running agent and start the rebuilt
-          one — a second agent cannot bind the port while the old process holds it.
+          one: a second agent cannot bind the port while the old process holds it.
         </span>
       </div>
     );

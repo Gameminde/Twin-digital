@@ -14,47 +14,56 @@ export interface PremiumBasinHandle {
 
 /**
  * Libre bord du bassin au-dessus du niveau d'eau (m) — 6 cm réels au 1:100.
- *
- * Voir le commentaire de `freeboard` dans `createPremiumBasin` : la valeur
- * précédente (0,16 m) formait un parapet qui masquait la flottaison du navire.
  */
 export const FREEBOARD_M = 0.06;
 
-function proceduralFloorTexture(size = 384): { albedo: THREE.CanvasTexture; roughness: THREE.CanvasTexture } {
+function proceduralFloorTexture(size = 512): { albedo: THREE.Texture; roughness: THREE.Texture } {
+  if (typeof document === "undefined") {
+    const albedo = new THREE.DataTexture(new Uint8Array([108, 129, 138, 255]), 1, 1, THREE.RGBAFormat);
+    albedo.colorSpace = THREE.SRGBColorSpace;
+    albedo.needsUpdate = true;
+    const roughness = new THREE.DataTexture(new Uint8Array([220, 220, 220, 255]), 1, 1, THREE.RGBAFormat);
+    roughness.colorSpace = THREE.NoColorSpace;
+    roughness.needsUpdate = true;
+    return { albedo, roughness };
+  }
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Unable to create basin floor texture.");
 
-  ctx.fillStyle = "#0d2026";
+  // Submerged wet concrete floor: mid-light slate-teal so Beer-Lambert cyan-teal
+  // water clearly reveals the metric floor graduations while keeping subjects crisp.
+  ctx.fillStyle = "#6c818a";
   ctx.fillRect(0, 0, size, size);
   const image = ctx.getImageData(0, 0, size, size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
       const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-      const n = (h - Math.floor(h) - 0.5) * 10;
+      const n = (h - Math.floor(h) - 0.5) * 14;
       const i = (y * size + x) * 4;
-      image.data[i] = Math.max(0, Math.min(255, 13 + n));
-      image.data[i + 1] = Math.max(0, Math.min(255, 32 + n));
-      image.data[i + 2] = Math.max(0, Math.min(255, 38 + n));
+      image.data[i] = Math.max(0, Math.min(255, 108 + n));
+      image.data[i + 1] = Math.max(0, Math.min(255, 129 + n));
+      image.data[i + 2] = Math.max(0, Math.min(255, 138 + n));
       image.data[i + 3] = 255;
     }
   }
   ctx.putImageData(image, 0, 0);
 
-  // Restrained engineering grid is on the basin floor, not on the free surface.
-  ctx.strokeStyle = "rgba(118,157,169,0.10)";
-  ctx.lineWidth = 1;
-  const step = size / 12;
-  for (let i = 0; i <= 12; i++) {
+  // Fine decimeter sub-grid + stronger meter graduation lines on basin floor.
+  const subStep = size / 12;
+  for (let i = 0; i <= 12; i += 1) {
+    const isMajor = i % 4 === 0;
+    ctx.strokeStyle = isMajor ? "rgba(218,236,244,0.42)" : "rgba(195,220,230,0.18)";
+    ctx.lineWidth = isMajor ? 2 : 1;
     ctx.beginPath();
-    ctx.moveTo(i * step, 0);
-    ctx.lineTo(i * step, size);
+    ctx.moveTo(i * subStep, 0);
+    ctx.lineTo(i * subStep, size);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(0, i * step);
-    ctx.lineTo(size, i * step);
+    ctx.moveTo(0, i * subStep);
+    ctx.lineTo(size, i * subStep);
     ctx.stroke();
   }
 
@@ -72,7 +81,7 @@ function proceduralFloorTexture(size = 384): { albedo: THREE.CanvasTexture; roug
   if (!rCtx) throw new Error("Unable to create basin roughness texture.");
   const roughImage = rCtx.createImageData(size, size);
   for (let i = 0; i < roughImage.data.length; i += 4) {
-    const grain = 210 + ((i * 13) % 30);
+    const grain = 205 + ((i * 13) % 34);
     roughImage.data[i] = grain;
     roughImage.data[i + 1] = grain;
     roughImage.data[i + 2] = grain;
@@ -89,8 +98,8 @@ function proceduralFloorTexture(size = 384): { albedo: THREE.CanvasTexture; roug
 }
 
 /**
- * Minimal controlled test basin. Its dimensions are derived from model size and
- * the water mesh is created separately to keep rendering and physics isolated.
+ * Controlled laboratory test basin with graduated wet-concrete floor, walls,
+ * and coping. Water mesh is managed separately by `BasinWaterEngine`.
  */
 export function createPremiumBasin(
   lengthM: number,
@@ -109,23 +118,12 @@ export function createPremiumBasin(
 
   const floorTextures = proceduralFloorTexture();
   const floorMaterial = new THREE.MeshStandardMaterial({
-    // Fond de bassin, pas plaque d'essai.
-    //
-    // Cette couleur valait `0xb6c2c5` (~72 % de luminance), donc PLUS CLAIRE que
-    // le navire qu'elle porte (coque à 2-5 %, superstructure à 66 %). Vue de
-    // trois-quarts, la cuve devenait une dalle blanche qui écrasait le sujet —
-    // l'inverse de ce qu'un instrument doit montrer.
-    //
-    // Un radier de bassin est du béton immergé, gris-bleu sombre, et il est vu À
-    // TRAVERS 1,68 m d'eau. `0x2b3d46` (~8 %) laisse le navire et le quai se
-    // détacher, tout en restant assez clair pour lire la grille de fond qui dit
-    // « ceci est un bassin », pas « ceci est la mer ».
-    color: 0x2b3d46,
+    color: 0x99aeb8,
     map: floorTextures.albedo,
     roughnessMap: floorTextures.roughness,
-    roughness: 0.94,
-    metalness: 0.015,
-    envMapIntensity: 0.18,
+    roughness: 0.90,
+    metalness: 0.02,
+    envMapIntensity: 0.32,
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(innerLengthM, innerWidthM), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
@@ -134,36 +132,19 @@ export function createPremiumBasin(
   group.add(floor);
 
   const wallMaterial = new THREE.MeshStandardMaterial({
-    color: 0x13262d,
+    color: 0x5d727c,
     roughness: 0.78,
     metalness: 0.04,
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.34,
   });
   const copingMaterial = new THREE.MeshStandardMaterial({
-    color: 0x263940,
+    color: 0x8ea0a8,
     roughness: 0.58,
-    metalness: 0.11,
-    envMapIntensity: 0.38,
+    metalness: 0.08,
+    envMapIntensity: 0.45,
   });
 
   const wallThickness = Math.max(0.10, lengthM * 0.025);
-  /**
-   * Libre bord : hauteur des murs au-dessus de la surface libre (m).
-   *
-   * Il valait `max(0,12 ; lengthM × 0,04)` = 0,16 m sur cette maquette. Lu dans
-   * la scène chargée : les murs montaient à Y = 0,128 alors que la surface de
-   * l'eau est à Y = −0,032, et le couronnement allait jusqu'à 0,128. Un navire
-   * qui a un pont à 0,545 m passait donc derrière un parapet de béton dont le
-   * bord supérieur coupait la ligne de flottaison sous l'angle de la caméra
-   * (plongée de ~28°) : sur la capture, l'eau n'était visible que dans un
-   * liseré étroit en avant du navire.
-   *
-   * Un bassin de traction n'a pas de parapet côté d'eau — c'est une cuve dont la
-   * paroi intérieure est lisse et dont le couronnement affleure à quelques
-   * centimètres au-dessus du niveau d'eau. 0,06 m au 1:100 = 6 cm réels au
-   * bassin, soit la hauteur d'une lèvre de radier : assez pour lire le bord de
-   * la cuve, trop peu pour masquer la flottaison.
-   */
   const freeboard = FREEBOARD_M;
   const walls = new THREE.Group();
   walls.name = "BASIN_WALLS";
@@ -180,16 +161,6 @@ export function createPremiumBasin(
   }
 
   const copingThickness = Math.max(0.02, wallThickness * 0.18);
-  /**
-   * Largeur du couronnement, mesurée VERS L'EXTÉRIEUR.
-   *
-   * Il valait `max(0,20 ; lengthM × 0,055)` = 0,22 m, posé à cheval sur le mur
-   * mais centré sur `innerWidth/2 + 0,11` : le débord intérieur de 11 cm
-   * recouvrait le tiers de la largeur du bassin de chaque côté et formait
-   * une margelle claire de 22 cm autour de l'eau — un cadre qui rapetisse le
-   * plan d'eau et durcit le bord. Un couronnement de bassin est une lèvre, pas
-   * une jetée : 6 cm réels au 1:100.
-   */
   const copingWidth = Math.max(0.05, lengthM * 0.015);
   const copingLongA = new THREE.Mesh(new THREE.BoxGeometry(innerLengthM + copingWidth * 2, copingThickness, copingWidth), copingMaterial);
   const copingLongB = copingLongA.clone();
@@ -201,14 +172,6 @@ export function createPremiumBasin(
   const applyGeometry = () => {
     const floorY = surfaceY - depthM;
     floor.position.y = floorY;
-    // Les murs descendent SOUS le radier, pas seulement jusqu'à lui.
-    //
-    // Les murs avaient exactement la hauteur `depthM + freeboard` et leur base
-    // s'arrêtait pile au plan du radier. Le radier est un `PlaneGeometry` vu de
-    // dessus : entre son arête et la face verticale du mur, un léger jour
-    // suffisait à laisser passer un rayon rasant vers le fond de page.
-    // Descendre l'assise de `wallEmbed` ferme ce couloir par du solide, ce qui
-    // est de toute façon la façon dont on construit une cuve.
     const wallEmbed = Math.max(0.05, depthM * 0.04);
     const wallHeight = depthM + freeboard + wallEmbed;
     const wallCenterY = floorY - wallEmbed + wallHeight * 0.5;

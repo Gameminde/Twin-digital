@@ -73,7 +73,7 @@ export function deriveAnnouncements(input: {
   connectionState: string;
   timingQuality?: string;
   staleChannelCount: number;
-  gapCount: number;
+  gapCount: number | null;
 }): Announcement[] {
   const list: Announcement[] = [];
 
@@ -121,7 +121,7 @@ export function deriveAnnouncements(input: {
     });
   }
 
-  if (input.gapCount > 0) {
+  if (input.gapCount !== null && input.gapCount > 0) {
     list.push({
       key: `gaps:${input.gapCount}`,
       text:

@@ -59,10 +59,30 @@ export const PROBE_SCRIPT = String.raw`
     return el.getClientRects().length > 0;
   }
 
+  function isVisuallyHiddenSrOnly(el, style) {
+    const hasSrClass = Boolean(
+      el.classList && (el.classList.contains("sr-only") || el.classList.contains("visually-hidden"))
+    );
+    if (!hasSrClass) return false;
+    const cs = style || getComputedStyle(el);
+    if (cs.position !== "absolute" && cs.position !== "fixed") return false;
+    if (el.clientWidth > 1 || el.clientHeight > 1) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width > 2 || r.height > 2) return false;
+    const clipPath = cs.clipPath || "";
+    const clip = cs.clip || "";
+    return (
+      clipPath.includes("inset(50%)") ||
+      /^rect\(\s*0(?:px)?\s*,\s*0(?:px)?\s*,\s*0(?:px)?\s*,\s*0(?:px)?\s*\)$/.test(clip)
+    );
+  }
+
   // 1. Clipped content.
   for (const el of all) {
     if (IGNORE_TAGS.has(el.tagName) || !rendered(el)) continue;
+    if (el instanceof SVGElement) continue;
     const style = getComputedStyle(el);
+    if (isVisuallyHiddenSrOnly(el, style)) continue;
     const clipsX = style.overflowX === "hidden" || style.overflowX === "clip";
     const clipsY = style.overflowY === "hidden" || style.overflowY === "clip";
     const overX = el.scrollWidth - el.clientWidth;
@@ -120,7 +140,9 @@ export const PROBE_SCRIPT = String.raw`
   // being measured, while the ribbon drew an opaque status pill over three live buttons.
   const positioned = all.filter((el) => {
     if (IGNORE_TAGS.has(el.tagName) || !rendered(el)) return false;
-    const position = getComputedStyle(el).position;
+    const style = getComputedStyle(el);
+    if (isVisuallyHiddenSrOnly(el, style)) return false;
+    const position = style.position;
     return position === "absolute" || position === "fixed";
   });
   for (let i = 0; i < positioned.length; i++) {
@@ -148,6 +170,7 @@ export const PROBE_SCRIPT = String.raw`
   // separately: the content is off-screen, not destroyed.
   for (const el of all) {
     if (IGNORE_TAGS.has(el.tagName) || !rendered(el)) continue;
+    if (isVisuallyHiddenSrOnly(el, getComputedStyle(el))) continue;
     if (!ownText(el)) continue;
     let ancestor = el.parentElement;
     let scrolls = false;

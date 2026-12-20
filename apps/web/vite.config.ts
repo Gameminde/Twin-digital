@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,7 +28,9 @@ const agentSourceMtime = (() => {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, path.resolve(__dirname, "../.."), "");
   return {
-    plugins: [react()],
+    plugins: [tailwindcss(), react()],
+    clearScreen: false,
+    envPrefix: ["VITE_", "TAURI_ENV_"],
     resolve: {
       alias: {
         "@sbg-ops/types": path.resolve(__dirname, "../../packages/types/src/index.ts")
@@ -62,8 +65,7 @@ export default defineConfig(({ mode }) => {
           manualChunks: manualVendorChunk
         },
         input: {
-          app: path.resolve(__dirname, "index.html"),
-          validation: path.resolve(__dirname, "validation.html")
+          app: path.resolve(__dirname, "index.html")
         }
       }
     }

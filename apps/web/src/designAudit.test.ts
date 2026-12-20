@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { App, resolveActiveAppView } from "./App";
 
 /**
  * Garde-fous de la refonte issue de l'audit impeccable.
@@ -30,6 +33,9 @@ import { readFileSync } from "node:fs";
 const APP_ROOT = new URL("../", import.meta.url);
 
 const STYLES = new URL("src/styles.css", APP_ROOT);
+const SPATIAL_TOKENS = new URL("src/spatial/tokens.css", APP_ROOT);
+const APP_TSX = new URL("src/App.tsx", APP_ROOT);
+const HEADER_TSX = new URL("src/components/shell/InstrumentHeader.tsx", APP_ROOT);
 const TRUST = new URL("src/components/shell/TrustPrimitives.tsx", APP_ROOT);
 const STACK = new URL("src/components/shell/ProvenanceStack.tsx", APP_ROOT);
 
@@ -183,5 +189,78 @@ describe("pas de répétition d'une cause partagée", () => {
     const stack = readFileSync(STACK, "utf8");
     expect(stack).toContain("clockIsUniform && display.basis !== undefined");
     expect(stack).not.toContain("clockIsUniform && display.basis !== null");
+  });
+});
+
+describe("invariants Spatial 2026 et isolation Fenêtre 2", () => {
+  const forbidden = [
+    "#080d14",
+    "#a3e635",
+    "0xa3e635",
+    "vantage/",
+    "twinVantage",
+    "ValidationWorkbench",
+    "bench=validation",
+    ".field-dashboard",
+    ".v-topbar"
+  ] as const;
+
+  it("aucun résidu Vantage, ValidationWorkbench ou mise en page 3-boîtes ne subsiste", () => {
+    const sources = [
+      readFileSync(STYLES, "utf8"),
+      readFileSync(SPATIAL_TOKENS, "utf8"),
+      readFileSync(APP_TSX, "utf8"),
+      readFileSync(HEADER_TSX, "utf8")
+    ];
+    for (const source of sources) {
+      const lower = source.toLowerCase();
+      for (const needle of forbidden) {
+        expect(lower, `résidu interdit "${needle}"`).not.toContain(needle.toLowerCase());
+      }
+    }
+  });
+
+  it("spatial/tokens.css expose Tailwind v4 oklch, double polarité Modèle A/B et verre dépoli", () => {
+    const tokensCss = readFileSync(SPATIAL_TOKENS, "utf8");
+    expect(tokensCss).toContain('@import "tailwindcss"');
+    expect(tokensCss).toContain("oklch(");
+    expect(tokensCss).toContain('html[data-mode="dark"]');
+    expect(tokensCss).toContain('html[data-mode="light"]');
+    expect(tokensCss).toContain(".dark");
+    expect(tokensCss).toContain("backdrop-filter:");
+  });
+
+  it("App.tsx route ?window=ekinox vers Ekinox et rejette ?bench=validation vers le Studio", () => {
+    expect(resolveActiveAppView("", "/")).toBe("twin");
+    expect(resolveActiveAppView("?view=twin", "/")).toBe("twin");
+    expect(resolveActiveAppView("?bench=validation", "/")).toBe("twin");
+    expect(resolveActiveAppView("?window=ekinox", "/")).toBe("ekinox");
+    expect(resolveActiveAppView("?view=ekinox", "/")).toBe("ekinox");
+    expect(resolveActiveAppView("?bench=ekinox", "/")).toBe("ekinox");
+    expect(resolveActiveAppView("", "/ekinox")).toBe("ekinox");
+    expect(resolveActiveAppView("", "/ekinox.html")).toBe("ekinox");
+  });
+
+  it("App rend SpatialStudioShell sur twin et EkinoxApp isolé sur ekinox sans résidu Vantage", () => {
+    const studioHtml = renderToStaticMarkup(createElement(App, { viewOverride: "twin" }));
+    expect(studioHtml).toContain('data-testid="lem-studio-root"');
+    expect(studioHtml).toContain('data-polarity="dark"');
+    expect(studioHtml).toContain('data-testid="theme-polarity-toggle"');
+    expect(studioHtml).toContain('data-testid="open-ekinox-btn"');
+    expect(studioHtml).toContain('data-testid="verdict-capsule"');
+    expect(studioHtml).toContain('data-testid="verdict-badge"');
+    expect(studioHtml).toContain('data-testid="verdict-open-sheet-btn"');
+    expect(studioHtml).toContain('data-testid="command-bar-trigger"');
+    expect(studioHtml).not.toContain("ValidationWorkbench");
+    expect(studioHtml).not.toContain("60 fps");
+
+    const ekinoxHtml = renderToStaticMarkup(createElement(App, { viewOverride: "ekinox" }));
+    expect(ekinoxHtml).toContain('data-testid="ekinox-bench-root"');
+    expect(ekinoxHtml).toContain('data-testid="theme-polarity-toggle"');
+    expect(ekinoxHtml).toContain("ekinox-workspace");
+    expect(ekinoxHtml).toContain("ekinox-header");
+    expect(ekinoxHtml).not.toContain("v-topbar");
+    expect(ekinoxHtml).not.toContain("field-dashboard");
+    expect(ekinoxHtml).not.toContain("60 fps");
   });
 });

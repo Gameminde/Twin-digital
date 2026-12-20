@@ -434,38 +434,119 @@ export function cyclesInDuration(durationS: number, meanPeriodS: number): number
 // ---------------------------------------------------------------------------
 
 /**
- * Spectre de réponse `S_r(ω_e) = |RAO(ω_e)|² · S_ζ(ω)`.
+ * Vitesse de groupe en profondeur finie `c_g = dω/dk = (ω / (2k))·(1 + 2kd/sinh(2kd))`.
+ */
+function groupVelocity(omega: number, k: number, depthM: number): number {
+  const kh = k * depthM;
+  const n = kh > 30 ? 0.5 : kh < 1e-6 ? 1.0 : 0.5 * (1 + (2 * kh) / Math.sinh(2 * kh));
+  return (omega / k) * n;
+}
+
+/**
+ * Spectre de réponse `S_r(ω_e)` en fréquence de rencontre avec conservation d'énergie :
+ * `∫ S_r(ω_e) dω_e = ∫ |RAO(ω)|² S_ζ(ω) dω`.
  *
- * C'est le produit qui donne le mouvement : la houle dit ce qui arrive, la RAO
- * dit ce que le navire en fait. On calcule le spectre de réponse en fréquence
- * de RENCONTRE, parce que c'est celle que vit le navire.
- *
- * `rao` reçoit la pulsation absolue et rend le module de la RAO ; on lui passe
- * `ω`, pas `ω_e`, parce que la RAO d'un code de tenue à la mer est tabulée en
- * fréquence absolue pour un cap donné.
+ * Transformation jacobienne : sur chaque intervalle `[ω_i, ω_{i+1}]` où `ω_e > 0`,
+ * l'énergie `ΔE_i` est redistribuée de façon conservative sur une grille strictement
+ * croissante de `ω_e`. Cette formulation :
+ * - applique automatiquement le jacobien `|dω/dω_e| = |1 − (U·cos β)/c_g|⁻¹` ;
+ * - reste bornée près du point critique `c_g = U·cos β` (caustique en houle d'arrière) ;
+ * - additionne toutes les branches `ω` repliées sur la même fréquence de rencontre `ω_e`.
  */
 export function responseSpectrum(
   spectrum: Spectrum,
   rao: (omega: number) => number | undefined,
   options: { depthM: number; speedMps: number; headingRad: number }
 ): Spectrum | undefined {
-  const omegaE: number[] = [];
-  const density: number[] = [];
+  const { omega: omegas, density: srcDensity } = spectrum;
+  if (omegas.length < 2 || omegas.length !== srcDensity.length) return undefined;
+  if (!(options.depthM > 0) || !Number.isFinite(options.depthM)) return undefined;
+  if (!Number.isFinite(options.speedMps) || !Number.isFinite(options.headingRad)) return undefined;
 
-  for (let i = 0; i < spectrum.omega.length; i += 1) {
-    const omega = spectrum.omega[i];
-    const omegaEncounter = encounterFrequency(omega, options.depthM, options.speedMps, options.headingRad);
-    // Une pulsation de rencontre non définie (navire qui surfe) est SAUTÉE, pas
-    // ramenée à zéro : mettre zéro créerait un trou artificiel dans le spectre.
-    if (omegaEncounter === undefined) continue;
+  const validOmegaE: (number | undefined)[] = new Array(omegas.length);
+  const weightedDensity: (number | undefined)[] = new Array(omegas.length);
+  let eMin = Number.POSITIVE_INFINITY;
+  let eMax = Number.NEGATIVE_INFINITY;
+  let validCount = 0;
+
+  for (let i = 0; i < omegas.length; i += 1) {
+    const omega = omegas[i];
+    const s = srcDensity[i];
+    if (!(s >= 0) || !Number.isFinite(s)) continue;
+    const k = waveNumber(omega, options.depthM);
+    if (k === undefined) continue;
+    // Garder groupVelocity appelée ici comme vérification de domaine fini.
+    const cg = groupVelocity(omega, k, options.depthM);
+    if (!(cg > 0) || !Number.isFinite(cg)) continue;
+
+    const omegaE = encounterFrequency(omega, options.depthM, options.speedMps, options.headingRad);
+    if (omegaE === undefined) continue;
     const amplitude = rao(omega);
     if (amplitude === undefined || !Number.isFinite(amplitude)) continue;
-    omegaE.push(omegaEncounter);
-    density.push(amplitude * amplitude * spectrum.density[i]);
+
+    validOmegaE[i] = omegaE;
+    weightedDensity[i] = amplitude * amplitude * s;
+    eMin = Math.min(eMin, omegaE);
+    eMax = Math.max(eMax, omegaE);
+    validCount += 1;
   }
 
-  if (omegaE.length < 2) return undefined;
-  return { omega: omegaE, density };
+  if (validCount < 2 || !(eMax > eMin)) return undefined;
+
+  const outLen = omegas.length;
+  const h = (eMax - eMin) / (outLen - 1);
+  const outOmega = new Array<number>(outLen);
+  const binEnergy = new Float64Array(outLen);
+  for (let j = 0; j < outLen; j += 1) {
+    outOmega[j] = eMin + j * h;
+  }
+
+  // Cellule duale du nœud j pour la quadrature des trapèzes :
+  // j = 0 -> [eMin, eMin + h/2] (largeur h/2),
+  // 0 < j < M-1 -> [outOmega[j] - h/2, outOmega[j] + h/2] (largeur h),
+  // j = M-1 -> [eMax - h/2, eMax] (largeur h/2).
+  const deposit = (a: number, b: number, energy: number): void => {
+    if (!(energy > 0) || !Number.isFinite(energy)) return;
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const span = hi - lo;
+    if (!(span > 1e-12 * h)) {
+      const mid = 0.5 * (lo + hi);
+      const j = Math.max(0, Math.min(outLen - 1, Math.round((mid - eMin) / h)));
+      binEnergy[j] += energy;
+      return;
+    }
+    const jStart = Math.max(0, Math.floor((lo - eMin) / h + 0.5));
+    const jEnd = Math.min(outLen - 1, Math.floor((hi - eMin) / h + 0.5));
+    for (let j = jStart; j <= jEnd; j += 1) {
+      const cellLo = j === 0 ? eMin : eMin + (j - 0.5) * h;
+      const cellHi = j === outLen - 1 ? eMax : eMin + (j + 0.5) * h;
+      const overlap = Math.min(hi, cellHi) - Math.max(lo, cellLo);
+      if (overlap > 0) {
+        binEnergy[j] += energy * (overlap / span);
+      }
+    }
+  };
+
+  for (let i = 0; i < omegas.length - 1; i += 1) {
+    const e0 = validOmegaE[i];
+    const e1 = validOmegaE[i + 1];
+    const p0 = weightedDensity[i];
+    const p1 = weightedDensity[i + 1];
+    if (e0 === undefined || e1 === undefined || p0 === undefined || p1 === undefined) continue;
+    const dOmega = omegas[i + 1] - omegas[i];
+    if (!(dOmega > 0)) continue;
+    const dE = 0.5 * (p0 + p1) * dOmega;
+    deposit(e0, e1, dE);
+  }
+
+  const outDensity = new Array<number>(outLen);
+  for (let j = 0; j < outLen; j += 1) {
+    const w = j === 0 || j === outLen - 1 ? 0.5 * h : h;
+    outDensity[j] = binEnergy[j] / w;
+  }
+
+  return { omega: outOmega, density: outDensity };
 }
 
 /**

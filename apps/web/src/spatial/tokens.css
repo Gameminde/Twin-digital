@@ -1,0 +1,332 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-mode="dark"], [data-mode="dark"] *));
+
+@theme {
+  --font-sans: "Geologica Variable", "Geologica", "Inter", "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Geologica Variable", "Geologica", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+  --color-spatial-accent: var(--accent-primary);
+  --color-spatial-glass: var(--glass-bg);
+  --color-spatial-live: var(--state-live);
+  --color-spatial-critical: var(--status-critical);
+  --color-spatial-warning: var(--status-warning);
+}
+
+:root,
+html[data-mode="dark"],
+html[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+
+  /* Strict 4px spacing scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  /* App typographic scale (designAudit floor: --text-2xs >= 12px, --text-xl / --text-2xs >= 1.6) */
+  --text-2xs: 12px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 32px;
+  --text-display-s: 24px;
+  --text-display: 28px;
+  --text-section: 18px;
+  --text-title: 15px;
+  --text-lead: 15px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* Layout & z-index layers */
+  --container: 1440px;
+  --gutter: 24px;
+  --gap-columns: 16px;
+  --section-gap-s: 40px;
+  --section-gap: 64px;
+  --section-gap-l: 96px;
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  /* Typography */
+  --font-display: "Geologica Variable", "Geologica", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Geologica Variable", "Geologica", "Inter", "Segoe UI Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono: "IBM Plex Mono", "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+  --tracking-display: -0.025em;
+  --display-weight: 400;
+  --body-weight: 400;
+
+  /* Geometry & Liquid Glass */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.34);
+  --shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.48);
+  --shadow-hud: 0 18px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  /* Model A: LEM Forma Spatial Sombre · Liquid Glass */
+  --bg-canvas: #070a0f;
+  --bg-backdrop-gradient: radial-gradient(ellipse at 54% 46%, #162231 0%, #0d131c 56%, #070a0f 100%);
+  --bg-card: oklch(0.185 0.018 252);
+  --bg-card-header: oklch(0.215 0.022 252);
+  --bg-card-hover: oklch(0.255 0.026 252);
+  --bg-inset: oklch(0.225 0.022 252);
+
+  --glass-bg: oklch(0.22 0.022 252 / 0.72);
+  --glass-sheet-bg: oklch(0.175 0.018 252 / 0.90);
+  --glass-border: oklch(1 0 0 / 0.11);
+  --glass-blur: blur(20px) saturate(165%);
+  --glass-shadow: 0 18px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  --border-default: oklch(0.33 0.03 252);
+  --border-subtle: oklch(1 0 0 / 0.11);
+  --border-strong: oklch(0.54 0.04 252);
+  --border-focus: oklch(0.70 0.17 254);
+
+  --text-primary: oklch(0.968 0.007 248);
+  --text-secondary: oklch(0.869 0.018 252);
+  --text-muted: oklch(0.71 0.028 255);
+  --text-muted-on-canvas: oklch(0.71 0.028 255);
+  --text-on-tinted-surface: oklch(0.869 0.018 252);
+
+  --accent-primary: oklch(0.50 0.19 255);
+  --accent-primary-hover: oklch(0.56 0.19 255);
+  --accent-strong: oklch(0.70 0.17 254);
+  --accent-subtle: oklch(0.50 0.19 255 / 0.20);
+  --accent-brass: oklch(0.83 0.11 225);
+  --text-on-accent: #ffffff;
+  --cta-pill-bg: #f8fafc;
+  --cta-pill-ink: #090d14;
+
+  --state-live: oklch(0.76 0.16 165);
+  --state-stale: oklch(0.77 0.16 75);
+  --state-absent: var(--text-muted);
+  --status-warning: oklch(0.77 0.16 75);
+  --status-critical: oklch(0.80 0.12 20);
+  --status-critical-strong: oklch(0.63 0.21 25);
+  --status-warning-bg: oklch(0.77 0.16 75 / 0.16);
+  --status-warning-border: oklch(0.77 0.16 75 / 0.42);
+  --status-critical-bg: oklch(0.55 0.20 25 / 0.22);
+  --status-critical-border: oklch(0.65 0.20 25 / 0.45);
+  --status-nominal: var(--text-secondary);
+  --status-recording: oklch(0.80 0.12 20);
+  --status-recording-strong: oklch(0.63 0.21 25);
+  --status-recording-bg: oklch(0.63 0.21 25 / 0.22);
+
+  --axis-x: #f5a642;
+  --axis-y: #7dd3fc;
+  --axis-z: #5eead4;
+
+  --viz-surface: #0a1018;
+  --viz-grid-minor: rgba(148, 163, 184, 0.09);
+  --viz-grid-major: rgba(148, 163, 184, 0.19);
+  --viz-axis-rule: rgba(241, 245, 249, 0.28);
+  --scene-bg: #121c2a;
+
+  --hud-surface: var(--glass-bg);
+  --hud-border: var(--glass-border);
+  --hud-inset: rgba(241, 245, 249, 0.07);
+  --hud-inset-strong: oklch(0.50 0.19 255 / 0.26);
+  --backdrop-scrim: rgba(7, 10, 15, 0.72);
+
+  --point-lo: #3c5473;
+  --point-mid: #7dd3fc;
+  --point-hi: #f1f5f9;
+}
+
+html[data-mode="light"],
+html[data-theme="light"] {
+  color-scheme: light;
+
+  /* Model B: LEM Mica Studio Clair · Fluent 2 Mica */
+  --bg-canvas: #e8edf4;
+  --bg-backdrop-gradient: linear-gradient(145deg, #e8edf4 0%, #dde5ef 55%, #d6e0ec 100%);
+  --bg-card: #ffffff;
+  --bg-card-header: #f4f7fb;
+  --bg-card-hover: #e6ecf4;
+  --bg-inset: #dde5ef;
+
+  --glass-bg: oklch(1 0 0 / 0.78);
+  --glass-sheet-bg: oklch(0.99 0.004 250 / 0.92);
+  --glass-border: oklch(1 0 0 / 0.92);
+  --glass-blur: blur(22px) saturate(180%);
+  --glass-shadow: 0 12px 36px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+
+  --border-default: #c4d0df;
+  --border-subtle: #d6e0ec;
+  --border-strong: #64748b;
+  --border-focus: oklch(0.50 0.14 238);
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --text-muted-on-canvas: #475569;
+  --text-on-tinted-surface: #1e293b;
+
+  --accent-primary: oklch(0.50 0.14 238);
+  --accent-primary-hover: oklch(0.44 0.13 238);
+  --accent-strong: #0f172a;
+  --accent-subtle: #e0f2fe;
+  --accent-brass: #0369a1;
+  --text-on-accent: #ffffff;
+  --cta-pill-bg: #0f172a;
+  --cta-pill-ink: #ffffff;
+
+  --state-live: #046c4e;
+  --state-stale: #92400e;
+  --state-absent: var(--text-muted);
+  --status-warning: #92400e;
+  --status-critical: #991b1b;
+  --status-critical-strong: #b91c1c;
+  --status-warning-bg: rgba(146, 64, 14, 0.11);
+  --status-warning-border: rgba(146, 64, 14, 0.36);
+  --status-critical-bg: #fee2e2;
+  --status-critical-border: rgba(185, 28, 28, 0.36);
+  --status-nominal: var(--text-secondary);
+  --status-recording: #991b1b;
+  --status-recording-strong: #b91c1c;
+  --status-recording-bg: #fee2e2;
+
+  --axis-x: #9a4a0a;
+  --axis-y: #1d4ed8;
+  --axis-z: #046c4e;
+
+  --viz-surface: #ffffff;
+  --viz-grid-minor: #e2e8f0;
+  --viz-grid-major: #cbd5e1;
+  --viz-axis-rule: #64748b;
+  --scene-bg: #dce4ee;
+
+  --hud-surface: var(--glass-bg);
+  --hud-border: var(--glass-border);
+  --hud-inset: rgba(15, 23, 42, 0.05);
+  --hud-inset-strong: rgba(3, 105, 161, 0.14);
+  --backdrop-scrim: rgba(15, 23, 42, 0.42);
+
+  --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.06);
+  --shadow-elevated: 0 12px 36px rgba(15, 23, 42, 0.12);
+  --shadow-hud: var(--glass-shadow);
+  --point-lo: #64748b;
+  --point-mid: #0369a1;
+  --point-hi: #0f172a;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-mode="dark"]):not([data-mode="light"]):not([data-theme="dark"]):not([data-theme="light"]) {
+    color-scheme: light;
+
+    --bg-canvas: #e8edf4;
+    --bg-backdrop-gradient: linear-gradient(145deg, #e8edf4 0%, #dde5ef 55%, #d6e0ec 100%);
+    --bg-card: #ffffff;
+    --bg-card-header: #f4f7fb;
+    --bg-card-hover: #e6ecf4;
+    --bg-inset: #dde5ef;
+
+    --glass-bg: oklch(1 0 0 / 0.78);
+    --glass-sheet-bg: oklch(0.99 0.004 250 / 0.92);
+    --glass-border: oklch(1 0 0 / 0.92);
+    --glass-blur: blur(22px) saturate(180%);
+    --glass-shadow: 0 12px 36px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+
+    --border-default: #c4d0df;
+    --border-subtle: #d6e0ec;
+    --border-strong: #64748b;
+    --border-focus: oklch(0.50 0.14 238);
+
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #475569;
+    --text-muted-on-canvas: #475569;
+    --text-on-tinted-surface: #1e293b;
+
+    --accent-primary: oklch(0.50 0.14 238);
+    --accent-primary-hover: oklch(0.44 0.13 238);
+    --accent-strong: #0f172a;
+    --accent-subtle: #e0f2fe;
+    --accent-brass: #0369a1;
+    --text-on-accent: #ffffff;
+    --cta-pill-bg: #0f172a;
+    --cta-pill-ink: #ffffff;
+
+    --state-live: #046c4e;
+    --state-stale: #92400e;
+    --state-absent: var(--text-muted);
+    --status-warning: #92400e;
+    --status-critical: #991b1b;
+    --status-critical-strong: #b91c1c;
+    --status-warning-bg: rgba(146, 64, 14, 0.11);
+    --status-warning-border: rgba(146, 64, 14, 0.36);
+    --status-critical-bg: #fee2e2;
+    --status-critical-border: rgba(185, 28, 28, 0.36);
+    --status-nominal: var(--text-secondary);
+    --status-recording: #991b1b;
+    --status-recording-strong: #b91c1c;
+    --status-recording-bg: #fee2e2;
+
+    --axis-x: #9a4a0a;
+    --axis-y: #1d4ed8;
+    --axis-z: #046c4e;
+
+    --viz-surface: #ffffff;
+    --viz-grid-minor: #e2e8f0;
+    --viz-grid-major: #cbd5e1;
+    --viz-axis-rule: #64748b;
+    --scene-bg: #dce4ee;
+
+    --hud-surface: var(--glass-bg);
+    --hud-border: var(--glass-border);
+    --hud-inset: rgba(15, 23, 42, 0.05);
+    --hud-inset-strong: rgba(3, 105, 161, 0.14);
+    --backdrop-scrim: rgba(15, 23, 42, 0.42);
+
+    --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.06);
+    --shadow-elevated: 0 12px 36px rgba(15, 23, 42, 0.12);
+    --shadow-hud: var(--glass-shadow);
+    --point-lo: #64748b;
+    --point-mid: #0369a1;
+    --point-hi: #0f172a;
+  }
+}
+
+.spatial-glass {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.spatial-sheet {
+  background: var(--glass-sheet-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}

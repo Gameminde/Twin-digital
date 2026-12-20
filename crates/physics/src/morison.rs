@@ -205,10 +205,34 @@ pub struct Cylindre {
 }
 
 impl Cylindre {
-    /// `KC` estimé par `πH/D`, relation de zone de houle `[V]` §6.6.1.1.
+    /// `KC` estimé en **eau profonde** par `πH/D` `[V]` §6.6.1.1 (`tanh(kd) → 1`).
+    /// En eau finie, utiliser [`Self::kc_eau_finie`].
     #[must_use]
     pub fn kc(&self) -> f64 {
         std::f64::consts::PI * self.hauteur / self.diametre
+    }
+
+    /// `KC(z)` en **eau de profondeur finie `d`** : `π·H·cosh(k(z+d)) / (D·sinh(kd))`.
+    pub fn kc_eau_finie(&self, z: f64, profondeur: f64) -> Result<f64, ErreurDomaine> {
+        const MODELE: &str = "morison.kc";
+        self.verifier(MODELE)?;
+        let k = crate::houle::resoudre_k(self.periode, profondeur)?;
+        if !(z.is_finite() && z >= -profondeur && z <= 0.0) {
+            return Err(ErreurDomaine::new(
+                MODELE,
+                "z",
+                z,
+                (-profondeur, 0.0),
+                "la cote verticale doit être dans la colonne d'eau [-d ; 0]",
+            ));
+        }
+        let kd = k * profondeur;
+        let ratio = if kd > 20.0 {
+            (k * z).exp()
+        } else {
+            (k * (z + profondeur)).cosh() / kd.sinh()
+        };
+        Ok(std::f64::consts::PI * self.hauteur * ratio / self.diametre)
     }
 
     /// Rugosité relative `Δ = k/D`.
@@ -268,6 +292,38 @@ impl Cylindre {
         // Traînée : quadratique en u, de même signe que u.
         let trainee = cd * 0.5 * rho * self.diametre * u.abs() * u;
         // Inertie : linéaire en du/dt.
+        let inertie = cm * rho * (std::f64::consts::PI * self.diametre * self.diametre / 4.0) * du_dt;
+
+        Ok(ForceLineique {
+            trainee,
+            inertie,
+            cd,
+            cm,
+            kc,
+            re,
+        })
+    }
+
+    /// Force de Morison en **eau de profondeur finie** avec garde-fou de diffraction intégré (`D/L < 0,2`).
+    pub fn force_lineique_dans_houle(
+        &self,
+        u: f64,
+        du_dt: f64,
+        rho: f64,
+        profondeur: f64,
+        z: f64,
+    ) -> Result<ForceLineique, ErreurDomaine> {
+        const MODELE: &str = "morison.force_houle";
+        self.verifier(MODELE)?;
+        verifier_domaine_morison(self.diametre, self.periode, profondeur)?;
+
+        let kc = self.kc_eau_finie(z, profondeur)?;
+        let delta = self.delta();
+        let cd = coefficient_trainee(kc, delta);
+        let cm = coefficient_masse(kc, delta);
+        let re = nombre_reynolds(u.abs(), self.diametre, self.nu);
+
+        let trainee = cd * 0.5 * rho * self.diametre * u.abs() * u;
         let inertie = cm * rho * (std::f64::consts::PI * self.diametre * self.diametre / 4.0) * du_dt;
 
         Ok(ForceLineique {
@@ -466,6 +522,273 @@ pub fn verifier_domaine_morison_depuis_longueur(
 // correction DÉCRITE n'est pas une correction VÉRIFIÉE »*.
 //
 // Le test de cohérence utilise directement `crate::G`.
+
+// =========================================================================
+// WAVE 2 — Extension Sarpkaya haut-Reynolds (`CEM VI-5-307`) & rugueux (`Figs VI-5-142/143`)
+// Préserve intact le cœur V1 DNV-RP-C205 et le garde-fou `D/L < 0,2`.
+// =========================================================================
+
+/// Viscosité cinématique standard de l'eau de mer ($\text{m}^2/\text{s}$).
+pub const NU_EAU_MER_SARPKAYA: f64 = 1.188e-6;
+
+/// Coefficients $(C_D, C_M)$ de Sarpkaya pour cylindre rugueux à $KC = 50$ post-critique
+/// (`CEM Figs VI-5-142 / 143 pp.VI-5-305..306`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CoeffsSarpkayaRugueux {
+    /// Rugosité relative $k / D$ [-].
+    pub k_sur_d: f64,
+    /// Coefficient de traînée interpolé $C_D$ [-].
+    pub cd: f64,
+    /// Coefficient d'inertie interpolé $C_M$ [-].
+    pub cm: f64,
+    /// Nombre de Reynolds de rugosité $Re_k = u_m k / \nu$ [-].
+    pub re_k: f64,
+    /// `true` si régime pleinement rugueux atteint ($Re_k > 300$, Sarpkaya 2010 §3.9).
+    pub pleinement_rugueux: bool,
+}
+
+/// Résultat d'effort Morison en régime haut-Reynolds (`CEM Eq VI-5-307`) sous houle linéaire.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ResultatMorisonHautRe {
+    /// Nombre d'onde local $k$ [rad/m].
+    pub nombre_onde_k: f64,
+    /// Vitesse orbitale horizontale maximale $u_m$ à la cote $z$ [m/s].
+    pub u_m: f64,
+    /// Accélération horizontale maximale $(du/dt)_{\max}$ [m/s²].
+    pub du_dt_max: f64,
+    /// Nombre de Keulegan–Carpenter $KC = u_m T / D$ [-].
+    pub kc: f64,
+    /// Nombre de Reynolds $Re = u_m D / \nu$ [-].
+    pub re: f64,
+    /// Paramètre fréquentiel de Stokes $\beta_S = Re / KC = D^2 / (\nu T)$ [-].
+    pub beta_s: f64,
+    /// Coefficient de traînée `CEM Eq (VI-5-307)` [-].
+    pub cd: f64,
+    /// Coefficient d'inertie `CEM Eq (VI-5-307)` [-].
+    pub cm: f64,
+    /// Pointe de traînée $f_{D,\max} = \frac{1}{2}\rho C_D D u_m^2$ [N/m].
+    pub f_d_max: f64,
+    /// Pointe d'inertie $f_{I,\max} = \rho C_M \frac{\pi D^2}{4} (du/dt)_{\max}$ [N/m].
+    pub f_i_max: f64,
+    /// Enveloppe quadratique $\sqrt{f_{D,\max}^2 + f_{I,\max}^2}$ [N/m].
+    pub f_quad_enveloppe: f64,
+}
+
+/// Loi analytique haut-Reynolds pour cylindre circulaire lisse (`CEM Eq VI-5-307 p.VI-5-307`) :
+/// - $C_D = 1.2 - (Re - 2\times 10^5)/(6\times 10^5)$ pour $2\times 10^5 < Re \le 5\times 10^5$, puis $0.7$ ;
+/// - $C_M = 2.0$ pour $2\times 10^5 < Re \le 2.5\times 10^5$, $2.5 - Re/(5\times 10^5)$ jusqu'à $5\times 10^5$, puis $1.5$.
+///
+/// Rejette $Re \le 2\times 10^5$ (sous-critique : utiliser Sarpkaya faible $Re$ ou DNV).
+///
+/// Provenance : `[L: CEM Part VI Ch. 5 Eq VI-5-307 p.VI-5-307]`.
+pub fn cem_vi_5_307_haut_reynolds(re: f64) -> Result<(f64, f64), ErreurDomaine> {
+    if !re.is_finite() || re <= 2.0e5 {
+        return Err(ErreurDomaine::new(
+            "CEM Morison (VI-5-307)",
+            "Reynolds Re",
+            re,
+            (2.0e5, f64::INFINITY),
+            "Eq (VI-5-307) ne couvre que le régime transitoire/post-critique Re > 2e5.",
+        ));
+    }
+    let cd = if re <= 5.0e5 {
+        1.2 - (re - 2.0e5) / 6.0e5
+    } else {
+        0.7
+    };
+    let cm = if re <= 2.5e5 {
+        2.0
+    } else if re <= 5.0e5 {
+        2.5 - re / 5.0e5
+    } else {
+        1.5
+    };
+    Ok((cd, cm))
+}
+
+/// Interpolation log-linéaire sur les points d'ancrage expérimentaux de Sarpkaya pour cylindre
+/// **rugueux** à $KC = 50$ en régime post-critique $Re \approx 1.5\text{–}2\times 10^5$
+/// (`CEM Figs VI-5-142 / 143 pp.VI-5-305..306`).
+///
+/// Domaine strict : $k / D \in [1/500, 1/50]$ ($[0.002, 0.02]$).
+/// Signale `pleinement_rugueux = (u_m * rugosite_k / nu) > 300.0` (`Sarpkaya 2010 §3.9`).
+///
+/// Provenance : `[L: CEM Figs VI-5-142/143 pp.VI-5-305..306 ; Sarpkaya 2010 §3.9]`.
+pub fn sarpkaya_rugueux_post_critique(
+    u_m: f64,
+    diametre: f64,
+    rugosite_k: f64,
+    nu: f64,
+) -> Result<CoeffsSarpkayaRugueux, ErreurDomaine> {
+    if !u_m.is_finite()
+        || u_m <= 0.0
+        || !diametre.is_finite()
+        || diametre <= 0.0
+        || !nu.is_finite()
+        || nu <= 0.0
+    {
+        return Err(ErreurDomaine::new(
+            "SarpkayaRugueux (VI-5-142/143)",
+            "u_m / D / nu",
+            u_m.min(diametre).min(nu),
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "u_m, D et nu doivent être strictement positifs et finis.",
+        ));
+    }
+    if !rugosite_k.is_finite() || rugosite_k <= 0.0 {
+        return Err(ErreurDomaine::new(
+            "SarpkayaRugueux (VI-5-142/143)",
+            "rugosite k (m)",
+            rugosite_k,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "La rugosité absolue k doit être strictement positive et finie.",
+        ));
+    }
+    let kd = rugosite_k / diametre;
+    if !(0.002..=0.02).contains(&kd) {
+        return Err(ErreurDomaine::new(
+            "SarpkayaRugueux (VI-5-142/143)",
+            "k / D",
+            kd,
+            (0.002, 0.02),
+            "La rugosité relative k/D des abaques CEM Figs VI-5-142/143 doit appartenir à [1/500, 1/50].",
+        ));
+    }
+    const ANCHORS: [(f64, f64, f64); 4] = [
+        (1.0 / 500.0, 1.10, 1.38),
+        (1.0 / 360.0, 1.41, 1.23),
+        (1.0 / 180.0, 1.58, 1.11),
+        (1.0 / 50.0, 1.70, 1.03),
+    ];
+    let mut cd = ANCHORS[3].1;
+    let mut cm = ANCHORS[3].2;
+    for w in ANCHORS.windows(2) {
+        if kd >= w[0].0 && kd <= w[1].0 {
+            let t = (kd.ln() - w[0].0.ln()) / (w[1].0.ln() - w[0].0.ln());
+            cd = w[0].1 + t * (w[1].1 - w[0].1);
+            cm = w[0].2 + t * (w[1].2 - w[0].2);
+            break;
+        }
+    }
+    let re_k = u_m * rugosite_k / nu;
+    Ok(CoeffsSarpkayaRugueux {
+        k_sur_d: kd,
+        cd,
+        cm,
+        re_k,
+        pleinement_rugueux: re_k > 300.0,
+    })
+}
+
+/// Évalue la cinématique d'Airy en eau finie et les forces Morison haut-Reynolds (`CEM VI-5-307`),
+/// en imposant toujours le garde-fou de diffraction `D / L < 0.2`.
+///
+/// Provenance : `[L: CEM Eqs VI-5-306..308 pp.VI-5-301..307]`.
+pub fn force_morison_haut_reynolds(
+    diametre: f64,
+    hauteur_h: f64,
+    periode: f64,
+    profondeur: f64,
+    z: f64,
+    rho_w: f64,
+    nu: f64,
+) -> Result<ResultatMorisonHautRe, ErreurDomaine> {
+    if !diametre.is_finite()
+        || diametre <= 0.0
+        || !hauteur_h.is_finite()
+        || hauteur_h <= 0.0
+        || !periode.is_finite()
+        || periode <= 0.0
+        || !profondeur.is_finite()
+        || profondeur <= 0.0
+        || !z.is_finite()
+        || z < -profondeur
+        || z > 0.5 * hauteur_h
+        || !rho_w.is_finite()
+        || rho_w <= 0.0
+        || !nu.is_finite()
+        || nu <= 0.0
+    {
+        return Err(ErreurDomaine::new(
+            "MorisonHautRe (VI-5-307)",
+            "parametres",
+            z,
+            (-profondeur, 0.5 * hauteur_h),
+            "Paramètres physiques invalides ou z hors colonne d'eau.",
+        ));
+    }
+    verifier_domaine_morison(diametre, periode, profondeur)?;
+    let k = crate::houle::resoudre_k(periode, profondeur)?;
+    let omega = 2.0 * std::f64::consts::PI / periode;
+    let u_m = (hauteur_h * omega / 2.0) * (k * (z + profondeur)).cosh() / (k * profondeur).sinh();
+    let du_dt_max = omega * u_m;
+    let kc = nombre_keulegan_carpenter(u_m, periode, diametre);
+    let re = nombre_reynolds(u_m, diametre, nu);
+    let beta_s = beta_sarpkaya(diametre, nu, periode);
+    let (cd, cm) = cem_vi_5_307_haut_reynolds(re)?;
+    let f_d_max = 0.5 * rho_w * cd * diametre * u_m * u_m;
+    let f_i_max = rho_w * cm * (std::f64::consts::PI * diametre * diametre / 4.0) * du_dt_max;
+    Ok(ResultatMorisonHautRe {
+        nombre_onde_k: k,
+        u_m,
+        du_dt_max,
+        kc,
+        re,
+        beta_s,
+        cd,
+        cm,
+        f_d_max,
+        f_i_max,
+        f_quad_enveloppe: f_d_max.hypot(f_i_max),
+    })
+}
+
+#[cfg(test)]
+mod tests_v2 {
+    use super::*;
+
+    #[test]
+    fn morison_haut_re_et_sarpkaya_rugueux_fixture_5_3_1() {
+        let r = force_morison_haut_reynolds(2.5, 8.0, 12.0, 20.0, -5.0, 1025.0, NU_EAU_MER_SARPKAYA)
+            .unwrap();
+        assert!((r.nombre_onde_k - 0.041248).abs() < 1e-4);
+        assert!((r.u_m - 2.721124).abs() < 1e-4);
+        assert!((r.du_dt_max - 1.424769).abs() < 1e-4);
+        assert!((r.kc - 13.0614).abs() < 1e-3);
+        assert!((r.re - 5.7263e6).abs() < 2e3);
+        assert!((r.beta_s - 438_411.9).abs() < 100.0);
+        assert!((r.cd - 0.70).abs() < 1e-12);
+        assert!((r.cm - 1.50).abs() < 1e-12);
+        assert!((r.f_d_max - 6640.93).abs() < 1.0);
+        assert!((r.f_i_max - 10_753.00).abs() < 2.0);
+        assert!((r.f_quad_enveloppe - 12_638.39).abs() < 2.0);
+
+        let (cd_t, cm_t) = cem_vi_5_307_haut_reynolds(3.5e5).unwrap();
+        assert!((cd_t - 0.95).abs() < 1e-12);
+        assert!((cm_t - 1.80).abs() < 1e-12);
+
+        let s_r = sarpkaya_rugueux_post_critique(2.5, 2.5, 2.5 / 50.0, NU_EAU_MER_SARPKAYA).unwrap();
+        assert!((s_r.cd - 1.70).abs() < 1e-12);
+        assert!((s_r.cm - 1.03).abs() < 1e-12);
+        assert!(s_r.pleinement_rugueux);
+    }
+
+    #[test]
+    fn domaine_negatif_morison_v2() {
+        assert!(cem_vi_5_307_haut_reynolds(1.8e5).is_err());
+        assert!(sarpkaya_rugueux_post_critique(2.0, 2.0, 0.001, NU_EAU_MER_SARPKAYA).is_err());
+        assert!(force_morison_haut_reynolds(
+            30.0,
+            4.0,
+            8.0,
+            20.0,
+            -5.0,
+            1025.0,
+            NU_EAU_MER_SARPKAYA
+        )
+        .is_err());
+    }
+}
 
 #[cfg(test)]
 mod tests {

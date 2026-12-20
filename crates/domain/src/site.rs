@@ -189,6 +189,49 @@ impl core::fmt::Display for ErreurSite {
 
 impl std::error::Error for ErreurSite {}
 
+/// Paramètres de transfert bathymétrique large $\to$ pied d'ouvrage (`Offshore-to-Toe`).
+///
+/// Tous les champs critiques sont typés explicitement (`Option<f64>` pour la pente de l'avant-plage)
+/// — **aucun `.unwrap_or(0.0)` silencieux**.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BathymetrieLargePied {
+    /// Profondeur du nœud large (ex. point Copernicus, `40..80 m`) [m].
+    pub d_large_m: f64,
+    /// Profondeur cible au pied d'ouvrage (`d_toe`) [m].
+    pub d_toe_m: f64,
+    /// Pente d'avant-plage $\tan\theta$ (`Option::None` bloque le transfert déferlant sans inventer 0).
+    pub pente_avant_plage_tan: Option<f64>,
+    /// Coefficient de diffraction éventuel $K_d$ (`None` = `1.0` côte dégagée si vérifié).
+    pub k_d: Option<f64>,
+}
+
+/// État de mer complet pour évaluation Wave 2 (`Option A`), sans aucune valeur fabriquée.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EtatMerV2 {
+    /// Hauteur significative $H_{m0}$ ou $H_s$ [m].
+    pub hm0_m: Option<f64>,
+    /// Période pic $T_p$ [s].
+    pub tp_s: Option<f64>,
+    /// Période spectrale énergétique $T_{m-1,0}$ [s] (distincte de `Tp` et `Tm`).
+    pub tm_minus_1_0_s: Option<f64>,
+    /// Période moyenne temporelle $T_m$ [s].
+    pub tm_s: Option<f64>,
+    /// Angle d'attaque de la houle par rapport à la normale $\beta$ (radians). `None` = à déclarer.
+    pub beta_rad: Option<f64>,
+    /// Profondeur au pied de l'ouvrage $d_{\text{toe}}$ (m) lorsque les conditions sont locales (`est_au_large == false`).
+    pub profondeur_toe_m: Option<f64>,
+    /// Intervalle de confiance à 95 % sur `Hm0` [m].
+    pub hm0_ic95: Option<(f64, f64)>,
+    /// `true` si les grandeurs fournies sont mesurées **au large** et exigent le transfert vers le pied.
+    pub est_au_large: bool,
+    /// Description bathymétrique large -> pied si `est_au_large == true`.
+    pub bathymetrie_transfert: Option<BathymetrieLargePied>,
+    /// Niveau de provenance des conditions de houle.
+    pub provenance_houle: crate::provenance::Niveau,
+    /// Source textuelle traçable.
+    pub source_houle: &'static str,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

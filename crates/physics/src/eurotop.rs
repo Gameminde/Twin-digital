@@ -207,6 +207,23 @@ impl Revetement {
         matches!(self, Self::Lisse)
     }
 
+    /// Indique si le revêtement repose sur un **noyau perméable** `[E]` Éq. 6.7.
+    ///
+    /// EurOtop 2018 plafonne `γf,mod` à **`0,60`** pour les digues à talus à noyau
+    /// perméable, alors qu'un talus à noyau imperméable tend vers `1,00` (§5.3.2).
+    #[must_use]
+    pub fn a_noyau_permeable(self) -> bool {
+        matches!(
+            self,
+            Self::RochesUneCouchePerm
+                | Self::RochesDeuxCouchesPerm
+                | Self::Cubes
+                | Self::Tetrapodes
+                | Self::Dolos
+                | Self::Accropode
+        )
+    }
+
     /// Libellé court pour un bouton d'interface.
     ///
     /// ⚠️ Ajouté le 12/11/2026 (constat F-13) : l'écran n'avait **aucun** moyen
@@ -247,63 +264,96 @@ impl Revetement {
 pub const XI_GAMMAF_MIN: f64 = 2.8;
 /// Voir [`XI_GAMMAF_MIN`].
 pub const XI_GAMMAF_MAX: f64 = 4.5;
+/// Début de la rampe gonflante (*surging*) d'EurOtop 2018 Éq. 6.7 (`ξm-1,0 > 1,8`).
+pub const XI_SURGING_DEBUT: f64 = 1.8;
+/// Fin de la rampe d'EurOtop 2018 Éq. 6.7 (`ξm-1,0 = 10`).
+pub const XI_SURGING_FIN: f64 = 10.0;
+/// Plafond de `γf,mod` pour digue à noyau perméable `[E]` Éq. 6.7 / §6.2.1.
+pub const GAMMA_F_PLAFOND_PERMEABLE: f64 = 0.60;
 
-/// Facteur de rugosité modifié quand `ξ > 5` `[L]` Éq. 6.7.
+/// Facteur de rugosité modifié pour les vagues gonflantes (`ξm-1,0 > 1,8`) `[E]` Éq. 6.7 / §6.2.1.
 ///
-/// `γf,modifié = γf + (ξ − 5) · (1 − γf) / 5`, borné à 1.
-///
-/// # ⚠️ Constat G-22 de l'audit du 12/11/2026 — le commentaire mentait
-///
-/// Il disait *« plafond 0,60 pour un noyau perméable »* alors que le code fait
-/// `.min(1.0)`. Deux choses fausses :
-///
-/// 1. **La valeur** : le plafond est **1,0**, pas 0,60.
-/// 2. **La cible** : `γf` s'approche de 1 quand `ξ` grandit — une carapace
-///    rugueuse devient « lisse » aux très faibles cambrures. Ce n'est pas un
-///    plafond « pour noyau perméable », c'est la limite de l'équation 6.7.
-///
-/// Le commentaire a été réécrit d'après le code et la formule, pas l'inverse.
+/// ```text
+/// γf,mod = γf                                     si ξ ≤ 1,8
+///        = γf + (ξ − 1,8)·(1 − γf) / 8,2          si 1,8 < ξ < 10
+/// plafond = 0,60 (noyau perméable, Éq. 6.7) ; 1,00 (noyau imperméable).
+/// ```
 #[must_use]
-pub fn gamma_f_modifie(gamma_f: f64, xi: f64) -> f64 {
-    if xi <= 5.0 {
+pub fn gamma_f_modifie_avec_noyau(gamma_f: f64, xi: f64, noyau_permeable: bool) -> f64 {
+    let valeur = if xi <= XI_SURGING_DEBUT {
         gamma_f
     } else {
-        let modifie = gamma_f + (xi - 5.0) * (1.0 - gamma_f) / 5.0;
-        // Borné à 1 : `γf` ne peut pas dépasser celui d'une carapace lisse.
-        modifie.min(1.0)
-    }
+        gamma_f
+            + (xi - XI_SURGING_DEBUT) * (1.0 - gamma_f)
+                / (XI_SURGING_FIN - XI_SURGING_DEBUT)
+    };
+    let plafond = if noyau_permeable {
+        GAMMA_F_PLAFOND_PERMEABLE.max(gamma_f)
+    } else {
+        1.0
+    };
+    valeur.clamp(gamma_f, plafond)
 }
 
-/// Facteur de rugosité `γβ` pour l'obliquité d'attaque.
+/// Variante de [`gamma_f_modifie_avec_noyau`] sans plafond perméable (`1,0` à `ξ ≥ 10`).
 ///
-/// `[L]` EurOtop §7, utilisé pour les murs verticaux : `γβ = 1 − 0,0062·β` pour
-/// `β < 45°`, et `γβ = 0,72` au-delà.
+/// Préférer [`gamma_f_modifie_avec_noyau`] pour un ouvrage à noyau perméable
+/// (`plafond = 0,60` selon EurOtop 2018 Éq. 6.7).
+#[must_use]
+pub fn gamma_f_modifie(gamma_f: f64, xi: f64) -> f64 {
+    gamma_f_modifie_avec_noyau(gamma_f, xi, false)
+}
+
+/// Facteur d'obliquité `γβ` pour le **franchissement sur talus** (houle à crêtes courtes).
 ///
-/// # ⚠️ Constat G-14 de l'audit du 12/11/2026 — l'entrée n'était pas bornée
+/// `[E]` EurOtop 2018 §5.4.4, **Équation 5.29** (p. 136) :
 ///
-/// Une incidence de **200°** rendait `0,72` — une valeur parfaitement plausible.
-/// L'écran affichait alors *« incidence 200,0° appliquée : γβ = 0,720 »* : une
-/// incidence **impossible**, présentée comme appliquée.
+/// ```text
+/// γβ = 1 − 0,0033 · |β|    pour |β| ≤ 80°
+///    = 0,736               pour 80° < |β| ≤ 90° (1 − 0,0033 × 80)
+/// ```
 ///
-/// C'est pire qu'une erreur : c'est **une valeur crédible pour une entrée
-/// absurde**. Rien dans le chiffre ne permet de s'en apercevoir.
+/// (Remplace l'ancienne formule §7 des murs verticaux `1 − 0,0062·β` plafonnée
+/// à `0,72` dès 45°, qui sous-estimait `q` d'un facteur `2,04×` à `2,49×` à 45°.)
 ///
 /// # Domaine
 ///
-/// `|β| ≤ 90°` — au-delà, « l'angle d'incidence de la houle » n'a plus de sens
-/// (la houle viendrait de derrière l'ouvrage). Hors domaine, on rend **`NaN`**,
-/// jamais une valeur plafonnée : un `NaN` se propage et se voit ; un `0,72` se
-/// cache.
+/// `|β| ≤ 90°` — au-delà, rend `NaN`.
 ///
 /// # Exemple
 ///
 /// ```
 /// # use lem_physics::eurotop::gamma_beta;
-/// assert!((gamma_beta(45.0) - 0.72).abs() < 1e-12);
+/// assert!((gamma_beta(45.0) - 0.8515).abs() < 1e-12);
+/// assert!((gamma_beta(85.0) - 0.736).abs() < 1e-12);
 /// assert!(gamma_beta(200.0).is_nan(), "une incidence de 200° n'a pas de γβ");
 /// ```
 #[must_use]
 pub fn gamma_beta(beta_deg: f64) -> f64 {
+    if !beta_deg.is_finite() || beta_deg.abs() > 90.0 {
+        return f64::NAN;
+    }
+    let beta = beta_deg.abs().min(80.0);
+    1.0 - 0.0033 * beta
+}
+
+/// Facteur d'obliquité `γβ` pour le **run-up `Ru2%` sur talus** (houle à crêtes courtes).
+///
+/// `[E]` EurOtop 2018 §5.4.4, **Équation 5.28** (p. 136) :
+/// `γβ = 1 − 0,0022 · |β|` pour `|β| ≤ 80°`, plafonné à `0,824` jusqu'à `90°`.
+/// Retourne `NaN` pour `|β| > 90°` ou entrée non finie.
+#[must_use]
+pub fn gamma_beta_run_up(beta_deg: f64) -> f64 {
+    if !beta_deg.is_finite() || beta_deg.abs() > 90.0 {
+        return f64::NAN;
+    }
+    let beta = beta_deg.abs().min(80.0);
+    1.0 - 0.0022 * beta
+}
+
+/// Facteur d'obliquité `γβ` pour **mur vertical / caisson** — EurOtop §7 (`1 − 0,0062·|β|`, plancher `0,72`).
+#[must_use]
+pub fn gamma_beta_mur_vertical(beta_deg: f64) -> f64 {
     if !beta_deg.is_finite() || beta_deg.abs() > 90.0 {
         return f64::NAN;
     }
@@ -313,6 +363,337 @@ pub fn gamma_beta(beta_deg: f64) -> f64 {
     } else {
         1.0 - 0.0062 * beta
     }
+}
+
+/// Blocs artificiels de carapace en béton et facteurs de rugosité certifiés `EurOtop 2018 Table 6.2`.
+///
+/// Corrige l'omission V1 des blocs **Antifer** (`γf = 0.50`) et monocouches modernes (`0.44`/`0.49`).
+///
+/// Provenance : `[L: EurOtop 2018 Table 6.2 p.175 (PDF p.191)]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypeRevetementBeton {
+    /// Cubes Antifer rainurés (`γf = 0.50`, ex. carapace Djen Djen).
+    Antifer,
+    /// Cubes 1 couche (`γf = 0.49`).
+    CubesUneCouche,
+    /// Cubes 2 couches (`γf = 0.47`).
+    CubesDeuxCouches,
+    /// Accropode I (`γf = 0.46`).
+    AccropodeI,
+    /// Accropode II, Core-loc ou Xbloc (`γf = 0.44`).
+    MonocoucheImbriqueAvance,
+    /// Tétrapodes (`γf = 0.38`).
+    Tetrapodes,
+    /// Dolos (`γf = 0.43`).
+    Dolos,
+}
+
+impl TypeRevetementBeton {
+    /// Facteur de rugosité $\gamma_f$ exact issu d'EurOtop 2018 `Table 6.2`.
+    #[must_use]
+    pub const fn gamma_f(self) -> f64 {
+        match self {
+            Self::Antifer => 0.50,
+            Self::CubesUneCouche => 0.49,
+            Self::CubesDeuxCouches => 0.47,
+            Self::AccropodeI => 0.46,
+            Self::MonocoucheImbriqueAvance => 0.44,
+            Self::Tetrapodes => 0.38,
+            Self::Dolos => 0.43,
+        }
+    }
+}
+
+/// Facteur d'obliquité $\gamma_\beta$ certifié pour **enrochements et blocs de béton en talus** (`Eq 6.9`) :
+/// - $|\beta| \le 80^\circ : \gamma_\beta = 1 - 0.0063\,|\beta|$ (quasi 2x plus fort que talus lisse `0.0033`) ;
+/// - $80^\circ < |\beta| \le 110^\circ$ : plafond `0.496` (puis appliquer `Eq 5.31` sur $H_{m0}, T_{m-1,0}$) ;
+/// - $|\beta| > 110^\circ$ : hors domaine (`Err(ErreurDomaine)`).
+///
+/// Provenance : `[L: EurOtop 2018 §6.3.3 Eq 6.9 PDF p.194]`.
+pub fn gamma_beta_enrochement(beta_deg: f64) -> Result<f64, ErreurDomaine> {
+    if !beta_deg.is_finite() || beta_deg.abs() > 110.0 {
+        return Err(ErreurDomaine::new(
+            "EurOtop Eq (6.9)",
+            "angle beta (deg)",
+            beta_deg,
+            (-110.0, 110.0),
+            "L'angle d'obliquité |beta| pour Eq (6.9) doit être fini et <= 110°.",
+        ));
+    }
+    let ab = beta_deg.abs();
+    if ab <= 80.0 {
+        Ok(1.0 - 0.0063 * ab)
+    } else {
+        Ok(0.496)
+    }
+}
+
+/// Facteur d'obliquité vérifié pour **run-up `Ru2%` sur talus** (`Eq 5.28`, houle courte crête).
+///
+/// Provenance : `[L: EurOtop 2018 Eq 5.28 PDF p.148]`.
+pub fn gamma_beta_run_up_verifie(beta_deg: f64) -> Result<f64, ErreurDomaine> {
+    if !beta_deg.is_finite() || beta_deg.abs() > 110.0 {
+        return Err(ErreurDomaine::new(
+            "EurOtop Eq (5.28)",
+            "angle beta (deg)",
+            beta_deg,
+            (-110.0, 110.0),
+            "L'angle |beta| pour Eq (5.28) doit être fini et <= 110°.",
+        ));
+    }
+    let ab = beta_deg.abs();
+    if ab <= 80.0 {
+        Ok(1.0 - 0.0022 * ab)
+    } else {
+        Ok(0.824)
+    }
+}
+
+/// Facteur d'obliquité vérifié pour **talus lisse en franchissement** (`Eq 5.29`, houle courte crête).
+///
+/// Provenance : `[L: EurOtop 2018 Eq 5.29 PDF p.149]`.
+pub fn gamma_beta_lisse_verifie(beta_deg: f64) -> Result<f64, ErreurDomaine> {
+    if !beta_deg.is_finite() || beta_deg.abs() > 110.0 {
+        return Err(ErreurDomaine::new(
+            "EurOtop Eq (5.29)",
+            "angle beta (deg)",
+            beta_deg,
+            (-110.0, 110.0),
+            "L'angle |beta| pour Eq (5.29) doit être fini et <= 110°.",
+        ));
+    }
+    let ab = beta_deg.abs();
+    if ab <= 80.0 {
+        Ok(1.0 - 0.0033 * ab)
+    } else {
+        Ok(0.736)
+    }
+}
+
+/// Facteur d'obliquité vérifié pour **houle longue crête (swell)** sur talus (`Eq 5.30`).
+///
+/// Provenance : `[L: EurOtop 2018 Eq 5.30 PDF p.149]`.
+pub fn gamma_beta_swell(beta_deg: f64) -> Result<f64, ErreurDomaine> {
+    if !beta_deg.is_finite() || beta_deg.abs() > 80.0 {
+        return Err(ErreurDomaine::new(
+            "EurOtop Eq (5.30)",
+            "angle beta (deg)",
+            beta_deg,
+            (-80.0, 80.0),
+            "Eq (5.30) houle longue crête exige |beta| <= 80° fini.",
+        ));
+    }
+    let ab = beta_deg.abs();
+    if ab <= 10.0 {
+        Ok(1.0)
+    } else {
+        let c2 = (ab - 10.0).to_radians().cos().powi(2);
+        Ok(if c2 < 0.60 { 0.60 } else { c2 })
+    }
+}
+
+/// Transition par diffraction pour grands angles $80^\circ < |\beta| \le 110^\circ$ (`Eq 5.31`) :
+/// retourne `(H_m0_eff, T_m-1,0_eff, facteur_diffraction)`.
+///
+/// - $|\beta| \le 80^\circ$ : facteur `1.0`, entrée inchangée.
+/// - $80^\circ < |\beta| \le 110^\circ$ : $H_{m0,\text{eff}} = H_{m0}\frac{110 - |\beta|}{30}$,
+///   $T_{m-1,0,\text{eff}} = T_{m-1,0}\sqrt{\frac{110 - |\beta|}{30}}$.
+/// - $110^\circ < |\beta| \le 180^\circ$ : attaque annulée `(0.0, 0.0, 0.0)`.
+///
+/// Provenance : `[L: EurOtop 2018 Eq 5.31 PDF p.149]`.
+pub fn diffraction_grand_angle_eq_5_31(
+    hm0: f64,
+    tm_minus_1_0: f64,
+    beta_deg: f64,
+) -> Result<(f64, f64, f64), ErreurDomaine> {
+    if !hm0.is_finite() || hm0 <= 0.0 || !tm_minus_1_0.is_finite() || tm_minus_1_0 <= 0.0 {
+        return Err(ErreurDomaine::new(
+            "EurOtop Eq (5.31)",
+            "Hm0 / Tm-1,0",
+            hm0.min(tm_minus_1_0),
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "Hm0 et Tm-1,0 doivent être strictement positifs et finis.",
+        ));
+    }
+    if !beta_deg.is_finite() || beta_deg.abs() > 180.0 {
+        return Err(ErreurDomaine::new(
+            "EurOtop Eq (5.31)",
+            "angle beta (deg)",
+            beta_deg,
+            (-180.0, 180.0),
+            "L'angle d'incidence beta doit appartenir à [-180°, 180°].",
+        ));
+    }
+    let ab = beta_deg.abs();
+    if ab <= 80.0 {
+        Ok((hm0, tm_minus_1_0, 1.0))
+    } else if ab <= 110.0 {
+        let f = (110.0 - ab) / 30.0;
+        Ok((hm0 * f, tm_minus_1_0 * f.sqrt(), f))
+    } else {
+        Ok((0.0, 0.0, 0.0))
+    }
+}
+
+/// Facteur d'obliquité vérifié pour **mur vertical non-impulsif** (`Eq 7.17`), rejetant $|\beta| > 80^\circ$.
+///
+/// Provenance : `[L: EurOtop 2018 §7.3.5 Eq 7.17 p.209 (PDF p.225)]`.
+pub fn gamma_beta_mur_vertical_verifie(beta_deg: f64) -> Result<f64, ErreurDomaine> {
+    if !beta_deg.is_finite() || beta_deg.abs() > 80.0 {
+        return Err(ErreurDomaine::new(
+            "EurOtop Eq (7.17)",
+            "angle beta (deg)",
+            beta_deg,
+            (-80.0, 80.0),
+            "Eq (7.17) mur vertical exige |beta| <= 80° fini.",
+        ));
+    }
+    let ab = beta_deg.abs();
+    if ab >= 45.0 {
+        Ok(0.72)
+    } else {
+        Ok(1.0 - 0.0062 * ab)
+    }
+}
+
+/// Facteur d'obliquité **impulsif sur mur vertical à $\beta = 15^\circ$** (`Eq 7.18`) :
+/// $$k_{15^\circ} = \min\!\left\{1.0,\;\max\!\left[0.375\,\left(\frac{h^2}{H_{m0} L_{m-1,0}}\frac{R_c}{H_{m0}}\right)^{-0.46},\; \exp\!\left(-0.267\,\frac{R_c}{H_{m0}}\right)\right]\right\}$$
+///
+/// Provenance : `[L: EurOtop 2018 §7.3.5 Eq 7.18 p.211 (PDF p.227)]`.
+pub fn facteur_impulsif_k15(
+    h: f64,
+    hm0: f64,
+    tm_minus_1_0: f64,
+    rc: f64,
+) -> Result<f64, ErreurDomaine> {
+    verifier_params_impulsifs("EurOtop Eq (7.18)", h, hm0, tm_minus_1_0, rc)?;
+    let lm10 = crate::G * tm_minus_1_0 * tm_minus_1_0 / (2.0 * std::f64::consts::PI);
+    let rel_rc = rc / hm0;
+    let pi_param = (h * h / (hm0 * lm10)) * rel_rc;
+    let br_pow = 0.375 * pi_param.powf(-0.46);
+    let br_exp = (-0.267 * rel_rc).exp();
+    Ok(br_pow.max(br_exp).min(1.0))
+}
+
+/// Facteur d'obliquité **impulsif sur mur vertical à $\beta = 30^\circ$** (`Eq 7.19`) :
+/// $$k_{30^\circ} = \min\!\left\{1.0,\;\max\!\left[0.0454\,\left(\frac{h^2}{H_{m0} L_{m-1,0}}\frac{R_c}{H_{m0}}\right)^{-0.96},\; \exp\!\left(-0.495\,\frac{R_c}{H_{m0}}\right)\right]\right\}$$
+///
+/// Provenance : `[L: EurOtop 2018 §7.3.5 Eq 7.19 p.211 (PDF p.227)]`.
+pub fn facteur_impulsif_k30(
+    h: f64,
+    hm0: f64,
+    tm_minus_1_0: f64,
+    rc: f64,
+) -> Result<f64, ErreurDomaine> {
+    verifier_params_impulsifs("EurOtop Eq (7.19)", h, hm0, tm_minus_1_0, rc)?;
+    let lm10 = crate::G * tm_minus_1_0 * tm_minus_1_0 / (2.0 * std::f64::consts::PI);
+    let rel_rc = rc / hm0;
+    let pi_param = (h * h / (hm0 * lm10)) * rel_rc;
+    let br_pow = 0.0454 * pi_param.powf(-0.96);
+    let br_exp = (-0.495 * rel_rc).exp();
+    Ok(br_pow.max(br_exp).min(1.0))
+}
+
+/// Pire cas local de conception / sûreté sous attaque oblique impulsive (`Eq 7.20`).
+///
+/// - $|\beta| \approx 15^\circ$ (et $< 22.5^\circ$) : pas de réduction (`1.0`, comme $\beta=0^\circ$) ;
+/// - $22.5^\circ \le |\beta| < 45^\circ$ (autour de $30^\circ$) : applique $k_{15^\circ}$ (`Eq 7.18`) ;
+/// - $|\beta| \ge 45^\circ$ : comportement non-impulsif à $\beta = 0^\circ$ (`Eq 7.5`).
+///
+/// Provenance : `[L: EurOtop 2018 §7.3.5 Eq 7.20 p.211 (PDF p.227)]`.
+pub fn facteur_impulsif_design_eq_7_20(
+    h: f64,
+    hm0: f64,
+    tm_minus_1_0: f64,
+    rc: f64,
+    beta_deg: f64,
+) -> Result<f64, ErreurDomaine> {
+    if !beta_deg.is_finite() || beta_deg.abs() > 80.0 {
+        return Err(ErreurDomaine::new(
+            "EurOtop Eq (7.20)",
+            "angle beta (deg)",
+            beta_deg,
+            (-80.0, 80.0),
+            "Eq (7.20) exige |beta| <= 80° fini.",
+        ));
+    }
+    verifier_params_impulsifs("EurOtop Eq (7.20)", h, hm0, tm_minus_1_0, rc)?;
+    let ab = beta_deg.abs();
+    if ab < 22.5 {
+        Ok(1.0)
+    } else if ab < 45.0 {
+        facteur_impulsif_k15(h, hm0, tm_minus_1_0, rc)
+    } else {
+        // Pour beta >= 60°, retour au régime non-impulsif normal (facteur multiplicatif sur Eq 7.5 = 1)
+        Ok(1.0)
+    }
+}
+
+fn verifier_params_impulsifs(
+    modele: &'static str,
+    h: f64,
+    hm0: f64,
+    tm_minus_1_0: f64,
+    rc: f64,
+) -> Result<(), ErreurDomaine> {
+    if !h.is_finite() || h <= 0.0 || !hm0.is_finite() || hm0 <= 0.0 {
+        return Err(ErreurDomaine::new(
+            modele,
+            "h / Hm0 (m)",
+            h.min(hm0),
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "La profondeur h et la hauteur Hm0 doivent être strictement positives.",
+        ));
+    }
+    if !tm_minus_1_0.is_finite() || tm_minus_1_0 <= 0.0 {
+        return Err(ErreurDomaine::new(
+            modele,
+            "Tm-1,0 (s)",
+            tm_minus_1_0,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "La période Tm-1,0 doit être strictement positive.",
+        ));
+    }
+    if !rc.is_finite() || rc <= 0.0 || (rc / hm0) > 5.0 {
+        return Err(ErreurDomaine::new(
+            modele,
+            "Rc / Hm0 (-)",
+            rc / hm0,
+            (f64::MIN_POSITIVE, 5.0),
+            "La revanche relative Rc / Hm0 doit appartenir à (0, 5].",
+        ));
+    }
+    Ok(())
+}
+
+/// Débit de franchissement moyen V2 ($\text{m}^3/\text{s}/\text{m}$) avec gestion certifiée
+/// de l'obliquité : `Eq (6.9)` pour enrochement/bloc (`est_rugueux = true`) ou `Eq (5.29)` lisse,
+/// plus transition de diffraction `Eq (5.31)` sur $80^\circ < |\beta| \le 110^\circ$ et $0$ au-delà.
+///
+/// Symétrique en signe d'angle : `q(beta) == q(-beta)`. Rejette $|\beta| > 180^\circ$.
+///
+/// Provenance : `[L: EurOtop 2018 Eqs 5.10, 5.11, 5.29, 5.31, 6.9]`.
+pub fn surverse_moyenne_v2(
+    talus_normal: &Talus,
+    beta_deg: f64,
+    est_rugueux_ou_bloc: bool,
+    surete: NiveauSurete,
+) -> Result<f64, ErreurDomaine> {
+    let (hm0_eff, tm_eff, fact_diff) =
+        diffraction_grand_angle_eq_5_31(talus_normal.hm0, talus_normal.tm_minus_1_0, beta_deg)?;
+    if fact_diff == 0.0 || hm0_eff <= 0.0 || tm_eff <= 0.0 {
+        return Ok(0.0);
+    }
+    let gb = if est_rugueux_ou_bloc {
+        gamma_beta_enrochement(beta_deg)?
+    } else {
+        gamma_beta_lisse_verifie(beta_deg)?
+    };
+    let mut t_eff = *talus_normal;
+    t_eff.hm0 = hm0_eff;
+    t_eff.tm_minus_1_0 = tm_eff;
+    t_eff.gamma_beta = gb;
+    surverse_moyenne(&t_eff, surete)
 }
 
 /// Paramètres géométriques et marins d'un talus, prêts pour le calcul.
@@ -395,6 +776,8 @@ pub fn xi_m_minus_1_0(tan_alpha: f64, hm0: f64, tm_minus_1_0: f64) -> Result<f64
 ///
 /// `Ru2%` en mètres.
 pub fn run_up_2pct(talus: &Talus, surete: NiveauSurete) -> Result<f64, ErreurDomaine> {
+    const MODELE: &str = "eurotop.run_up";
+    verifier_facteurs_reduction(MODELE, talus.gamma_b, talus.gamma_beta)?;
     let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
     let gf = gamma_f_avec_domaine(talus, xi);
 
@@ -475,15 +858,7 @@ pub fn surverse_moyenne(talus: &Talus, surete: NiveauSurete) -> Result<f64, Erre
              ce n'est plus du dépassement mais de la submersion",
         ));
     }
-    if !(talus.gamma_b.is_finite() && talus.gamma_b > 0.0) {
-        return Err(ErreurDomaine::new(
-            MODELE,
-            "gamma_b",
-            talus.gamma_b,
-            (f64::MIN_POSITIVE, 1.0),
-            "un facteur de berme est dans ]0 ; 1] ; 1,0 signifie pas de berme",
-        ));
-    }
+    verifier_facteurs_reduction(MODELE, talus.gamma_b, talus.gamma_beta)?;
 
     let xi = xi_m_minus_1_0(talus.tan_alpha, talus.hm0, talus.tm_minus_1_0)?;
 
@@ -622,7 +997,33 @@ fn gamma_f_avec_domaine(talus: &Talus, xi: f64) -> f64 {
     if talus.revetement.est_lisse() {
         return base;
     }
-    gamma_f_modifie(base, xi)
+    gamma_f_modifie_avec_noyau(base, xi, talus.revetement.a_noyau_permeable())
+}
+
+fn verifier_facteurs_reduction(
+    modele: &'static str,
+    gamma_b: f64,
+    gamma_beta: f64,
+) -> Result<(), ErreurDomaine> {
+    if !(gamma_b.is_finite() && gamma_b > 0.0 && gamma_b <= 1.0) {
+        return Err(ErreurDomaine::new(
+            modele,
+            "gamma_b",
+            gamma_b,
+            (f64::MIN_POSITIVE, 1.0),
+            "un facteur de berme est dans ]0 ; 1] ; 1,0 signifie pas de berme",
+        ));
+    }
+    if !(gamma_beta.is_finite() && gamma_beta > 0.0 && gamma_beta <= 1.0) {
+        return Err(ErreurDomaine::new(
+            modele,
+            "gamma_beta",
+            gamma_beta,
+            (f64::MIN_POSITIVE, 1.0),
+            "un facteur d'obliquité γβ est dans ]0 ; 1] ; 1,0 signifie attaque frontale",
+        ));
+    }
+    Ok(())
 }
 
 /// Le `ξ` d'un talus est-il hors du domaine d'essai de la table 5.2 ?
@@ -680,18 +1081,13 @@ mod tests {
         }
     }
 
-    /// **Le run-up DOIT dépendre de `γβ`** — EurOtop 2018 éq. 5.1 p.107.
-    ///
-    /// ⚠️ Test ajouté après l'audit du 12/11/2026 : `γβ` manquait entièrement et
-    /// le commentaire affirmait faussement que l'éq. 5.1 ne l'utilise pas.
-    ///
-    /// À 45° d'incidence, `γβ = 1 − 0,0062·45 = 0,721` : le run-up doit chuter
-    /// d'environ **28 %** dans la branche linéaire (facteur direct `γβ`).
+    /// **Le run-up DOIT dépendre de `γβ`** — EurOtop 2018 éq. 5.1 & 5.28.
     #[test]
     fn le_run_up_depend_de_gamma_beta() {
         let normal = talus_reference();
         let mut oblique = talus_reference();
-        oblique.gamma_beta = gamma_beta(45.0);
+        let gb_ru = gamma_beta_run_up(45.0);
+        oblique.gamma_beta = gb_ru;
 
         let r_norm = run_up_2pct(&normal, NiveauSurete::Moyenne).unwrap();
         let r_obl = run_up_2pct(&oblique, NiveauSurete::Moyenne).unwrap();
@@ -701,21 +1097,12 @@ mod tests {
             "une incidence oblique doit RÉDUIRE le run-up : {r_obl:.4} vs {r_norm:.4}"
         );
 
-        // Dans la branche linéaire, le rapport doit valoir exactement `γβ`.
         let rapport = r_obl / r_norm;
         assert!(
-            (rapport - gamma_beta(45.0)).abs() < 1e-6,
-            "rapport = {rapport:.6}, attendu γβ = {:.6}",
-            gamma_beta(45.0)
+            (rapport - gb_ru).abs() < 1e-6,
+            "rapport = {rapport:.6}, attendu γβ(run-up, 45°) = {gb_ru:.6}"
         );
-
-        // L'ordre de grandeur de l'erreur qu'aurait commise l'ancienne version.
-        let sous_estimation = 1.0 / rapport - 1.0;
-        assert!(
-            (sous_estimation - 0.387).abs() < 0.02,
-            "sans γβ, le run-up serait surestimé de {:.1} % (attendu ≈ 38,7 %)",
-            sous_estimation * 100.0
-        );
+        assert!((gb_ru - 0.901).abs() < 1e-12);
     }
 
     /// **Le niveau `Design` du run-up suit bien les constantes**, pas un `0,07` en dur.
@@ -964,54 +1351,41 @@ mod tests {
         assert!((NiveauSurete::Design.c_qm_max() - 0.1035).abs() < 1e-12);
     }
 
-    /// **`gamma_f_modifie` — elle n'était testée par AUCUN test.**
-    ///
-    /// ⚠️⚠️ Survivant de mutation le plus grave : remplacer le corps par `0.0`
-    /// **passait les 269 tests**. Or `γf = 0` rend le dénominateur de 5.10
-    /// **nul** → `q = inf` ou `NaN`.
-    ///
-    /// # La loi `[L]` EurOtop §6.4
-    ///
-    /// ```text
-    /// γf,mod = γf                    pour ξ ≤ 5
-    ///        = γf + (ξ−5)(1−γf)/5    pour 5 < ξ < 10
-    ///        = 1                     pour ξ ≥ 10   (borné)
-    /// ```
+    /// **`gamma_f_modifie_avec_noyau` suit EurOtop 2018 Éq. 6.7 (`ξ > 1,8`, plafond `0,60` perméable).**
     #[test]
     fn gamma_f_modifie_suit_la_loi_eurorop_sur_la_cambrure() {
         let gf = 0.40;
 
-        // ξ ≤ 5 : INCHANGÉ.
-        assert_eq!(gamma_f_modifie(gf, 0.0), gf);
-        assert_eq!(gamma_f_modifie(gf, 1.0), gf);
-        assert_eq!(gamma_f_modifie(gf, 5.0), gf);
+        // ξ ≤ 1,8 : INCHANGÉ.
+        assert_eq!(gamma_f_modifie_avec_noyau(gf, 0.0, true), gf);
+        assert_eq!(gamma_f_modifie_avec_noyau(gf, 1.8, true), gf);
+        assert_eq!(gamma_f_modifie(gf, 1.8), gf);
 
-        // ξ = 7,5 : moitié du chemin vers 1.
-        let a_7_5 = gamma_f_modifie(gf, 7.5);
+        // Noyau imperméable : rampe linéaire de 1,8 à 10,0 vers 1,0.
+        let a_5_9 = gamma_f_modifie(gf, 5.9); // (5.9 - 1.8) / 8.2 = 0.5
         let attendu = gf + 0.5 * (1.0 - gf);
         assert!(
-            (a_7_5 - attendu).abs() < 1e-12,
-            "à ξ = 7,5 : γf = {a_7_5:.6}, attendu {attendu:.6}"
+            (a_5_9 - attendu).abs() < 1e-12,
+            "à ξ = 5,9 : γf = {a_5_9:.6}, attendu {attendu:.6}"
         );
-
-        // ξ ≥ 10 : exactement 1, borné.
         assert!((gamma_f_modifie(gf, 10.0) - 1.0).abs() < 1e-12);
         assert_eq!(gamma_f_modifie(gf, 15.0), 1.0);
-        assert_eq!(gamma_f_modifie(gf, 100.0), 1.0);
+
+        // Noyau perméable (Éq. 6.7) : plafonné à 0,60 dès que la rampe dépasse 0,60.
+        assert!((gamma_f_modifie_avec_noyau(gf, 4.0, true) - 0.560_975_6).abs() < 1e-6);
+        assert!((gamma_f_modifie_avec_noyau(gf, 5.0, true) - 0.60).abs() < 1e-12);
+        assert!((gamma_f_modifie_avec_noyau(gf, 10.0, true) - 0.60).abs() < 1e-12);
 
         // Monotonie et bornes sur tout le domaine.
         let mut precedent = f64::NEG_INFINITY;
         for i in 0..=200 {
             let xi = i as f64 * 0.1;
-            let v = gamma_f_modifie(gf, xi);
+            let v = gamma_f_modifie_avec_noyau(gf, xi, true);
             assert!(v >= precedent - 1e-12, "γf décroît à ξ = {xi}");
-            assert!((0.0..=1.0).contains(&v), "γf = {v} hors de [0;1] à ξ = {xi}");
+            assert!((0.0..=0.60).contains(&v), "γf = {v} hors de [0;0,60] à ξ = {xi}");
             precedent = v;
         }
-
-        // ⚠️ LE CAS DÉGÉNÉRÉ — la mutation qui survivait.
-        assert!(gamma_f_modifie(gf, 3.0) > 0.0, "γf = 0 divise 5.10 par zéro");
-        assert!(gamma_f_modifie(gf, 8.0) > 0.0, "idem au-delà de ξ = 5");
+        assert!(gamma_f_modifie_avec_noyau(gf, 3.0, true) > 0.0);
     }
 
     /// Le dépassement décroît strictement quand la revanche augmente.
@@ -1053,13 +1427,31 @@ mod tests {
         assert!(verifier_domaine_gammaf(6.0).is_err());
     }
 
-    /// `γβ` décroît avec l'obliquité, puis se fige à 0,72.
+    /// `γβ` talus (Éq. 5.29 / 5.28) décroît avec l'obliquité, puis plafonne à 80°.
     #[test]
     fn gamma_beta_decroit_puis_plafonne() {
-        assert!((gamma_beta(0.0) - 1.0).abs() < 1e-9);
-        assert!(gamma_beta(30.0) < 1.0);
-        assert!((gamma_beta(45.0) - 0.72).abs() < 1e-9);
-        assert!((gamma_beta(60.0) - 0.72).abs() < 1e-9);
+        assert!((gamma_beta(0.0) - 1.0).abs() < 1e-12);
+        assert!((gamma_beta(30.0) - 0.901).abs() < 1e-12);
+        assert!((gamma_beta(45.0) - 0.8515).abs() < 1e-12);
+        assert!((gamma_beta(80.0) - 0.736).abs() < 1e-12);
+        assert!((gamma_beta(85.0) - 0.736).abs() < 1e-12);
+        assert!(gamma_beta(95.0).is_nan());
+
+        assert!((gamma_beta_run_up(45.0) - 0.901).abs() < 1e-12);
+        assert!((gamma_beta_run_up(85.0) - 0.824).abs() < 1e-12);
+        assert!((gamma_beta_mur_vertical(45.0) - 0.72).abs() < 1e-12);
+
+        // Garde-fous `gamma_b` / `gamma_beta` dans `surverse_moyenne` et `run_up_2pct`.
+        let mut t = talus_reference();
+        t.gamma_b = 1.5;
+        assert_eq!(surverse_moyenne(&t, NiveauSurete::Moyenne).unwrap_err().grandeur, "gamma_b");
+        assert_eq!(run_up_2pct(&t, NiveauSurete::Moyenne).unwrap_err().grandeur, "gamma_b");
+        t.gamma_b = 0.0;
+        assert_eq!(run_up_2pct(&t, NiveauSurete::Moyenne).unwrap_err().grandeur, "gamma_b");
+        t.gamma_b = 1.0;
+        t.gamma_beta = f64::NAN;
+        assert_eq!(surverse_moyenne(&t, NiveauSurete::Moyenne).unwrap_err().grandeur, "gamma_beta");
+        assert_eq!(run_up_2pct(&t, NiveauSurete::Moyenne).unwrap_err().grandeur, "gamma_beta");
     }
     /// Le diagnostic signale le régime des pentes raides sous `ξ = 0,5`.
     #[test]

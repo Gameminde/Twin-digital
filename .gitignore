@@ -103,4 +103,5 @@ Cargo.lock
 data/houle/tmp/
 # Sortie de cargo-mutants : 455 fichiers, jamais du code
 mutants.out*/
+archive/legacy-egui-app/target/
 .temp/

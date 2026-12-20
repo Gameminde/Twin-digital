@@ -106,6 +106,10 @@ impl Default for OptionsVue {
 ///
 /// Rend la `Rect` effectivement utilisée, pour que l'appelant puisse ajuster la
 /// hauteur de son panneau.
+/// Trace la coupe du bassin dans l'espace disponible.
+///
+/// Option : `Cadrage::exageration_verticale` agit comme multiplicateur sur
+/// l'échelle verticale ajustée (1,0 = ajustement automatique à la hauteur du panneau).
 pub fn dessiner(
     ui: &mut Ui,
     bassin: &Bassin,
@@ -116,7 +120,7 @@ pub fn dessiner(
     options: OptionsVue,
 ) -> Rect {
     let dispo = ui.available_rect_before_wrap();
-    let hauteur = dispo.width() * 0.42;
+    let hauteur = (dispo.width() * 0.36).clamp(180.0, 340.0);
     let (rect, _reponse) = ui.allocate_exact_size(Vec2::new(dispo.width(), hauteur), egui::Sense::hover());
     let painter = ui.painter_at(rect);
 
@@ -133,7 +137,7 @@ pub fn dessiner(
         return rect;
     }
 
-    let longueur = bassin.longueur_m * bassin.lambda();
+    let (longueur, _, _) = bassin.dimensions_modele();
     let profondeur = bassin.profondeur_modele();
 
     let x_min = if cadrage.x_max > cadrage.x_min {
@@ -147,21 +151,29 @@ pub fn dessiner(
         longueur
     };
 
-    // Marges internes : la gauche pour la cote verticale, le bas pour l'échelle.
-    let marge_g = if options.montrer_cotes { 56.0 } else { 12.0 };
+    let marge_g = if options.montrer_cotes { 62.0 } else { 14.0 };
+    let marge_d = 18.0_f32;
     let marge_b = 34.0_f32;
-    let marge_h = 16.0_f32;
+    let marge_h = 30.0_f32;
     let zone = Rect::from_min_max(
         Pos2::new(rect.left() + marge_g, rect.top() + marge_h),
-        Pos2::new(rect.right() - marge_h, rect.bottom() - marge_b),
+        Pos2::new(rect.right() - marge_d, rect.bottom() - marge_b),
     );
 
-    // Échelles : horizontale en m modèle -> px ; verticale exagérée.
-    let echelle_x = zone.width() as f64 / (x_max - x_min);
-    // L'amplitude maximale possible : Hm0 module + une marge.
+    let echelle_x = zone.width() as f64 / (x_max - x_min).max(1e-6);
     let amplitude_max = (champ.hm0_reconstitue() * 0.75).max(profondeur * 0.25);
-    let hauteur_monde = profondeur + 2.0 * amplitude_max;
-    let echelle_z = zone.height() as f64 / hauteur_monde * cadrage.exageration_verticale;
+    let z_haut_crete = (ouvrage.crete_z_modele - profondeur).max(amplitude_max);
+    let z_max_monde = z_haut_crete.max(amplitude_max * 1.1) + 0.05 * profondeur;
+    let hauteur_monde = profondeur + z_max_monde;
+    let echelle_z_fit = zone.height() as f64 / hauteur_monde.max(1e-6);
+    // `exageration_verticale` agit comme facteur relatif si non égal à 1,0 ; par défaut 6,0 historique -> borne dans le cadre.
+    let mult = if (cadrage.exageration_verticale - 6.0).abs() < 1e-6 {
+        1.0
+    } else {
+        (cadrage.exageration_verticale / 6.0).clamp(0.4, 2.5)
+    };
+    let echelle_z = echelle_z_fit * mult;
+    let ratio_aspect = echelle_z / echelle_x.max(1e-9);
 
     // z = 0 est le niveau d'eau au repos. Le fond est à -profondeur.
     let z_ecran = |z: f64| zone.bottom() as f64 - (z + profondeur) * echelle_z;
@@ -176,19 +188,47 @@ pub fn dessiner(
         ],
         Stroke::new(2.0, couleur::BETON),
     );
-    // Les deux extrémités de la cuve.
     for x_paroi in [x_min, x_max] {
         let px = x_ecran(x_paroi) as f32;
         if px >= zone.left() - 1.0 && px <= zone.right() + 1.0 {
             painter.line_segment(
                 [
                     Pos2::new(px, y_fond),
-                    Pos2::new(px, z_ecran(amplitude_max) as f32),
+                    Pos2::new(px, z_ecran(z_max_monde) as f32),
                 ],
                 Stroke::new(1.0, couleur::BETON),
             );
         }
     }
+
+    // --- Noyau & caisson de l'ouvrage -----------------------------------
+    let px_pied = x_ecran(ouvrage.pied_x_modele) as f32;
+    let px_crete_talus = x_ecran(ouvrage.crete_talus_x_modele) as f32;
+    let px_caisson_fin = x_ecran(ouvrage.caisson_fin_x_modele) as f32;
+    let py_assise = z_ecran(ouvrage.hauteur_talus_modele - profondeur) as f32;
+    let py_crete_caisson = z_ecran(ouvrage.crete_z_modele - profondeur) as f32;
+    let noyau_poly = vec![
+        Pos2::new(px_pied, y_fond),
+        Pos2::new(px_crete_talus, py_assise),
+        Pos2::new(px_caisson_fin, py_assise),
+        Pos2::new(px_caisson_fin, y_fond),
+    ];
+    painter.add(egui::Shape::convex_polygon(
+        noyau_poly,
+        egui::Color32::from_rgb(0x23, 0x2a, 0x33),
+        Stroke::new(1.0, couleur::COTE.gamma_multiply(0.5)),
+    ));
+    let caisson_rect = Rect::from_min_max(
+        Pos2::new(px_crete_talus, py_crete_caisson),
+        Pos2::new(px_caisson_fin, py_assise),
+    );
+    painter.rect_filled(caisson_rect, 1.0, couleur::BETON.gamma_multiply(0.45));
+    painter.rect_stroke(
+        caisson_rect,
+        1.0,
+        Stroke::new(1.2, couleur::BETON),
+        egui::StrokeKind::Inside,
+    );
 
     // --- Le niveau d'eau au repos ---------------------------------------
     let y_repos = z_ecran(0.0) as f32;
@@ -200,24 +240,23 @@ pub fn dessiner(
         Stroke::new(1.0, couleur::COTE.gamma_multiply(0.5)),
     );
 
-    // --- L'ouvrage, dessiné AVANT l'eau (il est derrière) ----------------
+    // --- L'ouvrage (cubes : `z_modele` est depuis le fond → soustraire `profondeur`)
     if options.montrer_cubes {
         let demi = ouvrage.cube_modele_m / 2.0;
         for c in &ouvrage.cubes {
+            let z_swl = c.z_modele - profondeur;
             let gx = x_ecran(c.x_modele - demi) as f32;
             let dx = x_ecran(c.x_modele + demi) as f32;
-            let haut = z_ecran(c.z_modele + demi) as f32;
-            let bas = z_ecran(c.z_modele - demi) as f32;
+            let haut = z_ecran(z_swl + demi) as f32;
+            let bas = z_ecran(z_swl - demi) as f32;
             if dx < zone.left() || gx > zone.right() {
                 continue;
             }
             let r = Rect::from_min_max(Pos2::new(gx, haut), Pos2::new(dx, bas));
-            // Couleur légèrement différente par couche, pour qu'on lise
-            // l'empilement plutôt qu'un aplat.
             let teinte = if c.couche == 0 {
                 couleur::CUBE
             } else {
-                couleur::CUBE.gamma_multiply(1.25)
+                couleur::CUBE.gamma_multiply(1.3)
             };
             painter.rect_filled(r, 1.0, teinte);
             painter.rect_stroke(
@@ -229,7 +268,7 @@ pub fn dessiner(
         }
     }
 
-    // --- La surface libre ------------------------------------------------
+    // --- La surface libre (maillage par bandes, sans hypothèse de convexité)
     let mut points: Vec<Pos2> = Vec::with_capacity(NB_ECHANTILLONS);
     let mut eta_min = f64::INFINITY;
     let mut eta_max = f64::NEG_INFINITY;
@@ -241,18 +280,22 @@ pub fn dessiner(
         eta_max = eta_max.max(eta);
         points.push(Pos2::new(x_ecran(x) as f32, z_ecran(eta) as f32));
     }
-    // Le remplissage d'eau : de la surface au fond.
     if points.len() > 1 {
-        let mut polygone = points.clone();
-        polygone.push(Pos2::new(*&points[points.len() - 1].x, y_fond));
-        polygone.push(Pos2::new(points[0].x, y_fond));
-        painter.add(egui::Shape::convex_polygon(
-            polygone,
-            couleur::EAU.gamma_multiply(0.28),
-            Stroke::NONE,
-        ));
+        let fill = couleur::EAU.gamma_multiply(0.28);
+        let mut mesh = egui::Mesh::default();
+        for (i, p) in points.iter().enumerate() {
+            mesh.colored_vertex(*p, fill);
+            mesh.colored_vertex(Pos2::new(p.x, y_fond), fill);
+            if i > 0 {
+                let b = (2 * i) as u32;
+                mesh.add_triangle(b - 2, b, b - 1);
+                mesh.add_triangle(b - 1, b, b + 1);
+            }
+        }
+        painter.add(egui::Shape::mesh(mesh));
         painter.add(egui::Shape::line(points.clone(), Stroke::new(1.6, couleur::EAU_CLAIRE)));
     }
+    let _ = ratio_aspect;
 
     // --- Les nœuds du clapotis -------------------------------------------
     //
@@ -502,6 +545,83 @@ pub fn dessiner(
         );
     }
 
+    rect
+}
+
+/// Trace la vue de dessus `(x, y)` de la surface libre et de l'empreinte de l'ouvrage.
+pub fn dessiner_vue_plan(
+    ui: &mut Ui,
+    bassin: &Bassin,
+    champ: &ChampHoule,
+    ouvrage: &Ouvrage,
+    instant: f64,
+) -> Rect {
+    let dispo = ui.available_rect_before_wrap();
+    let hauteur = (dispo.width() * 0.22).clamp(110.0, 180.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(dispo.width(), hauteur), egui::Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 2.0, couleur::FOND);
+
+    if !bassin.est_valide() {
+        return rect;
+    }
+
+    let (longueur, largeur, _) = bassin.dimensions_modele();
+    let zone = Rect::from_min_max(
+        Pos2::new(rect.left() + 62.0, rect.top() + 22.0),
+        Pos2::new(rect.right() - 18.0, rect.bottom() - 18.0),
+    );
+    let nx = 72usize;
+    let ny = 24usize;
+    let amp_ref = (champ.hm0_reconstitue() * 0.7).max(0.01);
+    let dx = zone.width() / nx as f32;
+    let dy = zone.height() / ny as f32;
+
+    for ix in 0..nx {
+        let x = longueur * (ix as f64 + 0.5) / nx as f64;
+        for iy in 0..ny {
+            let y = -0.5 * largeur + largeur * (iy as f64 + 0.5) / ny as f64;
+            let eta = champ.elevation(x, y, instant);
+            let norm = (eta / amp_ref).clamp(-1.0, 1.0) as f32;
+            let c = if norm >= 0.0 {
+                egui::Color32::from_rgb(
+                    (20.0 + 90.0 * norm) as u8,
+                    (70.0 + 130.0 * norm) as u8,
+                    (120.0 + 115.0 * norm) as u8,
+                )
+            } else {
+                let m = -norm;
+                egui::Color32::from_rgb(
+                    (20.0 * (1.0 - m)) as u8,
+                    (70.0 * (1.0 - 0.6 * m)) as u8,
+                    (120.0 * (1.0 - 0.5 * m)) as u8,
+                )
+            };
+            let px0 = zone.left() + ix as f32 * dx;
+            let py0 = zone.top() + iy as f32 * dy;
+            painter.rect_filled(
+                Rect::from_min_size(Pos2::new(px0, py0), Vec2::new(dx + 0.5, dy + 0.5)),
+                0.0,
+                c,
+            );
+        }
+    }
+
+    // Emprise de l'ouvrage en plan.
+    let to_px = |x_m: f64| zone.left() + (x_m / longueur.max(1e-6)) as f32 * zone.width();
+    let digue = Rect::from_min_max(
+        Pos2::new(to_px(ouvrage.pied_x_modele), zone.top()),
+        Pos2::new(to_px(ouvrage.caisson_fin_x_modele).min(zone.right()), zone.bottom()),
+    );
+    painter.rect_stroke(digue, 0.0, Stroke::new(1.5, couleur::BETON), egui::StrokeKind::Inside);
+
+    painter.text(
+        Pos2::new(rect.left() + 10.0, rect.top() + 5.0),
+        egui::Align2::LEFT_TOP,
+        format!("VUE EN PLAN (x, y) — {longueur:.1} × {largeur:.1} m modèle"),
+        egui::FontId::proportional(10.5),
+        couleur::COTE,
+    );
     rect
 }
 

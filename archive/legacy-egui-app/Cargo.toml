@@ -1,0 +1,13 @@
+﻿[package]
+name = "lem-app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+lem-domain = { path = "../domain" }
+lem-physics = { path = "../physics" }
+eframe = "0.37"
+egui = "0.37"
+glam = { version = "0.34", features = ["bytemuck"] }
+bytemuck = { version = "1.25", features = ["derive"] }
+epaint = "0.37"

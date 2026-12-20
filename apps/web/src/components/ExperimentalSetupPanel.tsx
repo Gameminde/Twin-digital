@@ -188,7 +188,7 @@ export function ExperimentalSetupPanel({ setup, locked, onSave }: ExperimentalSe
   };
 
   return <section className="panel surface-panel experimental-setup-panel">
-    <div className="panel-heading"><div><span className="section-kicker">PHYSICAL EXPERIMENT</span><h3>Model & basin setup</h3></div><div className={`state-label ${locked ? "state-recording" : missing.length === 0 ? "state-ok" : "state-idle"}`}><span />{locked ? "LOCKED" : missing.length === 0 ? "COMPLETE" : `${missing.length} MISSING`}</div></div>
+    <div className="panel-heading"><div><h3>Model & basin setup</h3></div><div className={`state-label ${locked ? "state-recording" : missing.length === 0 ? "state-ok" : "state-idle"}`}><span />{locked ? "LOCKED" : missing.length === 0 ? "COMPLETE" : `${missing.length} MISSING`}</div></div>
 
     <div className="setup-callout"><Waves size={16} /><div><strong>Draft and water level are different quantities.</strong><span>Measured draft moves the still-water plane relative to the fixed 3D hull. Basin water level is stored relative to your datum and does not deform the vessel geometry.</span></div></div>
 

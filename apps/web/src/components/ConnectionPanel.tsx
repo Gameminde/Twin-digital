@@ -61,24 +61,24 @@ export function ConnectionPanel({ state, onSetSerial, onSetEthernet }: Connectio
 
   return <div className="panel-stack">
     <section className="panel surface-panel">
-      <div className="panel-heading"><div><span className="section-kicker">RS232 / SERIAL</span><h3>Physical link</h3></div><div className={`state-label ${serial?.open ? "state-ok" : "state-idle"}`}><span />{serial?.open ? "OPEN" : "CLOSED"}</div></div>
+      <div className="panel-heading"><div><h3>Physical link</h3></div><div className={`state-label ${serial?.open ? "state-ok" : "state-idle"}`}><span />{serial?.open ? "OPEN" : "CLOSED"}</div></div>
       <div className="form-grid two-columns">
         <label className="field"><span>Port</span><input value={port} onChange={(e) => setPort(e.target.value)} placeholder="COM port" disabled={recording} /></label>
         <label className="field"><span>Baud rate</span><select value={baudRate} onChange={(e) => setBaudRate(Number(e.target.value))} disabled={recording}>{BAUD_RATE_OPTIONS.map((rate) => <option key={rate} value={rate}>{rate}</option>)}</select></label>
         <label className="field"><span>Parity</span><select value={parity} onChange={(e) => setParity(e.target.value as "none" | "even" | "odd")} disabled={recording}><option value="none">None</option><option value="even">Even</option><option value="odd">Odd</option></select></label>
-        <label className="field"><span>PASHR profile</span><select value={pashrVariant} onChange={(e) => setPashrVariant(e.target.value as PashrVariant)} disabled={recording}><option value="sbg">SBG · heave +DOWN</option><option value="wassp">WASSP · heave +UP</option></select></label>
+        <label className="field"><span>PASHR profile</span><select value={pashrVariant} onChange={(e) => setPashrVariant(e.target.value as PashrVariant)} disabled={recording}><option value="sbg">SBG (heave +DOWN)</option><option value="wassp">WASSP (heave +UP)</option></select></label>
       </div>
-      <div className="action-row"><button className="action primary" disabled={recording} onClick={() => onSetSerial(port.trim(), baudRate, parity, pashrVariant)}><Radio size={15} />Apply serial configuration</button></div>
-      <div className="facts-grid"><div><span>Protocol</span><strong>{serial?.detectedProtocol?.toUpperCase() || "NONE"}</strong></div><div><span>Data format</span><strong>{serial ? `${serial.dataBits}${serial.parity === "none" ? "N" : serial.parity[0].toUpperCase()}${serial.stopBits}` : "—"}</strong></div><div><span>PASHR</span><strong>{(serial?.pashrVariant ?? pashrVariant).toUpperCase()}</strong></div><div><span>Bytes / Frames</span><strong>{formatSerialCounters(serial)}</strong></div></div>
+      <div className="action-row"><button className="action primary" disabled={recording} onClick={() => onSetSerial(port.trim(), baudRate, parity, pashrVariant)}><Radio size={15} />Apply serial</button></div>
+      <div className="facts-grid"><div><span>Protocol</span><strong>{serial?.detectedProtocol?.toUpperCase() || "NONE"}</strong></div><div><span>Data format</span><strong>{serial ? `${serial.dataBits}${serial.parity === "none" ? "N" : serial.parity[0].toUpperCase()}${serial.stopBits}` : "--"}</strong></div><div><span>PASHR</span><strong>{(serial?.pashrVariant ?? pashrVariant).toUpperCase()}</strong></div><div><span>Bytes / Frames</span><strong>{formatSerialCounters(serial)}</strong></div></div>
       {recording && <div className="inline-note"><Radio size={14} />Serial/PASHR configuration is locked for the duration of this recorded run.</div>}
       <div className="inline-note"><Radio size={14} />Canonical motion frame: SBG body axes X forward, Y starboard, Z down. TSS1/WASSP heave is converted at the protocol boundary.</div>
       {serial?.diagnosis && <div className="inline-note"><Radio size={14} />{serial.diagnosis}</div>}
     </section>
 
     <section className="panel surface-panel">
-      <div className="panel-heading"><div><span className="section-kicker">ETHERNET</span><h3>Device endpoint</h3></div><div className={`state-label ${ethernet?.reachable ? "state-ok" : "state-idle"}`}><span />{ethernet?.reachable ? "REACHABLE" : "UNREACHABLE"}</div></div>
-      <label className="field full"><span>Target URL</span><div className="inline-field"><input value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="http://169.254.x.x/" /><button className="action compact" onClick={() => onSetEthernet(targetUrl.trim())}><Globe size={15} />Check</button></div></label>
-      <div className="facts-grid"><div><span>HTTP status</span><strong>{ethernet?.lastHttpStatus ?? "—"}</strong></div><div><span>Response</span><strong>{ethernet?.responseTimeMs !== undefined ? `${ethernet.responseTimeMs} ms` : "—"}</strong></div><div><span>Adapter</span><strong>{ethernet?.adapterAlias || "—"}</strong></div><div><span>Resolved IP</span><strong>{ethernet?.mdnsResolvedIp || "—"}</strong></div></div>
+      <div className="panel-heading"><div><h3>Device endpoint</h3></div><div className={`state-label ${ethernet?.reachable ? "state-ok" : "state-idle"}`}><span />{ethernet?.reachable ? "REACHABLE" : "UNREACHABLE"}</div></div>
+      <label className="field full"><span>Target URL</span><div className="inline-field"><input value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="http://169.254.x.x/" /><button className="action compact quiet" onClick={() => onSetEthernet(targetUrl.trim())}><Globe size={15} />Check</button></div></label>
+      <div className="facts-grid"><div><span>HTTP status</span><strong>{ethernet?.lastHttpStatus ?? "--"}</strong></div><div><span>Response</span><strong>{ethernet?.responseTimeMs !== undefined ? `${ethernet.responseTimeMs} ms` : "--"}</strong></div><div><span>Adapter</span><strong>{ethernet?.adapterAlias || "--"}</strong></div><div><span>Resolved IP</span><strong>{ethernet?.mdnsResolvedIp || "--"}</strong></div></div>
       {ethernet?.diagnosis && <div className="inline-note"><Globe size={14} />{ethernet.diagnosis}</div>}
     </section>
   </div>;

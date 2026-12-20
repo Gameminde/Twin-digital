@@ -260,4 +260,42 @@ describe("RealtimeServer", () => {
     expect(validateClientMessage({ type: "stopRecording", requestId: "x".repeat(97) })).toBeNull();
   });
 
+  it("allows http://tauri.localhost on CORS preflight, REST health, and WebSocket upgrade", async () => {
+    server = new RealtimeServer({ port: testPort });
+    await server.start();
+
+    const preflight = await fetch(`http://localhost:${testPort}/api/health`, {
+      method: "OPTIONS",
+      headers: { Origin: "http://tauri.localhost" }
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("http://tauri.localhost");
+
+    const health = await fetch(`http://localhost:${testPort}/api/health`, {
+      headers: { Origin: "http://tauri.localhost" }
+    });
+    expect(health.status).toBe(200);
+    expect(health.headers.get("access-control-allow-origin")).toBe("http://tauri.localhost");
+
+    const ws = new WebSocket(`ws://localhost:${testPort}`, {
+      headers: { Origin: "http://tauri.localhost" }
+    });
+    const firstMsg = await new Promise<any>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("timeout waiting for serverInfo")), 2000);
+      ws.on("message", (data) => {
+        clearTimeout(timer);
+        resolve(JSON.parse(data.toString()));
+      });
+      ws.on("close", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`unexpected ws close ${code}`));
+      });
+      ws.on("error", (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+    expect(firstMsg.type).toBe("serverInfo");
+    ws.close();
+  });
 });

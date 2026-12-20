@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Anchor, TriangleAlert } from "lucide-react";
 import {
   CatenaryError,
@@ -6,64 +6,30 @@ import {
   solveAsymmetricCatenary,
   solveTwoZoneCatenary,
   type CatenaryAsymmetricSolution,
-  type CatenaryTwoZoneSolution
+  type CatenaryTwoZoneSolution,
 } from "../../ship3d/vessel/catenary";
+import { VESSEL } from "../../ship3d/vessel/vesselConfig";
+import { parseOptionalNumberInput } from "../../lib/numberInput";
+import type { LiveMooringLineState } from "./mooringLines3d";
 import { NotMeasured, NotProvided } from "./TrustPrimitives";
 
 /**
  * Tension d'une aussière — calculée, jamais mesurée.
  *
- * CE QUE CETTE CARTE EST, ET CE QU'ELLE N'EST PAS
- * ----------------------------------------------
- * Le laboratoire ne mesure aucune tension d'aussière : il n'y a pas de cellule
- * de charge sur les bouts. Tout ce qui s'affiche ici est **calculé** à partir
- * d'un modèle. C'est une troisième catégorie de valeur, entre « mesuré » et
- * « non fourni », et elle est marquée comme telle sur chaque ligne.
- *
- * LES DEUX RÉGIMES, ET LE PIÈGE QU'ILS TENDENT
- * --------------------------------------------
- * Le modèle à une zone (ligne entièrement suspendue) ne vaut que tant que la
- * ligne ne touche pas le fond. Sur une portée de 400 m et 35 m de fond, 25 m de
- * mou (6 %) suffisent à la poser sur le fond — c'est-à-dire que le régime
- * NORMAL d'une aussière de ce navire est le régime à DEUX zones, que ce module
- * ne calcule pas.
- *
- * Alors quand la ligne touche, on n'affiche pas la tension : on lève une
- * `NotProvided` qui dit pourquoi. Afficher un nombre calculé hors de son domaine
- * de validité serait exactement le chiffre fabriqué que le projet s'interdit.
- *
- * LS CAS AFFICHÉ EST DISSYMÉTRIQUE
- * --------------------------------
- * Une aussière réelle joint une bitte de pont à un bollard de quai, à des
- * hauteurs différentes. Le solveur symétrique est conservé pour le cas d'école,
- * mais l'affichage utilise le cas général : c'est le seul qui décrive un poste
- * d'amarrage réel.
+ * Aucune cellule de charge n'est installée sur les bouts au laboratoire.
+ * Toute tension affichée ici est CALCULÉE (une zone, deux zones au fond, ou λ³)
+ * et ne doit jamais employer le vocabulaire « mesuré ».
  */
 
-/**
- * Mou d'amarrage, en fraction de la corde.
- *
- * 2 % est un ordre de grandeur de pratique pour une aussière de garde ; ce n'est
- * pas une prescription. Le curseur laisse l'opérateur explorer — c'est le but de
- * la carte.
- */
 const DEFAULT_SLACK_PERCENT = 2;
-
-/** Longueur hors-tout de la maquette, pour convertir en échelle modèle. */
-import { VESSEL } from "../../ship3d/vessel/vesselConfig";
-
-/** Charge linéique d'une aussière, en N/m, dans le fluide. */
 const DEFAULT_LINE_WEIGHT_N_PER_M = 1200;
 
 export interface MooringPanelProps {
-  /**
-   * Hauteur d'eau sous la quille, en mètres, quand le bassin la connaît.
-   *
-   * Absente si la configuration de l'essai ne la donne pas : dans ce cas, on ne
-   * peut pas décider si la ligne touche le fond, et la carte le dit plutôt que
-   * de supposer une profondeur.
-   */
   readonly waterDepthM?: number;
+  readonly slackPercent?: number;
+  readonly onSlackPercentChange?: (next: number) => void;
+  readonly liveLines?: readonly LiveMooringLineState[];
+  readonly compact?: boolean;
 }
 
 interface CatenaryOutcome {
@@ -71,16 +37,57 @@ interface CatenaryOutcome {
   readonly error: CatenaryError | null;
 }
 
-export function MooringPanel({ waterDepthM }: MooringPanelProps) {
-  const [spanM, setSpanM] = useState(130);
-  const [riseM, setRiseM] = useState(6);
-  const [slackPercent, setSlackPercent] = useState(DEFAULT_SLACK_PERCENT);
+function statusPillClass(status: LiveMooringLineState["status"]): string {
+  if (status === "TAUT") return "catenary-status-pill taut";
+  if (status === "SEABED") return "catenary-status-pill seabed";
+  return "catenary-status-pill suspended";
+}
+
+function statusLabel(status: LiveMooringLineState["status"]): string {
+  if (status === "TAUT") return "TAUT";
+  if (status === "SEABED") return "FOND";
+  return "SUSP.";
+}
+
+export function MooringPanel({
+  waterDepthM,
+  slackPercent: propSlackPercent,
+  onSlackPercentChange,
+  liveLines,
+  compact = false,
+}: MooringPanelProps) {
+  const [spanM, setSpanM] = useState<number | null>(130);
+  const [riseM, setRiseM] = useState<number | null>(6);
+  const [localSlackPercent, setLocalSlackPercent] = useState<number | null>(
+    propSlackPercent ?? DEFAULT_SLACK_PERCENT,
+  );
   const [lineWeightNPerM] = useState(DEFAULT_LINE_WEIGHT_N_PER_M);
 
+  useEffect(() => {
+    if (propSlackPercent !== undefined) {
+      setLocalSlackPercent(propSlackPercent);
+    }
+  }, [propSlackPercent]);
+
+  const slackPercent = localSlackPercent;
+  const updateSlackPercent = (next: number | null) => {
+    setLocalSlackPercent(next);
+    if (next !== null && next > 0) {
+      onSlackPercentChange?.(next);
+    }
+  };
+
+  const inputsValid =
+    spanM !== null &&
+    spanM > 0 &&
+    riseM !== null &&
+    slackPercent !== null &&
+    slackPercent > 0;
+
   const outcome: CatenaryOutcome = useMemo(() => {
-    // La longueur développée se déduit du mou demandé, pas l'inverse : c'est le
-    // mou qu'un opérateur choisit sur le quai, la longueur développée n'est qu'une
-    // conséquence de la géométrie du poste.
+    if (!inputsValid) {
+      return { solution: null, error: null };
+    }
     const chord = Math.hypot(spanM, riseM);
     const length = chord * (1 + slackPercent / 100);
     try {
@@ -89,67 +96,46 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
           X: spanM,
           Y: riseM,
           L: length,
-          q: lineWeightNPerM
+          q: lineWeightNPerM,
         }),
-        error: null
+        error: null,
       };
     } catch (error) {
       return {
         solution: null,
-        error: error instanceof CatenaryError ? error : new CatenaryError(String(error), "CONVERGENCE_FAILED")
+        error: error instanceof CatenaryError ? error : new CatenaryError(String(error), "CONVERGENCE_FAILED"),
       };
     }
-  }, [spanM, riseM, slackPercent, lineWeightNPerM]);
+  }, [inputsValid, spanM, riseM, slackPercent, lineWeightNPerM]);
 
   const solution = outcome.solution;
-
-  // --- Validité du domaine : la ligne touche-t-elle le fond ? -------------
-  //
-  // C'est le contrôle qui décide si le nombre affiché veut dire quelque chose.
-  // Sans profondeur d'eau fournie, on ne peut pas trancher : on affiche la
-  // tension calculée avec une réserve explicite, plutôt que d'inventer un fond.
   const depthKnown = typeof waterDepthM === "number" && Number.isFinite(waterDepthM);
   const apexAboveKeelM = solution === null ? null : solution.y1;
   const marginM =
     solution !== null && depthKnown
-      ? // La flèche à considérer est la hauteur du sommet sous le point bas, et le
-        // point bas est lui-même à la hauteur d'eau au-dessus du fond.
-        seabedMarginM(
+      ? seabedMarginM(
           {
             a: solution.a,
             H: solution.H,
             T: solution.Tmax,
-            sag: solution.y1
+            sag: solution.y1,
           },
-          waterDepthM as number
+          waterDepthM as number,
         )
       : null;
 
   const onSeabed = marginM !== null && marginM <= 0;
 
-  // --- Bascule sur le modèle à deux zones ---------------------------------
-  //
-  // Le régime à une zone ne vaut que tant que la ligne reste suspendue. Dès
-  // qu'elle touche, la tension ne dépend plus de la caténaire seule : elle dépend
-  // du tronçon posé au fond. Refuser d'afficher quoi que ce soit était le
-  // comportement honnête TANT QUE le modèle à deux zones manquait ; maintenant
-  // qu'il existe, refuser serait une information perdue.
-  //
-  // Le modèle à deux zones exige deux choses que ce panneau n'a pas toujours :
-  // une profondeur d'eau connue, et une distance ancre → attache. La portée
-  // saisie joue ce rôle — c'est la distance horizontale de la ligne.
   const twoZone: CatenaryTwoZoneSolution | null = (() => {
-    if (!onSeabed || !depthKnown) return null;
+    if (!onSeabed || !depthKnown || !inputsValid) return null;
     try {
       return solveTwoZoneCatenary({
         X: spanM,
         depthM: waterDepthM as number,
         totalLengthM: Math.hypot(spanM, riseM) * (1 + slackPercent / 100),
-        q: lineWeightNPerM
+        q: lineWeightNPerM,
       });
     } catch {
-      // Le cas dégénéré est un refus légitime du modèle (pas de contact possible
-      // au-delà d'un certain mou) : on affiche alors l'absence, pas un nombre.
       return null;
     }
   })();
@@ -157,26 +143,18 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
   const usable = solution !== null && !onSeabed;
   const solvedTwoZone = twoZone !== null;
 
-  /**
-   * Tension rapportée à l'échelle du MODÈLE.
-   *
-   * Une aussière de maquette travaille au 1/10 000 de l'effort au réel en force
-   * (λ³ à λ = 100). Afficher la tension réelle sur un essai de bassin serait une
-   * erreur d'un facteur 10 000 — et c'est l'erreur qui a déjà été commise une
-   * fois sur ce projet, côté FEA.
-   */
-  const modelTensionN =
-    solution === null ? null : solution.Tmax / Math.pow(VESSEL.scaleRatio, 3);
+  const modelTensionN = solution === null ? null : solution.Tmax / Math.pow(VESSEL.scaleRatio, 3);
 
   const display = (value: number | null, unit: string, digits = 1) =>
     value === null ? <NotMeasured /> : `${value.toFixed(digits)} ${unit}`;
 
-  return (
-    <article className="ops-card mooring-card">
+  const showLivePanel = liveLines !== undefined;
+
+  const modelCard = (
+    <div className={showLivePanel ? "drawer-card-compact" : undefined}>
       <header className="ops-card-head">
         <div>
-          <span className="section-kicker">Amarrage — modèle de caténaire</span>
-          <h2>Tension d'aussière calculée</h2>
+          <h2>Tension d&apos;aussière calculée (caténaire)</h2>
         </div>
         <Anchor size={15} className="head-icon" aria-hidden />
       </header>
@@ -189,10 +167,9 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
             min={10}
             max={400}
             step={5}
-            value={spanM}
+            value={spanM ?? ""}
             onChange={(event) => {
-              const next = Number(event.target.value);
-              if (Number.isFinite(next) && next > 0) setSpanM(next);
+              setSpanM(parseOptionalNumberInput(event.target.value));
             }}
           />
         </label>
@@ -203,10 +180,9 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
             min={-20}
             max={40}
             step={1}
-            value={riseM}
+            value={riseM ?? ""}
             onChange={(event) => {
-              const next = Number(event.target.value);
-              if (Number.isFinite(next)) setRiseM(next);
+              setRiseM(parseOptionalNumberInput(event.target.value));
             }}
           />
         </label>
@@ -217,10 +193,9 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
             min={0.5}
             max={20}
             step={0.5}
-            value={slackPercent}
+            value={slackPercent ?? ""}
             onChange={(event) => {
-              const next = Number(event.target.value);
-              if (Number.isFinite(next) && next > 0) setSlackPercent(next);
+              updateSlackPercent(parseOptionalNumberInput(event.target.value));
             }}
           />
         </label>
@@ -228,12 +203,12 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
 
       <table className="seakeeping-table">
         <caption className="visually-hidden">
-          Tension d'aussière calculée et validité du domaine de calcul
+          Tension d&apos;aussière calculée et validité du domaine de calcul
         </caption>
         <tbody>
           <tr>
             <th scope="row">
-              Tension maximale à l'attache haute
+              Tension maximale à l&apos;attache haute
               <span className="seakeeping-provenance">
                 {solvedTwoZone ? "calculé · deux zones" : "calculé · modèle"}
               </span>
@@ -256,17 +231,12 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
           </tr>
           <tr>
             <th scope="row">
-              Tension à l'échelle de la maquette
+              Tension à l&apos;échelle de la maquette
               <span className="seakeeping-provenance">calculé · λ³</span>
             </th>
             <td className="readout">
               {solvedTwoZone ? (
-                display(
-                  (twoZone as CatenaryTwoZoneSolution).tensionTopN /
-                    Math.pow(VESSEL.scaleRatio, 3),
-                  "N",
-                  2
-                )
+                display((twoZone as CatenaryTwoZoneSolution).tensionTopN / Math.pow(VESSEL.scaleRatio, 3), "N", 2)
               ) : !usable || modelTensionN === null ? (
                 <NotProvided />
               ) : (
@@ -323,13 +293,17 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
             <TriangleAlert size={12} aria-hidden />
             <span>
               {solvedTwoZone
-                ? "La ligne repose sur le fond : la tension affichée vient du modèle à deux zones "
-                  + "(partie posée + partie suspendue). Le frottement du fond sur la partie posée "
-                  + "n'est pas modélisé — il réduirait la tension transmise à l'ancre, donc la "
-                  + "valeur affichée est majorante de ce côté."
-                : "La ligne repose sur le fond, et le modèle à deux zones n'admet pas de solution "
-                  + "pour cette configuration (au-delà d'un certain mou, la chaînette ne peut plus "
-                  + "descendre assez pour rester en contact). Aucune tension n'est donc affichée."}
+                ? compact
+                  ? "Ligne sur le fond : régime deux zones (frottement du fond non modélisé, valeur majorante)."
+                  : "La ligne repose sur le fond : la tension affichée vient du modèle à deux zones " +
+                    "(partie posée + partie suspendue). Le frottement du fond sur la partie posée " +
+                    "n'est pas modélisé — il réduirait la tension transmise à l'ancre, donc la " +
+                    "valeur affichée est majorante de ce côté."
+                : compact
+                  ? "Ligne au fond : modèle à deux zones sans solution pour ce mou."
+                  : "La ligne repose sur le fond, et le modèle à deux zones n'admet pas de solution " +
+                    "pour cette configuration (au-delà d'un certain mou, la chaînette ne peut plus " +
+                    "descendre assez pour rester en contact). Aucune tension n'est donc affichée."}
             </span>
           </li>
         </ul>
@@ -343,6 +317,62 @@ export function MooringPanel({ waterDepthM }: MooringPanelProps) {
           </li>
         </ul>
       )}
+    </div>
+  );
+
+  if (!showLivePanel) {
+    return (
+      <article className={`ops-card mooring-card${compact ? " compact-tab" : ""}`}>
+        {modelCard}
+      </article>
+    );
+  }
+
+  return (
+    <article className={`ops-card mooring-card mooring-with-live${compact ? " compact-tab" : ""}`}>
+      {modelCard}
+      <aside className="drawer-card-compact" aria-label="4 caténaires 3D du poste à quai">
+        <header className="ops-card-head">
+          <div>
+            <h2>Caténaires 3D (4 aussières)</h2>
+          </div>
+          <span className="seakeeping-provenance">calculé · géométrie</span>
+          <span className="seakeeping-provenance readout">
+            {slackPercent === null ? "--" : `${slackPercent.toFixed(1)} %`}
+          </span>
+        </header>
+
+        {liveLines.length === 0 ? (
+          <p className="empty-state compact-empty">
+            Vue 3D en pause : activer le bassin 3D pour calculer les 4 caténaires temps réel.
+          </p>
+        ) : (
+          <table className="catenary-live-table">
+            <thead>
+              <tr>
+                <th scope="col">Aussière</th>
+                <th scope="col">Portée</th>
+                <th scope="col">Maquette</th>
+                <th scope="col">% MBL</th>
+                <th scope="col">Régime</th>
+              </tr>
+            </thead>
+            <tbody>
+              {liveLines.map((line) => (
+                <tr key={line.id}>
+                  <td>{line.label}</td>
+                  <td className="readout">{line.spanM.toFixed(2)} m</td>
+                  <td className="readout">{line.modelTensionN.toFixed(2)} N</td>
+                  <td className="readout">{line.tensionPct.toFixed(1)} %</td>
+                  <td>
+                    <span className={statusPillClass(line.status)}>{statusLabel(line.status)}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </aside>
     </article>
   );
 }

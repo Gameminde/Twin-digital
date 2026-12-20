@@ -101,7 +101,6 @@ export function TelemetryGraphs({
     <div className="telemetry-panel">
       <div className="telemetry-toolbar">
         <div>
-          <span className="section-kicker">Motion traces</span>
           <h3>Traces</h3>
         </div>
         <div className="plot-actions">
@@ -139,7 +138,7 @@ export function TelemetryGraphs({
 
       {paused && (
         <p className="trace-frozen-note" role="status">
-          Paused — showing the buffer as of the pause. Acquisition and recording are unaffected.
+          Paused: showing the buffer as of the pause. Acquisition and recording are unaffected.
         </p>
       )}
 

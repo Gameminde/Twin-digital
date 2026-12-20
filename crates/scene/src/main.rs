@@ -15,25 +15,38 @@
 //! fonctionne donc même si l'accélération matérielle tombe en logiciel.
 
 use eframe::egui;
-use lem_scene::{Bassin, CotesOuvrage, Ouvrage, Parois};
+use lem_scene::{BancSondes, Bassin, BilanSimilitude, ConfrontationMesure, CotesOuvrage, Ouvrage, Parois};
 use lem_scene::essais;
 use lem_scene::houle::ChampHoule;
 use lem_scene::vue::{self, Cadrage, OptionsVue};
 
 fn main() -> eframe::Result<()> {
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 780.0])
             .with_min_inner_size([820.0, 560.0])
             .with_title("LEM — Bassin à houle (Djen Djen)"),
         ..Default::default()
     };
+    #[cfg(target_os = "windows")]
+    if std::env::var_os("WGPU_BACKEND").is_none() {
+        if let eframe::egui_wgpu::WgpuSetup::CreateNew(ref mut create_new) =
+            options.wgpu_options.wgpu_setup
+        {
+            // Évite le sondage OpenGL/Vulkan qui provoque 0xC0000005 sur nvoglv64.dll.
+            create_new.instance_descriptor.backends = eframe::wgpu::Backends::DX12;
+        }
+    }
 
-    eframe::run_native(
+    let res = eframe::run_native(
         "LEM — Bassin à houle",
         options,
         Box::new(|_cc| Ok(Box::new(App::default()))),
-    )
+    );
+    if let Err(ref err) = res {
+        eprintln!("erreur fatale lem-scene (eframe/backend) : {err}");
+    }
+    res
 }
 
 /// L'état de l'application.
@@ -74,18 +87,20 @@ struct App {
 
     cadrage: Cadrage,
     options_vue: OptionsVue,
+    montrer_vue_plan: bool,
+    csv_mesure: String,
+    csv_en_cm: bool,
+    confrontation: Option<Result<ConfrontationMesure, String>>,
     message: Option<String>,
 }
 
 /// Une empreinte des entrées qui déterminent le champ.
-///
-/// Comparer des `f64` par égalité exacte est correct ici : la valeur vient d'un
-/// curseur, elle ne subit aucun calcul flottant entre deux images.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Signature {
     longueur: f64,
-    largueur: f64,
+    largeur: f64,
     profondeur: f64,
+    niveau_eau_m: f64,
     echelle: f64,
     parois: Parois,
     hm0: f64,
@@ -113,17 +128,26 @@ impl Default for App {
             champ_valide_pour: None,
             cadrage: Cadrage::default(),
             options_vue: OptionsVue::default(),
+            montrer_vue_plan: true,
+            csv_mesure: String::new(),
+            csv_en_cm: false,
+            confrontation: None,
             message: None,
         }
     }
 }
 
 impl App {
+    fn bassin_effectif(&self) -> Bassin {
+        self.bassin.avec_niveau_eau(self.niveau_eau_m)
+    }
+
     fn signature(&self) -> Signature {
         Signature {
             longueur: self.bassin.longueur_m,
-            largueur: self.bassin.largeur_m,
+            largeur: self.bassin.largeur_m,
             profondeur: self.bassin.profondeur_m,
+            niveau_eau_m: self.niveau_eau_m,
             echelle: self.bassin.echelle,
             parois: self.bassin.parois,
             hm0: self.hm0_reel,
@@ -139,8 +163,9 @@ impl App {
         if self.champ_valide_pour == Some(sig) && self.champ.is_some() {
             return;
         }
+        let bassin_eff = self.bassin_effectif();
         match ChampHoule::construire(
-            &self.bassin,
+            &bassin_eff,
             self.hm0_reel,
             self.tp_reel,
             self.gamma,
@@ -297,7 +322,7 @@ impl eframe::App for App {
 
                     // ---- Le bassin ----
                     ui.label(
-                        egui::RichText::new("BASSIN (cotes réelles)")
+                        egui::RichText::new("BASSIN AU LABORATOIRE (m modèle)")
                             .small()
                             .color(egui::Color32::from_rgb(0x82, 0x9a, 0xb1)),
                     );
@@ -390,64 +415,99 @@ impl eframe::App for App {
                     ui.checkbox(&mut self.options_vue.montrer_noeuds, "nœuds du clapotis");
                     ui.checkbox(&mut self.options_vue.montrer_cubes, "cubes de carapace");
                     ui.checkbox(&mut self.options_vue.montrer_cotes, "cotes");
+                    ui.checkbox(&mut self.montrer_vue_plan, "vue en plan (x, y)");
                     ui.add(
-                        egui::Slider::new(&mut self.cadrage.exageration_verticale, 1.0..=20.0)
-                            .text("exagération verticale")
+                        egui::Slider::new(&mut self.cadrage.exageration_verticale, 2.5..=15.0)
+                            .text("zoom vertical")
                             .fixed_decimals(1),
                     );
+
+                    ui.add_space(6.0);
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new("CONFRONTATION MESURE (CSV sonde / Ekinox)")
+                            .small()
+                            .color(egui::Color32::from_rgb(0x82, 0x9a, 0xb1)),
+                    );
+                    ui.checkbox(&mut self.csv_en_cm, "valeurs CSV en cm");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut self.csv_mesure)
+                            .desired_rows(3)
+                            .hint_text("Coller t,eta ou telemetry.csv (heaveM)"),
+                    );
+                    if ui.button("Comparer au jumeau (Phase A)").clicked() {
+                        let (hm0_mod, _) = self.bassin.houle_modele(self.hm0_reel, self.tp_reel);
+                        self.confrontation = Some(ConfrontationMesure::depuis_csv(
+                            &self.csv_mesure,
+                            hm0_mod,
+                            self.csv_en_cm,
+                        ));
+                    }
                 });
             });
 
         // --- Panneau central ---------------------------------------------
         egui::CentralPanel::default().show(ui, |ui| {
-            match (&self.champ, &self.message) {
-                (Some(champ), _) => {
-                    let ouvrage = Ouvrage::generer(&self.bassin, self.cotes, 0.02);
-                    vue::dessiner(
-                        ui,
-                        &self.bassin,
-                        champ,
-                        &ouvrage,
-                        self.instant,
-                        self.cadrage,
-                        self.options_vue,
-                    );
+            let bassin_eff = self.bassin_effectif();
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                match (&self.champ, &self.message) {
+                    (Some(champ), _) => {
+                        let ouvrage = Ouvrage::generer(&bassin_eff, self.cotes, 0.25);
+                        vue::dessiner(
+                            ui,
+                            &bassin_eff,
+                            champ,
+                            &ouvrage,
+                            self.instant,
+                            self.cadrage,
+                            self.options_vue,
+                        );
+                        if self.montrer_vue_plan {
+                            ui.add_space(6.0);
+                            vue::dessiner_vue_plan(ui, &bassin_eff, champ, &ouvrage, self.instant);
+                        }
 
-                    ui.add_space(8.0);
-                    self.panneau_mesures(ui, champ, &ouvrage);
+                        ui.add_space(8.0);
+                        self.panneau_mesures(ui, &bassin_eff, champ, &ouvrage);
+                    }
+                    (None, Some(msg)) => {
+                        ui.label(
+                            egui::RichText::new("Aucun champ calculable")
+                                .size(24.0)
+                                .color(egui::Color32::from_rgb(0x7d, 0x8f, 0xa0)),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            egui::RichText::new(msg.as_str())
+                                .size(14.0)
+                                .color(egui::Color32::from_rgb(0xff, 0xb3, 0x00)),
+                        );
+                        ui.add_space(8.0);
+                        ui.label("Un cas sans champ n'affiche pas de courbe — il n'affiche pas zéro.");
+                    }
+                    (None, None) => {
+                        ui.label("Calcul en cours…");
+                    }
                 }
-                (None, Some(msg)) => {
-                    ui.label(
-                        egui::RichText::new("Aucun champ calculable")
-                            .size(24.0)
-                            .color(egui::Color32::from_rgb(0x7d, 0x8f, 0xa0)),
-                    );
-                    ui.add_space(4.0);
-                    ui.label(
-                        egui::RichText::new(msg.as_str())
-                            .size(14.0)
-                            .color(egui::Color32::from_rgb(0xff, 0xb3, 0x00)),
-                    );
-                    ui.add_space(8.0);
-                    ui.label("Un cas sans champ n'affiche pas de courbe — il n'affiche pas zéro.");
-                }
-                (None, None) => {
-                    ui.label("Calcul en cours…");
-                }
-            }
+            });
         });
     }
 }
 
 impl App {
-    /// Le tableau des grandeurs — la même information que le tracé, en chiffres.
-    ///
-    /// ⚠️ C'est ce panneau qui rend la vue **vérifiable** : un tracé sans
-    /// valeurs ne se contrôle pas, un tableau si.
-    fn panneau_mesures(&self, ui: &mut egui::Ui, champ: &ChampHoule, ouvrage: &Ouvrage) {
-        let (hm0_m, tp_m) = self.bassin.houle_modele(self.hm0_reel, self.tp_reel);
-        let l_m = self.bassin.longueur_onde(tp_m).ok();
-        let fr = self.bassin.nombre_froude(tp_m);
+    /// Le tableau des grandeurs, bilan Froude, sondes virtuelles et confrontation mesure.
+    fn panneau_mesures(
+        &self,
+        ui: &mut egui::Ui,
+        bassin_eff: &Bassin,
+        champ: &ChampHoule,
+        ouvrage: &Ouvrage,
+    ) {
+        let (hm0_m, tp_m) = bassin_eff.houle_modele(self.hm0_reel, self.tp_reel);
+        let l_m = bassin_eff.longueur_onde(tp_m).ok();
+        let fr = bassin_eff.nombre_froude(tp_m);
+        let bilan = BilanSimilitude::evaluer(bassin_eff, &self.cotes, self.hm0_reel, self.tp_reel);
+        let banc = BancSondes::echantillonner(champ, self.options_vue.position_jauge, 20.0);
 
         egui::Frame::new()
             .fill(egui::Color32::from_rgb(0x19, 0x22, 0x2c))
@@ -501,29 +561,33 @@ impl App {
                                 ui,
                                 "longueur d'onde L",
                                 format!("{l:.4} m"),
-                                format!("{:.2} m", l / self.bassin.lambda()),
+                                format!("{:.2} m", l / bassin_eff.lambda()),
                             ),
                             None => ligne(ui, "longueur d'onde L", "non résolue".into(), "—".into()),
                         }
                         ligne(
                             ui,
-                            "profondeur d",
-                            format!("{:.4} m", self.bassin.profondeur_modele()),
-                            format!("{:.2} m", self.bassin.profondeur_m),
+                            "profondeur effective d",
+                            format!("{:.4} m", bassin_eff.profondeur_modele()),
+                            format!("{:.2} m (ZH {:+.2})", bassin_eff.profondeur_prototype(), self.niveau_eau_m),
                         );
                         ligne(
                             ui,
-                            "échelle",
+                            "échelle Froude",
                             "1 modèle".into(),
-                            format!("1/{:.0}", 1.0 / self.bassin.lambda()),
+                            format!("1/{:.0} (λ³={:.2e})", 1.0 / bassin_eff.lambda(), bilan.facteur_masse),
                         );
                     });
 
                 ui.add_space(6.0);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(format!("{} composantes", champ.nb_composantes()));
                     ui.separator();
                     ui.label(format!("Hm0 reconstitué {:.4} m", champ.hm0_reconstitue()));
+                    ui.separator();
+                    ui.label(format!("Kr estimé {:.2}", banc.kr_estime));
+                    ui.separator();
+                    ui.label(format!("Sonde centrale Hm0={:.4} m", banc.sondes[1].hm0_mesure_m));
                     if let Some(fr) = fr {
                         ui.separator();
                         ui.label(format!("Fr = {fr:.3}"));
@@ -532,15 +596,61 @@ impl App {
                 ui.add_space(4.0);
                 ui.label(
                     egui::RichText::new(format!(
-                        "Ouvrage : {} cubes de {:.2} cm · talus 1:{:.1} · berme {:.1} cm",
+                        "Ouvrage : {} cubes de {:.2} cm · talus 1:{:.1} · berme {:.1} cm · Re_bloc={:.0} · B/D={:.1}",
                         ouvrage.nb_cubes(),
                         ouvrage.cube_modele() * 100.0,
                         ouvrage.cotes.cot_alpha,
                         ouvrage.cotes.berme_largeur_m * ouvrage.lambda * 100.0,
+                        bilan.reynolds_bloc,
+                        bilan.nb_blocs_largeur,
                     ))
                     .small()
                     .color(egui::Color32::from_rgb(0x82, 0x9a, 0xb1)),
                 );
+                for alerte in &bilan.alertes {
+                    let couleur = if alerte.critique {
+                        egui::Color32::from_rgb(0xe0, 0x52, 0x52)
+                    } else {
+                        egui::Color32::from_rgb(0xff, 0xb3, 0x00)
+                    };
+                    ui.label(
+                        egui::RichText::new(format!("⚠ {} : {}", alerte.critere, alerte.detail))
+                            .small()
+                            .color(couleur),
+                    );
+                }
+                if let Some(res) = &self.confrontation {
+                    ui.add_space(4.0);
+                    match res {
+                        Ok(c) => {
+                            let ok = c.conforme_phase_a;
+                            let col = if ok {
+                                egui::Color32::from_rgb(0x4c, 0xc3, 0x8a)
+                            } else {
+                                egui::Color32::from_rgb(0xe0, 0x52, 0x52)
+                            };
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "Mesure CSV ({} pts) : Hm0={:.4} m vs sim {:.4} m (écart {:+.2} %) — {}",
+                                    c.nb_echantillons,
+                                    c.hm0_mesure_m,
+                                    c.hm0_simule_m,
+                                    c.ecart_relatif * 100.0,
+                                    if ok { "CONFORME Phase A (±3 %)" } else { "HORS CRITÈRE Phase A" }
+                                ))
+                                .small()
+                                .color(col),
+                            );
+                        }
+                        Err(e) => {
+                            ui.label(
+                                egui::RichText::new(format!("CSV invalide : {e}"))
+                                    .small()
+                                    .color(egui::Color32::from_rgb(0xe0, 0x52, 0x52)),
+                            );
+                        }
+                    }
+                }
             });
     }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LIGHT_TOKENS } from "../designTokens.js";
 import { axisColor, readVizTokens } from "./vizTokens.js";
 
 /**
@@ -10,10 +11,10 @@ import { axisColor, readVizTokens } from "./vizTokens.js";
 describe("readVizTokens", () => {
   it("falls back to the validated light column when there is no element to read", () => {
     const tokens = readVizTokens(null);
-    expect(tokens.axisX).toBe("#2a78d6");
-    expect(tokens.axisY).toBe("#eb6834");
-    expect(tokens.axisZ).toBe("#1baf7a");
-    expect(tokens.surface).toBe("#ffffff");
+    expect(tokens.axisX).toBe(LIGHT_TOKENS["--axis-x"]);
+    expect(tokens.axisY).toBe(LIGHT_TOKENS["--axis-y"]);
+    expect(tokens.axisZ).toBe(LIGHT_TOKENS["--axis-z"]);
+    expect(tokens.surface).toBe(LIGHT_TOKENS["--viz-surface"]);
   });
 
   it("exposes no status colours — status never renders inside a plot frame", () => {

@@ -3,9 +3,13 @@
 //! # La formule
 //!
 //! ```text
-//! η(x, y, t) = Σᵢ aᵢ · cos(kᵢ·(x·cos θ + y·sin θ) − ωᵢ·t + φᵢ)      onde incidente
-//!            + Σᵢ aᵢ · R · cos(−kᵢ·(x·cos θ + y·sin θ) + 2kᵢL − ωᵢ·t + φᵢ)   onde refléchie
+//! η(x, y, t) = Σᵢ aᵢ · cos(kᵢ·(x·cos θ + y·sin θ) − ωᵢ·t + φᵢ)              onde incidente
+//!            + Σᵢ aᵢ · R · cos(kᵢ·(−x·cos θ + y·sin θ) + 2kᵢL·cos θ − ωᵢ·t + φᵢ)  onde réfléchie sur x = L
 //! ```
+//!
+//! La réflexion spéculaire sur une paroi verticale en `x = L` inverse
+//! uniquement la composante normale `k·cos θ` et conserve `k·y·sin θ` le long
+//! de la paroi.
 //!
 //! ⚠️ **Le signe de `ωᵢ·t` est le MÊME dans les deux lignes : `−`.**
 //! La réflexion inverse le sens **spatial** (`−k·x`), elle n'inverse **pas**
@@ -38,7 +42,11 @@
 
 use std::f64::consts::TAU;
 
-use crate::physique::spectre::Spectre;
+use lem_physics::bassin::{
+    ClapotisPartielOblique, VitessesFondClapotis, diffraction_penny_price, kd_aleatoire_goda,
+};
+use lem_physics::erreur::ErreurDomaine;
+use lem_physics::spectre::Spectre;
 
 use crate::bassin::{Bassin, Parois};
 
@@ -130,6 +138,34 @@ impl ChampHoule {
         gamma: f64,
         direction_deg: f64,
     ) -> Result<Self, String> {
+        Self::construire_avec_options(
+            bassin,
+            hm0_reel,
+            tp_reel,
+            gamma,
+            direction_deg,
+            NB_COMPOSANTES,
+            0.95,
+        )
+    }
+
+    /// Variante paramétrable de [`Self::construire`] permettant de choisir le
+    /// nombre de composantes spectrales et le coefficient de réflexion `Kr`.
+    pub fn construire_avec_options(
+        bassin: &Bassin,
+        hm0_reel: f64,
+        tp_reel: f64,
+        gamma: f64,
+        direction_deg: f64,
+        nb_composantes: usize,
+        coefficient_reflexion: f64,
+    ) -> Result<Self, String> {
+        if nb_composantes == 0 {
+            return Err("nb_composantes doit être >= 1".to_string());
+        }
+        if !coefficient_reflexion.is_finite() {
+            return Err(format!("Kr invalide : {coefficient_reflexion}"));
+        }
         let (hm0_m, tp_m) = bassin.houle_modele(hm0_reel, tp_reel);
         if !(hm0_m > 0.0 && hm0_m.is_finite()) {
             return Err(format!("Hm0 modèle invalide : {hm0_m}"));
@@ -149,14 +185,14 @@ impl ChampHoule {
         // qui compte pour le tracé ; au-delà, les amplitudes sont négligeables.
         let (f_min, f_max) = (0.5 * fp_m, 2.5 * fp_m);
 
-        let mut composantes = Vec::with_capacity(NB_COMPOSANTES);
+        let mut composantes = Vec::with_capacity(nb_composantes);
         let mut rng = Congruentiel::nouveau(0x5EED_0001);
 
-        for i in 0..NB_COMPOSANTES {
+        for i in 0..nb_composantes {
             // Fréquence au centre de la bande i, en pas linéaire.
-            let u = (i as f64 + 0.5) / NB_COMPOSANTES as f64;
+            let u = (i as f64 + 0.5) / nb_composantes as f64;
             let f = f_min + u * (f_max - f_min);
-            let df = (f_max - f_min) / NB_COMPOSANTES as f64;
+            let df = (f_max - f_min) / nb_composantes as f64;
 
             // Amplitude d'une composante : a = √(2·S(f)·df).
             // Le facteur 2 vient du passage de la densité spectrale (variance)
@@ -168,7 +204,7 @@ impl ChampHoule {
             }
 
             let t = 1.0 / f;
-            let k = match crate::physique::houle::resoudre_k(t, profondeur) {
+            let k = match lem_physics::houle::resoudre_k(t, profondeur) {
                 Ok(k) => k,
                 Err(_) => continue, // une composante non résolue est OMISE, pas inventée
             };
@@ -189,13 +225,14 @@ impl ChampHoule {
             return Err("aucune composante résolue".to_string());
         }
 
+        let (longueur, largeur, _) = bassin.dimensions_modele();
         Ok(Self {
             composantes,
-            longueur: bassin.longueur_m * bassin.lambda(),
-            largeur: bassin.largeur_m * bassin.lambda(),
+            longueur,
+            largeur,
             profondeur,
             parois: bassin.parois,
-            coefficient_reflexion: 0.95,
+            coefficient_reflexion: coefficient_reflexion.clamp(0.0, 1.0),
         })
     }
 
@@ -234,35 +271,10 @@ impl ChampHoule {
             eta += incidente;
 
             if r > 0.0 {
-                // L'ONDE STATIONNAIRE — la correction qui a demande trois essais.
-                //
-                // Une onde `a·cos(k·x − ωt)` qui rencontre une paroi en `x = L`
-                // revient en sens oppose DANS L'ESPACE, mais conserve son sens
-                // de rotation DANS LE TEMPS :
-                //
-                //     a·cos(k·(2L − x) − ωt) = a·cos(−k·x + 2kL − ωt)
-                //
-                // Le signe de `ωt` est donc le MEME que celui de l'incidente.
-                //
-                // Trois versions successives se sont trompees ici :
-                //
-                // 1. `cos(Ïˆ + ωt)` : meme direction spatiale, temps inverse.
-                //    Mesure : amplitude entre 0,0027 et 0,0199 m pour 2a = 0,0200 m,
-                //    sans jamais le doublement ni l'annulation.
-                // 2. `cos(−Ïˆ + ωt)` : sens spatial inverse, temps TOUJOURS inverse.
-                //    Mesure : amplitude temporelle CONSTANTE en x (0,008406 m
-                //    partout). Ce n'est plus une onde stationnaire mais deux ondes
-                //    d'amplitudes inegales : une onde PROGRESSIVE d'amplitude
-                //    reduite. C'est cet essai qui a montre que le signe du TEMPS
-                //    etait le point decisif, pas celui de l'espace.
-                // 3. la forme ci-dessous : `−k·x` ET `−ωt`.
-                //
-                // La somme donne alors l'amplitude enveloppe `2a·|cos(kx − kL)|` :
-                // ventres a 2a, noeuds a 0, FIXES en x. C'est le clapotis.
-                let trajet = 2.0 * c.k * self.longueur;
-                let psi_retour = -psi;
-                let reflechie =
-                    c.amplitude * r * (psi_retour + trajet - c.omega * t + c.phase).cos();
+                // Réflexion spéculaire sur la paroi x = L : inversion de kx seule,
+                // continuité exacte en y : k·((2L − x)·cosθ + y·sinθ) − ωt + φ.
+                let psi_retour = c.k * (-x * c.cx + y * c.cy) + 2.0 * c.k * self.longueur * c.cx;
+                let reflechie = c.amplitude * r * (psi_retour - c.omega * t + c.phase).cos();
                 eta += reflechie;
             }
         }
@@ -302,25 +314,25 @@ impl ChampHoule {
         } else {
             0.0
         };
-        // Les DEUX ondes tournent en `e^{-iwt}` : leurs phasors s'ajoutent
-        // directement, sans conjugaison. Voir `elevation` pour la derivation.
-        let mut re = 0.0;
-        let mut im = 0.0;
+        // Chaque composante spectrale a une pulsation ωₙ distincte : par Parseval,
+        // l'enveloppe RMS caractéristique √(2·Var_t[η]) vaut √(Σₙ |Aₙ(x, y)|²),
+        // ce qui donne 2a aux ventres pour N=1 et reste uniforme sur un spectre
+        // purement progressif (r = 0) contrairement à la somme cohérente à t = 0.
+        let mut somme_e2 = 0.0;
         for c in &self.composantes {
             let psi = c.k * (x * c.cx + y * c.cy);
-            // A_inc = a e^{i(psi + phase)}
             let th_inc = psi + c.phase;
-            re += c.amplitude * th_inc.cos();
-            im += c.amplitude * th_inc.sin();
+            let mut re = c.amplitude * th_inc.cos();
+            let mut im = c.amplitude * th_inc.sin();
             if r > 0.0 {
-                // A_ref = a r e^{i(-psi + 2kL + phase)}
-                let trajet = 2.0 * c.k * self.longueur;
-                let th_ref = -psi + trajet + c.phase;
+                let th_ref =
+                    c.k * (-x * c.cx + y * c.cy) + 2.0 * c.k * self.longueur * c.cx + c.phase;
                 re += c.amplitude * r * th_ref.cos();
                 im += c.amplitude * r * th_ref.sin();
             }
+            somme_e2 += re * re + im * im;
         }
-        (re * re + im * im).sqrt()
+        somme_e2.sqrt()
     }
 
     /// Alias historique — **même calcul** que [`Self::amplitude_temporelle`].
@@ -349,6 +361,167 @@ impl ChampHoule {
     #[must_use]
     pub fn nb_composantes(&self) -> usize {
         self.composantes.len()
+    }
+
+    /// Angle d'attaque moyen des composantes du champ (degrés depuis `+x`).
+    #[must_use]
+    pub fn direction_deg(&self) -> f64 {
+        self.composantes
+            .first()
+            .map_or(0.0, |c| c.theta.to_degrees())
+    }
+
+    /// Modèle analytique de **clapotis partiel oblique** sur la composante dominante
+    /// du champ (`SPEC_PHYSIQUE_V2 §3.1`, `[L: Goda Eq 3.28 ; Takahashi Eq 4.4]`).
+    ///
+    /// Dans ce modèle, la paroi réfléchissante est à `x_mur = 0` (correspondant à
+    /// `x = self.longueur` dans le repère cuve).
+    pub fn clapotis_oblique(&self) -> Result<ClapotisPartielOblique, ErreurDomaine> {
+        let dom = self.composantes.iter().max_by(|a, b| a.amplitude.total_cmp(&b.amplitude));
+        let Some(c) = dom else {
+            return Err(ErreurDomaine::new(
+                "ChampHoule::clapotis_oblique",
+                "nb_composantes",
+                0.0,
+                (1.0, f64::INFINITY),
+                "Le champ de houle ne contient aucune composante spectrale.",
+            ));
+        };
+        let periode = TAU / c.omega;
+        let hm0 = self.hm0_reconstitue().max(2.0 * c.amplitude);
+        let r = match self.parois {
+            Parois::Reflechissantes => self.coefficient_reflexion,
+            Parois::Absorbantes => 0.0,
+        };
+        ClapotisPartielOblique::nouveau(
+            hm0,
+            periode,
+            self.profondeur,
+            r,
+            0.0,
+            c.theta.to_degrees(),
+        )
+    }
+
+    /// Enveloppe de hauteur du clapotis partiel oblique `H(d_mur)` à une distance
+    /// `distance_mur_m >= 0` côté mer devant la paroi (`d_mur = L - x_bassin`) [m modèle].
+    pub fn enveloppe_clapotis_oblique(&self, distance_mur_m: f64) -> Result<f64, ErreurDomaine> {
+        if !distance_mur_m.is_finite() || distance_mur_m < 0.0 {
+            return Err(ErreurDomaine::new(
+                "ChampHoule::enveloppe_clapotis_oblique",
+                "distance_mur_m",
+                distance_mur_m,
+                (0.0, f64::INFINITY),
+                "La distance devant la paroi doit être finie et >= 0.",
+            ));
+        }
+        let clap = self.clapotis_oblique()?;
+        Ok(clap.enveloppe_hauteur(-distance_mur_m))
+    }
+
+    /// Amplitudes des vitesses orbitales au fond (`|u_x|`, `|u_y|`, `|u_bed|`) devant la paroi
+    /// réfléchissante à la distance `distance_mur_m >= 0` (`z = -profondeur`, `[m/s]` modèle).
+    pub fn vitesse_fond_clapotis(
+        &self,
+        distance_mur_m: f64,
+    ) -> Result<VitessesFondClapotis, ErreurDomaine> {
+        if !distance_mur_m.is_finite() || distance_mur_m < 0.0 {
+            return Err(ErreurDomaine::new(
+                "ChampHoule::vitesse_fond_clapotis",
+                "distance_mur_m",
+                distance_mur_m,
+                (0.0, f64::INFINITY),
+                "La distance devant la paroi doit être finie et >= 0.",
+            ));
+        }
+        let clap = self.clapotis_oblique()?;
+        Ok(clap.vitesses_fond(-distance_mur_m))
+    }
+
+    /// Vitesse orbitale spectrale instantanée au fond `(u_x, u_y)` en `(x_m, y_m, t_s)`
+    /// (`z = -profondeur`, linéaire d'Airy + réflexion spéculaire en `x = self.longueur`).
+    #[must_use]
+    pub fn vitesse_orbitale_fond(&self, x_m: f64, y_m: f64, t_s: f64) -> (f64, f64) {
+        let r = match self.parois {
+            Parois::Reflechissantes => self.coefficient_reflexion,
+            Parois::Absorbantes => 0.0,
+        };
+        let mut ux = 0.0_f64;
+        let mut uy = 0.0_f64;
+        for c in &self.composantes {
+            let sinh_kd = (c.k * self.profondeur).sinh();
+            if !(sinh_kd.is_finite() && sinh_kd > 1e-12) {
+                continue;
+            }
+            let u_amp = c.amplitude * c.omega / sinh_kd;
+            let phase_inc = c.k * (x_m * c.cx + y_m * c.cy) - c.omega * t_s + c.phase;
+            let cos_inc = phase_inc.cos();
+            ux += u_amp * c.cx * cos_inc;
+            uy += u_amp * c.cy * cos_inc;
+
+            if r > 0.0 {
+                let phase_ref = c.k * (-x_m * c.cx + y_m * c.cy)
+                    + 2.0 * c.k * self.longueur * c.cx
+                    - c.omega * t_s
+                    + c.phase;
+                let cos_ref = phase_ref.cos();
+                ux -= u_amp * r * c.cx * cos_ref;
+                uy += u_amp * r * c.cy * cos_ref;
+            }
+        }
+        (ux, uy)
+    }
+
+    /// Coefficient de diffraction monochromatique de **Penney & Price (1952)** au musoir
+    /// pour la longueur d'onde pic du champ (`CEM II-7-2`), en coordonnée polaire `(r_m, theta_deg)`.
+    pub fn coefficient_diffraction_musoir(
+        &self,
+        r_m: f64,
+        theta_deg: f64,
+        theta0_deg: f64,
+    ) -> Result<f64, ErreurDomaine> {
+        let Some(dom) = self
+            .composantes
+            .iter()
+            .max_by(|a, b| a.amplitude.total_cmp(&b.amplitude))
+        else {
+            return Err(ErreurDomaine::new(
+                "ChampHoule::coefficient_diffraction_musoir",
+                "nb_composantes",
+                0.0,
+                (1.0, f64::INFINITY),
+                "Aucune composante spectrale disponible.",
+            ));
+        };
+        let l_pic = TAU / dom.k;
+        diffraction_penny_price(r_m, theta_deg, theta0_deg, l_pic)
+    }
+
+    /// Coefficient de diffraction spectral effectif `(K_d)_eff` de **Goda Eq (3.14)** autour du musoir
+    /// sur toutes les composantes du champ, pondéré par `a_j²`.
+    pub fn coefficient_diffraction_spectral_musoir(
+        &self,
+        r_m: f64,
+        theta_deg: f64,
+        theta0_deg: f64,
+    ) -> Result<f64, ErreurDomaine> {
+        if self.composantes.is_empty() {
+            return Err(ErreurDomaine::new(
+                "ChampHoule::coefficient_diffraction_spectral_musoir",
+                "nb_composantes",
+                0.0,
+                (1.0, f64::INFINITY),
+                "Aucune composante spectrale disponible.",
+            ));
+        }
+        let mut kds = Vec::with_capacity(self.composantes.len());
+        let mut poids = Vec::with_capacity(self.composantes.len());
+        for c in &self.composantes {
+            let l_comp = TAU / c.k;
+            kds.push(diffraction_penny_price(r_m, theta_deg, theta0_deg, l_comp)?);
+            poids.push(c.amplitude * c.amplitude);
+        }
+        kd_aleatoire_goda(&kds, &poids)
     }
 }
 
@@ -422,11 +595,10 @@ mod tests {
     #[test]
     fn clapotis_double_lamplitude() {
         let b = Bassin::default();
-        let d = b.profondeur_modele();
+        let (longueur, largeur, d) = b.dimensions_modele();
         let (_, tp_m) = b.houle_modele(9.60, 14.20);
-        let k = crate::physique::houle::resoudre_k(tp_m, d).expect("dispersion");
+        let k = lem_physics::houle::resoudre_k(tp_m, d).expect("dispersion");
         let omega = std::f64::consts::TAU / tp_m;
-        let longueur = b.longueur_m * b.lambda();
         let a = 0.01;
 
         let mono = |parois: Parois, r: f64| ChampHoule {
@@ -440,7 +612,7 @@ mod tests {
                 cy: 0.0,
             }],
             longueur,
-            largeur: b.largeur_m * b.lambda(),
+            largeur,
             profondeur: d,
             parois,
             coefficient_reflexion: r,
@@ -535,36 +707,36 @@ mod tests {
     /// surface instantanée s'annule au même x à deux instants différents.
     #[test]
     fn les_ventres_ne_se_deplacent_pas() {
+        // 1) Sur le spectre JONSWAP réfléchi : Parseval donne un ventre à la paroi x = L
+        //    et un quasi-nœud proche de L − λ_p/4 (cohérence partielle près de la paroi).
         let c = champ(Parois::Reflechissantes);
-        let n = 900;
+        let lambda_p = std::f64::consts::TAU
+            / lem_physics::houle::resoudre_k(14.20 / 60.0_f64.sqrt(), c.profondeur).unwrap();
+        let x_mur = c.enveloppe(c.longueur, 0.0);
+        let mut min_pres_mur = f64::INFINITY;
+        for i in 1..200 {
+            let x = (c.longueur - 0.8 * lambda_p).max(0.0)
+                + 0.8 * lambda_p * (i as f64 / 200.0);
+            min_pres_mur = min_pres_mur.min(c.enveloppe(x, 0.0));
+        }
+        assert!(
+            min_pres_mur < 0.65 * x_mur,
+            "quasi-nœud près du mur attendu : min={min_pres_mur:.5}, mur={x_mur:.5}"
+        );
 
-        let enveloppe_max = |_t: f64| {
-            let mut meilleur = (0.0f64, 0.0f64);
-            for i in 0..n {
-                let x = c.longueur * (i as f64 + 0.5) / n as f64;
-                let v = c.enveloppe(x, 0.0);
-                if v > meilleur.1 {
-                    meilleur = (x, v);
-                }
-            }
-            meilleur.0
-        };
-
-        // L'enveloppe ne dépend PAS de t : c'est la définition du stationnaire.
-        let x_env = enveloppe_max(0.0);
-        assert!(x_env.is_finite() && x_env > 0.0);
-
-        // La surface instantanée s'annule au même endroit à deux instants.
-        // On cherche le zéro de η entre deux échantillons, proche de x_env/2.
+        // 2) Sur une composante monochromatique `2a·cos(Ψ)·cos(ωt)`, les nœuds
+        //    instantanés sont strictement fixes à deux instants distincts.
+        let mut mono = c.clone();
+        mono.composantes.truncate(1);
+        let comp0 = mono.composantes[0];
         let zero_pres_de = |t: f64, x_cible: f64| -> Option<f64> {
-            let h = 1e-4 * c.longueur;
-            let mut x = (x_cible - c.longueur / 8.0).max(0.0);
-            let x_fin = (x_cible + c.longueur / 8.0).min(c.longueur);
-            let mut precedent = c.elevation(x, 0.0, t);
+            let h = 1e-4 * mono.longueur;
+            let mut x = (x_cible - 0.6 * (std::f64::consts::TAU / comp0.k)).max(0.0);
+            let x_fin = x_cible.min(mono.longueur);
+            let mut precedent = mono.elevation(x, 0.0, t);
             while x < x_fin {
-                let suivant = c.elevation(x + h, 0.0, t);
+                let suivant = mono.elevation(x + h, 0.0, t);
                 if precedent.signum() != suivant.signum() {
-                    // Interpolation linéaire du passage par zéro.
                     let frac = precedent.abs() / (precedent.abs() + suivant.abs());
                     return Some(x + frac * h);
                 }
@@ -574,20 +746,13 @@ mod tests {
             None
         };
 
-        // Un nœud est à environ un quart de longueur d'onde du ventre.
-        let n0 = zero_pres_de(0.0, x_env);
-        let n1 = zero_pres_de(0.7, x_env);
-        if let (Some(a), Some(b)) = (n0, n1) {
-            let lambda = std::f64::consts::TAU / c.composantes[0].k;
-            // Tolérance : 5 % de la longueur d'onde dominante. Un nœud d'onde
-            // progressive SE DÉPLACERAIT de ω/k·t = 12 m sur 0,7 s — l'écart
-            // mesuré est donc discriminatoire.
-            assert!(
-                (a - b).abs() < 0.05 * lambda,
-                "les nœuds doivent rester fixes : {a:.4} m puis {b:.4} m \
-                 (λ = {lambda:.4} m)"
-            );
-        }
+        let n0 = zero_pres_de(0.0, mono.longueur).expect("nœud à t=0");
+        let n1 = zero_pres_de(0.7, mono.longueur).expect("nœud à t=0.7");
+        let lambda = std::f64::consts::TAU / comp0.k;
+        assert!(
+            (n0 - n1).abs() < 0.02 * lambda,
+            "les nœuds doivent rester fixes : {n0:.4} m puis {n1:.4} m (λ = {lambda:.4} m)"
+        );
     }
 
     /// Le champ restitue bien le `Hm0` demandé (par construction du spectre).
@@ -646,8 +811,8 @@ mod tests {
         for comp in &c.composantes {
             let residu = comp.omega * comp.omega - G * comp.k * (comp.k * d).tanh();
             assert!(
-                residu.abs() < 1e-6 * comp.omega * comp.omega,
-                "la dispersion n'est pas satisfaite : ω²={}, residu={residu} (kd={})",
+                residu.abs() < 1e-10 * comp.omega * comp.omega,
+                "la dispersion n'est pas satisfaite (< 1e-10 requis par AG-02) : ω²={}, residu={residu} (kd={})",
                 comp.omega * comp.omega,
                 comp.k * d
             );
@@ -708,12 +873,10 @@ mod tests {
             parois: Parois::Reflechissantes,
             ..Bassin::default()
         };
-        let d = b.profondeur_modele();
+        let (longueur, largeur, d) = b.dimensions_modele();
         let (_, tp_m) = b.houle_modele(9.60, 14.20);
-        let k = crate::physique::houle::resoudre_k(tp_m, d).expect("dispersion");
+        let k = lem_physics::houle::resoudre_k(tp_m, d).expect("dispersion");
         let omega = std::f64::consts::TAU / tp_m;
-        let longueur = b.longueur_m * b.lambda();
-        let largeur = b.largeur_m * b.lambda();
         let amp = 0.01;
         let a: f64 = amp;
 
@@ -862,6 +1025,88 @@ mod tests {
         assert!(ChampHoule::construire(&b, 0.0, 14.20, 3.3, 0.0).is_err());
         assert!(ChampHoule::construire(&b, 9.60, 0.0, 3.3, 0.0).is_err());
         assert!(ChampHoule::construire(&b, f64::NAN, 14.20, 3.3, 0.0).is_err());
+    }
+
+    /// Réflexion oblique sur paroi `x = L` (`θ = 30°`) : enveloppe invariante en `y` et ventre à la paroi.
+    #[test]
+    fn reflexion_oblique_raccorde_a_la_paroi() {
+        let theta = 30.0_f64.to_radians();
+        let k = 2.0;
+        let champ = ChampHoule {
+            composantes: vec![Composante {
+                amplitude: 0.05,
+                k,
+                omega: 4.0,
+                theta,
+                phase: 0.3,
+                cx: theta.cos(),
+                cy: theta.sin(),
+            }],
+            longueur: 36.3,
+            largeur: 26.0,
+            profondeur: 1.0,
+            parois: Parois::Reflechissantes,
+            coefficient_reflexion: 1.0,
+        };
+        // L'enveloppe d'une onde oblique réfléchie sur x = L ne dépend que de x, jamais de y.
+        let a0 = champ.amplitude_temporelle(32.0, -5.0);
+        let a1 = champ.amplitude_temporelle(32.0, 0.0);
+        let a2 = champ.amplitude_temporelle(32.0, 7.5);
+        assert!((a0 - a1).abs() < 1e-12 && (a1 - a2).abs() < 1e-12);
+        // À la paroi réfléchissante x = L, l'amplitude temporelle vaut exactement 2a.
+        assert!((champ.amplitude_temporelle(36.3, 4.0) - 0.10).abs() < 1e-12);
+    }
+
+    #[test]
+    fn construire_avec_options_respecte_nb_et_kr() {
+        let b = Bassin::default();
+        let def = ChampHoule::construire(&b, 9.60, 14.20, 3.3, 0.0).unwrap();
+        let opt = ChampHoule::construire_avec_options(&b, 9.60, 14.20, 3.3, 0.0, 64, 0.95).unwrap();
+        assert_eq!(def.composantes.len(), opt.composantes.len());
+        assert_eq!(def.elevation(12.0, 0.0, 2.5), opt.elevation(12.0, 0.0, 2.5));
+
+        let custom = ChampHoule::construire_avec_options(&b, 9.60, 14.20, 3.3, 0.0, 32, 0.6).unwrap();
+        assert_eq!(custom.nb_composantes(), 32);
+        assert!((custom.coefficient_reflexion - 0.6).abs() < 1e-12);
+        assert!(ChampHoule::construire_avec_options(&b, 9.60, 14.20, 3.3, 0.0, 0, 0.5).is_err());
+    }
+
+    #[test]
+    fn clapotis_oblique_symetrie_vitesse_fond_et_diffraction_musoir() {
+        let b = Bassin::default();
+        let c_pos = ChampHoule::construire(&b, 9.60, 14.20, 3.3, 25.0).unwrap();
+        let c_neg = ChampHoule::construire(&b, 9.60, 14.20, 3.3, -25.0).unwrap();
+        assert!((c_pos.direction_deg() - 25.0).abs() < 1e-9);
+
+        // Symétrie beta <-> -beta sur l'amplitude orbitale au fond et l'enveloppe devant le mur
+        let v_pos = c_pos.vitesse_fond_clapotis(0.0).unwrap();
+        let v_neg = c_neg.vitesse_fond_clapotis(0.0).unwrap();
+        assert!(v_pos.u_y_tangente_abs > 0.0);
+        assert!((v_pos.u_bed_abs - v_neg.u_bed_abs).abs() < 1e-12);
+        assert!(
+            (c_pos.enveloppe_clapotis_oblique(0.4).unwrap()
+                - c_neg.enveloppe_clapotis_oblique(0.4).unwrap())
+            .abs()
+                < 1e-12
+        );
+
+        // Vitesse spectrale instantanée au fond en incidence oblique: composante y non nulle
+        let (ux, uy) = c_pos.vitesse_orbitale_fond(15.0, 2.0, 0.5);
+        assert!(ux.is_finite() && uy.is_finite());
+        assert!(uy.abs() > 0.0);
+
+        // Diffraction Penney-Price et Goda Eq (3.14) le long de la ligne d'ombre (theta == theta0 => Kd ~ 0.5)
+        let kd_mono = c_pos.coefficient_diffraction_musoir(8.0, 60.0, 60.0).unwrap();
+        let kd_spec = c_pos
+            .coefficient_diffraction_spectral_musoir(8.0, 60.0, 60.0)
+            .unwrap();
+        assert!((kd_mono - 0.50).abs() < 0.06, "kd_mono={kd_mono}");
+        assert!((kd_spec - 0.50).abs() < 0.08, "kd_spec={kd_spec}");
+
+        // Rejets de domaine AG-03
+        assert!(c_pos.vitesse_fond_clapotis(-0.1).is_err());
+        assert!(c_pos.enveloppe_clapotis_oblique(f64::NAN).is_err());
+        assert!(c_pos.coefficient_diffraction_musoir(0.0, 30.0, 60.0).is_err());
     }
 }
 

@@ -83,7 +83,7 @@ export function RecordingPanel({
    * an action that cannot even be sent. Applying this app's own rule to the readiness check
    * itself: if it was not measured, it is not a yes.
    */
-  if (preflight === undefined) blockedReasons.push("No pre-flight report from the agent — readiness cannot be checked.");
+  if (preflight === undefined) blockedReasons.push("No pre-flight report from the agent: readiness cannot be checked.");
   if (replayActive) blockedReasons.push("Replay owns the telemetry stream.");
   if (timingBlocks) blockedReasons.push(`Synchronized mode needs precise SBG UTC; the stream reports ${preflight?.timingQuality}.`);
   for (const check of blockers) blockedReasons.push(check.message);
@@ -121,8 +121,8 @@ export function RecordingPanel({
         <label className="field">
           <span>Timing mode</span>
           <select value={recordingMode} onChange={(event) => onRecordingModeChange(event.target.value as RecordingMode)} disabled={locked}>
-            <option value="diagnostic">Diagnostic capture · coarse timing allowed</option>
-            <option value="synchronized">Synchronized test · precise SBG UTC required</option>
+            <option value="diagnostic">Diagnostic capture (coarse timing allowed)</option>
+            <option value="synchronized">Synchronized test (precise SBG UTC required)</option>
           </select>
         </label>
       </div>

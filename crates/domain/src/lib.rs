@@ -36,9 +36,12 @@
 
 pub mod biais;
 pub mod calcul;
+pub mod clash_analogues;
 pub mod donnees;
 pub mod export;
 pub mod cas;
+pub mod coupe_ouvrage;
+pub mod metocean;
 pub mod provenance;
 pub mod resultat;
 pub mod site;

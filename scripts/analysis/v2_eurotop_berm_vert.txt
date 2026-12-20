@@ -1,0 +1,413 @@
+﻿=== P153-156 ===
+--- PAGE 153 ---
+EurOtop Manual 
+ 
+ 
+137 
+5.4.6 Composite slopes and berms 
+Definition of a berm 
+A berm is a part of a dike profile in which the slope varies between horizontal and 1:15 (see Section 1.4 for 
+a detailed definition).  Typical berms are given in Figure 5.39.  A berm is defined by the width of the 
+berm B and by the vertical difference dB between the middle of the berm and the still water level 
+(Figure 5.40).  The width of the berm B may not be greater than 0.25⋅Lm-1,0.  If the berm is not horizontal, 
+the horizontal berm width B has to be calculated according to Figure 5.40.  It is the horizontal berm width 
+that is used in further calculations.  The lower and the upper slope are extended to draw a horizontal berm 
+without changing the berm height dB.  The horizontal berm width is therefore shorter than the angled berm 
+width.  Here, db is zero if the berm lies on the still water line.  The characteristic parameters of a berm, with 
+Lberm, are defined in Figure 5.40. 
+  
+ 
+Figure 5.39: Typical berms 
+ 
+Figure 5.40: Definition of horizontal berm B and characteristic berm length LBerm 
+Berm
+Berm
+
+--- PAGE 154 ---
+EurOtop Manual 
+138 
+The benefit of a berm is that the equivalent slope angle becomes smaller, which reduces overtopping and 
+leads to a lower required crest level for the dike or embankment.  The best location for a berm is around 
+the design water level and the effect reduces if the berm is below or above the water level during wave 
+attack.  A difference exists between a berm and a promenade.  Section 5.4.7 describes the effect of a 
+storm wall on a promenade, with or without storm wall.  A promenade by definition is much closer to the 
+crest than a berm, and often is the crest of the seawall.  Berms and promenades may be similar in slope 
+angle (gentler than 1:20) and size, but the difference is the level where they are present in the geometry.  
+A berm is given by a width B, a promenade by a width Gc. 
+Average slopes 
+Many dikes do not have a straight slope from the toe to the crest, but consist of a composite profile with 
+different slopes, a berm or multiple berms.  A characteristic slope is required to be used in the breaker 
+parameter ξm-1,0 for composite profiles or bermed profiles to calculate wave run-up or wave overtopping.  
+Theoretically, the run-up process is influenced by a change of slope from the breaking point to the 
+maximum wave run-up height.  Therefore, often it has been recommended to calculate the characteristic 
+slope from the point of wave breaking to the maximum wave run-up height.  This approach needs some 
+calculation effort, because of the iterative solution since the wave run-up height Ru2% is unknown.  For the 
+breaking limit a point on the slope can be chosen which is 1.5 Hm0 below the still water line. 
+It is recommended to use also a point on the slope 1.5 Hm0 above water as a first estimate to calculate the 
+characteristic slope and to exclude the berm, see Figure 5.41 and Equation 5.38.  As a second estimate, 
+the wave run-up height from the first estimate is used to calculate the average slope (LSlope has to be 
+adapted see Figure 5.41) as in Equation 5.39.  If the run-up height or 1.5 Hm0 comes above the crest level, 
+then the crest level must be taken as the characteristic point above SWL. 
+ 
+tan𝛼𝛼=
+3 ⋅𝐻𝐻𝑚𝑚0
+𝐿𝐿𝑆𝑆𝑆𝑆𝑆𝑆𝑆𝑆𝑆𝑆−𝐵𝐵
+ 
+1st estimate   
+5.38 
+ 
+ 
+tan𝛼𝛼=
+(1.5 ⋅𝐻𝐻𝑚𝑚0 + 𝑅𝑅𝑢𝑢2%(𝑓𝑓𝑓𝑓𝑓𝑓𝑓𝑓1𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠))
+𝐿𝐿𝑆𝑆𝑆𝑆𝑆𝑆𝑆𝑆𝑆𝑆−𝐵𝐵
+ 
+2nd estimate 
+5.39 
+ 
+ 
+Figure 5.41:  Determination of the average slope (1st estimate) 
+
+--- PAGE 155 ---
+EurOtop Manual 
+ 
+ 
+139 
+ 
+Figure 5.42:  Determination of the average slope (2nd estimate) 
+Influence of berms 
+A berm reduces wave run-up or wave overtopping.  The influence factor γb for a berm consists of two parts, 
+given by rB and rdb.   
+ 
+𝛾𝛾𝑏𝑏= 1 −𝑟𝑟𝐵𝐵(1 −𝑟𝑟𝑑𝑑𝑑𝑑)   for: 0.6 ≤𝛾𝛾𝑏𝑏≤1.0 
+5.40 
+ 
+The first part (rB) stands for the influence of the width of the berm LBerm and becomes zero if no berm is 
+present, see Equation 5.41.  The second part (rdb) stands for the vertical difference db between the still 
+water level (SWL) and the middle of the berm and becomes zero if the berm lies on the still water line, see 
+Equation 5.42.  The reduction of wave run-up or wave overtopping is maximum for a berm on the still water 
+line and decreases with increasing db.  Thus, a berm lying on the still water line is most effective.  A berm 
+lying below 2·Hm0 or above Ru2% has no influence on wave run-up and wave overtopping. 
+ 
+𝑟𝑟𝐵𝐵=
+𝐵𝐵
+𝐿𝐿𝐵𝐵𝐵𝐵𝐵𝐵𝐵𝐵
+ 
+5.41 
+ 
+Different expressions are used for rdB in Europe.  Here an expression using a cosine-function for rdb 
+(Figure 5.43) is recommended which is also used in PC-Overtopping, see Section 4.3. 
+ 
+𝑟𝑟𝑑𝑑𝑑𝑑= 0.5 −0.5cos(𝜋𝜋𝑑𝑑𝑏𝑏
+𝑅𝑅𝑢𝑢2%
+) 
+for a berm above still water line 
+ 
+ 
+𝑟𝑟𝑑𝑑𝑑𝑑= 0.5 −0.5cos(𝜋𝜋
+𝑑𝑑𝑏𝑏
+2 ⋅𝐻𝐻𝑚𝑚0
+) 
+for a berm below still water line 
+5.42 
+ 
+𝑟𝑟𝑑𝑑𝑑𝑑= 1 
+for berms lying outside the area of influence 
+ 
+ 
+The influence of the berm depth db on the factor rdb is given in a graphical way in Figure 5.43. 
+
+--- PAGE 156 ---
+EurOtop Manual 
+140 
+ 
+Figure 5.43: Influence of the berm depth db on factor rdb, which is part of Equation 5.42 
+The maximum influence of a berm is actually always limited to γB = 0.6.  This corresponds to an optimal 
+berm width of B = 0.4 Lm-1,0 on the still water line. 
+The definition of a berm is made for a slope smoother than 1:15 while the definition of a slope is made for 
+slopes steeper than 1:8, see Section 1.4.  If a slope or a part of the slope lies in between 1:8 and 1:15 it is 
+required to interpolate between a bermed profile and a straight profile.  For wave run-up this interpolation 
+is written by Equation 5.43.   A similar interpolation procedure should be followed for wave overtopping. 
+ 
+𝑅𝑅𝑢𝑢2% = 𝑅𝑅𝑢𝑢2%(1:8𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠) + (𝑅𝑅𝑢𝑢2%,(𝐵𝐵𝐵𝐵𝐵𝐵𝐵𝐵) −𝑅𝑅𝑢𝑢2%,(1:8𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠𝑠)) ⋅(1/8 −tan𝛼𝛼)
+(1/8 −1/15) 
+5.43 
+5.4.7 Effect of a wave wall on a slope or promenade 
+Besides the roughness of the dike’s slope (γf), wave obliqueness (γβ) and a berm (γb), as discussed in the 
+previous sub-sections of Section 5.4, measures at the crest level of a slope, such as vertical wave walls, 
+can also reduce wave overtopping discharges.  These wave walls in general are relatively small compared 
+to the whole geometry of the structure, otherwise they would fall into the category of vertical walls 
+described in Chapter 7.   
+If the structure is a dike-type structure, such a wall will be directly on the top of the slope or just behind on 
+the crest.  But specific situations exist where the crest of the dike has a (wide) promenade with at the end 
+possibly buildings such as apartments.  One cannot easily increase the crest level in such a case and a 
+possible solution to reduce wave overtopping may then be to construct a wave wall with limited height 
+somewhere on the promenade.  The wave wall may even be a removable one, see for example 
+Figure 3.13.   
+In order to limit wave overtopping even further, it is possible to design a parapet, wave return structure or 
+bullnose at the top of the wall.  In this section it will be called a bullnose.   
+This section will give guidance on wave walls on a slope or somewhere on a promenade, with or without a 
+bullnose.  It is divided into four areas of application: 
+• 
+A relatively large wave wall with the foot of the wall below SWL (guidance as in EurOtop, 2007); 
+• 
+A wave wall at the end of a gentle slope 1:6 (breaking waves on the slope); 
+• 
+A wave wall with the foot of the wall above swl, on a slope or promenade (non-breaking waves on the 
+slope).  Most of this work is based on extensive research at Ghent University (Van Doorslaer et al. 
+
+=== VERT OBLIQUE SEARCH ===
+214 EurOtop Manual 
+198 
+The following sub-sections take a step-by-step approach through the assessment procedure for plain 
+vertical walls (Section 7.3.2) and for composite vertical structures (Section 7.3.4).  Full details of the 
+approach and supporting data and charts can be found in Van der Meer and Bruce (2014). 
+ 
+Figure 7.5: 
+An overview of the regimes of wave overtopping at vertical structures 
+7.3.2 Plain vertical walls 
+A definition sketch for the key geometric parameters is given in Figure 7.6.  
+ 
+Figure 7.6: 
+Definition sketch for assessment of overtopping at plain vertical walls 
+Step 1: Is there an influence of foreshore or not?  Analysis of overtopping data indicates that situations 
+in which a foreshore influences the incident waves should be distinguished from situations, su
+215 EurOtop Manual 
+ 
+ 
+199 
+foreshore is shallow or intermediate depth water (i.e. not deep water) at the structure toe, but depends also 
+on whether the foreshore is horizontal or really sloping (1:50 and steeper). See also Section 1.4.6. 
+If there is an influencing foreshore, then proceed directly to Step 2. 
+For the case of no influencing foreshore, Figure 7.7 shows the CLASH database data for these conditions, 
+see Van der Meer and Bruce (2014) for division in sub-sets.  The overtopping is also described by the 
+method of Section 0, for cot α  = 0, where a vertical wall is seen as the steepest slope possible. 
+To take a mean value approach, Equation 7.1 is derived from measured data and should be used for 
+predictions and comparisons with measurements.  This is the same as Equation 5.18 w
+216 EurOtop Manual 
+200 
+present in front of the main steep or vertical part of the structure, ceases to influence the overtopping when 
+the water depth over the mound, d, exceeds 60% of the water depth at the toe of the structure, h, i.e: 
+ 
+h
+d
+6.0
+≥
+; mound has no significant influence.  Proceed to Step 3. 
+h
+d
+6.0
+<
+; mound influence significant.  Go to Section 7.3.4 (Step 3). 
+    both assuming that the mound width is ~ 1 Hm0, or smaller. 
+7.3 
+ 
+Note that Equation 7.3 does not account for berm width.  There is a paucity of data for the influence of 
+berm width. For practical purposes, it is assumed that the berm, if present, has a width that is of the order 
+of one wave height. 
+Step 3:  Is there a likelihood of impulsive overtopping conditions?  This section pertains to vertical or 
+ste
+217 EurOtop Manual 
+ 
+ 
+201 
+ 
+Figure 7.8: 
+Mean overtopping at a plain vertical wall under non-impulsive conditions (Equation 7.5) 
+ 
+Step 4b:  Impulsive conditions  The mean discharge at vertical walls under conditions where impulsive 
+overtopping is expected are described by two formulae: an exponential formula for lower freeboards, and a 
+power-law formula for the higher freeboards.  For the higher freeboards, with impulsive overtopping, there 
+can be overtopping even at very high relative freeboards, so exponential decay is not appropriate and a 
+power-law formula is used instead.  But the power law would rise to infinity as relative freeboard 
+approaches zero, which cannot be the case, so an exponential form is used for these lower relative 
+freeboards. 
+This behaviour can be seen in Fig
+218 EurOtop Manual 
+202 
+ 
+Figure 7.9: 
+Mean overtopping at a plain vertical wall under impulsive conditions 
+ 
+ 
+𝑞𝑞
+ඥ𝑔𝑔𝐻𝐻𝑚𝑚0
+3
+= 0.0014 (
+𝐻𝐻𝑚𝑚0
+ℎ 𝑠𝑠𝑚𝑚−1,0
+)0.5( 𝑅𝑅𝑐𝑐
+𝐻𝐻𝑚𝑚0
+)−3 
+valid for Rc/Hm0 ≥ 1.35 
+7.8 
+ 
+For a design or assessment approach, it is strongly recommended to increase the average discharge by 
+about one standard deviation.  Thus, Equations 7.9 and 7.10 should be used in design and safety 
+assessments. 
+ 
+ 
+𝑞𝑞
+ඥ𝑔𝑔𝐻𝐻𝑚𝑚0
+3
+= 0.0155 (
+𝐻𝐻𝑚𝑚0
+ℎ 𝑠𝑠𝑚𝑚−1,0
+)0.5𝑒𝑒𝑒𝑒𝑒𝑒(−2.2 𝑅𝑅𝑐𝑐
+𝐻𝐻𝑚𝑚0
+) 
+valid for 0.1 < Rc/Hm0 < 1.35 
+7.9 
+ 
+ 
+𝑞𝑞
+ඥ𝑔𝑔𝐻𝐻𝑚𝑚0
+3
+= 0.0020 (
+𝐻𝐻𝑚𝑚0
+ℎ 𝑠𝑠𝑚𝑚−1,0
+)0.5( 𝑅𝑅𝑐𝑐
+𝐻𝐻𝑚𝑚0
+)−3 
+valid for Rc/Hm0 ≥ 1.35 
+7.10 
+ 
+Emergent toe:  Data for configurations where the toe of the wall is emergent (i.e. at or above still water 
+level, h ≤ 0 m) is limited.  Overtopping under emergent toe 
+219 EurOtop Manual 
+ 
+ 
+203 
+in front of the 1:10 slope was used (and not at the toe of the vertical wall, which is not defined if the toe is 
+emerged) and a slope angle of cot α =10 was used for the data.  
+Actually, Figure 7.10 shows the effect of a vertical wall, quite close but above the water level, on a slope 
+1:10, compared to a straight slope 1:10.   A very gentle 1:10 slope with similar crest freeboard as with the 
+vertical wall, shows less overtopping than with the vertical wall, as the data points lie above the prediction 
+line.  In that sense a very gentle slope is more effective than a vertical wall, but it also needs a long slope 
+above water to come to the same crest freeboard.  
+Figure 7.10 shows that overtopping may easily increase by a factor up to 10-100 for small overtoppin
+220 EurOtop Manual 
+204 
+  
+ 
+Figure 7.11: Battered walls: cross-section of a blockwork breakwater (left), and Admiralty Breakwater, 
+Alderney Channel Islands (right, courtesy G. Müller) 
+Step 4b (battered walls) Mean overtopping discharges for battered walls under impulsive conditions are 
+observed to be slightly in excess of those for a vertical wall over a wide range of dimensionless freeboards.  
+Multiplying factors are given in Equation 7.11. 
+ 
+10:1 battered wall: 
+q10:1 batter = qvertical × 1.3 
+5:1 battered wall:                q5:1 batter  = qvertical  × 1.9 
+7.11 
+ 
+where qvertical is arrived at from the procedure for fully-vertical walls under impulsive overtopping conditions.  
+These influences are shown in Figure 7.12.   It should be observed that these adjustments are arrived at 
+221 EurOtop Manual 
+ 
+ 
+205 
+It is informative to compare the order of magnitude of the influence of battered vs. vertical walls suggested 
+by the two schemes, for no foreshore influence (Figure 5.19, with cot α = 0.36 shown in the figure – a 
+batter of approximately 2.8:1) and the influences seen in Figure 7.12.   These influences are comparable in 
+magnitude and not more than a factor of 1.5. 
+7.3.4 Composite vertical walls 
+It is well-established that a relatively small toe berm can change wave breaking characteristics, thus 
+significantly altering the type and magnitude of wave loadings.  Many vertical seawall walls may be fronted 
+by rock mounds with the intention of protecting the toe of the wall from scour. 
+   
+ 
+Figure 7.13: Examples of composite vertical structures, Barcelona, Spain 
+222 EurOtop Manual 
+206 
+For assessment of mean overtopping discharge at a composite vertical seawall or breakwater, the same 
+overall strategy is adopted as for plain vertical structures, as set out in Section 7.3.1 and depicted in the 
+decision chart Figure 7.2.  The steps down the composite vertical walls branch of the decision chart are set 
+out in steps 1 to 4 below.  A definition sketch showing the key parameters is given in Figure 7.14. 
+Step 1:  Is a significant foreshore present or absent?  The analysis of overtopping data for plain 
+vertical structures indicates that situations in which a foreshore influences the incident waves should be 
+distinguished from situations, such as relative deep water, where this is not the case.  A foreshore can 
+have influence by transforming incident w
+223 EurOtop Manual 
+ 
+ 
+207 
+ 
+h
+d
+6.0
+≥
+; mound has no significant influence.  Go back to Section 7.3.2 (Step 2) 
+h
+d
+6.0
+<
+; mound influence significant.  Proceed to Step 3. 
+7.12 
+ 
+Step 3: Is there a likelihood of impulsive overtopping conditions?  This section pertains to composite 
+vertical structures with a significant mound and an influencing foreshore.  As for fully-vertical structures, it 
+is now necessary to distinguish whether impulsive overtopping conditions may occur at the structure, 
+although it should be noted that the parameter group used to discriminate between non-impulsive and 
+impulsive conditions differs from that used for fully-vertical structures.  Whether impulsive overtopping can 
+occur is determined using Equation 7.13, with parameters defined according to Figure 7.
+224 EurOtop Manual 
+208 
+ 
+𝑞𝑞
+ඥ𝑔𝑔𝐻𝐻𝑚𝑚0
+3
+= 1.3(𝑑𝑑
+ℎ)0.50.0014 ( 𝐻𝐻𝑚𝑚0
+ℎ 𝑠𝑠𝑚𝑚−1,0
+)0.5( 𝑅𝑅𝑐𝑐
+𝐻𝐻𝑚𝑚0
+)−3 
+valid for Rc/Hm0 ≥ 1.35 
+7.14 
+ 
+ 
+𝑞𝑞
+ඥ𝑔𝑔𝐻𝐻𝑚𝑚0
+3
+= 1.3(𝑑𝑑
+ℎ)0.50.011 (
+𝐻𝐻𝑚𝑚0
+ℎ 𝑠𝑠𝑚𝑚−1,0
+)0.5𝑒𝑒𝑒𝑒𝑒𝑒(−2.2   𝑅𝑅𝑐𝑐
+𝐻𝐻𝑚𝑚0
+) 
+valid for Rc/Hm0 < 1.35 
+7.15 
+ 
+ 
+Figure 7.16: Mean overtopping at a composite vertical wall under impulsive conditions. Note that there is 
+a paucity of data for lower freeboard conditions, and that predictions in this zone should be 
+made as per a plain vertical wall.  
+The scatter in Figure 7.16 is considerable.  The data for the 1:30 small scale and 1:10 fit reasonably within 
+the 90%-confidence band.  But for yet unclear reasons the data of the 1:50 foreshore slope are well above 
+the mean prediction line.  The prototype data for Samphire Hoe fall for a large part in t
+225 EurOtop Manual 
+ 
+ 
+209 
+For normal wave attack, the overtopping response depends upon the presence or absence of an 
+influencing foreshore, and if such a foreshore is present, upon the physical form (or regime) of the wave / 
+wall interaction; non-impulsive or impulsive.  As such, the first step is to use the methods given in 
+Section 7.3.2 to determine the form of overtopping for shore-normal.  Based upon the outcome of this, 
+guidance under non-impulsive conditions or impulsive conditions should be followed.  For non-impulsive 
+conditions, an adjusted version of Equation 7.5 should be used (Equation 7.16): 
+ 
+𝑞𝑞
+ඥ𝑔𝑔𝐻𝐻𝑚𝑚0
+3
+= 0.05𝑒𝑒𝑒𝑒𝑒𝑒(−2.78
+𝛾𝛾𝛽𝛽
+𝑅𝑅𝑐𝑐
+𝐻𝐻𝑚𝑚0
+) 
+7.16 
+ 
+where γβ is the reduction factor for angle of attack and is given by: 
+ 
+γβ = 1 – 0.0062β            for 00 < β < 45° 
+γ

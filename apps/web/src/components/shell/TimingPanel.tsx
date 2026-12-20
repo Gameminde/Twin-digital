@@ -27,7 +27,6 @@ export function TimingPanel({ derived }: { derived: DerivedTelemetry }) {
     <article className="ops-card timing-card">
       <header className="ops-card-head">
         <div>
-          <span className="section-kicker">Timing</span>
           <h2>Clock provenance</h2>
         </div>
         <Clock size={15} className="head-icon" aria-hidden />

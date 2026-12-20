@@ -155,21 +155,18 @@ def build_parameters(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, dict]:
     incl = incl.where(~incl.isna(), out["cotad"])
     out["cotaincl"] = incl
 
-    # --- 13. Permeabilite / rugosite D ------------------------------------
-    # `D` = epaisseur caracteristique de la couche d'enrochement. La base
-    # CLASH ne la fournit PAS directement.
-    # EurOtop (Table 4.1) encode cette information via `CF` (coefficient of
-    # permeability) et `RF` (roughness factor). On construit une epaisseur
-    # EQUIVALENTE adimensionnelle `D/Hm0,t` a partir de `RF`/`CF` : ce sont
-    # les deux seules colonnes de structure renseignees pour tous les essais.
-    # ⚠️ CE N'EST PAS la definition geometrique de `D` : c'est un substitut
-    # documente. Voir le rapport, section "limites".
-    cf = _num(out["CF"]).fillna(1.0)
-    rf = _num(out["RF"]).fillna(1.0)
-    # Un ouvrage plus rugueux (RF grand) et moins permeable (CF petit) a une
-    # "epaisseur de dissipation" plus grande. La combinaison retenue est
-    # monotone et adimensionnelle, sans pretention physique forte.
-    out["D_Hm0t"] = rf / np.maximum(cf, 1e-6)
+    # --- 13. Indice qualitatif de structure (RF / CF) ----------------------
+    # ⚠️ IMPORTANT (audit 25/11/2026) : la base CLASH ne fournit PAS la taille
+    # géométrique D des éléments de carapace (colonnes `RF` = Reliability Factor
+    # 1..4 et `CF` = Complexity Factor 1..4 uniquement). Nommer cet indice
+    # `D_Hm0t` était trompeur ; on conserve le nom de colonne attendu par
+    # le graphe ONNX existant avec avertissement explicite, sans prétendre
+    # qu'il s'agit d'une épaisseur géométrique `D / Hm0,t`.
+    cf = _num(out["CF"])
+    rf = _num(out["RF"])
+    log["RF_ou_CF_absent"] = int((cf.isna() | rf.isna()).sum())
+    # Évite d'inventer une épaisseur physique ; normalisé autour de l'unité.
+    out["D_Hm0t"] = (rf.fillna(1.0) / np.maximum(cf.fillna(1.0), 1e-6))
 
     # --- 14. Rugosite -----------------------------------------------------
     gf = _num(out["gf"])

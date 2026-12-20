@@ -154,13 +154,14 @@ def clean() -> tuple[pd.DataFrame, DropLedger]:
     alive &= ~mask
 
     # ATTENTION : cotad = 0 est une valeur LEGITIME (mur vertical, cot alpha = 0).
+    # Dans la base CLASH, `cotad` designe la pente AVAL COTE MER sous la berme
+    # (et `cotau` la pente superieure au-dessus de la berme), pas un talus cote terre.
     # Seule l'absence est ecartee. Ecarter cotad <= 0 supprimait 1739 essais
     # valides, dont toute la famille des murs verticaux — c'etait une erreur de
     # la premiere version de ce script.
     #
-    # Les pentes NEGATIVES (cotad < 0) n'existent pas pour un talus coté mer :
-    # elles apparaissent dans cotau/cotaincl pour signifier « surplomb » ou pour
-    # des profils a double pente ; elles ne sont pas des pentes cote mer.
+    # Les pentes NEGATIVES (cotad < 0) correspondent a des géométries non standard
+    # (surplombs) qui n'entrent pas dans un talus simple cote mer.
     mask = alive & df["cotad"].isna()
     ledger.drop(mask, "pente cotad absente (et non nulle : 0 = mur vertical)", df["Name"])
     alive &= ~mask

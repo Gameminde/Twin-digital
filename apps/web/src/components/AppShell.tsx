@@ -11,29 +11,25 @@ import type {
   ReplayStatus,
   SessionMetadata
 } from "@sbg-ops/types";
-import { Columns2, Maximize2, PanelBottom, Power, Square } from "lucide-react";
-import { VesselMotionViewport, type ViewportPose } from "./VesselMotionViewport";
-import { TelemetryGraphs } from "./TelemetryGraphs";
+import { Columns2, Disc, Maximize2, PanelBottom, Power, Square } from "lucide-react";
+import { VesselMotionViewport, type ViewportPose, type ViewportSeaState } from "./VesselMotionViewport";
 import { ConnectionPanel } from "./ConnectionPanel";
 import { ExperimentalSetupPanel } from "./ExperimentalSetupPanel";
 import { InstrumentHeader } from "./shell/InstrumentHeader";
 import { ProvenanceStack } from "./shell/ProvenanceStack";
 import { RecordingPanel } from "./shell/RecordingPanel";
-import { ExtremaPanel } from "./shell/ExtremaPanel";
-import { SeakeepingPanel } from "./shell/SeakeepingPanel";
-import { MooringPanel } from "./shell/MooringPanel";
-import { ImuPanel } from "./shell/ImuPanel";
-import { SetupPanel } from "./shell/SetupPanel";
+import type { SeakeepingSeaState } from "./shell/SeakeepingPanel";
+import type { LiveMooringLineState } from "./shell/mooringLines3d";
+import { TelemetryDrawer } from "./shell/TelemetryDrawer";
 import { SlideOver } from "./shell/SlideOver";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
-import { GraphsSplitter } from "./shell/GraphsSplitter";
 import { DiagnosticsWorkspace } from "./shell/DiagnosticsWorkspace";
 import { SessionsWorkspace } from "./shell/SessionsWorkspace";
-import { AcquisitionBadge } from "./shell/TrustPrimitives";
+import { AcquisitionBadge, TimingChip } from "./shell/TrustPrimitives";
 import type { AgentLinkStatus } from "../lib/agentEndpoint";
 import type { AttitudeZero } from "../lib/attitudeZero";
 import type { Workspace } from "./shell/WorkspaceTabs";
-import type { ChannelKey } from "../lib/channelDisplay";
+import { formatAge, type ChannelKey } from "../lib/channelDisplay";
 import { formatDuration } from "../lib/fieldDashboard";
 import { useDerivedTelemetry, useRenderClock, type ChannelRow } from "../lib/useDerivedTelemetry";
 import { useThemeMode } from "../lib/useThemeMode";
@@ -99,7 +95,16 @@ export function AppShell(props: AppShellProps) {
 
   const [workspace, setWorkspace] = useState<Workspace>("live");
   const [focus, setFocus] = useState<FocusMode>("balanced");
-  const [graphsHeight, setGraphsHeight] = useState(168);
+  const [graphsHeight, setGraphsHeight] = useState(216);
+  const [drawerCollapsed, setDrawerCollapsed] = useState(false);
+  const [seaState, setSeaState] = useState<SeakeepingSeaState>({
+    hsM: 0.05,
+    tpS: 1.5,
+    dampingRatio: 0.08,
+    directionDeg: 90,
+  });
+  const [slackPercent, setSlackPercent] = useState(2);
+  const [liveMooringLines, setLiveMooringLines] = useState<LiveMooringLineState[]>([]);
   const [acquisitionOpen, setAcquisitionOpen] = useState(false);
   const [runLabel, setRunLabel] = useState(DEFAULT_RUN_LABEL);
   const [runNote, setRunNote] = useState("");
@@ -114,7 +119,7 @@ export function AppShell(props: AppShellProps) {
   const lastActiveSessionIdRef = useRef<string | undefined>(undefined);
   const stageRef = useRef<HTMLElement | null>(null);
 
-  const { mode: themeMode, cycle: cycleTheme } = useThemeMode();
+  const { mode: themeMode, setMode: setThemeMode, cycle: cycleTheme } = useThemeMode();
   const nowMs = useRenderClock();
 
   const recording = connectionState?.isRecording ?? false;
@@ -170,6 +175,15 @@ export function AppShell(props: AppShellProps) {
 
   const pose = useMemo(() => viewportPose(derived.channels), [derived.channels]);
   const visualQuality = motionState?.quality ?? derived.latestSample?.quality ?? "unknown";
+  const viewportSeaState = useMemo<ViewportSeaState>(
+    () => ({
+      hsM: seaState.hsM,
+      tpS: seaState.tpS,
+      directionDeg: seaState.directionDeg,
+      gamma: 3.3,
+    }),
+    [seaState.hsM, seaState.tpS, seaState.directionDeg]
+  );
 
   const handleStartRecording = useCallback(async () => {
     if (recording || stopRequested) return;
@@ -222,10 +236,17 @@ export function AppShell(props: AppShellProps) {
     setStage3dEnabled(false);
   }, []);
 
+  const quickRecordDisabled = recording
+    ? stopRequested
+    : replayActive ||
+      preflight === undefined ||
+      preflight.ready === false ||
+      (recordingMode === "synchronized" && preflight.timingQuality !== "precise");
+
   const dashboardStyle = { ["--graphs-row" as const]: `${graphsHeight}px` } as CSSProperties;
 
   return (
-    <div className="instrument-app">
+    <div className="instrument-app" data-testid="ekinox-bench-root">
       {/*
         State changes are announced, sample values are not. At 200 Hz a polite region fed by
         the readouts would never drain, so the reader would narrate a meaningless fraction of
@@ -240,7 +261,7 @@ export function AppShell(props: AppShellProps) {
           connectionState: wsConnected ? (agentStale ? "stale" : "connected") : "disconnected",
           timingQuality: derived.latestSample?.timingQuality,
           staleChannelCount: derived.channels.filter((row) => row.display.state === "stale").length,
-          gapCount: derived.packets.dropped ?? 0
+          gapCount: derived.packets.dropped
         })}
       />
       <InstrumentHeader
@@ -253,12 +274,13 @@ export function AppShell(props: AppShellProps) {
         onStopRecording={handleStopRecording}
         onOpenAcquisition={() => setAcquisitionOpen(true)}
         themeMode={themeMode}
+        onThemeModeChange={setThemeMode}
         onCycleTheme={cycleTheme}
       />
 
       {workspace === "live" && (
         <main
-          className={`field-dashboard focus-${focus}`}
+          className={`ekinox-workspace focus-${focus}${drawerCollapsed ? " drawer-collapsed" : ""}`}
           style={dashboardStyle}
           id="workspace-panel-live"
           role="tabpanel"
@@ -266,35 +288,108 @@ export function AppShell(props: AppShellProps) {
           tabIndex={-1}
         >
           <section ref={stageRef} className="stage-panel">
-            {stage3dEnabled ? (
-              // The viewport is the most failure-prone panel in the app: it runs a WebGL
-              // render loop over agent-supplied poses, so a single NaN or a context loss can
-              // throw. Guarded independently so a rendering fault leaves the acquisition
-              // controls, the timing panel and the extrema table fully usable.
-              <PanelErrorBoundary name="Vue 3D du navire" resetKey={displayedSession?.id ?? "no-session"}>
-                <VesselMotionViewport
-                  pose={pose}
-                  integrity={derived.pose}
-                  quality={visualQuality}
-                  experimentalSetup={derived.motionExperimentalSetup}
-                  onRenderFailure={handle3dRenderFailure}
-                />
-              </PanelErrorBoundary>
-            ) : (
-              <div className="vessel-viewport vessel-viewport-off" role="status">
-                <Power size={22} aria-hidden />
-                <strong>3D rendering paused</strong>
-                <span>Acquisition and exports stay active.</span>
-              </div>
-            )}
+            {(() => {
+              const stageLayoutControls = (
+                <div className="stage-layout-controls" role="group" aria-label="Layout">
+                  <button
+                    type="button"
+                    className={focus === "balanced" ? "active" : ""}
+                    aria-pressed={focus === "balanced"}
+                    aria-label="Balanced layout"
+                    onClick={() => setFocus("balanced")}
+                    title="Stage, channels, traces and summary cards together"
+                  >
+                    <Columns2 size={14} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className={focus === "stage" ? "active" : ""}
+                    aria-pressed={focus === "stage"}
+                    aria-label="Stage layout"
+                    onClick={() => setFocus("stage")}
+                    title="Give the basin the whole window"
+                  >
+                    <Maximize2 size={14} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className={focus === "traces" ? "active" : ""}
+                    aria-pressed={focus === "traces"}
+                    aria-label="Traces layout"
+                    onClick={() => setFocus("traces")}
+                    title="Give the traces the whole window"
+                  >
+                    <PanelBottom size={14} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStage3dEnabled((current) => !current)}
+                    className={stage3dEnabled ? "" : "active"}
+                    aria-pressed={!stage3dEnabled}
+                    title={stage3dEnabled ? "Stop 3D rendering" : "Start 3D rendering"}
+                    aria-label={stage3dEnabled ? "Stop 3D rendering" : "Start 3D rendering"}
+                  >
+                    <Power size={14} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleFullscreen}
+                    disabled={!stage3dEnabled}
+                    title="Toggle fullscreen for the basin view"
+                    aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                  >
+                    <Maximize2 size={14} aria-hidden />
+                  </button>
+                </div>
+              );
+              const quickRecordingControl = (
+                <button
+                  type="button"
+                  className={`hud-btn hud-rec-btn${recording ? " active" : ""}`}
+                  disabled={quickRecordDisabled}
+                  onClick={recording ? handleStopRecording : handleStartRecording}
+                  title={recording ? "Stop active recording" : "Start recording"}
+                  aria-label={recording ? "Stop active recording" : "Quick record"}
+                >
+                  {recording ? <Square size={12} aria-hidden /> : <Disc size={12} aria-hidden />}
+                  <span>{recording ? "Stop" : "Rec"}</span>
+                </button>
+              );
+              return stage3dEnabled ? (
+                <PanelErrorBoundary name="Vue 3D du navire" resetKey={displayedSession?.id ?? "no-session"}>
+                  <VesselMotionViewport
+                    pose={pose}
+                    integrity={derived.pose}
+                    quality={visualQuality}
+                    experimentalSetup={derived.motionExperimentalSetup}
+                    seaState={viewportSeaState}
+                    slackPercent={slackPercent}
+                    layoutControls={stageLayoutControls}
+                    actionSlot={quickRecordingControl}
+                    onMooringLinesUpdate={setLiveMooringLines}
+                    onRenderFailure={handle3dRenderFailure}
+                  />
+                </PanelErrorBoundary>
+              ) : (
+                <div className="vessel-viewport vessel-viewport-off" role="status">
+                  <div className="hud-top-ribbon">
+                    <span className="hud-fps">3D paused</span>
+                    <div className="hud-layout-slot">{stageLayoutControls}</div>
+                  </div>
+                  <div className="vessel-paused-body">
+                    <Power size={22} aria-hidden />
+                    <strong>3D rendering paused</strong>
+                    <span>Acquisition and exports stay active.</span>
+                  </div>
+                </div>
+              );
+            })()}
 
-            {/* Fullscreen hides the header and the rail, so the state they carry is
-                re-shown here — and only here, so the normal layout states it once. */}
             {fullscreen && (
               <div className="stage-fullscreen-status">
                 <AcquisitionBadge mode={derived.acquisitionMode} />
                 <span className={`recording-state-chip recording-${derived.recordingState}`}>
-                  {derived.recordingState === "recording" ? `Recording · ${formatDuration(derived.recordingElapsedMs)}` : derived.recordingState}
+                  {derived.recordingState === "recording" ? `Recording: ${formatDuration(derived.recordingElapsedMs)}` : derived.recordingState}
                 </span>
                 {derived.recordingState === "recording" && (
                   <button className="action danger" type="button" disabled={stopRequested} onClick={handleStopRecording}>
@@ -304,55 +399,23 @@ export function AppShell(props: AppShellProps) {
                 )}
               </div>
             )}
-
-            <div className="stage-layout-controls" role="group" aria-label="Layout">
-              <button
-                type="button"
-                className={focus === "balanced" ? "active" : ""}
-                aria-pressed={focus === "balanced"}
-                aria-label="Balanced layout"
-                onClick={() => setFocus("balanced")}
-                title="Stage, channels, traces and summary cards together"
-              >
-                <Columns2 size={14} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={focus === "stage" ? "active" : ""}
-                aria-pressed={focus === "stage"}
-                aria-label="Stage layout"
-                onClick={() => setFocus("stage")}
-                title="Give the basin the whole window"
-              >
-                <Maximize2 size={14} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={focus === "traces" ? "active" : ""}
-                aria-pressed={focus === "traces"}
-                aria-label="Traces layout"
-                onClick={() => setFocus("traces")}
-                title="Give the traces the whole window"
-              >
-                <PanelBottom size={14} aria-hidden />
-              </button>
-              <button
-                type="button"
-                onClick={() => setStage3dEnabled((current) => !current)}
-                className={stage3dEnabled ? "" : "active"}
-                aria-pressed={!stage3dEnabled}
-                title={stage3dEnabled ? "Stop 3D rendering" : "Start 3D rendering"}
-                aria-label={stage3dEnabled ? "Stop 3D rendering" : "Start 3D rendering"}
-              >
-                <Power size={14} aria-hidden />
-              </button>
-              <button type="button" onClick={toggleFullscreen} disabled={!stage3dEnabled} title="Toggle fullscreen for the basin view" aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}>
-                <Maximize2 size={14} aria-hidden />
-              </button>
-            </div>
           </section>
 
           <aside className="operator-rail">
+            <div className="rail-trust-strip" aria-label="Telemetry clock and acquisition readiness">
+              <TimingChip
+                basis={derived.latestSample?.timingBasis}
+                quality={derived.latestSample?.timingQuality}
+                ageText={formatAge(derived.lastSampleAgeMs ?? undefined)}
+              />
+              <AcquisitionBadge mode={derived.acquisitionMode} />
+              <span
+                className={`health-chip severity-${derived.health.severity}`}
+                title="Worst current condition across diagnostics, data quality, pose completeness and physical setup"
+              >
+                {derived.health.label}
+              </span>
+            </div>
             <ProvenanceStack
               derived={derived}
               attitudeZero={attitudeZero}
@@ -380,33 +443,30 @@ export function AppShell(props: AppShellProps) {
             />
           </aside>
 
-          <section className="field-graphs">
-            <GraphsSplitter height={graphsHeight} onHeightChange={setGraphsHeight} />
-            <TelemetryGraphs
-              samples={samples}
-              focused={focus === "traces"}
-              onFocusToggle={() => setFocus((current) => (current === "traces" ? "balanced" : "traces"))}
-            />
-          </section>
-
-          <section className="field-cards" aria-label="Acquisition summary">
-            <ImuPanel samples={samples} />
-            <ExtremaPanel derived={derived} />
-            {/* La prédiction est placée à côté des extrema mesurés, jamais à leur
-                place : le laboratoire doit voir les deux dans le même regard. */}
-            <SeakeepingPanel derived={derived} />
-            {/* La tension d'aussière est CALCULÉE, pas mesurée : aucune cellule de
-                charge n'est installée sur les bouts. La carte le dit sur chaque
-                ligne et nomme le modèle employé — une zone quand la ligne reste
-                suspendue, deux zones quand elle repose sur le fond — parce que les
-                deux ne donnent pas la même tension, et qu'un nombre sans son modèle
-                n'est pas un résultat.
-                La profondeur vient de la configuration de l'essai quand elle est
-                connue — jamais d'une constante supposée. Sans elle, la carte
-                n'invente pas de fond : elle affiche l'absence. */}
-            <MooringPanel waterDepthM={derived.experimentalSetup?.waterDepthM} />
-            <SetupPanel derived={derived} onEditSetup={() => setAcquisitionOpen(true)} />
-          </section>
+          <TelemetryDrawer
+            graphsHeight={graphsHeight}
+            onGraphsHeightChange={setGraphsHeight}
+            focused={focus === "traces"}
+            onFocusToggle={() => setFocus((current) => (current === "traces" ? "balanced" : "traces"))}
+            collapsed={drawerCollapsed}
+            onCollapseToggle={() => setDrawerCollapsed((current) => !current)}
+            samples={samples}
+            derived={derived}
+            connectionState={connectionState}
+            sessions={sessions}
+            replayStatus={replayStatus}
+            recording={recording}
+            seaState={seaState}
+            onSeaStateChange={setSeaState}
+            slackPercent={slackPercent}
+            onSlackPercentChange={setSlackPercent}
+            liveMooringLines={liveMooringLines}
+            onEditSetup={() => setAcquisitionOpen(true)}
+            onStartReplay={props.onStartReplay}
+            onPauseReplay={props.onPauseReplay}
+            onStopReplay={props.onStopReplay}
+            onOpenSessions={() => setWorkspace("sessions")}
+          />
         </main>
       )}
 
@@ -429,7 +489,7 @@ export function AppShell(props: AppShellProps) {
       )}
 
       <footer className="instrument-footer">
-        <span>Body frame: +X forward · +Y starboard · +Z down (NED). Heave is positive down.</span>
+        <span>Body frame: +X forward, +Y starboard, +Z down (NED). Heave is positive down.</span>
         <span>{modelSummary(derived.experimentalSetup)}</span>
       </footer>
 

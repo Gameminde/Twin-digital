@@ -8,8 +8,8 @@
   ],
   "scripts": {
     "dev": "npm run build -w packages/types && npm run build -w packages/protocols && npm run build -w apps/agent && concurrently \"npm run dev -w apps/agent\" \"npm run dev -w apps/web\"",
-    "build": "npm run build --workspaces --if-present",
-    "test": "vitest run --exclude research/** --exclude **/node_modules/**",
+    "build": "npm run build -w packages/types && npm run build -w packages/protocols && npm run build -w apps/agent && npm run build -w apps/web",
+    "test": "vitest run --exclude research/** --exclude .refs/** --exclude .agents/** --exclude **/node_modules/**",
     "check:timing": "node scripts/analysis/check-session-timing.mjs",
     "verify:cad-hull": "node scripts/verifyCadHull.mjs",
     "verify:mooring-scale": "node scripts/measureMooringGlb.mjs",
@@ -21,7 +21,11 @@
     "start:field": "concurrently \"npm run start -w apps/agent\" \"npm run start -w apps/web\"",
     "start:field:built": "concurrently \"npm run start -w apps/agent\" \"npm run preview -w apps/web\"",
     "test:all": "vitest run",
-    "test:clones": "vitest run research"
+    "test:clones": "vitest run research",
+    "desktop:dev": "npm run tauri:dev -w @sbg-ops/desktop",
+    "desktop:build": "npm run tauri:build -w @sbg-ops/desktop",
+    "desktop:build:debug": "npm run tauri:build:debug -w @sbg-ops/desktop",
+    "desktop:build:nobundle": "npm run tauri:build:nobundle -w @sbg-ops/desktop"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

@@ -3,23 +3,5 @@ name = "lem-physics"
 version.workspace = true
 edition.workspace = true
 
+# Aucune dépendance externe : tout le noyau physique est en Rust std pur (`f64`, SI).
 [dependencies]
-# Inférence du modèle résiduel CLASH (perceptron 14->20->1).
-#
-# `tract-onnx` 0.23.10 : Rust PUR, aucune dépendance C++, aucune libtorch,
-# aucun runtime ONNX externe. Choisi le 12/11/2026 après vérification de
-# crates.io : 0.23.10 publiée le 2026-11-05, 4,1 M de téléchargements.
-# Alternative `ort` (ONNX Runtime) écartée : toujours en `2.0.0-rc.15`,
-# après un abandon d'un an (dernière RC 2025-06, reprise 2026-03).
-#
-# `default-features = false` : la feature par défaut est `transformers`, qui
-# embarque toute la transformation de graphes (Hugging Face & co). Pour lire et
-# exécuter un perceptron 14->20->1 déjà exporté, elle est inutile et coûteuse
-# en temps de compilation. Les features réellement disponibles en 0.23.10 sont
-# `default` et `getrandom-js` (vérifié sur crates.io le 12/11/2026).
-#
-# ⚠️ Erreur corrigée en cours de route : les features `onnx` et `read` avaient
-# été SUPPOSÉES et n'existent pas dans cette version — `cargo build` les a
-# rejetées. C'est le comportement voulu : une dépendance mal déclarée doit
-# échouer à la compilation, pas produire un binaire approximatif.
-tract-onnx = { version = "0.23.10", default-features = false }

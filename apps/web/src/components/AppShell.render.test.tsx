@@ -359,8 +359,14 @@ describe("AppShell with a live link and an incomplete pose", () => {
     expect(html).not.toContain("Clock provenance");
   });
 
-  it("keeps physical setup as a compact live summary", () => {
-    expect(htmlWithSetup).toContain("Setup facts");
+  it("replaces stacked field-cards with the compact tabbed telemetry drawer", () => {
+    expect(htmlWithSetup).not.toContain('class="field-cards"');
+    expect(htmlWithSetup).toContain("telemetry-drawer");
+    expect(htmlWithSetup).toContain("Setup :");
+    expect(htmlWithSetup).toContain("Courbes 6-DOF");
+    expect(htmlWithSetup).toContain("Spectre &amp; RAO Roulis");
+    expect(htmlWithSetup).toContain("Amarrage &amp; Caténaire 3D");
+    expect(htmlWithSetup).toContain("Setup · Série &amp; Replay");
     expect(htmlWithSetup).not.toContain("Basin and offsets");
     expect(htmlWithSetup).not.toContain("Monitoring mode");
     expect(htmlWithSetup).not.toContain("Basin, datum and body-frame offsets");

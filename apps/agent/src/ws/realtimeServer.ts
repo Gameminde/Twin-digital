@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createReadStream } from "node:fs";
 import fs from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
 import type { ConnectionState, WebSocketClientMessage, WebSocketServerMessage } from "@sbg-ops/types";
@@ -24,7 +25,12 @@ export interface ExtWebSocket extends WebSocket {
  */
 export const AGENT_BUILD_ID = (() => {
   try {
-    return String(fs.statSync(fileURLToPath(import.meta.url)).mtimeMs);
+    const here = fileURLToPath(import.meta.url);
+    const sourceCandidate = path.resolve(path.dirname(here), "../../src/ws/realtimeServer.ts");
+    const target = here.includes(`${path.sep}dist${path.sep}`) && fs.existsSync(sourceCandidate)
+      ? sourceCandidate
+      : here;
+    return String(fs.statSync(target).mtimeMs);
   } catch {
     return "unknown";
   }
@@ -70,13 +76,18 @@ export interface RealtimeServerOptions {
 const LOOPBACK_OR_DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?$/iu;
 const PRIVATE_NETWORK_ORIGIN =
   /^https?:\/\/(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/iu;
+const TAURI_ORIGIN = /^(https?:\/\/tauri\.localhost(:\d+)?|tauri:\/\/localhost(:\d+)?)$/iu;
 
 /** True when a browser Origin header may use the agent. A missing Origin is always allowed. */
 export function isAllowedOrigin(origin: string | undefined, extraAllowed: string[] = []): boolean {
   if (!origin) return true;
   if (extraAllowed.includes("*")) return true;
   if (extraAllowed.includes(origin)) return true;
-  return LOOPBACK_OR_DEV_ORIGIN.test(origin) || PRIVATE_NETWORK_ORIGIN.test(origin);
+  return (
+    LOOPBACK_OR_DEV_ORIGIN.test(origin) ||
+    PRIVATE_NETWORK_ORIGIN.test(origin) ||
+    TAURI_ORIGIN.test(origin)
+  );
 }
 
 export class RealtimeServer extends EventEmitter {

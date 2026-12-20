@@ -90,7 +90,6 @@
 //! main**, pas recopié.
 
 use crate::erreur::ErreurDomaine;
-use crate::G;
 
 /// Diviseur de conversion des coefficients US (`ft^0,5·s⁻¹`) vers SI (`m^0,5·s⁻¹`).
 ///
@@ -234,22 +233,20 @@ impl FormeCrete {
 ///
 /// # ⚠️ Ce que cette fonction NE fait PAS
 ///
-/// Elle n'applique **que** la correction de charge `C_He/H0`, et sous une forme
-/// **linéaire approchée** entre `0,8` (à `H/H0 = 0,5`) et `1,08` (à `H/H0 = 1,5`).
-/// Les corrections `C_incl` et `C_aprn` dépendent de la géométrie de l'ouvrage
-/// et **ne sont pas applicables sans les figures USBR**, qui sont des abaques.
-///
-/// Le résultat est donc une **estimation d'ordre 1**, pas une valeur de projet.
-/// Elle sert à montrer la sensibilité, pas à dimensionner. Le statut est `[NV]`
-/// pour l'interpolation, `[V]` pour les bornes.
+/// Elle n'applique **que** la correction de charge `C_He/H0`, sous forme
+/// linéaire par morceaux continue entre `0,80` (borne basse à `H/H0 = 0,5`),
+/// `1,00` (à `H/H0 = 1,0`) et `1,08` (borne haute à `H/H0 = 1,5`).
+/// Note : la figure 9-24 USBR elle-même donne environ `0,88–0,90` à `H/H0 = 0,5`
+/// et `~1,03–1,05` à `1,5` (`0,80` est la borne basse de Şentürk).
+/// Les corrections `C_incl` et `C_aprn` dépendent de la géométrie et ne sont
+/// pas applicables sans les abaques USBR. Statut `[NV]` pour l'interpolation.
 #[must_use]
 pub fn correction_ogee_hors_charge_de_projet(h_sur_hd: f64) -> f64 {
     if !h_sur_hd.is_finite() || h_sur_hd <= 0.0 {
         return 1.0;
     }
-    // À H/H0 = 0,5 -> 0,80 ; à H/H0 = 1,0 -> 1,00 ; à H/H0 = 1,5 -> 1,08.
-    // Interpolation linéaire par morceaux entre les bornes publiées.
-    let (x0, y0, x1, y1) = if h_sur_hd <= 0.5 {
+    // Interpolation linéaire C0 continue : segment [0,5 ; 1,0] puis [1,0 ; 1,5].
+    let (x0, y0, x1, y1) = if h_sur_hd <= 1.0 {
         (0.5, 0.80, 1.0, 1.00)
     } else {
         (1.0, 1.00, 1.5, 1.08)
@@ -410,6 +407,7 @@ pub fn verifier_domaine_deversoir(d: &Deversoir) -> Result<(), ErreurDomaine> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::G;
 
     fn deversoir(forme: FormeCrete, largeur: f64, charge: f64, hauteur: Option<f64>) -> Deversoir {
         Deversoir {
@@ -621,14 +619,21 @@ mod tests {
         assert_eq!(debit_deversoir(&d).unwrap_err().grandeur, "coefficient");
     }
 
-    /// La correction *ogee* respecte les bornes publiées.
+    /// La correction *ogee* respecte les bornes publiées et la continuité C⁰.
     #[test]
     fn correction_ogee_dans_les_bornes() {
         // À la charge de projet, aucune correction.
         assert!((correction_ogee_hors_charge_de_projet(1.0) - 1.0).abs() < 1e-12);
-        // Bornes USBR : 0,80 à H/H0 = 0,5 et 1,08 à H/H0 = 1,5
+        // Bornes Şentürk / USBR : 0,80 à H/H0 = 0,5 et 1,08 à H/H0 = 1,5
         assert!((correction_ogee_hors_charge_de_projet(0.5) - 0.80).abs() < 1e-12);
         assert!((correction_ogee_hors_charge_de_projet(1.5) - 1.08).abs() < 1e-12);
+        // Continuité sans saut autour de H/H0 = 0,5 (ancien bug : 0,80 -> 0,9202) et H/H0 = 1,0.
+        let c_050 = correction_ogee_hors_charge_de_projet(0.50);
+        let c_051 = correction_ogee_hors_charge_de_projet(0.501);
+        assert!((c_051 - c_050).abs() < 0.002, "saut à 0,5 : {c_050} -> {c_051}");
+        let c_099 = correction_ogee_hors_charge_de_projet(0.999);
+        let c_101 = correction_ogee_hors_charge_de_projet(1.001);
+        assert!((c_101 - c_099).abs() < 0.002, "saut à 1,0 : {c_099} -> {c_101}");
         // Jamais hors bornes, même pour des entrées absurdes.
         assert!(correction_ogee_hors_charge_de_projet(0.01) >= 0.80);
         assert!(correction_ogee_hors_charge_de_projet(10.0) <= 1.08);

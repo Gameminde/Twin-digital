@@ -444,6 +444,26 @@ describe("spectre de réponse", () => {
     const meanMoving = meanPeriod(moving as NonNullable<typeof moving>) as number;
     // En avançant face à la houle, la période ressentie est plus courte.
     expect(meanMoving).toBeLessThan(meanStill);
+
+    // Conservation de l'énergie spectrale par changement de variable (jacobien) :
+    // pour RAO = 1 et toutes les composantes en ω_e > 0, Hs_réponse == Hs_incident.
+    expect(significantResponse(moving as NonNullable<typeof moving>) as number).toBeCloseTo(4, 1);
+  });
+
+  it("conserve l'énergie et trie ω_e en houle d'arrière multi-branches", () => {
+    const spectrum = jonswap({ hsM: 4, tpS: 10 }) as NonNullable<ReturnType<typeof jonswap>>;
+    // En houle d'arrière modérée (U = 2 m/s), ω_e(ω) atteint un maximum puis décroît.
+    const following = responseSpectrum(spectrum, () => 1, {
+      depthM: 50,
+      speedMps: 2.0,
+      headingRad: 0
+    }) as NonNullable<ReturnType<typeof responseSpectrum>>;
+    for (let i = 1; i < following.omega.length; i += 1) {
+      expect(following.omega[i]).toBeGreaterThan(following.omega[i - 1]);
+    }
+    const hsOut = significantResponse(following) as number;
+    expect(hsOut).toBeGreaterThan(3.7);
+    expect(hsOut).toBeLessThanOrEqual(4.05);
   });
 });
 

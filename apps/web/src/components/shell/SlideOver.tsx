@@ -17,12 +17,14 @@ export function SlideOver({
   title,
   description,
   onClose,
+  panelClassName,
   children
 }: {
   open: boolean;
   title: string;
   description?: string;
   onClose: () => void;
+  panelClassName?: string;
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -63,7 +65,7 @@ export function SlideOver({
   return (
     <div className="slide-over-scrim" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div
-        className="slide-over"
+        className={`slide-over${panelClassName ? ` ${panelClassName}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="slide-over-title"

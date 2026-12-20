@@ -85,4 +85,16 @@ describe("isAllowedOrigin", () => {
     // An empty list must not behave like a wildcard.
     expect(isAllowedOrigin("https://evil.example.com", [])).toBe(false);
   });
+
+  it("allows Tauri v2 desktop WebView origins and rejects look-alike Tauri hosts", () => {
+    expect(isAllowedOrigin("http://tauri.localhost")).toBe(true);
+    expect(isAllowedOrigin("https://tauri.localhost")).toBe(true);
+    expect(isAllowedOrigin("http://tauri.localhost:48732")).toBe(true);
+    expect(isAllowedOrigin("tauri://localhost")).toBe(true);
+
+    expect(isAllowedOrigin("http://tauri.localhost.evil.example")).toBe(false);
+    expect(isAllowedOrigin("https://evil.tauri.localhost")).toBe(false);
+    expect(isAllowedOrigin("tauri://evil.example")).toBe(false);
+    expect(isAllowedOrigin("tauri://localhost/path")).toBe(false);
+  });
 });

@@ -77,6 +77,8 @@ pub struct Spectre {
     gamma: f64,
     /// Type de spectre.
     type_spectre: TypeSpectre,
+    /// Facteur de normalisation pré-calculé à la construction pour `O(1)` sur [`Self::densite`].
+    facteur_norm: f64,
 }
 
 impl Spectre {
@@ -116,18 +118,22 @@ impl Spectre {
                 "CIRIA C683 p.363 : le facteur d'accentuation varie entre 1 et 7",
             ));
         }
-        Ok(Self {
+        let mut spectre = Self {
             hauteur_significative: hm0,
             frequence_pic: fp,
             gamma,
             type_spectre: TypeSpectre::Jonswap,
-        })
+            facteur_norm: 1.0,
+        };
+        spectre.facteur_norm = spectre.calculer_facteur_normalisation();
+        Ok(spectre)
     }
 
     /// Construit un spectre Pierson-Moskowitz (Bretschneider) normalisé sur `Hm0`.
     pub fn pierson_moskowitz(hm0: f64, fp: f64) -> Result<Self, ErreurDomaine> {
         let mut s = Self::jonswap(hm0, fp, GAMMA_MIN)?;
         s.type_spectre = TypeSpectre::PiersonMoskowitz;
+        s.facteur_norm = s.calculer_facteur_normalisation();
         Ok(s)
     }
 
@@ -161,55 +167,50 @@ impl Spectre {
     /// ⚠️ Cette fonction est une primitive interne : elle ne garantit pas
     /// `4√(∫S df) = Hm0`. Utiliser [`Self::densite`] pour le spectre normalisé.
     fn densite_non_normalisee(&self, f: f64) -> f64 {
-        if f <= 0.0 {
+        if !(f.is_finite() && f > 0.0) {
             return 0.0;
         }
         let fp = self.frequence_pic;
         let rapport = fp / f;
+        // Garde contre l'overflow de f^-5 * exp(-1.25 * (fp/f)^4) aux très basses fréquences (inf * 0 = NaN).
+        let inv_f5 = f.powi(-5);
+        if !inv_f5.is_finite() || !rapport.is_finite() {
+            return 0.0;
+        }
         // Terme PM commun aux deux spectres : exp[−(5/4)(f/fp)^−4]
         let pm = (-1.25 * rapport.powi(4)).exp();
+        if pm == 0.0 {
+            return 0.0;
+        }
 
-        match self.type_spectre {
+        let brut = match self.type_spectre {
             // Éq. 4.64 : E_PM(f) = (5/16)·Hm0²·fp⁴·f⁻⁵·exp[−(5/4)(f/fp)^−4]
-            TypeSpectre::PiersonMoskowitz => 0.3125 * self.hauteur_significative.powi(2) * fp.powi(4) / f.powi(5) * pm,
+            TypeSpectre::PiersonMoskowitz => 0.3125 * self.hauteur_significative.powi(2) * fp.powi(4) * inv_f5 * pm,
             // Éq. 4.67 : E_J(f) = α·g²/(2π)⁴·f⁻⁵·exp[−(5/4)(f/fp)^−4]·γ^δ
             TypeSpectre::Jonswap => {
                 let sigma = if f <= fp { SIGMA_A } else { SIGMA_B };
                 let delta = (-((f / fp - 1.0).powi(2)) / (2.0 * sigma * sigma)).exp();
                 let coefficient = self.gamma.powf(delta);
-                G * G / (std::f64::consts::TAU).powi(4) / f.powi(5) * pm * coefficient
+                G * G / (std::f64::consts::TAU).powi(4) * inv_f5 * pm * coefficient
             }
-        }
+        };
+        if brut.is_finite() { brut } else { 0.0 }
     }
 
     /// Densité spectrale **normalisée** `S(f)` (m²·s), telle que
     /// `4·√(∫S df) = Hm0`.
     ///
-    /// # Normalisation
-    ///
-    /// Trouver un facteur `k` tel que `∫ k·S₀ df = Hm0²/16` serait une inversion
-    /// itérative à chaque évaluation, ce qui est inacceptable dans une boucle de
-    /// calcul de dépassement. On exploite la **linéarité** : `S₀` est
-    /// proportionnelle à `Hm0²`, donc le facteur se calcule **une fois** par
-    /// spectre.
-    ///
-    /// La fonction reste néanmoins pure et sans état :
-    /// [`Self::facteur_normalisation`] est recalculé à chaque appel. Pour un usage
-    /// intensif, normaliser **une fois** puis mémoriser le facteur dans l'appelant.
-    ///
-    /// ⚠️ Une version précédente renvoyait vers `Self::spectre_normalise`, méthode
-    /// **qui n'a jamais existé** (relevé par l'audit du 12/11/2026).
+    /// Le facteur de normalisation est mémorisé à la construction du spectre
+    /// (`O(1)` par évaluation).
     #[must_use]
     pub fn densite(&self, f: f64) -> f64 {
-        self.densite_non_normalisee(f) * self.facteur_normalisation()
+        self.densite_non_normalisee(f) * self.facteur_norm
     }
 
     /// Facteur de normalisation tel que `4√(∫ k·S₀ df) = Hm0`.
     ///
-    /// Intégré par Simpson sur une bande de fréquence couvrant 0,1·fp à 30·fp,
-    /// qui contient au moins 19 000 décades — largement au-delà de la queue
-    /// haute significative.
-    fn facteur_normalisation(&self) -> f64 {
+    /// Intégré par Simpson sur une bande de fréquence couvrant 0,1·fp à 30·fp.
+    fn calculer_facteur_normalisation(&self) -> f64 {
         let fp = self.frequence_pic;
         let (f_min, f_max) = (0.1 * fp, 30.0 * fp);
         let n = 4_000usize; // n pair
@@ -243,7 +244,7 @@ impl Spectre {
         let (f_min, f_max) = (0.1 * fp, 30.0 * fp);
         let n_pas = 4_000usize;
         let pas = (f_max - f_min) / n_pas as f64;
-        let facteur = self.facteur_normalisation();
+        let facteur = self.facteur_norm;
 
         let mut somme = 0.0;
         for i in 0..=n_pas {
@@ -445,6 +446,402 @@ pub fn probabilite_depassement(h: f64, hm0: f64) -> f64 {
     (-(h / hrms).powi(2)).exp()
 }
 
+/// Facteur de profondeur de Kitaigorodskii $\phi(\omega_h)$ pour le spectre TMA en eau peu profonde.
+///
+/// Avec $\omega_h = 2\pi f \sqrt{d / g}$ (`CIRIA C683 Eqs 4.69–4.70 p.365`) :
+/// - $\omega_h \le 1 : \phi = \frac{1}{2}\omega_h^2$ ;
+/// - $1 < \omega_h < 2 : \phi = 1 - \frac{1}{2}(2 - \omega_h)^2$ ;
+/// - $\omega_h \ge 2 : \phi = 1$.
+///
+/// Provenance : `[L: CIRIA C683 Eqs 4.69–4.70 p.365 (Bouws et al. 1985)]`.
+pub fn facteur_kitaigorodskii_phi(f: f64, profondeur: f64) -> Result<f64, ErreurDomaine> {
+    if !f.is_finite() || f <= 0.0 {
+        return Err(ErreurDomaine::new(
+            "TMA Kitaigorodskii (4.70)",
+            "frequence f (Hz)",
+            f,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "La fréquence f doit être strictement positive et finie.",
+        ));
+    }
+    if !profondeur.is_finite() || profondeur <= 0.0 {
+        return Err(ErreurDomaine::new(
+            "TMA Kitaigorodskii (4.70)",
+            "profondeur d (m)",
+            profondeur,
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "La profondeur d doit être strictement positive et finie.",
+        ));
+    }
+    let omega_h = 2.0 * std::f64::consts::PI * f * (profondeur / G).sqrt();
+    let phi = if omega_h <= 1.0 {
+        0.5 * omega_h * omega_h
+    } else if omega_h < 2.0 {
+        1.0 - 0.5 * (2.0 - omega_h).powi(2)
+    } else {
+        1.0
+    };
+    Ok(phi)
+}
+
+/// Spectre en eau peu profonde TMA (Texel–Marsen–Arsloe) conservant exactement $m_0 = H_{m0}^2 / 16$
+/// pour la hauteur significative cible fournie en pied de zone peu profonde.
+///
+/// $$E_{\text{TMA}}(f, d) = \alpha_{\text{TMA}}\,E_{\text{JONSWAP}}(f)\,\phi(\omega_h)$$
+///
+/// Provenance : `[L: CIRIA C683 Eqs 4.69–4.70 p.365]`.
+#[derive(Debug, Clone, Copy)]
+pub struct SpectreTma {
+    base: Spectre,
+    profondeur: f64,
+    facteur_norm_tma: f64,
+    m0_brut_sur_m0_large: f64,
+}
+
+impl SpectreTma {
+    /// Construit un spectre TMA à partir de $(H_{m0,\text{cible}}, f_p, \gamma, d)$.
+    ///
+    /// Rejette `d <= 0` ou tout paramètre invalide de [`Spectre::jonswap`].
+    /// Normalise la densité de sorte que $4\sqrt{m_0} = H_{m0}$ à $< 10^{-4}$ près.
+    ///
+    /// Provenance : `[L: CIRIA C683 Eqs 4.69–4.70 p.365]`.
+    pub fn nouveau(
+        hm0: f64,
+        fp: f64,
+        gamma: f64,
+        profondeur: f64,
+    ) -> Result<Self, ErreurDomaine> {
+        if !profondeur.is_finite() || profondeur <= 0.0 {
+            return Err(ErreurDomaine::new(
+                "SpectreTma (4.69)",
+                "profondeur d (m)",
+                profondeur,
+                (f64::MIN_POSITIVE, f64::INFINITY),
+                "La profondeur d'eau d doit être strictement positive et finie.",
+            ));
+        }
+        let base = Spectre::jonswap(hm0, fp, gamma)?;
+        let f_min = 0.05 * fp;
+        let f_max = 20.0 * fp;
+        let n_pas = 4000_usize;
+        let df = (f_max - f_min) / (n_pas as f64);
+        let mut m0_brut = 0.0;
+        let mut m0_base = 0.0;
+        for i in 0..=n_pas {
+            let f = f_min + (i as f64) * df;
+            let w = if i == 0 || i == n_pas { 0.5 } else { 1.0 };
+            let e_j = base.densite(f);
+            let phi = facteur_kitaigorodskii_phi(f, profondeur)?;
+            m0_base += w * e_j;
+            m0_brut += w * e_j * phi;
+        }
+        m0_base *= df;
+        m0_brut *= df;
+        if !m0_brut.is_finite() || m0_brut <= 0.0 {
+            return Err(ErreurDomaine::new(
+                "SpectreTma (4.69)",
+                "m0_brut",
+                m0_brut,
+                (f64::MIN_POSITIVE, f64::INFINITY),
+                "Variance spectrale TMA nulle pour ces paramètres.",
+            ));
+        }
+        let m0_cible = hm0 * hm0 / 16.0;
+        let facteur_norm_tma = m0_cible / m0_brut;
+        Ok(Self {
+            base,
+            profondeur,
+            facteur_norm_tma,
+            m0_brut_sur_m0_large: m0_brut / m0_base,
+        })
+    }
+
+    /// Densité spectrale d'énergie $E_{\text{TMA}}(f)$ ($\text{m}^2/\text{Hz}$).
+    #[must_use]
+    pub fn densite(&self, f: f64) -> f64 {
+        if !f.is_finite() || f <= 0.0 {
+            return 0.0;
+        }
+        let Ok(phi) = facteur_kitaigorodskii_phi(f, self.profondeur) else {
+            return 0.0;
+        };
+        self.base.densite(f) * phi * self.facteur_norm_tma
+    }
+
+    /// Moment spectral $m_n = \int_0^\infty f^n E_{\text{TMA}}(f)\,df$.
+    #[must_use]
+    pub fn moment(&self, n: i32) -> f64 {
+        let f_min = 0.05 * self.base.fp();
+        let f_max = 20.0 * self.base.fp();
+        let n_pas = 4000_usize;
+        let df = (f_max - f_min) / (n_pas as f64);
+        let mut somme = 0.0;
+        for i in 0..=n_pas {
+            let f = f_min + (i as f64) * df;
+            let w = if i == 0 || i == n_pas { 0.5 } else { 1.0 };
+            somme += w * f.powi(n) * self.densite(f);
+        }
+        somme * df
+    }
+
+    /// Hauteur significative $H_{m0}$ conservée à la normalisation ($\text{m}$).
+    #[must_use]
+    pub fn hm0_recalcule(&self) -> f64 {
+        4.0 * self.moment(0).sqrt()
+    }
+
+    /// Période énergétique spectrale $T_{m-1,0} = m_{-1} / m_0$ ($\text{s}$).
+    #[must_use]
+    pub fn tm_minus_1_0(&self) -> f64 {
+        self.moment(-1) / self.moment(0)
+    }
+
+    /// Rapport d'atténuation d'énergie en eau peu profonde par rapport au JONSWAP non filtré ($< 1$).
+    #[must_use]
+    pub fn ratio_attenuation_profondeur(&self) -> f64 {
+        self.m0_brut_sur_m0_large
+    }
+
+    /// Profondeur d'eau $d$ ($\text{m}$).
+    #[must_use]
+    pub fn profondeur(&self) -> f64 {
+        self.profondeur
+    }
+}
+
+/// Loi d'exposant directionnel $s(f)$ pour la fonction de répartition en $\cos^{2s}((\theta - \theta_m)/2)$.
+///
+/// Provenance : `[L: CIRIA C683 Box 4.6 p.366 (Mitsuyasu et al. 1975 ; Goda 1997)]`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ModeleExposantDirectionnel {
+    /// Exposant constant indépendant de la fréquence (ex. Goda 1997 : `10` mer de vent, `25` houle courte, `75` houle longue).
+    Constant(f64),
+    /// Paramétrisation fréquentielle de Mitsuyasu et al. (1975) : $s = s_{\max}(f/f_p)^5$ sous $f_p$, $s_{\max}(f/f_p)^{-2.5}$ au-dessus.
+    Mitsuyasu {
+        /// Valeur maximale $s_{\max}$ au pic $f_p$ (typiquement $5..75$).
+        s_max: f64,
+    },
+}
+
+/// Évalue l'exposant directionnel $s(f)$ selon le modèle choisi (`CIRIA Box 4.6`).
+pub fn exposant_directionnel(
+    modele: ModeleExposantDirectionnel,
+    f: f64,
+    fp: f64,
+) -> Result<f64, ErreurDomaine> {
+    if !f.is_finite() || f <= 0.0 || !fp.is_finite() || fp <= 0.0 {
+        return Err(ErreurDomaine::new(
+            "ExposantDirectionnel",
+            "f / fp (Hz)",
+            f.min(fp),
+            (f64::MIN_POSITIVE, f64::INFINITY),
+            "Les fréquences f et fp doivent être strictement positives et finies.",
+        ));
+    }
+    let s = match modele {
+        ModeleExposantDirectionnel::Constant(s0) => {
+            if !s0.is_finite() || !(0.5..=200.0).contains(&s0) {
+                return Err(ErreurDomaine::new(
+                    "ExposantDirectionnel",
+                    "exposant s",
+                    s0,
+                    (0.5, 200.0),
+                    "L'exposant directionnel s doit appartenir à [0.5, 200].",
+                ));
+            }
+            s0
+        }
+        ModeleExposantDirectionnel::Mitsuyasu { s_max } => {
+            if !s_max.is_finite() || !(0.5..=200.0).contains(&s_max) {
+                return Err(ErreurDomaine::new(
+                    "Mitsuyasu (Box 4.6)",
+                    "s_max",
+                    s_max,
+                    (0.5, 200.0),
+                    "L'exposant maximal s_max doit appartenir à [0.5, 200].",
+                ));
+            }
+            let r = f / fp;
+            let raw = if r < 1.0 {
+                s_max * r.powi(5)
+            } else {
+                s_max * r.powf(-2.5)
+            };
+            raw.max(1e-3)
+        }
+    };
+    Ok(s)
+}
+
+/// Fonction de répartition directionnelle normalisée $\cos^{2s}\!\big((\theta - \theta_m)/2\big)$ sur $[-\pi, \pi]$
+/// telle que $\int_{-\pi}^{\pi} D(\theta)\,d\theta = 1$ (`CIRIA Eqs 4.73–4.74 & Box 4.6`).
+///
+/// Provenance : `[L: CIRIA C683 Eqs 4.71–4.74 & Box 4.6 pp.365–366]`.
+pub fn repartition_cos2s(
+    theta_rad: f64,
+    theta_moy_rad: f64,
+    s: f64,
+) -> Result<f64, ErreurDomaine> {
+    if !theta_rad.is_finite() || !theta_moy_rad.is_finite() {
+        return Err(ErreurDomaine::new(
+            "RepartitionCos2s (Box 4.6)",
+            "angles (rad)",
+            theta_rad,
+            (-std::f64::consts::PI, std::f64::consts::PI),
+            "Les angles directionnels doivent être finis.",
+        ));
+    }
+    if !s.is_finite() || s <= 0.0 || s > 200.0 {
+        return Err(ErreurDomaine::new(
+            "RepartitionCos2s (Box 4.6)",
+            "exposant s",
+            s,
+            (f64::MIN_POSITIVE, 200.0),
+            "L'exposant directionnel s doit appartenir à (0, 200].",
+        ));
+    }
+    // Quadrature trapézoïdale périodique sur [-pi, pi] (convergence spectrale < 1e-13)
+    let n_ang = 512_usize;
+    let d_phi = 2.0 * std::f64::consts::PI / (n_ang as f64);
+    let mut norm = 0.0;
+    for i in 0..n_ang {
+        let phi = -std::f64::consts::PI + (i as f64) * d_phi;
+        norm += (0.5 * phi).cos().abs().powf(2.0 * s);
+    }
+    norm *= d_phi;
+    let d_theta = theta_rad - theta_moy_rad;
+    Ok((0.5 * d_theta).cos().abs().powf(2.0 * s) / norm)
+}
+
+/// Spectre directionnel 2D $S(f, \theta) = E(f)\,D(f, \theta)$ conservant $m_0 = H_{m0}^2 / 16$.
+///
+/// Provenance : `[L: CIRIA C683 Eqs 4.71–4.74 & Box 4.6 pp.365–366]`.
+#[derive(Debug, Clone, Copy)]
+pub struct SpectreDirectionnel {
+    spectre: Spectre,
+    theta_moy_rad: f64,
+    modele_s: ModeleExposantDirectionnel,
+}
+
+impl SpectreDirectionnel {
+    /// Construit un spectre directionnel à partir d'un spectre 1D validé, d'une direction moyenne
+    /// $\theta_m$ (rad) et d'un modèle d'étalement $\cos^{2s}$.
+    pub fn nouveau(
+        spectre: Spectre,
+        theta_moy_rad: f64,
+        modele_s: ModeleExposantDirectionnel,
+    ) -> Result<Self, ErreurDomaine> {
+        let _ = exposant_directionnel(modele_s, spectre.fp(), spectre.fp())?;
+        if !theta_moy_rad.is_finite() {
+            return Err(ErreurDomaine::new(
+                "SpectreDirectionnel (4.71)",
+                "theta_moy (rad)",
+                theta_moy_rad,
+                (-std::f64::consts::PI, std::f64::consts::PI),
+                "La direction moyenne theta_moy doit être finie.",
+            ));
+        }
+        Ok(Self {
+            spectre,
+            theta_moy_rad,
+            modele_s,
+        })
+    }
+
+    /// Densité spectrale directionnelle $S(f, \theta)$ ($\text{m}^2/\text{Hz}/\text{rad}$).
+    pub fn densite(&self, f: f64, theta_rad: f64) -> Result<f64, ErreurDomaine> {
+        if !f.is_finite() || f <= 0.0 {
+            return Err(ErreurDomaine::new(
+                "SpectreDirectionnel (4.71)",
+                "frequence f (Hz)",
+                f,
+                (f64::MIN_POSITIVE, f64::INFINITY),
+                "La fréquence f doit être strictement positive.",
+            ));
+        }
+        let s = exposant_directionnel(self.modele_s, f, self.spectre.fp())?;
+        let d = repartition_cos2s(theta_rad, self.theta_moy_rad, s)?;
+        Ok(self.spectre.densite(f) * d)
+    }
+
+    /// Intégrale double $\int_0^\infty \int_{-\pi}^{\pi} S(f,\theta)\,d\theta\,df$ (doit égaler $m_0$).
+    pub fn integrale_m0_2d(&self) -> Result<f64, ErreurDomaine> {
+        let fp = self.spectre.fp();
+        let f_min = 0.05 * fp;
+        let f_max = 20.0 * fp;
+        let n_f = 800_usize;
+        let df = (f_max - f_min) / (n_f as f64);
+        let n_th = 180_usize;
+        let d_th = 2.0 * std::f64::consts::PI / (n_th as f64);
+        let mut total = 0.0;
+        for i in 0..=n_f {
+            let f = f_min + (i as f64) * df;
+            let wf = if i == 0 || i == n_f { 0.5 } else { 1.0 };
+            let s = exposant_directionnel(self.modele_s, f, fp)?;
+            // Normalisation une fois par fréquence
+            let n_ang = 512_usize;
+            let d_phi = 2.0 * std::f64::consts::PI / (n_ang as f64);
+            let mut norm = 0.0;
+            for k in 0..n_ang {
+                let phi = -std::f64::consts::PI + (k as f64) * d_phi;
+                norm += (0.5 * phi).cos().abs().powf(2.0 * s);
+            }
+            norm *= d_phi;
+            let mut sum_th = 0.0;
+            for j in 0..n_th {
+                let th = -std::f64::consts::PI + (j as f64) * d_th;
+                sum_th += (0.5 * (th - self.theta_moy_rad)).cos().abs().powf(2.0 * s) / norm;
+            }
+            total += wf * self.spectre.densite(f) * sum_th * d_th;
+        }
+        Ok(total * df)
+    }
+}
+
+#[cfg(test)]
+mod tests_v2 {
+    use super::*;
+
+    #[test]
+    fn tma_conserve_m0_et_attenue_hautes_frequences() {
+        let j = Spectre::jonswap(3.0, 0.1, 3.3).unwrap();
+        let tma = SpectreTma::nouveau(3.0, 0.1, 3.3, 8.0).unwrap();
+        let rel = (tma.hm0_recalcule() - 3.0).abs() / 3.0;
+        assert!(rel < 1e-4, "rel={rel}");
+        assert!(tma.ratio_attenuation_profondeur() < 1.0);
+        // En eau profonde (d = 500 m), TMA -> JONSWAP
+        let tma_prof = SpectreTma::nouveau(3.0, 0.1, 3.3, 500.0).unwrap();
+        assert!((tma_prof.densite(0.1) - j.densite(0.1)).abs() / j.densite(0.1) < 1e-4);
+    }
+
+    #[test]
+    fn directionnel_cos2s_conserve_m0_sous_1e4() {
+        let j = Spectre::jonswap(4.0, 0.1, 3.3).unwrap();
+        let m0_ref = 4.0_f64.powi(2) / 16.0;
+        for modele in [
+            ModeleExposantDirectionnel::Constant(10.0),
+            ModeleExposantDirectionnel::Constant(25.0),
+            ModeleExposantDirectionnel::Mitsuyasu { s_max: 20.0 },
+        ] {
+            let sd = SpectreDirectionnel::nouveau(j, 0.25, modele).unwrap();
+            let m0_2d = sd.integrale_m0_2d().unwrap();
+            let rel = (m0_2d - m0_ref).abs() / m0_ref;
+            assert!(rel < 1e-4, "modele={modele:?}, rel={rel}");
+        }
+    }
+
+    #[test]
+    fn domaine_negatif_tma_et_directionnel() {
+        assert!(facteur_kitaigorodskii_phi(0.0, 10.0).is_err());
+        assert!(facteur_kitaigorodskii_phi(0.1, -2.0).is_err());
+        assert!(SpectreTma::nouveau(3.0, 0.1, 3.3, 0.0).is_err());
+        assert!(repartition_cos2s(0.0, 0.0, 0.0).is_err());
+        assert!(repartition_cos2s(0.0, 0.0, 250.0).is_err());
+        let j = Spectre::jonswap(2.0, 0.1, 3.3).unwrap();
+        assert!(SpectreDirectionnel::nouveau(j, f64::NAN, ModeleExposantDirectionnel::Constant(10.0)).is_err());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -612,5 +1009,15 @@ mod tests {
         assert_eq!(e.grandeur, "gamma");
         let e2 = Spectre::jonswap(2.0, 0.125, 8.0).unwrap_err();
         assert_eq!(e2.grandeur, "gamma");
+    }
+
+    /// `densite` ne produit jamais `NaN` sur `NaN`, zéro ou très basses fréquences (`1e-100`).
+    #[test]
+    fn densite_sur_extremes_sans_nan() {
+        let s = jonswap_33();
+        for f in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 0.0, -1.0, 1e-100, 1e100] {
+            let v = s.densite(f);
+            assert!(v.is_finite() && v >= 0.0, "densite({f}) = {v}");
+        }
     }
 }

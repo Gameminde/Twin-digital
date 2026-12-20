@@ -1,0 +1,3557 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="chart">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas Hydraulique & Logiciel — Comprendre Chaque Formule et Chaque Composant</title>
+  <style>
+    /* ==========================================================================
+       IDENTITÉ VISUELLE : CARTE HYDROGRAPHIQUE DU LITTORAL (SHOM / MONOGRAPHIE)
+       Aucun néon, aucun style cyber. Papier calcaire, encre ardoise atlantique,
+       bleu-vert de sonde pélagique, ocre d'estran et carmin de bouée cardinale.
+       ========================================================================== */
+    :root {
+      color-scheme: light dark;
+      --paper: #eff1ed;
+      --surface: #e4e8e2;
+      --sheet: #f8f9f6;
+      --ink: #172531;
+      --ink-soft: #364958;
+      --ink-muted: #536878;
+      --hairline: #c8d1d6;
+      --hairline-strong: #9fb0ba;
+
+      --fjord: #1b5a6a;
+      --fjord-tint: rgba(27, 90, 106, 0.10);
+      --sienna: #96541e;
+      --sienna-tint: rgba(150, 84, 30, 0.11);
+      --kelp: #206449;
+      --kelp-tint: rgba(32, 100, 73, 0.11);
+      --carmine: #9f3025;
+      --carmine-tint: rgba(159, 48, 37, 0.10);
+      --plum: #5b4178;
+      --plum-tint: rgba(91, 65, 120, 0.10);
+
+      --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+
+      --shadow-sheet: 0 12px 32px -12px rgba(23, 37, 49, 0.12);
+    }
+
+    html[data-theme="watch"] {
+      --paper: #141b22;
+      --surface: #1b242d;
+      --sheet: #1f2a34;
+      --ink: #dde4e9;
+      --ink-soft: #b2c0cb;
+      --ink-muted: #8699a8;
+      --hairline: #2d3c49;
+      --hairline-strong: #465b6d;
+
+      --fjord: #6faab9;
+      --fjord-tint: rgba(111, 170, 185, 0.14);
+      --sienna: #d6965b;
+      --sienna-tint: rgba(214, 150, 91, 0.14);
+      --kelp: #66b395;
+      --kelp-tint: rgba(102, 179, 149, 0.14);
+      --carmine: #de786e;
+      --carmine-tint: rgba(222, 120, 110, 0.14);
+      --plum: #b59ad4;
+      --plum-tint: rgba(181, 154, 212, 0.14);
+
+      --shadow-sheet: 0 14px 36px -12px rgba(0, 0, 0, 0.42);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    /* Surfaces navigateur thémées (craft-floor) */
+    ::selection {
+      background: var(--fjord);
+      color: var(--sheet);
+    }
+
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--surface);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--hairline-strong);
+      border-radius: 999px;
+      border: 2px solid var(--surface);
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.65;
+      accent-color: var(--fjord);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--fjord);
+      text-underline-offset: 3px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--surface);
+      padding: 0.1rem 0.36rem;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .math-inline {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* En-tête éditorial sobre */
+    .masthead {
+      background: var(--sheet);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .masthead-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.35rem 1.5rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .masthead-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.45rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .masthead-sub {
+      margin: 0.2rem 0 0;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.48rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+
+    .tool-btn:hover {
+      background: var(--surface);
+      border-color: var(--fjord);
+    }
+
+    .tool-btn:focus-visible {
+      outline: 2px solid var(--fjord);
+      outline-offset: 2px;
+    }
+
+    .tool-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      fill: none;
+      flex: none;
+    }
+
+    /* Barre de chapitres collante, calme et lisible */
+    .chapter-nav-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: var(--sheet);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .chapter-tablist {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 1.2rem;
+      display: flex;
+      overflow-x: auto;
+      gap: 0.2rem;
+      scrollbar-width: none;
+      scroll-snap-type: inline proximity;
+    }
+
+    .chapter-tablist::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chapter-tablist button[role="tab"] {
+      flex: none;
+      scroll-snap-align: start;
+      position: relative;
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 0.88rem 0.95rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 160ms ease;
+    }
+
+    .chapter-tablist button[role="tab"]:hover {
+      color: var(--ink);
+    }
+
+    .chapter-tablist button[role="tab"]:focus-visible {
+      outline: 2px solid var(--fjord);
+      outline-offset: -3px;
+      border-radius: 4px;
+    }
+
+    .chapter-tablist button[role="tab"][aria-selected="true"] {
+      color: var(--fjord);
+    }
+
+    .chapter-tablist button[role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--fjord);
+    }
+
+    /* Conteneur de lecture longue à respiration verticale généreuse */
+    .atlas-main {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    .chapter-flow {
+      padding: 3.2rem 1.5rem 5.5rem;
+    }
+
+    /* Rythme typographique : plus d'espace AU-DESSUS d'un titre qu'en dessous, 65-72ch */
+    .chapter-lead {
+      max-width: 68ch;
+      margin-bottom: 3.2rem;
+    }
+
+    .chapter-lead h2 {
+      margin: 0 0 0.9rem;
+      font-family: var(--font-serif);
+      font-size: 2rem;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+      color: var(--ink);
+    }
+
+    .chapter-lead p {
+      margin: 0 0 1rem;
+      font-size: 1.05rem;
+      color: var(--ink-soft);
+    }
+
+    .section-block {
+      margin-top: 4.2rem;
+      padding-top: 2.6rem;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .section-block h3 {
+      margin: 0 0 0.75rem;
+      font-family: var(--font-serif);
+      font-size: 1.42rem;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .prose-measure {
+      max-width: 68ch;
+      color: var(--ink-soft);
+      margin: 0 0 1.6rem;
+    }
+
+    /* ==========================================================================
+       SIGNATURE : TABLE D'ANATOMIE SYMBOLE PAR SYMBOLE DE CHAQUE FORMULE
+       Chaque terme de la formule est cliquable/survolable et relié à sa ligne
+       d'explication humaine + unité + effet physique.
+       ========================================================================== */
+    .equation-sheet {
+      background: var(--sheet);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 1.6rem 1.8rem;
+      box-shadow: var(--shadow-sheet);
+      margin-bottom: 2.4rem;
+    }
+
+    .equation-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .equation-name {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .equation-source {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .equation-stage {
+      background: var(--paper);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 1.25rem 1.4rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.38rem;
+      font-family: var(--font-mono);
+      font-size: 1.22rem;
+      line-height: 1.8;
+      margin-bottom: 0.65rem;
+    }
+
+    .eq-op {
+      color: var(--ink-muted);
+      padding: 0 0.12rem;
+    }
+
+    .eq-tok {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      padding: 0.12rem 0.46rem;
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+    }
+
+    .eq-tok[data-tone="fjord"] { background: var(--fjord-tint); color: var(--fjord); }
+    .eq-tok[data-tone="sienna"] { background: var(--sienna-tint); color: var(--sienna); }
+    .eq-tok[data-tone="kelp"] { background: var(--kelp-tint); color: var(--kelp); }
+    .eq-tok[data-tone="carmine"] { background: var(--carmine-tint); color: var(--carmine); }
+    .eq-tok[data-tone="plum"] { background: var(--plum-tint); color: var(--plum); }
+
+    .eq-tok:hover,
+    .eq-tok[data-active="true"] {
+      border-color: currentColor;
+      transform: translateY(-1px);
+    }
+
+    .eq-tok:focus-visible {
+      outline: 2px solid var(--fjord);
+      outline-offset: 2px;
+    }
+
+    .equation-caption {
+      margin: 0 0 1.2rem;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    /* Tableau d'anatomie lisible sans survol obligatoire */
+    .symbol-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    .symbol-table th {
+      text-align: left;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid var(--hairline-strong);
+    }
+
+    .symbol-table td {
+      padding: 0.72rem 0.75rem;
+      border-bottom: 1px solid var(--hairline);
+      vertical-align: top;
+    }
+
+    .symbol-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .symbol-table tr[data-active="true"] {
+      background: var(--fjord-tint);
+    }
+
+    .sym-badge {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.95rem;
+      white-space: nowrap;
+    }
+
+    .sym-pron {
+      display: block;
+      font-family: var(--font-sans);
+      font-weight: 400;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+
+    .sym-unit {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 760px) {
+      .symbol-table, .symbol-table thead, .symbol-table tbody, .symbol-table tr, .symbol-table td {
+        display: block;
+      }
+      .symbol-table thead { display: none; }
+      .symbol-table tr { padding: 0.6rem 0; border-bottom: 1px solid var(--hairline); }
+      .symbol-table td { border: 0; padding: 0.2rem 0.4rem; }
+    }
+
+    /* ==========================================================================
+       BANC VISUEL INTERACTIF GRAND FORMAT (SANS SURCHARGE)
+       ========================================================================== */
+    .workbench {
+      background: var(--sheet);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 1.5rem 1.6rem;
+      box-shadow: var(--shadow-sheet);
+    }
+
+    .canvas-frame {
+      border: 1px solid var(--hairline-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--paper);
+    }
+
+    canvas.hydro-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1000 / 390;
+    }
+
+    /* Phrase vivante parlée à l'oreille humaine */
+    .human-ear-readout {
+      margin: 1.15rem 0 1.35rem;
+      padding: 0.95rem 1.15rem;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      font-size: 0.96rem;
+      color: var(--ink);
+    }
+
+    .human-ear-readout strong {
+      color: var(--fjord);
+    }
+
+    /* Bande de réglages aérée */
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem 1.6rem;
+      padding-top: 0.4rem;
+    }
+
+    .ctrl-item {
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+    }
+
+    .ctrl-top label {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .ctrl-num {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--fjord);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ctrl-note {
+      font-size: 0.77rem;
+      color: var(--ink-muted);
+    }
+
+    /* Curseurs natifs accessibles (Modern Web Guidance : WebKit & Firefox séparés) */
+    input[type="range"] {
+      --slider-track-size: 0.38rem;
+      --slider-thumb-size: 1.05rem;
+      --slider-progress: 50%;
+      appearance: none;
+      -webkit-appearance: none;
+      inline-size: 100%;
+      block-size: 1.75rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--fjord);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--fjord) var(--slider-progress),
+        var(--hairline-strong) var(--slider-progress)
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+      border: 2px solid var(--sheet);
+      border-radius: 50%;
+      background: var(--fjord);
+    }
+
+    input[type="range"]::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: 999px;
+      background: var(--hairline-strong);
+    }
+
+    input[type="range"]::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: 999px;
+      background: var(--fjord);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border: 2px solid var(--sheet);
+      border-radius: 50%;
+      background: var(--fjord);
+    }
+
+    select.atlas-select {
+      width: 100%;
+      padding: 0.48rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .mode-switch button {
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--paper);
+      color: var(--ink-soft);
+      font-family: var(--font-sans);
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .mode-switch button[aria-pressed="true"] {
+      background: var(--fjord);
+      color: var(--sheet);
+      border-color: var(--fjord);
+    }
+
+    /* Bande de mesures tabulaires épurée */
+    .telemetry-strip {
+      margin-top: 1.35rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--hairline);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tel-item span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .tel-item strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 1.08rem;
+      margin-top: 0.15rem;
+      color: var(--ink);
+    }
+
+    .tel-item small {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+      margin-top: 0.1rem;
+    }
+
+    .tone-ok { color: var(--kelp) !important; }
+    .tone-warn { color: var(--sienna) !important; }
+    .tone-bad { color: var(--carmine) !important; }
+
+    /* ==========================================================================
+       ANATOMIE DES FONCTIONS LOGICIELLES (ENTRÉES -> ÉTAPES -> SORTIES)
+       ========================================================================== */
+    .code-anatomy {
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    .fn-row {
+      background: var(--sheet);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 1.25rem 1.45rem;
+    }
+
+    .fn-sig {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      color: var(--fjord);
+      font-weight: 600;
+      margin: 0 0 0.55rem;
+      word-break: break-word;
+    }
+
+    .fn-desc {
+      margin: 0 0 0.85rem;
+      max-width: 68ch;
+      font-size: 0.92rem;
+      color: var(--ink-soft);
+    }
+
+    .fn-io {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--hairline);
+      font-size: 0.84rem;
+    }
+
+    .fn-io div strong {
+      display: block;
+      color: var(--ink);
+      margin-bottom: 0.2rem;
+    }
+
+    .fn-io div span {
+      color: var(--ink-soft);
+    }
+
+    /* Explorateur d'architecture du Chapitre 1 */
+    .arch-explorer {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .arch-explorer {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .arch-list {
+      display: grid;
+      gap: 0.45rem;
+    }
+
+    .arch-item-btn {
+      text-align: left;
+      padding: 0.72rem 0.9rem;
+      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      background: var(--sheet);
+      color: var(--ink);
+      cursor: pointer;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+
+    .arch-item-btn:hover {
+      border-color: var(--hairline-strong);
+    }
+
+    .arch-item-btn[aria-pressed="true"] {
+      background: var(--fjord-tint);
+      border-color: var(--fjord);
+    }
+
+    .arch-item-btn strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      color: var(--fjord);
+    }
+
+    .arch-item-btn span {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      margin-top: 0.12rem;
+    }
+
+    /* Pied de chapitre pour lecture continue haut -> bas */
+    .chapter-footer {
+      margin-top: 4rem;
+      padding-top: 1.8rem;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div>
+        <h1 class="masthead-title">Cahier Hydrographique &amp; Logiciel du Jumeau 1:1</h1>
+        <p class="masthead-sub">Chaque formule décortiquée symbole par symbole, reliée à l'intuition physique et aux fonctions exactes du code</p>
+      </div>
+      <div class="toolbar-actions">
+        <button type="button" class="tool-btn" id="btn-pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>
+          <span id="btn-pause-label">Mettre en pause</span>
+        </button>
+        <button type="button" class="tool-btn" id="btn-theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+          <span id="btn-theme-label">Veille de nuit</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="chapter-nav-wrap" aria-label="Chapitres du cahier">
+    <div class="chapter-tablist" role="tablist" aria-label="Chapitres d'apprentissage">
+      <button type="button" role="tab" id="tab-1" aria-selected="true">1. Houle, Dispersion &amp; Surf</button>
+      <button type="button" role="tab" id="tab-2" aria-selected="false">2. Quais Jarlan, Pieux &amp; Clapotis</button>
+      <button type="button" role="tab" id="tab-3" aria-selected="false">3. Digues : Hudson, EurOtop &amp; Goda</button>
+      <button type="button" role="tab" id="tab-4" aria-selected="false">4. Bassin 2DH : Diffraction &amp; SDF</button>
+      <button type="button" role="tab" id="tab-5" aria-selected="false">5. Navire 6-DOF, Caténaire &amp; SBG</button>
+      <button type="button" role="tab" id="tab-6" aria-selected="false">6. Pieux, Affouillement, Barrage &amp; Froude</button>
+      <button type="button" role="tab" id="tab-7" aria-selected="false">7. Architecture &amp; Composants du Code</button>
+    </div>
+  </nav>
+
+  <main class="atlas-main">
+    <!-- =======================================================================
+         CHAPITRE 1 : HOULE, DISPERSION D'AIRY, ORBITES & ZONE DE SURF
+         ======================================================================= -->
+    <section role="tabpanel" id="panel-1" aria-labelledby="tab-1">
+      <div class="chapter-flow">
+        <div class="chapter-lead">
+          <h2>Comment une vague voyage du large jusqu'à la plage sans changer de rythme</h2>
+          <p>
+            Écoutez d'abord l'histoire avec une image simple : si au large il passe une vague toutes les <strong>11 secondes</strong>, cette cadence est son battement de cœur — elle restera exactement de 11 secondes jusqu'au sable de la plage. En revanche, dès que le fond marin remonte, l'eau manque de place en dessous et frotte : l'avant de la vague ralentit.
+          </p>
+          <p>
+            Comme les vagues suivantes continuent d'arriver derrière au même rythme, l'écart entre deux crêtes se comprime, la vague prend de la hauteur, puis finit par basculer en rouleau d'écume dès qu'elle dépasse les trois quarts de la hauteur d'eau disponible sous elle.
+          </p>
+        </div>
+
+        <!-- ANATOMIE COMPLÈTE DES FORMULES DU CHAPITRE 1 -->
+        <div class="section-block">
+          <h3>Anatomie lettre par lettre des trois formules de la houle</h3>
+          <p class="prose-measure">
+            Survolez ou cliquez sur n'importe quel terme coloré dans la formule : la ligne correspondante s'éclaire dans le tableau et l'instrument de mesure se met en évidence directement sur la coupe marine plus bas.
+          </p>
+
+          <!-- Formule 1A : Dispersion -->
+          <div class="equation-sheet" data-eq-group="disp">
+            <div class="equation-header">
+              <h4 class="equation-name">1. Relation de dispersion linéaire d'Airy (calcul du resserrement des vagues)</h4>
+              <span class="equation-source">crates/physics/src/houle.rs → resoudre_k(t, d)</span>
+            </div>
+
+            <div class="equation-stage" aria-label="Formule de dispersion">
+              <button type="button" class="eq-tok" data-tone="plum" data-hl="omega">ω²</button>
+              <span class="eq-op">=</span>
+              <button type="button" class="eq-tok" data-tone="sienna" data-hl="g">g</button>
+              <span class="eq-op">·</span>
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="k">k</button>
+              <span class="eq-op">·</span>
+              <button type="button" class="eq-tok" data-tone="kelp" data-hl="tanh">tanh(k · d)</button>
+              <span class="eq-op" style="margin-left:0.8rem">avec</span>
+              <button type="button" class="eq-tok" data-tone="carmine" data-hl="d">d</button>
+            </div>
+            <p class="equation-caption">Cliquez sur un symbole ci-dessus pour voir où il agit physiquement dans la mer.</p>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Effet concret quand il bouge</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="omega">
+                  <td><span class="sym-badge" style="color:var(--plum)">ω</span><span class="sym-pron">« oméga » = 2π / T</span></td>
+                  <td><strong>Cadence de la vague (pulsation).</strong> C'est simplement un tour complet (<span class="math-inline">2π ≈ 6,28</span>) divisé par la période <span class="math-inline">T</span> en secondes entre deux crêtes.</td>
+                  <td class="sym-unit">rad/s<br/>0,3 à 1,5 rad/s</td>
+                  <td>Reste <strong>strictement constant</strong> du large jusqu'à la plage pour un train de houle donné.</td>
+                </tr>
+                <tr data-hl-row="g">
+                  <td><span class="sym-badge" style="color:var(--sienna)">g</span><span class="sym-pron">« gé »</span></td>
+                  <td><strong>Gravité terrestre.</strong> C'est le poids qui tire chaque bosse d'eau vers le bas et fait osciller la surface de l'océan.</td>
+                  <td class="sym-unit">m/s²<br/>9,80665 fixe</td>
+                  <td>Sans gravité, l'eau soulevée ne redescendrait pas et aucune houle ne se propagerait.</td>
+                </tr>
+                <tr data-hl-row="k">
+                  <td><span class="sym-badge" style="color:var(--fjord)">k</span><span class="sym-pron">« ka » = 2π / L</span></td>
+                  <td><strong>Nombre d'onde (resserrement des crêtes).</strong> Indique combien de vagues tiennent dans <span class="math-inline">6,28 m</span>. C'est <strong>l'inconnue</strong> que cherche la fonction pour en déduire la longueur d'onde <span class="math-inline">L = 2π / k</span>.</td>
+                  <td class="sym-unit">rad/m<br/>0,03 à 0,30</td>
+                  <td>Quand le fond remonte, <span class="math-inline">k</span> <strong>grandit</strong> : la distance <span class="math-inline">L</span> entre deux crêtes raccourcit fortement.</td>
+                </tr>
+                <tr data-hl-row="d">
+                  <td><span class="sym-badge" style="color:var(--carmine)">d</span><span class="sym-pron">« dé »</span></td>
+                  <td><strong>Profondeur d'eau au repos.</strong> Hauteur verticale entre la surface calme de la mer et le sable ou rocher du fond à l'endroit mesuré.</td>
+                  <td class="sym-unit">mètres (m)<br/>0,5 m à 120 m</td>
+                  <td>Plus <span class="math-inline">d</span> diminue, plus la vague frotte, ralentit, se resserre et finit par casser.</td>
+                </tr>
+                <tr data-hl-row="tanh">
+                  <td><span class="sym-badge" style="color:var(--kelp)">tanh(k·d)</span><span class="sym-pron">tangente hyperbolique</span></td>
+                  <td><strong>Interrupteur naturel d'influence du fond</strong> (vaut toujours entre <span class="math-inline">0</span> et <span class="math-inline">1</span>). Au large (<span class="math-inline">k· d</span> grand), il bloque à <span class="math-inline">1</span> : la vague ne touche plus le fond. Au bord (<span class="math-inline">k· d</span> petit), il vaut presque <span class="math-inline">k· d</span>.</td>
+                  <td class="sym-unit">sans unité<br/>de 0,15 à 1,00</td>
+                  <td>Explique la transition douce entre l'eau profonde (<span class="math-inline">L<sub>0</sub> ≈ 1,56 T<sup>2</sup></span>) et le bord (<span class="math-inline">c = √(g· d)</span>).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Formule 1B : Orbites & Plafond de déferlement -->
+          <div class="equation-sheet" data-eq-group="surf">
+            <div class="equation-header">
+              <h4 class="equation-name">2. Vitesse orbitale au ras du sable et plafond de déferlement de Miche</h4>
+              <span class="equation-source">cinematique.rs + propagation.rs</span>
+            </div>
+
+            <div class="equation-stage">
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="ub">u_b,max</button>
+              <span class="eq-op">=</span>
+              <span class="eq-op">(π ·</span>
+              <button type="button" class="eq-tok" data-tone="sienna" data-hl="H">H</button>
+              <span class="eq-op">) / (T ·</span>
+              <button type="button" class="eq-tok" data-tone="plum" data-hl="sinh">sinh(k · d)</button>
+              <span class="eq-op">)</span>
+              <span class="eq-op" style="margin:0 0.9rem">|</span>
+              <button type="button" class="eq-tok" data-tone="carmine" data-hl="hb">H_b ≤ 0,78 · d</button>
+            </div>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Effet concret quand il bouge</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="H">
+                  <td><span class="sym-badge" style="color:var(--sienna)">H (ou Hm0)</span><span class="sym-pron">hauteur de vague</span></td>
+                  <td><strong>Hauteur verticale du creux à la crête.</strong> En mer réelle irrégulière, on utilise <span class="math-inline">H<sub>m0</sub> = 4√(m<sub>0</sub>)</span> (moyenne du tiers des plus hautes vagues).</td>
+                  <td class="sym-unit">mètres (m)<br/>0,5 m à 10 m</td>
+                  <td>Fait grandir proportionnellement les vitesses sous l'eau, jusqu'au plafond de rupture <span class="math-inline">H<sub>b</sub></span>.</td>
+                </tr>
+                <tr data-hl-row="ub">
+                  <td><span class="sym-badge" style="color:var(--fjord)">u_b,max</span><span class="sym-pron">vitesse au fond</span></td>
+                  <td><strong>Vitesse maximale du va-et-vient horizontal sur le fond marin</strong> (<span class="math-inline">z = -d</span>). Tout en bas, les cercles d'eau sont aplatis en ligne horizontale.</td>
+                  <td class="sym-unit">m/s<br/>0,1 à 2,5 m/s</td>
+                  <td>Dès qu'elle dépasse ~0,35 m/s sur sable fin, elle soulève les grains et creuse autour des pieux.</td>
+                </tr>
+                <tr data-hl-row="sinh">
+                  <td><span class="sym-badge" style="color:var(--plum)">sinh(k·d)</span><span class="sym-pron">amortisseur de profondeur</span></td>
+                  <td><strong>Bouclier d'épaisseur d'eau.</strong> Grandit exponentiellement avec la profondeur : à <span class="math-inline">-40 m</span>, le fond ne sent quasiment rien ; à <span class="math-inline">-1,5 m</span>, il subit toute la tempête.</td>
+                  <td class="sym-unit">sans unité<br/>0,2 à +∞</td>
+                  <td>Placé au dénominateur : plus l'eau est profonde, plus le fond marin reste calme.</td>
+                </tr>
+                <tr data-hl-row="hb">
+                  <td><span class="sym-badge" style="color:var(--carmine)">H_b ≤ 0,78·d</span><span class="sym-pron">plafond de déferlement</span></td>
+                  <td><strong>Limite physique de stabilité d'une vague.</strong> Aucune vague ne peut dépasser ~78 % de la profondeur locale sans que sa crête ne plonge en rouleau d'écume.</td>
+                  <td class="sym-unit">mètres (m)<br/>0,94 m à d=1,2m</td>
+                  <td>Protège naturellement les ouvrages très côtiers (<code>1,0–1,3 m</code>) contre les vagues géantes du large.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- BANC VISUEL INTERACTIF DU CHAPITRE 1 -->
+        <div class="section-block">
+          <h3>Banc d'essai visuel : du large (-30 m) jusqu'à la zone côtière (1,0 m – 1,3 m)</h3>
+          <div class="workbench">
+            <div class="canvas-frame">
+              <canvas id="cv-wave" class="hydro-canvas" width="1000" height="390"></canvas>
+            </div>
+
+            <div class="human-ear-readout" id="ear-wave"></div>
+
+            <div class="controls-row">
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="w-hm0">Houle au large Hm0</label>
+                  <span class="ctrl-num" id="w-hm0-val">4.2 m</span>
+                </div>
+                <input type="range" id="w-hm0" min="0.5" max="9.0" step="0.1" value="4.2" />
+                <span class="ctrl-note">Hauteur des vagues arrivant du grand large</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="w-tp">Période entre deux crêtes Tp</label>
+                  <span class="ctrl-num" id="w-tp-val">11.0 s</span>
+                </div>
+                <input type="range" id="w-tp" min="4.0" max="20.0" step="0.5" value="11.0" />
+                <span class="ctrl-note">Cadence constante de l'onde (horloge fixe)</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="w-depth">Profondeur de la sonde d</label>
+                  <span class="ctrl-num" id="w-depth-val">1.2 m</span>
+                </div>
+                <input type="range" id="w-depth" min="0.8" max="28.0" step="0.1" value="1.2" />
+                <span class="ctrl-note">Déplacez la perche de mesure du rivage vers le large</span>
+              </div>
+            </div>
+
+            <div class="telemetry-strip">
+              <div class="tel-item">
+                <span>Longueur d'onde au large L0</span>
+                <strong id="w-t-l0">188.9 m</strong>
+                <small>Formule eau profonde g·Tp² / 2π</small>
+              </div>
+              <div class="tel-item">
+                <span>Longueur à la sonde L(d)</span>
+                <strong id="w-t-ld">37.4 m</strong>
+                <small id="w-t-k">k = 0.168 rad/m · tanh(kd) = 0.20</small>
+              </div>
+              <div class="tel-item">
+                <span>Vitesse crête c / énergie cg</span>
+                <strong id="w-t-ccg">3.4 / 3.3 m/s</strong>
+                <small id="w-t-reg">Eau peu profonde (d/L = 0.032)</small>
+              </div>
+              <div class="tel-item">
+                <span>Hauteur locale H(d) &amp; Fond u_b</span>
+                <strong id="w-t-hd">0.94 m · 1.28 m/s</strong>
+                <small id="w-t-brk">Plafond Miche 0,78·d atteint</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EXPLICATION DES FONCTIONS DU CODE -->
+        <div class="section-block">
+          <h3>Comment ces fonctions s'exécutent dans le moteur Rust</h3>
+          <div class="code-anatomy">
+            <div class="fn-row">
+              <p class="fn-sig">pub fn resoudre_k(t: f64, d: f64) -&gt; Result&lt;f64, ErreurDomaine&gt;  // crates/physics/src/houle.rs</p>
+              <p class="fn-desc">
+                Dans <span class="math-inline">ω<sup>2</sup> = g· k·tanh(k· d)</span>, l'inconnue <span class="math-inline">k</span> est prisonnière à l'intérieur et à l'extérieur de <span class="math-inline">tanh</span>. Si l'on utilisait l'algorithme classique de Newton, la pente plate de <span class="math-inline">tanh(kd) → 1</span> en eau profonde provoquerait une division par zéro (<code>NaN</code>). La fonction encadre donc la solution entre sa limite peu profonde (<span class="math-inline">ω/√(gd)</span>) et sa limite profonde (<span class="math-inline">ω<sup>2</sup>/g</span>), puis resserre l'intervalle par la méthode de la fausse position (*Regula Falsi*) jusqu'à <span class="math-inline">10<sup>-14</sup></span>.
+              </p>
+              <div class="fn-io">
+                <div><strong>Ce qui entre :</strong><span><code>t</code> (période en s &gt; 0) et <code>d</code> (profondeur d'eau en m &gt; 0).</span></div>
+                <div><strong>Ce qui sort :</strong><span>Le nombre d'onde exact <code>k</code> en <span class="math-inline">rad/m</span>, ou une <code>ErreurDomaine</code> explicite si une entrée est négative ou infinie.</span></div>
+              </div>
+            </div>
+
+            <div class="fn-row">
+              <p class="fn-sig">pub fn champ_cinematique(&amp;self, x: f64, z: f64, t: f64) -&gt; Result&lt;ChampCinematique, ErreurDomaine&gt;  // cinematique.rs</p>
+              <p class="fn-desc">
+                Une fois <span class="math-inline">k</span> connu une bonne fois pour toutes dans la structure <code>HouleReguliere</code>, cette méthode évalue en n'importe quel point immergé <span class="math-inline">(x, z)</span> les quatre grandeurs dont auront besoin les calculs de pieux et d'affouillement : vitesse horizontale <span class="math-inline">u</span>, vitesse verticale <span class="math-inline">w</span>, et accélérations <span class="math-inline">∂u/∂t</span> et <span class="math-inline">∂w/∂t</span>.
+              </p>
+              <div class="fn-io">
+                <div><strong>Convention verticale :</strong><span><code>z = 0</code> à la surface calme, <code>z = -d</code> sur le fond marin (<code>z + d</code> est la hauteur au-dessus du fond).</span></div>
+                <div><strong>Garde-fou intégré :</strong><span>Refuse d'évaluer Airy linéaire au-dessus de <code>z = 0</code> pour éviter l'explosion exponentielle de <span class="math-inline">cosh(kz)</span> hors de l'eau.</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-footer">
+          <span style="color:var(--ink-muted); font-size:0.88rem;">Chapitre 1 sur 7 — Fondations de la houle</span>
+          <button type="button" class="tool-btn" data-goto-tab="tab-2">Chapitre 2 : Quais Jarlan &amp; Clapotis →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         CHAPITRE 2 : QUAIS ANTI-HOULE (JARLAN PERFORÉ VS PIEUX VS PLEIN)
+         ======================================================================= -->
+    <section role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden>
+      <div class="chapter-flow">
+        <div class="chapter-lead">
+          <h2>Pourquoi le choix et l'emplacement d'un quai décident du calme de tout le port</h2>
+          <p>
+            Si vous entourez un bassin portuaire avec des murs pleins en béton, chaque vague qui réussit à franchir l'entrée rebondit comme une balle de billard contre les quais. L'onde qui arrive croise l'onde qui repart : elles s'additionnent devant le navire en formant un <strong>clapotis</strong> sur place, et l'énergie reste piégée dans le port.
+          </p>
+          <p>
+            En remplaçant ce mur plein par un <strong>quai perforé de Jarlan</strong> ou un <strong>quai sur pieux au-dessus d'un talus d'enrochement</strong>, le quai devient lui-même un absorbeur d'énergie : plus de 85 % de la puissance de la houle est détruite dès le premier contact.
+          </p>
+        </div>
+
+        <div class="section-block">
+          <h3>Anatomie des formules de réflexion, de dissipation et de chambre Jarlan</h3>
+
+          <div class="equation-sheet" data-eq-group="jarlan">
+            <div class="equation-header">
+              <h4 class="equation-name">Clapotis devant le quai, perte d'orifice de Yu (1995) et accord quart-d'onde de Jarlan (1961)</h4>
+              <span class="equation-source">solveur_2d.rs + port_agitation.rs</span>
+            </div>
+
+            <div class="equation-stage">
+              <button type="button" class="eq-tok" data-tone="carmine" data-hl="hposte">Hs_poste</button>
+              <span class="eq-op">=</span>
+              <button type="button" class="eq-tok" data-tone="sienna" data-hl="hinc">Hs_inc</button>
+              <span class="eq-op">· √(1 +</span>
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="kr">Kr²</button>
+              <span class="eq-op">)</span>
+              <span class="eq-op" style="margin:0 0.7rem">|</span>
+              <button type="button" class="eq-tok" data-tone="plum" data-hl="eps">Δp ∝ u|u| / (2·Cd²·ε²)</button>
+              <span class="eq-op" style="margin:0 0.7rem">|</span>
+              <button type="button" class="eq-tok" data-tone="kelp" data-hl="bc">Bc ≈ L / 4</button>
+            </div>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Effet concret sur le bassin</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="kr">
+                  <td><span class="sym-badge" style="color:var(--fjord)">Kr</span><span class="sym-pron">coeff. de réflexion</span></td>
+                  <td><strong>Hauteur de la vague renvoyée divisée par la vague reçue.</strong> L'énergie étant liée au carré de la hauteur, la part d'énergie détruite dans le quai vaut exactement <strong><span class="math-inline">1 - K<sub>r</sub><sup>2</sup></span></strong>.</td>
+                  <td class="sym-unit">sans unité (0 à 1)<br/>Plein 0,95 · Jarlan 0,27</td>
+                  <td>À <span class="math-inline">K<sub>r</sub> = 0,95</span>, seules <span class="math-inline">10%</span> d'énergie disparaissent. À <span class="math-inline">K<sub>r</sub> = 0,27</span>, <strong><span class="math-inline">92,7%</span> sont détruites !</strong></td>
+                </tr>
+                <tr data-hl-row="hinc">
+                  <td><span class="sym-badge" style="color:var(--sienna)">Hs_inc</span><span class="sym-pron">houle incidente</span></td>
+                  <td><strong>Hauteur significative arrivant vers le quai</strong> après avoir contourné la digue extérieure.</td>
+                  <td class="sym-unit">mètres (m)<br/>0,2 m à 1,8 m</td>
+                  <td>C'est l'onde d'entrée que le quai doit calmer.</td>
+                </tr>
+                <tr data-hl-row="hposte">
+                  <td><span class="sym-badge" style="color:var(--carmine)">Hs_poste</span><span class="sym-pron">agitation totale</span></td>
+                  <td><strong>Hauteur totale ressentie devant la paroi</strong> (onde entrante + onde renvoyée superposées).</td>
+                  <td class="sym-unit">mètres (m)<br/>Seuil navire ~0,45 m</td>
+                  <td>Un mur plein gonfle l'agitation de <span class="math-inline">+38%</span> (<span class="math-inline">√(1+0,95<sup>2</sup>)=1,38</span>) contre <span class="math-inline">+3,5%</span> pour un Jarlan.</td>
+                </tr>
+                <tr data-hl-row="eps">
+                  <td><span class="sym-badge" style="color:var(--plum)">ε et Cd</span><span class="sym-pron">« epsilon » porosité</span></td>
+                  <td><strong>Fraction de surface percée de trous (<span class="math-inline">ε</span>)</strong> dans le mur avant et contraction du jet (<span class="math-inline">C<sub>d</sub> ≈ 0,68</span>). L'eau accélère brutalement dans les trous et dissipe son énergie en tourbillons.</td>
+                  <td class="sym-unit">% de vide<br/>Idéal : 20 % à 30 %</td>
+                  <td>Si <span class="math-inline">ε</span> est trop petit (<span class="math-inline">&lt;10%</span>), le mur redevient plein ; s'il est trop grand (<span class="math-inline">&gt;45%</span>), l'eau traverse sans freiner.</td>
+                </tr>
+                <tr data-hl-row="bc">
+                  <td><span class="sym-badge" style="color:var(--kelp)">Bc ≈ L / 4</span><span class="sym-pron">largeur de chambre</span></td>
+                  <td><strong>Distance entre la paroi percée avant et le mur plein du fond.</strong> Si elle vaut le quart de la longueur d'onde <span class="math-inline">L</span>, l'aller-retour (<span class="math-inline">L/4 + L/4 = L/2</span>) décale l'onde d'un demi-tour.</td>
+                  <td class="sym-unit">mètres (m)<br/>8 m à 22 m</td>
+                  <td>La bosse qui ressort de la chambre tombe pile dans le creux suivant et <strong>éteint l'onde réfléchie</strong>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3>Banc d'essai visuel : comparez les trois architectures de quai en direct</h3>
+          <div class="workbench">
+            <div class="mode-switch" role="group" aria-label="Architecture du quai">
+              <button type="button" data-quay-type="jarlan" aria-pressed="true">Quai Caisson Perforé Jarlan</button>
+              <button type="button" data-quay-type="pieux" aria-pressed="false">Quai sur Pieux + Talus Absorbant</button>
+              <button type="button" data-quay-type="plein" aria-pressed="false">Quai Poids Plein (Réfléchissant)</button>
+            </div>
+
+            <div class="canvas-frame">
+              <canvas id="cv-quay" class="hydro-canvas" width="1000" height="390"></canvas>
+            </div>
+
+            <div class="human-ear-readout" id="ear-quay"></div>
+
+            <div class="controls-row">
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="q-bc">Largeur de chambre / quai Bc</label>
+                  <span class="ctrl-num" id="q-bc-val">15.0 m</span>
+                </div>
+                <input type="range" id="q-bc" min="3.0" max="32.0" step="0.5" value="15.0" />
+                <span class="ctrl-note">Cherchez le creux minimal de la courbe à droite (Bc ≈ L/4)</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="q-poro">Ouverture des trous ε (Jarlan)</label>
+                  <span class="ctrl-num" id="q-poro-val">25 %</span>
+                </div>
+                <input type="range" id="q-poro" min="8" max="48" step="1" value="25" />
+                <span class="ctrl-note">Pourcentage de vide de la paroi avant perforée</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="q-tp">Période de la houle Tp</label>
+                  <span class="ctrl-num" id="q-tp-val">8.5 s</span>
+                </div>
+                <input type="range" id="q-tp" min="4.0" max="22.0" step="0.5" value="8.5" />
+                <span class="ctrl-note">Allonge L : testez 18 s pour voir l'effet des ondes longues !</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="q-hinc">Houle incidente Hs_inc</label>
+                  <span class="ctrl-num" id="q-hinc-val">0.65 m</span>
+                </div>
+                <input type="range" id="q-hinc" min="0.15" max="2.00" step="0.05" value="0.65" />
+                <span class="ctrl-note">Hauteur arrivant vers le front d'accostage</span>
+              </div>
+            </div>
+
+            <div class="telemetry-strip">
+              <div class="tel-item">
+                <span>Coefficient de réflexion Kr</span>
+                <strong id="q-t-kr">0.24</strong>
+                <small>0 = absorbe tout · 1 = renvoie tout</small>
+              </div>
+              <div class="tel-item">
+                <span>Énergie détruite (1 − Kr²)</span>
+                <strong id="q-t-ediss" class="tone-ok">94.2 %</strong>
+                <small>Énergie convertie en tourbillons</small>
+              </div>
+              <div class="tel-item">
+                <span>Accord quart-d'onde Bc / L</span>
+                <strong id="q-t-bcl">0.22</strong>
+                <small id="q-t-l">Longueur d'onde locale L = 66.8 m</small>
+              </div>
+              <div class="tel-item">
+                <span>Agitation totale au poste Hs_poste</span>
+                <strong id="q-t-hp">0.67 m</strong>
+                <small>Clapotis partiel compris</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3>Comment le quai est modélisé dans le code (<code>solveur_2d.rs</code>)</h3>
+          <div class="code-anatomy">
+            <div class="fn-row">
+              <p class="fn-sig">FamilleOuvrage2D::QuaiJarlan  // crates/physics/src/solveur_2d.rs (lignes 549–580)</p>
+              <p class="fn-desc">
+                Lorsqu'un quai Jarlan est posé ou étiré à la souris dans la scène 3D, le solveur 2DH ne triche pas avec un simple chiffre fixe : il découpe réellement l'empreinte du quai en <strong>trois bandes physiques</strong> sur la grille : (1) à l'avant, une paroi poreuse qui inflige la perte de charge quadratique d'orifice <span class="math-inline">b<sub>orifice</sub> = 1 / (2 C<sub>d</sub><sup>2</sup> ε<sup>2</sup> e)</span>, (2) au centre, la chambre d'eau libre de largeur <span class="math-inline">B<sub>c</sub></span> où l'onde oscille, et (3) au fond, un mur arrière imperméable évalué par fonction distance signée (SDF).
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-footer">
+          <button type="button" class="tool-btn" data-goto-tab="tab-1">← Chapitre 1</button>
+          <button type="button" class="tool-btn" data-goto-tab="tab-3">Chapitre 3 : Digues, Blocs &amp; Caissons →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         CHAPITRE 3 : DIGUES (HUDSON, EUROTOP 2018 & CAISSON GODA)
+         ======================================================================= -->
+    <section role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden>
+      <div class="chapter-flow">
+        <div class="chapter-lead">
+          <h2>Tenir face à la tempête : le poids des blocs, la hauteur du mur et la poussée sous les caissons</h2>
+          <p>
+            Une digue extérieure doit réussir trois examens à la fois : ses blocs de carapace ne doivent pas être arrachés par les vagues (<strong>Hudson / Van der Meer</strong>), les paquets de mer ne doivent pas franchir la crête en quantité dangereuse (<strong>EurOtop 2018</strong>), et s'il s'agit d'un caisson vertical en béton, il ne doit ni glisser ni basculer sous l'effet combiné de la poussée avant et du soulèvement par en dessous (<strong>Goda–Takahashi</strong>).
+          </p>
+        </div>
+
+        <div class="section-block">
+          <h3>Anatomie complète des trois grandes formules de dimensionnement des digues</h3>
+
+          <!-- Hudson -->
+          <div class="equation-sheet" data-eq-group="hudson">
+            <div class="equation-header">
+              <h4 class="equation-name">1. Formule de Hudson : poids minimal d'un bloc de carapace pour ne pas être arraché</h4>
+              <span class="equation-source">crates/physics/src/stabilite.rs → hudson_masse50_kg</span>
+            </div>
+
+            <div class="equation-stage">
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="m50">M50</button>
+              <span class="eq-op">= (</span>
+              <button type="button" class="eq-tok" data-tone="plum" data-hl="rhor">ρ_r</button>
+              <span class="eq-op">·</span>
+              <button type="button" class="eq-tok" data-tone="carmine" data-hl="hs3">Hs³</button>
+              <span class="eq-op">) / (</span>
+              <button type="button" class="eq-tok" data-tone="kelp" data-hl="kd">KD</button>
+              <span class="eq-op">·</span>
+              <button type="button" class="eq-tok" data-tone="sienna" data-hl="delta3">Δ³</button>
+              <span class="eq-op">·</span>
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="cot">cot α</button>
+              <span class="eq-op">)</span>
+            </div>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Effet concret quand il bouge</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="m50">
+                  <td><span class="sym-badge" style="color:var(--fjord)">M50 et Dn50</span><span class="sym-pron">masse &amp; taille</span></td>
+                  <td><strong>Masse médiane d'un bloc</strong> (<span class="math-inline">M<sub>50</sub></span>) et arête du cube équivalent <span class="math-inline">D<sub>n50</sub> = (M<sub>50</sub>/ρ<sub>r</sub>)<sup>1/3</sup></span>.</td>
+                  <td class="sym-unit">kg (ou tonnes) et m<br/>2 t à 35 t</td>
+                  <td>Donne directement le gabarit des blocs posés en 3D sur le talus.</td>
+                </tr>
+                <tr data-hl-row="hs3">
+                  <td><span class="sym-badge" style="color:var(--carmine)">Hs³</span><span class="sym-pron">houle au cube !</span></td>
+                  <td><strong>Hauteur significative au pied élevée à la puissance 3.</strong> C'est la loi la plus sévère du génie maritime.</td>
+                  <td class="sym-unit">m³<br/>5³ = 125 · 10³ = 1000</td>
+                  <td><strong>Doubler la hauteur des vagues oblige à multiplier le poids de chaque bloc par 8 !</strong></td>
+                </tr>
+                <tr data-hl-row="delta3">
+                  <td><span class="sym-badge" style="color:var(--sienna)">Δ³</span><span class="sym-pron">« delta cube »</span></td>
+                  <td><strong>Densité relative sous l'eau</strong> <span class="math-inline">Δ = (ρ<sub>r</sub> / ρ<sub>w</sub>) - 1</span>, élevée au cube. Tient compte de la poussée d'Archimède qui allège le bloc immergé.</td>
+                  <td class="sym-unit">sans unité<br/>Δ ≈ 1,34 (béton/mer)</td>
+                  <td>Un béton haute densité (<span class="math-inline">2600</span> au lieu de <span class="math-inline">2350 kg/m<sup>3</sup></span>) réduit de près de <span class="math-inline">40%</span> le poids requis !</td>
+                </tr>
+                <tr data-hl-row="kd">
+                  <td><span class="sym-badge" style="color:var(--kelp)">KD</span><span class="sym-pron">coeff. de stabilité</span></td>
+                  <td><strong>Capacité d'accrochage géométrique entre blocs voisins.</strong> Une roche ronde roule vite ; un Accropode se verrouille à ses voisins.</td>
+                  <td class="sym-unit">sans unité<br/>Roche 3,5 · Accropode 12</td>
+                  <td>Passer de la roche (<span class="math-inline">3,5</span>) à l'Accropode (<span class="math-inline">12</span>) divise le poids unitaire par <strong>3,4</strong>.</td>
+                </tr>
+                <tr data-hl-row="cot">
+                  <td><span class="sym-badge" style="color:var(--fjord)">cot α</span><span class="sym-pron">douceur de pente</span></td>
+                  <td><strong>Recul horizontal pour 1 m de montée verticale</strong> (ex. pente <span class="math-inline">2/1 ⇒ cotα = 2,0</span>).</td>
+                  <td class="sym-unit">sans unité<br/>1,33 (raide) à 3,0 (doux)</td>
+                  <td>Adoucir la pente soulage les blocs, mais consomme plus de volume d'enrochement au fond.</td>
+                </tr>
+                <tr data-hl-row="rhor">
+                  <td><span class="sym-badge" style="color:var(--plum)">ρ_r et ρ_w</span><span class="sym-pron">« rhô » densités</span></td>
+                  <td><strong>Masse de <span class="math-inline">1 m<sup>3</sup></span> de bloc (<span class="math-inline">ρ<sub>r</sub></span>) et de <span class="math-inline">1 m<sup>3</sup></span> d'eau (<span class="math-inline">ρ<sub>w</sub></span>).</strong></td>
+                  <td class="sym-unit">kg/m³<br/>2400..2650 / 1025 mer</td>
+                  <td>Toujours mesurées sur les carrières réelles du projet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- EurOtop & Goda -->
+          <div class="equation-sheet" data-eq-group="eurotop">
+            <div class="equation-header">
+              <h4 class="equation-name">2. Franchissement EurOtop (2018) et glissement d'un caisson vertical de Goda</h4>
+              <span class="equation-source">eurotop.rs + caisson.rs</span>
+            </div>
+
+            <div class="equation-stage">
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="q">q</button>
+              <span class="eq-op">∝ √(g·Hm0³) · exp[ −( 2,7 ·</span>
+              <button type="button" class="eq-tok" data-tone="kelp" data-hl="rc">Rc</button>
+              <span class="eq-op">/ (ξ · Hm0 ·</span>
+              <button type="button" class="eq-tok" data-tone="plum" data-hl="gf">γ_f</button>
+              <span class="eq-op">) )^1,3 ]</span>
+              <span class="eq-op" style="margin:0 0.6rem">|</span>
+              <button type="button" class="eq-tok" data-tone="carmine" data-hl="sf">SF_gliss = μ·(W' − U) / P</button>
+            </div>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Effet concret quand il bouge</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="q">
+                  <td><span class="sym-badge" style="color:var(--fjord)">q</span><span class="sym-pron">débit de surverse</span></td>
+                  <td><strong>Litres d'eau franchissant la crête chaque seconde</strong> sur 1 mètre de largeur de digue.</td>
+                  <td class="sym-unit">L/s par mètre<br/>&lt; 0,5 sûr · &gt; 20 sévère</td>
+                  <td>Détermine si des camions, piétons ou conduites peuvent circuler derrière le mur.</td>
+                </tr>
+                <tr data-hl-row="rc">
+                  <td><span class="sym-badge" style="color:var(--kelp)">Rc</span><span class="sym-pron">revanche de crête</span></td>
+                  <td><strong>Hauteur du sommet du mur au-dessus du niveau calme de la mer.</strong></td>
+                  <td class="sym-unit">mètres (m)<br/>2 m à 12 m</td>
+                  <td>Agit dans une exponentielle négative puissance <span class="math-inline">1,3</span> : <span class="math-inline">+1 m</span> de mur coupe radicalement les paquets de mer !</td>
+                </tr>
+                <tr data-hl-row="gf">
+                  <td><span class="sym-badge" style="color:var(--plum)">γ_f et ξ</span><span class="sym-pron">rugosité &amp; Iribarren</span></td>
+                  <td><strong>Rugosité de la carapace (<span class="math-inline">γ<sub>f</sub></span>)</strong> et paramètre de pente <span class="math-inline">ξ = tanα / √(H<sub>m0)/L<sub>0</sub></sub></span>.</td>
+                  <td class="sym-unit">sans unité<br/>γ_f = 1,0 lisse · 0,40 roche</td>
+                  <td>Les vides entre blocs rugueux (<span class="math-inline">γ<sub>f</sub> ≈ 0,40</span>) avalent la lame d'eau montante.</td>
+                </tr>
+                <tr data-hl-row="sf">
+                  <td><span class="sym-badge" style="color:var(--carmine)">W', U, P, μ</span><span class="sym-pron">bilan Goda caisson</span></td>
+                  <td>Pour un caisson vertical : <strong><span class="math-inline">W'</span></strong> est son poids sous l'eau, <strong><span class="math-inline">U</span></strong> la sous-pression qui le soulève par-dessous, <strong><span class="math-inline">P</span></strong> la poussée horizontale de la vague, et <strong><span class="math-inline">μ ≈ 0,60</span></strong> le frottement sur l'assise.</td>
+                  <td class="sym-unit">kN/m et SF ≥ 1,20</td>
+                  <td>Si <span class="math-inline">U</span> soulève trop le caisson, <span class="math-inline">(W'-U)</span> chute et le caisson glisse sous la poussée <span class="math-inline">P</span> !</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3>Banc d'essai visuel : Digue à talus multicouche et Caisson vertical de Goda</h3>
+          <div class="workbench">
+            <div class="mode-switch" role="group" aria-label="Type de digue">
+              <button type="button" data-bw-mode="talus" aria-pressed="true">Digue à Talus (Blocs Hudson + Surverse EurOtop)</button>
+              <button type="button" data-bw-mode="caisson" aria-pressed="false">Digue Caisson Vertical (Pressions P &amp; Soulèvement U de Goda)</button>
+            </div>
+
+            <div class="canvas-frame">
+              <canvas id="cv-bw" class="hydro-canvas" width="1000" height="390"></canvas>
+            </div>
+
+            <div class="human-ear-readout" id="ear-bw"></div>
+
+            <div class="controls-row">
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="bw-hs">Houle au pied Hs</label>
+                  <span class="ctrl-num" id="bw-hs-val">5.5 m</span>
+                </div>
+                <input type="range" id="bw-hs" min="1.0" max="11.0" step="0.25" value="5.5" />
+                <span class="ctrl-note">Observez la taille des blocs grossir en Hs³</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="bw-armor">Famille de bloc carapace</label>
+                </div>
+                <select id="bw-armor" class="atlas-select">
+                  <option value="rock">Roche naturelle Voronoï (KD = 3.5, γf = 0.40)</option>
+                  <option value="antifer" selected>Cube Antifer rainuré (KD = 7.0, γf = 0.47)</option>
+                  <option value="tetrapod">Tétrapode (KD = 8.0, γf = 0.38)</option>
+                  <option value="accropode">Accropode monocouche (KD = 12.0, γf = 0.46)</option>
+                </select>
+                <span class="ctrl-note">Change l'imbrication KD et le freinage γf</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="bw-cot">Douceur du talus cot(α)</label>
+                  <span class="ctrl-num" id="bw-cot-val">2.00</span>
+                </div>
+                <input type="range" id="bw-cot" min="1.33" max="3.5" step="0.05" value="2.0" />
+                <span class="ctrl-note">Recul horizontal pour 1 m vertical</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="bw-rc">Revanche de crête Rc</label>
+                  <span class="ctrl-num" id="bw-rc-val">6.5 m</span>
+                </div>
+                <input type="range" id="bw-rc" min="1.5" max="13.0" step="0.25" value="6.5" />
+                <span class="ctrl-note">Hauteur du couronnement au-dessus de l'eau calme</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="bw-width">Largeur du caisson B (Goda)</label>
+                  <span class="ctrl-num" id="bw-width-val">19.0 m</span>
+                </div>
+                <input type="range" id="bw-width" min="8.0" max="34.0" step="0.5" value="19.0" />
+                <span class="ctrl-note">Augmente le poids stabilisateur W' en mode Caisson</span>
+              </div>
+            </div>
+
+            <div class="telemetry-strip">
+              <div class="tel-item">
+                <span>Poids unitaire Hudson M50</span>
+                <strong id="bw-t-m50">11.4 t</strong>
+                <small id="bw-t-dn">Gabarit Dn50 = 1.68 m</small>
+              </div>
+              <div class="tel-item">
+                <span>Jet maximal Run-up Ru2%</span>
+                <strong id="bw-t-ru">5.82 m</strong>
+                <small id="bw-t-xi">Iribarren ξ = 2.84</small>
+              </div>
+              <div class="tel-item">
+                <span>Débit de surverse EurOtop q</span>
+                <strong id="bw-t-q">1.42 L/s/m</strong>
+                <small id="bw-t-qnote">Moyenne temporelle en crête</small>
+              </div>
+              <div class="tel-item">
+                <span>Sécurité glissement Caisson Goda</span>
+                <strong id="bw-t-sf">SF = 1.52</strong>
+                <small>Exigence normative ≥ 1.20</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-footer">
+          <button type="button" class="tool-btn" data-goto-tab="tab-2">← Chapitre 2</button>
+          <button type="button" class="tool-btn" data-goto-tab="tab-4">Chapitre 4 : Bassin 2DH, Diffraction &amp; SDF →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         CHAPITRE 4 : BASSIN SPATIAL 2DH, DIFFRACTION & SDF SANS ESCALIER
+         ======================================================================= -->
+    <section role="tabpanel" id="panel-4" aria-labelledby="tab-4" hidden>
+      <div class="chapter-flow">
+        <div class="chapter-lead">
+          <h2>Contourner les digues et orienter librement les quais sans effet d'escalier</h2>
+          <p>
+            Vue du ciel, une houle qui frôle l'extrémité d'une digue (son <strong>musoir</strong>) pivote en arcs de cercles dans la zone abritée, exactement comme une voix qu'on entend derrière le coin d'un mur : c'est la <strong>diffraction</strong>.
+          </p>
+          <p>
+            Et lorsque vous faites glisser ou pivoter un quai à 28° à la souris sur une grille de calcul carrée, une méthode naïve transformerait ce quai oblique en marches d'escalier (« effet Tetris / Minecraft ») qui renverraient de fausses vagues dans tous les sens. Notre moteur utilise une <strong>Fonction Distance Signée (SDF)</strong> pour conserver un parement mathématiquement lisse à n'importe quel angle.
+          </p>
+        </div>
+
+        <div class="section-block">
+          <h3>Anatomie des équations du solveur spatial 2DH et de la boîte SDF orientée</h3>
+
+          <div class="equation-sheet" data-eq-group="sdf">
+            <div class="equation-header">
+              <h4 class="equation-name">Gravité dispersive effective, freinage poreux implicite et distance signée SDF</h4>
+              <span class="equation-source">crates/physics/src/solveur_2d.rs</span>
+            </div>
+
+            <div class="equation-stage">
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="geff">g_eff = g · tanh(kh₀)/(kh₀)</button>
+              <span class="eq-op" style="margin:0 0.6rem">|</span>
+              <button type="button" class="eq-tok" data-tone="sienna" data-hl="forch">R(u) = a·u + b·|u|·u</button>
+              <span class="eq-op" style="margin:0 0.6rem">|</span>
+              <button type="button" class="eq-tok" data-tone="kelp" data-hl="phi">ϕ(s,r) = ‖max(|q|,0)‖ + min(max(qs,qr),0)</button>
+            </div>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Pourquoi il est dans le solveur</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="geff">
+                  <td><span class="sym-badge" style="color:var(--fjord)">g_eff(x, z)</span><span class="sym-pron">gravité corrigée</span></td>
+                  <td><strong>Gravité effective locale.</strong> Les équations d'eau peu profonde classiques iraient trop vite au large (<span class="math-inline">√(gh<sub>0</sub>)</span>). Ce facteur les accorde pile sur la vraie vitesse d'Airy en tout point <span class="math-inline">(x,z)</span>.</td>
+                  <td class="sym-unit">m/s²<br/>de 0,8 à 9,81 m/s²</td>
+                  <td>Garantit la bonne longueur d'onde et la bonne réfraction de <span class="math-inline">-100 m</span> jusqu'à <span class="math-inline">0 m</span>.</td>
+                </tr>
+                <tr data-hl-row="forch">
+                  <td><span class="sym-badge" style="color:var(--sienna)">a et b</span><span class="sym-pron">Darcy–Forchheimer</span></td>
+                  <td><strong>Coefficients de freinage interne des pierres poreuses</strong> (van Gent 1995) : <span class="math-inline">a</span> est le frottement doux visqueux, <span class="math-inline">b</span> est le freinage turbulent derrière les enrochements de taille <span class="math-inline">D<sub>50</sub></span> et porosité <span class="math-inline">n</span>.</td>
+                  <td class="sym-unit">a en s⁻¹ · b en m⁻¹</td>
+                  <td>Divisés implicitement à chaque pas de temps : le calcul ne diverge jamais, même dans un noyau très serré.</td>
+                </tr>
+                <tr data-hl-row="phi">
+                  <td><span class="sym-badge" style="color:var(--kelp)">ϕ(s, r) et ∇ϕ</span><span class="sym-pron">« phi » distance signée</span></td>
+                  <td><strong>Distance exacte en mètres entre le centre d'une maille d'eau et la paroi tournée du quai</strong>, avec <span class="math-inline">q<sub>s</sub> = |s| - L/2</span> et <span class="math-inline">q<sub>r</sub> = |r| - B/2</span> dans le repère local du quai.</td>
+                  <td class="sym-unit">mètres (m)<br/>ϕ = 0 sur le mur</td>
+                  <td>Sa pente <span class="math-inline">∇ϕ</span> donne la <strong>vraie perpendiculaire lisse du mur</strong> quel que soit l'angle de rotation à la souris !</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3>Banc d'essai visuel : diffraction en passe portuaire et comparaison SDF vs Escalier</h3>
+          <div class="workbench">
+            <div class="mode-switch" role="group" aria-label="Méthode géométrique de paroi">
+              <button type="button" data-sdf-mode="sdf" aria-pressed="true">Frontière lisse Cut-Cell SDF (utilisée par notre moteur)</button>
+              <button type="button" data-sdf-mode="stair" aria-pressed="false">Grille en escalier naïve (pour voir le défaut évité)</button>
+            </div>
+
+            <div class="canvas-frame">
+              <canvas id="cv-2dh" class="hydro-canvas" width="1000" height="390"></canvas>
+            </div>
+
+            <div class="human-ear-readout" id="ear-2dh"></div>
+
+            <div class="controls-row">
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="d2-pass">Largeur de la passe d'entrée W</label>
+                  <span class="ctrl-num" id="d2-pass-val">150 m</span>
+                </div>
+                <input type="range" id="d2-pass" min="50" max="340" step="10" value="150" />
+                <span class="ctrl-note">Ouverture laissée aux navires à l'entrée du port</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="d2-qangle">Orientation du quai intérieur θ</label>
+                  <span class="ctrl-num" id="d2-qangle-val">28 °</span>
+                </div>
+                <input type="range" id="d2-qangle" min="-45" max="45" step="1" value="28" />
+                <span class="ctrl-note">Faites pivoter le quai et comparez les deux boutons ci-dessus</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="d2-tp">Période de houle Tp</label>
+                  <span class="ctrl-num" id="d2-tp-val">10.0 s</span>
+                </div>
+                <input type="range" id="d2-tp" min="5.0" max="18.0" step="0.5" value="10.0" />
+                <span class="ctrl-note">Une houle longue contourne plus facilement le musoir</span>
+              </div>
+            </div>
+
+            <div class="telemetry-strip">
+              <div class="tel-item">
+                <span>Longueur d'onde dans le bassin L</span>
+                <strong id="d2-t-l">105.2 m</strong>
+                <small>Calculée par 15 m de fond</small>
+              </div>
+              <div class="tel-item">
+                <span>Ouverture relative W / L</span>
+                <strong id="d2-t-wl">1.43</strong>
+                <small>Plus ce rapport est bas, meilleur est l'abri</small>
+              </div>
+              <div class="tel-item">
+                <span>Coefficient de diffraction Kd au quai</span>
+                <strong id="d2-t-kd" class="tone-ok">0.24</strong>
+                <small>24 % de la hauteur d'entrée atteint ce poste</small>
+              </div>
+              <div class="tel-item">
+                <span>Précision des normales du quai</span>
+                <strong id="d2-t-err" class="tone-ok">Erreur 0.0 ° (SDF)</strong>
+                <small>Glissement sans diffraction parasite</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-footer">
+          <button type="button" class="tool-btn" data-goto-tab="tab-3">← Chapitre 3</button>
+          <button type="button" class="tool-btn" data-goto-tab="tab-5">Chapitre 5 : Navire 6-DOF, Caténaire &amp; SBG →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         CHAPITRE 5 : NAVIRE 6-DOF, CHAÎNETTE CATÉNAIRE & CENTRALE SBG EKINOX
+         ======================================================================= -->
+    <section role="tabpanel" id="panel-5" aria-labelledby="tab-5" hidden>
+      <div class="chapter-flow">
+        <div class="chapter-lead">
+          <h2>Lorsque le projet accueille un navire : pied de pilote, résonance, aussières et capteur inertiel</h2>
+          <p>
+            Ce module ne s'active que pour les projets portuaires qui le demandent. Un grand navire amarré à quai obéit à trois lois critiques : il lui faut toujours une marge d'eau de sécurité sous sa quille pour ne pas talonner le fond, la période des vagues ne doit pas tomber sur le rythme naturel de balancement de sa coque (résonance de roulis), et ses câbles d'amarrage suivent une courbe en chaînette qui se raidit brusquement dès que le mou disparaît.
+          </p>
+        </div>
+
+        <div class="section-block">
+          <h3>Anatomie des formules d'amarrage caténaire et du bras de levier SBG Ekinox</h3>
+
+          <div class="equation-sheet" data-eq-group="ship">
+            <div class="equation-header">
+              <h4 class="equation-name">Pied de pilote PIANC, chaînette hyperbolique exacte et accélération du mât capteur SBG</h4>
+              <span class="equation-source">catenary.ts + port_agitation.rs</span>
+            </div>
+
+            <div class="equation-stage">
+              <button type="button" class="eq-tok" data-tone="kelp" data-hl="ukc">d ≥ 1,12 · T_nav</button>
+              <span class="eq-op" style="margin:0 0.5rem">|</span>
+              <button type="button" class="eq-tok" data-tone="sienna" data-hl="cat">a · sinh( X / 2a ) = L / 2</button>
+              <span class="eq-op" style="margin:0 0.5rem">|</span>
+              <button type="button" class="eq-tok" data-tone="plum" data-hl="sbg">a_P = a_G + ω̇ × r + ω × (ω × r)</button>
+            </div>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Effet concret en exploitation</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="ukc">
+                  <td><span class="sym-badge" style="color:var(--kelp)">d et T_nav</span><span class="sym-pron">pied de pilote</span></td>
+                  <td><strong>Profondeur d'eau draguée au poste (<span class="math-inline">d</span>)</strong> comparée au <strong>tirant d'eau enfoncé du navire (<span class="math-inline">T<sub>nav</sub></span>)</strong>. La règle PIANC exige au moins <span class="math-inline">12%</span> de marge sous la quille.</td>
+                  <td class="sym-unit">mètres (m)<br/>GNL : T_nav = 11,8 m</td>
+                  <td>Sous <span class="math-inline">1,12· T<sub>nav</sub></span>, le pilonnement et le roulis risquent de faire cogner la coque sur le fond.</td>
+                </tr>
+                <tr data-hl-row="cat">
+                  <td><span class="sym-badge" style="color:var(--sienna)">X, L, q et a</span><span class="sym-pron">chaînette d'aussière</span></td>
+                  <td><strong>Portée horizontale <span class="math-inline">X</span></strong> entre le bollard et le bord, <strong>longueur déroulée du câble <span class="math-inline">L</span></strong> (<span class="math-inline">L &gt; X</span>), poids linéique <span class="math-inline">q</span> (<span class="math-inline">N/m</span>), et paramètre de tension <span class="math-inline">a = H<sub>horiz</sub> / q</span>.</td>
+                  <td class="sym-unit">X, L, a en m<br/>Seuil : T_max ≤ 50% MBL</td>
+                  <td>Dès que le navire s'écarte et que <span class="math-inline">X</span> rattrape <span class="math-inline">L</span>, la flèche disparaît et la tension s'envole vers la rupture (MBL).</td>
+                </tr>
+                <tr data-hl-row="sbg">
+                  <td><span class="sym-badge" style="color:var(--plum)">r, ω et ω̇</span><span class="sym-pron">bras de levier IMU</span></td>
+                  <td>La centrale inertielle <strong>SBG Ekinox</strong> est posée en <span class="math-inline">P</span> à une distance <span class="math-inline"><strong>r</strong></span> du centre de gravité <span class="math-inline">G</span>. <span class="math-inline"><strong>ω</strong></span> est la vitesse de rotation du navire et <span class="math-inline">ω̇</span> son accélération angulaire.</td>
+                  <td class="sym-unit">r en m · a en m/s²</td>
+                  <td>Permet de soustraire le fouettement du mât (<span class="math-inline">ω̇×<strong>r</strong></span>) pour retrouver le vrai mouvement de la coque en <span class="math-inline">G</span>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3>Banc d'essai visuel : poste à quai 6-DOF, chaînette et capteur SBG Ekinox</h3>
+          <div class="workbench">
+            <div class="canvas-frame">
+              <canvas id="cv-ship" class="hydro-canvas" width="1000" height="390"></canvas>
+            </div>
+
+            <div class="human-ear-readout" id="ear-ship"></div>
+
+            <div class="controls-row">
+              <div class="ctrl-item">
+                <div class="ctrl-top"><label for="sh-class">Classe de navire amarré</label></div>
+                <select id="sh-class" class="atlas-select">
+                  <option value="lng" selected>Méthanier GNL 295 m (T=11.8 m, T_roulis=14.2 s)</option>
+                  <option value="box">Porte-Conteneurs 400 m (T=14.5 m, T_roulis=18.5 s)</option>
+                  <option value="bulk">Vraquier 225 m (T=12.8 m, T_roulis=11.8 s)</option>
+                  <option value="roro">Navire Ro-Ro 190 m (T=7.6 m, T_roulis=12.6 s)</option>
+                </select>
+                <span class="ctrl-note">Chaque coque a sa propre période naturelle de roulis</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="sh-hs">Agitation au poste Hs</label>
+                  <span class="ctrl-num" id="sh-hs-val">0.38 m</span>
+                </div>
+                <input type="range" id="sh-hs" min="0.10" max="1.60" step="0.02" value="0.38" />
+                <span class="ctrl-note">Hauteur d'onde résiduelle devant le quai</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="sh-tp">Période des vagues Tp</label>
+                  <span class="ctrl-num" id="sh-tp-val">11.0 s</span>
+                </div>
+                <input type="range" id="sh-tp" min="6.0" max="22.0" step="0.2" value="11.0" />
+                <span class="ctrl-note">Mettez 14.2 s sur le GNL pour voir la résonance !</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="sh-depth">Profondeur draguée d</label>
+                  <span class="ctrl-num" id="sh-depth-val">15.5 m</span>
+                </div>
+                <input type="range" id="sh-depth" min="9.0" max="24.0" step="0.2" value="15.5" />
+                <span class="ctrl-note">Souille de dragage sous la coque</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="sh-slack">Mou de l'aussière ((L−X)/X)</label>
+                  <span class="ctrl-num" id="sh-slack-val">3.5 %</span>
+                </div>
+                <input type="range" id="sh-slack" min="0.4" max="10.0" step="0.2" value="3.5" />
+                <span class="ctrl-note">Réduisez sous 1 % pour voir la ligne se raidir</span>
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="sh-lever">Hauteur capteur SBG r_z</label>
+                  <span class="ctrl-num" id="sh-lever-val">18.0 m</span>
+                </div>
+                <input type="range" id="sh-lever" min="2.0" max="36.0" step="1.0" value="18.0" />
+                <span class="ctrl-note">Hauteur d'installation au-dessus du centre G</span>
+              </div>
+            </div>
+
+            <div class="telemetry-strip">
+              <div class="tel-item">
+                <span>Rapport pied de pilote d / T</span>
+                <strong id="sh-t-ukc">1.31 (Conforme)</strong>
+                <small id="sh-t-ukcm">Marge sous quille : 3.70 m</small>
+              </div>
+              <div class="tel-item">
+                <span>Roulis dynamique maximal</span>
+                <strong id="sh-t-roll">1.42 °</strong>
+                <small id="sh-t-daf">Facteur résonance ×1.30</small>
+              </div>
+              <div class="tel-item">
+                <span>Sollicitation aussière (% MBL)</span>
+                <strong id="sh-t-mbl">24.8 % MBL</strong>
+                <small id="sh-t-sag">Flèche sag = 2.95 m · Limite 50 %</small>
+              </div>
+              <div class="tel-item">
+                <span>Accélération bras de levier SBG</span>
+                <strong id="sh-t-sbg">0.34 m/s²</strong>
+                <small>Terme |ω̇×r + ω×(ω×r)| compensé</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-footer">
+          <button type="button" class="tool-btn" data-goto-tab="tab-4">← Chapitre 4</button>
+          <button type="button" class="tool-btn" data-goto-tab="tab-6">Chapitre 6 : Pieux, Affouillement, Barrage &amp; Froude →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         CHAPITRE 6 : PIEUX MORISON, AFFOUILLEMENT, BARRAGE OGEE & FROUDE 1:λ
+         ======================================================================= -->
+    <section role="tabpanel" id="panel-6" aria-labelledby="tab-6" hidden>
+      <div class="chapter-flow">
+        <div class="chapter-lead">
+          <h2>Ouvrages sans navire et lien avec le bassin physique au 1/60</h2>
+          <p>
+            Tous les projets hydrauliques ne sont pas des ports de commerce : une <strong>station de dessalement</strong> pose ses tours de prise d'eau et ses conduites sur le fond marin (soumises aux efforts de Morison et à l'affouillement du sable), un <strong>barrage hydraulique</strong> évacue ses crues sur un seuil profilé Ogee, et un <strong>laboratoire d'essais physiques</strong> réduit la réalité à l'échelle <span class="math-inline">1/60</span> selon la loi de Froude.
+          </p>
+        </div>
+
+        <div class="section-block">
+          <h3>Anatomie complète de Morison, de l'affouillement, du seuil Ogee et de Froude</h3>
+
+          <div class="equation-sheet">
+            <div class="equation-header">
+              <h4 class="equation-name">1. Équation de Morison sur un pieu et fosse d'affouillement de Sumer &amp; Fredsøe</h4>
+              <span class="equation-source">morison.rs + affouillement.rs</span>
+            </div>
+
+            <div class="equation-stage">
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="fd">f = ½·ρ·CD·D·u|u|</button>
+              <span class="eq-op">+</span>
+              <button type="button" class="eq-tok" data-tone="plum" data-hl="fi">ρ·CM·(πD²/4)·∂u/∂t</button>
+              <span class="eq-op" style="margin:0 0.6rem">|</span>
+              <button type="button" class="eq-tok" data-tone="sienna" data-hl="kc">KC = u_m·T / D</button>
+              <span class="eq-op">→</span>
+              <button type="button" class="eq-tok" data-tone="carmine" data-hl="sm">Sm/D = 1,3·[1 − e^(−0,03(KC−6))]</button>
+            </div>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Effet concret quand il bouge</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="fd">
+                  <td><span class="sym-badge" style="color:var(--fjord)">CD, D et u|u|</span><span class="sym-pron">terme de traînée</span></td>
+                  <td><strong>Force aérodynamique/hydrodynamique de sillage</strong> derrière le tube de diamètre <span class="math-inline">D</span>. Maximale au moment où l'eau file à pleine vitesse sous la crête.</td>
+                  <td class="sym-unit">N/m de pieu<br/>CD ≈ 0,65 à 1,2</td>
+                  <td>Grandit avec le <strong>carré de la vitesse</strong> (<span class="math-inline">u|u|</span>) et change de signe à chaque demi-vague.</td>
+                </tr>
+                <tr data-hl-row="fi">
+                  <td><span class="sym-badge" style="color:var(--plum)">CM et ∂u/∂t</span><span class="sym-pron">terme d'inertie</span></td>
+                  <td><strong>Force liée à l'accélération de l'eau (<span class="math-inline">∂u/∂t</span>)</strong> et à la masse d'eau entraînée autour du cylindre (<span class="math-inline">C<sub>M</sub> ≈ 1,6 à 2,0</span>).</td>
+                  <td class="sym-unit">N/m de pieu<br/>Grandit en D²</td>
+                  <td>Décalée d'un quart de tour (<span class="math-inline">90^°</span>) : elle est maximale quand la vitesse passe par zéro !</td>
+                </tr>
+                <tr data-hl-row="kc">
+                  <td><span class="sym-badge" style="color:var(--sienna)">KC</span><span class="sym-pron">Keulegan-Carpenter</span></td>
+                  <td><strong>Course aller-retour de l'eau (<span class="math-inline">u<sub>m</sub>· T</span>) divisée par le diamètre <span class="math-inline">D</span>.</strong> Indique si l'eau a le temps de décrocher des tourbillons derrière le pieu.</td>
+                  <td class="sym-unit">sans unité<br/>Seuil fosse : KC ≥ 6</td>
+                  <td>Sous <span class="math-inline">KC &lt; 6</span>, l'eau fait demi-tour trop vite pour creuser autour d'un pieu circulaire.</td>
+                </tr>
+                <tr data-hl-row="sm">
+                  <td><span class="sym-badge" style="color:var(--carmine)">Sm</span><span class="sym-pron">fosse d'affouillement</span></td>
+                  <td><strong>Profondeur du cratère creusé dans le sable</strong> au pied du pieu par le tourbillon en fer à cheval.</td>
+                  <td class="sym-unit">mètres (m)<br/>Plafond : 1,3 × D</td>
+                  <td>Impose de poser un tapis filtre d'enrochement autour des pieux et prises d'eau.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="equation-sheet">
+            <div class="equation-header">
+              <h4 class="equation-name">2. Déversoir de barrage Ogee en unités SI et loi d'échelle de Froude (1:λ)</h4>
+              <span class="equation-source">barrage.rs + scene/src/bassin.rs</span>
+            </div>
+
+            <div class="equation-stage">
+              <button type="button" class="eq-tok" data-tone="fjord" data-hl="qogee">Q = C_SI · Le · H^(3/2)</button>
+              <span class="eq-op" style="margin:0 0.7rem">|</span>
+              <button type="button" class="eq-tok" data-tone="kelp" data-hl="froude">Fr = u / √(g·d)  ⇒  Tm = Tp / √λ ,  Mm = Mp / λ³</button>
+            </div>
+
+            <table class="symbol-table">
+              <thead>
+                <tr>
+                  <th>Symbole</th>
+                  <th>Ce que c'est en français simple</th>
+                  <th>Unité &amp; Valeurs</th>
+                  <th>Piège d'ingénierie majeur évité</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-hl-row="qogee">
+                  <td><span class="sym-badge" style="color:var(--fjord)">Q, C_SI, Le, H</span><span class="sym-pron">débit de crue Ogee</span></td>
+                  <td><strong>Débit évacué <span class="math-inline">Q</span></strong> sur une largeur utile <span class="math-inline">L<sub>e</sub></span> sous une hauteur d'eau amont <span class="math-inline">H</span> au-dessus du seuil. Pour une crête profilée Ogee, <span class="math-inline">C<sub>SI</sub> = 2,181 m<sup>0,5</sup>/s</span>.</td>
+                  <td class="sym-unit">Q en m³/s<br/>H et Le en m</td>
+                  <td>Les tables US écrivent <span class="math-inline">C = 3,95</span> en pieds : oublier de diviser par <span class="math-inline">√(3,28084) = 1,8113</span> surestime le débit de <strong>+81,1 %</strong> !</td>
+                </tr>
+                <tr data-hl-row="froude">
+                  <td><span class="sym-badge" style="color:var(--kelp)">λ (lambda)</span><span class="sym-pron">facteur d'échelle</span></td>
+                  <td><strong>Rapport de réduction géométrique du bassin physique</strong> (ex. <span class="math-inline">λ = 60</span> pour une maquette au <span class="math-inline">1/60</span>). Le temps s'accélère de <span class="math-inline">√(λ)</span> et les masses sont divisées par <span class="math-inline">λ<sup>3</sup></span>.</td>
+                  <td class="sym-unit">sans unité<br/>λ = 40 ou 60</td>
+                  <td>En cuve d'eau douce (<span class="math-inline">1000 kg/m<sup>3</sup></span> au lieu de <span class="math-inline">1025</span>), <span class="math-inline">Δ<sup>3</sup></span> est biaisé de <span class="math-inline">+13,7%</span> et le Reynolds chute de <span class="math-inline">λ<sup>1,5</sup> = 465</span>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3>Banc d'essai visuel : basculez entre Pieux/Affouillement, Barrage Ogee et Cuve Froude</h3>
+          <div class="workbench">
+            <div class="mode-switch" role="group" aria-label="Atelier spécialisé">
+              <button type="button" data-sp-mode="morison" aria-pressed="true">Pieu Sous-Marin : Morison &amp; Affouillement</button>
+              <button type="button" data-sp-mode="ogee" aria-pressed="false">Barrage Hydraulique : Seuil Ogee (SI vs US)</button>
+              <button type="button" data-sp-mode="froude" aria-pressed="false">Similitude de Froude : Mer 1:1 vs Cuve 1/λ</button>
+            </div>
+
+            <div class="canvas-frame">
+              <canvas id="cv-sp" class="hydro-canvas" width="1000" height="390"></canvas>
+            </div>
+
+            <div class="human-ear-readout" id="ear-sp"></div>
+
+            <div class="controls-row">
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="sp-p1" id="sp-l1">Vitesse orbitale au fond u_m</label>
+                  <span class="ctrl-num" id="sp-v1">2.10 m/s</span>
+                </div>
+                <input type="range" id="sp-p1" min="0.3" max="4.5" step="0.1" value="2.1" />
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="sp-p2" id="sp-l2">Période de houle T</label>
+                  <span class="ctrl-num" id="sp-v2">10.0 s</span>
+                </div>
+                <input type="range" id="sp-p2" min="3.0" max="20.0" step="0.5" value="10.0" />
+              </div>
+
+              <div class="ctrl-item">
+                <div class="ctrl-top">
+                  <label for="sp-p3" id="sp-l3">Diamètre du pieu D</label>
+                  <span class="ctrl-num" id="sp-v3">1.20 m</span>
+                </div>
+                <input type="range" id="sp-p3" min="0.4" max="3.6" step="0.1" value="1.2" />
+              </div>
+            </div>
+
+            <div class="telemetry-strip">
+              <div class="tel-item">
+                <span id="sp-tk1">Nombre Keulegan-Carpenter</span>
+                <strong id="sp-tv1">KC = 17.5</strong>
+                <small id="sp-ts1">Seuil tourbillonnaire KC ≥ 6</small>
+              </div>
+              <div class="tel-item">
+                <span id="sp-tk2">Traînée FD / Inertie FI max</span>
+                <strong id="sp-tv2">3.12 / 2.98 kN/m</strong>
+                <small id="sp-ts2">Décalées de 90° dans le cycle</small>
+              </div>
+              <div class="tel-item">
+                <span id="sp-tk3">Profondeur d'affouillement Sm</span>
+                <strong id="sp-tv3">0.45 m</strong>
+                <small id="sp-ts3">Rapport Sm / D = 0.38</small>
+              </div>
+              <div class="tel-item">
+                <span id="sp-tk4">Recommandation constructive</span>
+                <strong id="sp-tv4">Tapis anti-affouillement</strong>
+                <small id="sp-ts4">Couche filtre granulaire requise</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-footer">
+          <button type="button" class="tool-btn" data-goto-tab="tab-5">← Chapitre 5</button>
+          <button type="button" class="tool-btn" data-goto-tab="tab-7">Chapitre 7 : Architecture &amp; Composants du Logiciel →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         CHAPITRE 7 : ARCHITECTURE & RÔLE EXACT DE CHAQUE COMPOSANT LOGICIEL
+         ======================================================================= -->
+    <section role="tabpanel" id="panel-7" aria-labelledby="tab-7" hidden>
+      <div class="chapter-flow">
+        <div class="chapter-lead">
+          <h2>Comment toutes ces formules s'assemblent dans les composants du logiciel</h2>
+          <p>
+            Une fois les équations comprises, il devient très simple de lire l'architecture de votre application : la physique pure calcule en double précision en Rust (<code>crates/physics</code>), le serveur empaquette les grilles 2D dans une trame binaire directe sans texte inutile (<code>LEM2</code>), et la scène 3D (<code>SpatialDomainScene3D.ts</code>) ne fait que traduire ces vrais nombres en lumière, en relief CAO OpenCASCADE et en poignées manipulables à la souris.
+          </p>
+        </div>
+
+        <div class="section-block">
+          <h3>Inspecteur interactif des composants : cliquez sur un module à gauche</h3>
+          <div class="arch-explorer">
+            <div class="arch-list" id="arch-btn-list">
+              <button type="button" class="arch-item-btn" data-comp="physics_core" aria-pressed="true">
+                <strong>1. crates/physics (17 modules)</strong>
+                <span>Toutes les formules certifiées en Rust f64 pur</span>
+              </button>
+              <button type="button" class="arch-item-btn" data-comp="domain_scene" aria-pressed="false">
+                <strong>2. crates/domain &amp; crates/scene</strong>
+                <span>Cas métier, preuves [L]/[V]/[C], analogues CLASH &amp; cuve 1/60</span>
+              </button>
+              <button type="button" class="arch-item-btn" data-comp="lem2_wire" aria-pressed="false">
+                <strong>3. Protocole binaire LEM2</strong>
+                <span>crates/engine ↔ lemEngineClient.ts (Float32Array zéro-copie)</span>
+              </button>
+              <button type="button" class="arch-item-btn" data-comp="brep_packer" aria-pressed="false">
+                <strong>4. CadUnitCache &amp; NaturalArmorPacker</strong>
+                <span>Solides OpenCASCADE .glb &amp; pose Voronoï sans effet grille</span>
+              </button>
+              <button type="button" class="arch-item-btn" data-comp="scene_glsl" aria-pressed="false">
+                <strong>5. SpatialDomainScene3D.ts</strong>
+                <span>Océan Beer-Lambert GLSL, mouillage béton &amp; gizmos souris</span>
+              </button>
+              <button type="button" class="arch-item-btn" data-comp="studio_tauri" aria-pressed="false">
+                <strong>6. SpatialStudio &amp; Desktop Tauri</strong>
+                <span>Lanceur multi-projets, inspecteur dédié &amp; exécutable natif .exe</span>
+              </button>
+            </div>
+
+            <div class="workbench">
+              <div class="canvas-frame" style="margin-bottom:1.2rem;">
+                <canvas id="cv-arch" class="hydro-canvas" width="700" height="250"></canvas>
+              </div>
+
+              <p class="fn-sig" id="arch-file"></p>
+              <h4 id="arch-title" style="margin:0 0 0.6rem; font-family:var(--font-serif); font-size:1.3rem;"></h4>
+              <p id="arch-story" class="prose-measure" style="margin-bottom:1.1rem;"></p>
+
+              <div class="fn-io">
+                <div><strong>Entrées reçues :</strong><span id="arch-in"></span></div>
+                <div><strong>Travail interne exact :</strong><span id="arch-work"></span></div>
+                <div><strong>Sorties produites :</strong><span id="arch-out"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-footer">
+          <button type="button" class="tool-btn" data-goto-tab="tab-6">← Chapitre 6</button>
+          <button type="button" class="tool-btn" data-goto-tab="tab-1">Revenir au Chapitre 1 ↑</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const G = 9.80665;
+    const RHO_SEA = 1025.0;
+    const RHO_FRESH = 1000.0;
+
+    // Palette dynamique synchronisée avec le thème Jour (Carte SHOM) ou Veille de Nuit
+    function getChartColors() {
+      const watch = document.documentElement.dataset.theme === "watch";
+      if (watch) {
+        return {
+          skyTop: "#151e27",
+          skyBot: "#1c2834",
+          waterTop: "rgba(76, 136, 154, 0.72)",
+          waterDeep: "rgba(33, 68, 84, 0.88)",
+          waterCalm: "rgba(68, 130, 120, 0.48)",
+          sandTop: "#6e5d49",
+          sandDeep: "#3c342b",
+          concrete: "#6f7e8c",
+          concreteStroke: "#b8c5d0",
+          ink: "#dde4e9",
+          muted: "#8fa3b3",
+          rule: "rgba(180, 198, 212, 0.30)",
+          fjord: "#6faab9",
+          sienna: "#d6965b",
+          kelp: "#66b395",
+          carmine: "#de786e",
+          plum: "#b59ad4",
+          foam: "rgba(240, 245, 248, 0.88)"
+        };
+      }
+      return {
+        skyTop: "#f4f6f2",
+        skyBot: "#e6ece8",
+        waterTop: "rgba(42, 114, 133, 0.62)",
+        waterDeep: "rgba(23, 74, 90, 0.82)",
+        waterCalm: "rgba(48, 122, 108, 0.38)",
+        sandTop: "#c8b79c",
+        sandDeep: "#968367",
+        concrete: "#8c9aa6",
+        concreteStroke: "#364958",
+        ink: "#172531",
+        muted: "#4f6577",
+        rule: "rgba(23, 37, 49, 0.24)",
+        fjord: "#1b5a6a",
+        sienna: "#96541e",
+        kelp: "#206449",
+        carmine: "#9f3025",
+        plum: "#5b4178",
+        foam: "rgba(255, 255, 255, 0.92)"
+      };
+    }
+
+    // =========================================================================
+    // 1. NOYAU MATHÉMATIQUE EXACT (FIDÈLE AUX FICHIERS RUST & TYPESCRIPT)
+    // =========================================================================
+
+    function resoudreK(periodeS, profondeurM) {
+      const T = Math.max(0.2, periodeS);
+      const d = Math.max(0.05, profondeurM);
+      const omega = (2 * Math.PI) / T;
+      const cible = (omega * omega) / G;
+      const gDeK = (k) => k * Math.tanh(k * d) - cible;
+
+      let lo = Math.min(cible, omega / Math.sqrt(G * d)) * 0.5;
+      let hi = Math.max(cible, omega / Math.sqrt(G * d)) * 2.0;
+      let guard = 0;
+      while (gDeK(lo) > 0 && guard++ < 80) lo *= 0.5;
+      guard = 0;
+      while (gDeK(hi) < 0 && guard++ < 80) hi *= 2.0;
+
+      let fLo = gDeK(lo);
+      let fHi = gDeK(hi);
+      for (let i = 0; i < 90; i++) {
+        if (Math.abs(fHi - fLo) < 1e-15) break;
+        const k = lo - (fLo * (hi - lo)) / (fHi - fLo);
+        const fk = gDeK(k);
+        if (Math.abs(fk) < 1e-12 || Math.abs(hi - lo) < 1e-12) return k;
+        if (fk < 0) { lo = k; fLo = fk; } else { hi = k; fHi = fk; }
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    function solveCatenary(X, L, q) {
+      if (L <= X * 1.0005) return { a: 1e4, H: q * 1e4, T: q * 1e4, sag: 0.01 };
+      const halfSpan = X / 2;
+      const halfLen = L / 2;
+      let a = Math.max((L * L - X * X) / (8 * Math.max(halfSpan, 1e-6)), halfLen);
+      const f = (v) => v * Math.sinh(halfSpan / v) - halfLen;
+      const df = (v) => Math.sinh(halfSpan / v) - (halfSpan / v) * Math.cosh(halfSpan / v);
+      for (let i = 0; i < 80; i++) {
+        const val = f(a);
+        const slope = df(a);
+        if (!Number.isFinite(val) || !Number.isFinite(slope) || Math.abs(slope) < 1e-12) break;
+        let step = val / slope;
+        let cand = a - step;
+        let guard = 0;
+        while ((cand <= 0.05 || Math.abs(f(cand)) > Math.abs(val)) && guard++ < 30) {
+          step *= 0.5;
+          cand = a - step;
+        }
+        a = cand;
+        if (Math.abs(step) < 1e-9 * a) break;
+      }
+      return {
+        a,
+        H: q * a,
+        T: q * Math.hypot(a, halfLen),
+        sag: a * (Math.cosh(halfSpan / a) - 1)
+      };
+    }
+
+    function drawCaliper(ctx, x1, y1, x2, y2, label, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const head = 6;
+      [[x1, y1, ang], [x2, y2, ang + Math.PI]].forEach(([px, py, a]) => {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + head * Math.cos(a + 0.45), py + head * Math.sin(a + 0.45));
+        ctx.lineTo(px + head * Math.cos(a - 0.45), py + head * Math.sin(a - 0.45));
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      if (label) {
+        ctx.font = "600 12px 'Cascadia Mono', Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(label, (x1 + x2) * 0.5, (y1 + y2) * 0.5 - 7);
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 2. NAVIGATION, MISE EN SURBRILLANCE DES SYMBOLES & BARRES DE PROGRESSION
+    // =========================================================================
+
+    let activeTab = "tab-1";
+    let highlightedSymbol = null;
+    let paused = false;
+    let simTime = 0;
+    let lastTs = performance.now();
+
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+    function activateTabById(tabId, scrollTop) {
+      const target = document.getElementById(tabId);
+      if (!target) return;
+      activeTab = tabId;
+      tabs.forEach((t) => t.setAttribute("aria-selected", t === target ? "true" : "false"));
+      panels.forEach((p) => { p.hidden = p.getAttribute("aria-labelledby") !== tabId; });
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => activateTabById(tab.id, false));
+      tab.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          const next = tabs[(idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+          next.focus();
+          activateTabById(next.id, false);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-goto-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => activateTabById(btn.dataset.gotoTab, true));
+    });
+
+    // Interaction sur les jetons de formules : surbrillance croisée équation ↔ tableau ↔ canvas
+    function setSymbolHighlight(sym) {
+      highlightedSymbol = sym;
+      document.querySelectorAll(".eq-tok").forEach((b) => {
+        b.dataset.active = b.dataset.hl === sym ? "true" : "false";
+      });
+      document.querySelectorAll("[data-hl-row]").forEach((row) => {
+        row.dataset.active = row.dataset.hlRow === sym ? "true" : "false";
+      });
+    }
+
+    document.querySelectorAll(".eq-tok").forEach((tok) => {
+      tok.addEventListener("mouseenter", () => setSymbolHighlight(tok.dataset.hl));
+      tok.addEventListener("focus", () => setSymbolHighlight(tok.dataset.hl));
+      tok.addEventListener("click", () => {
+        setSymbolHighlight(highlightedSymbol === tok.dataset.hl ? null : tok.dataset.hl);
+      });
+    });
+
+    function syncRange(inp) {
+      const min = parseFloat(inp.min || "0");
+      const max = parseFloat(inp.max || "100");
+      const val = parseFloat(inp.value || "0");
+      const pct = ((val - min) / Math.max(1e-9, max - min)) * 100;
+      inp.style.setProperty("--slider-progress", `${pct.toFixed(1)}%`);
+    }
+
+    document.querySelectorAll('input[type="range"]').forEach((inp) => {
+      syncRange(inp);
+      inp.addEventListener("input", () => syncRange(inp));
+    });
+
+    document.getElementById("btn-theme").addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.dataset.theme === "chart" ? "watch" : "chart";
+      root.dataset.theme = next;
+      document.getElementById("btn-theme-label").textContent =
+        next === "watch" ? "Carte de jour" : "Veille de nuit";
+    });
+
+    document.getElementById("btn-pause").addEventListener("click", () => {
+      paused = !paused;
+      document.getElementById("btn-pause-label").textContent =
+        paused ? "Reprendre" : "Mettre en pause";
+    });
+
+    // =========================================================================
+    // 3. CHAPITRE 1 : DISPERSION, ORBITES & ZONE DE SURF
+    // =========================================================================
+
+    function renderChapter1() {
+      const C = getChartColors();
+      const hm0 = parseFloat(document.getElementById("w-hm0").value);
+      const tp = parseFloat(document.getElementById("w-tp").value);
+      const dProbe = parseFloat(document.getElementById("w-depth").value);
+
+      document.getElementById("w-hm0-val").textContent = `${hm0.toFixed(1)} m`;
+      document.getElementById("w-tp-val").textContent = `${tp.toFixed(1)} s`;
+      document.getElementById("w-depth-val").textContent = `${dProbe.toFixed(1)} m`;
+
+      const omega = (2 * Math.PI) / tp;
+      const l0 = (G * tp * tp) / (2 * Math.PI);
+      const cg0 = 0.5 * (l0 / tp);
+
+      const kP = resoudreK(tp, dProbe);
+      const lP = (2 * Math.PI) / kP;
+      const tanhVal = Math.tanh(kP * dProbe);
+      const cP = omega / kP;
+      const kd2 = 2 * kP * dProbe;
+      const nG = 0.5 * (1 + (kd2 > 40 ? 0 : kd2 / Math.sinh(Math.max(1e-6, kd2))));
+      const cgP = nG * cP;
+      const ks = Math.sqrt(cg0 / Math.max(0.1, cgP));
+      const hb = 0.78 * dProbe;
+      const hLoc = Math.min(hm0 * ks, hb);
+      const breaking = hm0 * ks > hb;
+      const ub = (Math.PI * hLoc) / (tp * Math.sinh(Math.min(20, kP * dProbe)));
+      const dl = dProbe / lP;
+
+      const regStr = dl < 0.05 ? "Eau peu profonde" : dl > 0.5 ? "Eau profonde" : "Profondeur intermédiaire";
+
+      document.getElementById("w-t-l0").textContent = `${l0.toFixed(1)} m`;
+      document.getElementById("w-t-ld").textContent = `${lP.toFixed(1)} m`;
+      document.getElementById("w-t-k").textContent = `k = ${kP.toFixed(3)} rad/m · tanh(kd) = ${tanhVal.toFixed(2)}`;
+      document.getElementById("w-t-ccg").textContent = `${cP.toFixed(1)} / ${cgP.toFixed(1)} m/s`;
+      document.getElementById("w-t-reg").textContent = `${regStr} (d/L = ${dl.toFixed(3)})`;
+      document.getElementById("w-t-hd").textContent = `${hLoc.toFixed(2)} m · ${ub.toFixed(2)} m/s`;
+      document.getElementById("w-t-brk").textContent = breaking
+        ? `Déferlement actif (plafond 0,78·d = ${hb.toFixed(2)} m)`
+        : `Vague non brisée (plafond ${hb.toFixed(2)} m)`;
+
+      document.getElementById("ear-wave").innerHTML = breaking
+        ? `<strong>Ce qui se passe sous vos yeux :</strong> par <strong>${dProbe.toFixed(1)} m</strong> d'eau, votre houle de <strong>${hm0.toFixed(1)} m</strong> venue du large a ralenti à <strong>${cP.toFixed(1)} m/s</strong> et s'est comprimée de ${l0.toFixed(0)} m à <strong>${lP.toFixed(1)} m</strong> entre deux crêtes. Comme elle manque d'eau sous elle, elle a déjà cassé en rouleau d'écume plafonné à <strong>${hLoc.toFixed(2)} m</strong>.`
+        : `<strong>Ce qui se passe sous vos yeux :</strong> par <strong>${dProbe.toFixed(1)} m</strong> d'eau, la houle n'a pas encore atteint son point de rupture (${hb.toFixed(2)} m) : ses crêtes sont espacées de <strong>${lP.toFixed(1)} m</strong> et balayent le fond marin à <strong>${ub.toFixed(2)} m/s</strong>.`;
+
+      const cv = document.getElementById("cv-wave");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, C.skyTop);
+      sky.addColorStop(1, C.skyBot);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      const swlY = 128;
+      const scY = 7.6;
+      const shoreU = 0.88;
+      const bedDepth = (u) => (u <= shoreU ? 30.0 * Math.pow((shoreU - u) / shoreU, 1.34) : -3.2 * ((u - shoreU) / (1 - shoreU)));
+
+      const N = 240;
+      let accPh = 0;
+      const pts = [];
+      for (let i = 0; i <= N; i++) {
+        const u = i / N;
+        const x = u * W;
+        const d = bedDepth(u);
+        if (d > 0.08) {
+          const kl = resoudreK(tp, d);
+          const kdLoc2 = 2 * kl * d;
+          const nl = 0.5 * (1 + (kdLoc2 > 40 ? 0 : kdLoc2 / Math.sinh(Math.max(1e-5, kdLoc2))));
+          const ksLoc = Math.sqrt(cg0 / Math.max(0.15, nl * (omega / kl)));
+          const hbLoc = 0.78 * d;
+          const hl = Math.min(hm0 * ksLoc, hbLoc);
+          const isBrk = hm0 * ksLoc > hbLoc && d > 0.25;
+          accPh += kl * (430 / N);
+          const ph = accPh - omega * simTime * 2.1;
+          const steep = Math.min(0.30, (hl / Math.max(1.0, d)) * 0.26);
+          const eta = 0.5 * hl * (Math.cos(ph) + steep * Math.cos(2 * ph));
+          pts.push({ x, y: swlY - eta * scY, d, isBrk, ph, kl, hl });
+        } else {
+          pts.push({ x, y: swlY - d * scY, d, isBrk: false, ph: 0, kl: 1, hl: 0 });
+        }
+      }
+
+      // Eau hydrographique
+      const wGrad = ctx.createLinearGradient(0, swlY, 0, H);
+      wGrad.addColorStop(0, C.waterTop);
+      wGrad.addColorStop(1, C.waterDeep);
+      ctx.fillStyle = wGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      pts.forEach((p) => ctx.lineTo(p.x, p.y));
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Fond sédimentaire
+      const sGrad = ctx.createLinearGradient(0, swlY, 0, H);
+      sGrad.addColorStop(0, C.sandTop);
+      sGrad.addColorStop(1, C.sandDeep);
+      ctx.fillStyle = sGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let i = 0; i <= N; i++) {
+        const u = i / N;
+        ctx.lineTo(u * W, swlY + bedDepth(u) * scY);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Niveau calme de référence (SWL z = 0)
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = C.rule;
+      ctx.beginPath();
+      ctx.moveTo(0, swlY);
+      ctx.lineTo(W * shoreU, swlY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Ligne de crête
+      ctx.strokeStyle = C.fjord;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+
+      // Rouleaux d'écume en zone de surf (H > 0,78 d)
+      pts.forEach((p) => {
+        if (p.isBrk && Math.cos(p.ph) > 0.38) {
+          ctx.fillStyle = C.foam;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 1.5, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // Orbites sous-marines à 3 profondeurs
+      [0.16, 0.50, 0.74].forEach((uSt) => {
+        const st = pts[Math.round(uSt * N)];
+        if (!st || st.d < 1.2) return;
+        [0.20, 0.56, 0.90].forEach((fD) => {
+          const zFromBed = st.d * (1 - fD);
+          const rx = Math.min(18, 7 * (Math.cosh(Math.min(8, st.kl * zFromBed)) / Math.sinh(Math.min(8, st.kl * st.d))) * st.hl);
+          const ry = Math.min(16, 7 * (Math.sinh(Math.min(8, st.kl * zFromBed)) / Math.sinh(Math.min(8, st.kl * st.d))) * st.hl);
+          const cy = swlY + st.d * fD * scY;
+          ctx.strokeStyle = highlightedSymbol === "ub" || highlightedSymbol === "sinh" ? C.sienna : "rgba(255,255,255,0.45)";
+          ctx.lineWidth = highlightedSymbol === "ub" && fD > 0.8 ? 2.2 : 1.1;
+          ctx.beginPath();
+          ctx.ellipse(st.x, cy, Math.max(2, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = C.sienna;
+          ctx.beginPath();
+          ctx.arc(st.x + Math.max(2, rx) * Math.cos(st.ph), cy - Math.max(1, ry) * Math.sin(st.ph), 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+
+      // Sonde de profondeur interactive d + cotation L = 2π/k
+      const uProbe = shoreU * (1 - Math.pow(Math.min(30, dProbe) / 30.0, 1 / 1.34));
+      const xP = uProbe * W;
+      const yBedP = swlY + dProbe * scY;
+
+      drawCaliper(
+        ctx,
+        xP,
+        swlY,
+        xP,
+        yBedP,
+        "",
+        highlightedSymbol === "d" || highlightedSymbol === "hb" ? C.carmine : C.ink
+      );
+      ctx.fillStyle = highlightedSymbol === "d" ? C.carmine : C.ink;
+      ctx.font = "700 12px 'Cascadia Mono', Consolas, monospace";
+      ctx.fillText(`d = ${dProbe.toFixed(1)} m`, Math.min(W - 130, Math.max(12, xP - 40)), swlY - 34);
+
+      const lSpanPx = Math.max(36, Math.min(210, (lP / 430) * W));
+      drawCaliper(
+        ctx,
+        Math.max(18, xP - lSpanPx * 0.5),
+        58,
+        Math.min(W - 40, xP + lSpanPx * 0.5),
+        58,
+        `L = 2π/k = ${lP.toFixed(1)} m`,
+        highlightedSymbol === "k" ? C.carmine : C.fjord
+      );
+
+      // Repère de la zone 1,0–1,3 m
+      const x12 = shoreU * (1 - Math.pow(1.2 / 30.0, 1 / 1.34)) * W;
+      ctx.fillStyle = C.kelp;
+      ctx.font = "600 11px system-ui, sans-serif";
+      ctx.fillText("Zone côtière 1,0–1,3 m", x12 - 78, swlY - 12);
+    }
+
+    // =========================================================================
+    // 4. CHAPITRE 2 : QUAIS JARLAN VS PIEUX VS PLEIN
+    // =========================================================================
+
+    let quayType = "jarlan";
+    document.querySelectorAll("[data-quay-type]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        quayType = btn.dataset.quayType;
+        document.querySelectorAll("[data-quay-type]").forEach((b) => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+      });
+    });
+
+    function calcQuayKr(type, bc, L, eps) {
+      if (type === "plein") return 0.94;
+      if (type === "pieux") return Math.max(0.18, Math.min(0.36, 0.35 - 0.52 * Math.min(0.32, bc / L)));
+      const phaseTerm = Math.abs(Math.cos(2 * Math.PI * (bc / L)));
+      const poroPenalty = Math.abs(eps - 0.25) * 1.1;
+      return Math.max(0.20, Math.min(0.92, 0.20 + 0.64 * phaseTerm + poroPenalty));
+    }
+
+    function renderChapter2() {
+      const C = getChartColors();
+      const bc = parseFloat(document.getElementById("q-bc").value);
+      const epsPct = parseFloat(document.getElementById("q-poro").value);
+      const tp = parseFloat(document.getElementById("q-tp").value);
+      const hInc = parseFloat(document.getElementById("q-hinc").value);
+      const eps = epsPct / 100;
+
+      document.getElementById("q-bc-val").textContent = `${bc.toFixed(1)} m`;
+      document.getElementById("q-poro-val").textContent = `${epsPct.toFixed(0)} %`;
+      document.getElementById("q-tp-val").textContent = `${tp.toFixed(1)} s`;
+      document.getElementById("q-hinc-val").textContent = `${hInc.toFixed(2)} m`;
+
+      const k = resoudreK(tp, 14.0);
+      const L = (2 * Math.PI) / k;
+      const kr = calcQuayKr(quayType, bc, L, eps);
+      const eDiss = (1 - kr * kr) * 100;
+      const hPoste = hInc * Math.sqrt(1 + kr * kr);
+      const bcl = bc / L;
+
+      document.getElementById("q-t-kr").textContent = kr.toFixed(2);
+      document.getElementById("q-t-ediss").textContent = `${eDiss.toFixed(1)} %`;
+      document.getElementById("q-t-ediss").className = eDiss >= 75 ? "tone-ok" : eDiss >= 45 ? "tone-warn" : "tone-bad";
+      document.getElementById("q-t-bcl").textContent = bcl.toFixed(2);
+      document.getElementById("q-t-l").textContent = `Longueur d'onde locale L = ${L.toFixed(1)} m`;
+      document.getElementById("q-t-hp").textContent = `${hPoste.toFixed(2)} m`;
+
+      const archName = quayType === "jarlan" ? "quai perforé de Jarlan" : quayType === "pieux" ? "quai sur pieux avec talus" : "quai poids plein";
+      document.getElementById("ear-quay").innerHTML =
+        `<strong>En clair :</strong> face à une vague de <strong>${hInc.toFixed(2)} m</strong> (longueur d'onde L = ${L.toFixed(1)} m), ce <strong>${archName}</strong> détruit <strong>${eDiss.toFixed(1)} %</strong> de l'énergie incidente (K<sub>r</sub> = ${kr.toFixed(2)}). L'agitation totale ressentie devant le quai s'établit à <strong>${hPoste.toFixed(2)} m</strong>.`;
+
+      const cv = document.getElementById("cv-quay");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = C.skyTop;
+      ctx.fillRect(0, 0, W, H);
+
+      // Partie gauche (0..600) : Coupe physique du quai | Partie droite (635..975) : Courbe Kr(Bc/L)
+      const splitX = 605;
+      const swlY = 150;
+      const bedY = H - 42;
+      const frontX = 415;
+      const rearX = Math.min(splitX - 24, frontX + Math.max(42, bc * 4.2));
+      const omega = (2 * Math.PI) / tp;
+
+      // Enveloppe du clapotis devant le quai
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = C.sienna;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let x = 24; x <= frontX; x += 4) {
+        const distM = ((frontX - x) / (frontX - 24)) * (L * 1.2);
+        const env = hInc * 32 * Math.sqrt(1 + kr * kr + 2 * kr * Math.cos(2 * k * distM));
+        const y = swlY - 0.5 * env;
+        if (x === 24) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Eau devant le quai
+      ctx.fillStyle = C.waterTop;
+      ctx.beginPath();
+      ctx.moveTo(24, bedY);
+      for (let x = 24; x <= frontX; x += 3) {
+        const distM = ((frontX - x) / (frontX - 24)) * (L * 1.2);
+        const inc = Math.cos(-k * distM - omega * simTime * 2.3);
+        const ref = kr * Math.cos(k * distM - omega * simTime * 2.3 + (quayType === "jarlan" ? Math.PI * 0.85 : 0));
+        ctx.lineTo(x, swlY - hInc * 30 * 0.5 * (inc + ref));
+      }
+      ctx.lineTo(frontX, bedY);
+      ctx.closePath();
+      ctx.fill();
+
+      if (quayType === "jarlan") {
+        const chOsc = hInc * 22 * 0.42 * Math.sin(omega * simTime * 2.3);
+        ctx.fillStyle = C.waterCalm;
+        ctx.fillRect(frontX + 14, swlY - chOsc, rearX - frontX - 14, bedY - (swlY - chOsc));
+
+        ctx.fillStyle = C.concrete;
+        ctx.strokeStyle = C.concreteStroke;
+        ctx.fillRect(frontX, swlY - 54, rearX - frontX + 22, 18);
+        ctx.fillRect(rearX, swlY - 54, 22, bedY - (swlY - 54));
+
+        // Paroi perforée + tourbillons d'orifices
+        for (let y = swlY - 34; y < bedY - 10; y += 24) {
+          ctx.fillStyle = C.concrete;
+          ctx.fillRect(frontX, y, 14, 13);
+          const jet = Math.cos(omega * simTime * 2.3) * 14;
+          ctx.strokeStyle = highlightedSymbol === "eps" ? C.carmine : C.kelp;
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.arc(frontX + 8 + jet, y + 18, 4.5, 0, Math.PI * 1.5);
+          ctx.stroke();
+        }
+        drawCaliper(ctx, frontX + 14, swlY - 68, rearX, swlY - 68, `Bc = ${bc.toFixed(1)} m`, C.kelp);
+      } else if (quayType === "pieux") {
+        ctx.fillStyle = C.waterCalm;
+        ctx.fillRect(frontX, swlY, splitX - 24 - frontX, bedY - swlY);
+        ctx.fillStyle = C.sandDeep;
+        ctx.beginPath();
+        ctx.moveTo(frontX + 8, bedY);
+        ctx.lineTo(splitX - 24, swlY - 26);
+        ctx.lineTo(splitX - 24, bedY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = C.concreteStroke;
+        [frontX + 16, frontX + 64, frontX + 112].forEach((px) => ctx.fillRect(px, swlY - 38, 9, bedY - (swlY - 38)));
+        ctx.fillStyle = C.concrete;
+        ctx.fillRect(frontX, swlY - 54, splitX - 24 - frontX, 16);
+      } else {
+        ctx.fillStyle = C.concrete;
+        ctx.strokeStyle = C.concreteStroke;
+        ctx.fillRect(frontX, swlY - 54, 135, bedY - (swlY - 54));
+        ctx.strokeRect(frontX, swlY - 54, 135, bedY - (swlY - 54));
+      }
+
+      ctx.fillStyle = C.sandDeep;
+      ctx.fillRect(24, bedY, splitX - 48, H - bedY - 12);
+      ctx.fillStyle = C.sienna;
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillText(" Pointillés : enveloppe maximale du clapotis devant le quai", 28, 30);
+
+      // Courbe quart-d'onde à droite
+      const gX = 655, gY = 54, gW = 310, gH = 285;
+      const optX1 = gX + (0.18 / 0.6) * gW;
+      const optX2 = gX + (0.30 / 0.6) * gW;
+      ctx.fillStyle = "rgba(32, 100, 73, 0.12)";
+      ctx.fillRect(optX1, gY, optX2 - optX1, gH);
+
+      ctx.strokeStyle = C.rule;
+      ctx.strokeRect(gX, gY, gW, gH);
+
+      ctx.strokeStyle = C.fjord;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const r = (i / 120) * 0.6;
+        const yKr = calcQuayKr("jarlan", r * L, L, eps);
+        const px = gX + (r / 0.6) * gW;
+        const py = gY + (1 - yKr) * gH;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      const curPx = gX + (Math.min(0.6, bcl) / 0.6) * gW;
+      const curPy = gY + (1 - kr) * gH;
+      ctx.fillStyle = kr < 0.38 ? C.kelp : C.carmine;
+      ctx.beginPath();
+      ctx.arc(curPx, curPy, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = C.ink;
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.fillText("Courbe de réflexion Kr selon Bc / L", gX, 34);
+      ctx.fillStyle = C.kelp;
+      ctx.font = "600 11px 'Cascadia Mono', Consolas, monospace";
+      ctx.fillText("Accord L/4", optX1 + 4, gY + 18);
+      ctx.fillStyle = C.muted;
+      ctx.fillText("0.0", gX - 6, gY + gH + 18);
+      ctx.fillText("0.25", gX + (0.25 / 0.6) * gW - 14, gY + gH + 18);
+      ctx.fillText("0.50", gX + (0.50 / 0.6) * gW - 14, gY + gH + 18);
+      ctx.fillText("Kr=1", gX - 38, gY + 10);
+      ctx.fillText("Kr=0", gX - 38, gY + gH);
+    }
+
+    // =========================================================================
+    // 5. CHAPITRE 3 : DIGUES (HUDSON, EUROTOP 2018 & CAISSON GODA)
+    // =========================================================================
+
+    let bwMode = "talus";
+    document.querySelectorAll("[data-bw-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        bwMode = btn.dataset.bwMode;
+        document.querySelectorAll("[data-bw-mode]").forEach((b) => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+      });
+    });
+
+    const ARMOR = {
+      rock: { kd: 3.5, gf: 0.40, rho: 2650, label: "Roche Voronoï" },
+      antifer: { kd: 7.0, gf: 0.47, rho: 2400, label: "Cube Antifer" },
+      tetrapod: { kd: 8.0, gf: 0.38, rho: 2400, label: "Tétrapode" },
+      accropode: { kd: 12.0, gf: 0.46, rho: 2400, label: "Accropode" }
+    };
+
+    function renderChapter3() {
+      const C = getChartColors();
+      const hs = parseFloat(document.getElementById("bw-hs").value);
+      const spec = ARMOR[document.getElementById("bw-armor").value];
+      const cot = parseFloat(document.getElementById("bw-cot").value);
+      const rc = parseFloat(document.getElementById("bw-rc").value);
+      const widthB = parseFloat(document.getElementById("bw-width").value);
+      const tm = 11.5;
+
+      document.getElementById("bw-hs-val").textContent = `${hs.toFixed(2)} m`;
+      document.getElementById("bw-cot-val").textContent = cot.toFixed(2);
+      document.getElementById("bw-rc-val").textContent = `${rc.toFixed(2)} m`;
+      document.getElementById("bw-width-val").textContent = `${widthB.toFixed(1)} m`;
+
+      const delta = spec.rho / RHO_SEA - 1;
+      const m50Kg = (spec.rho * Math.pow(hs, 3)) / (spec.kd * Math.pow(delta, 3) * cot);
+      const dn50 = Math.cbrt(m50Kg / spec.rho);
+
+      const tanA = 1 / cot;
+      const lm10 = (G * tm * tm) / (2 * Math.PI);
+      const xi = tanA / Math.sqrt(hs / lm10);
+      const ru2 = Math.min(1.65 * spec.gf * xi, spec.gf * (4.0 - 1.5 / Math.sqrt(Math.max(0.2, xi)))) * hs;
+
+      const qBrk = (0.023 / Math.sqrt(tanA)) * xi * Math.exp(-Math.pow((2.7 * rc) / Math.max(0.1, xi * hs * spec.gf), 1.3));
+      const qMax = 0.09 * Math.exp(-Math.pow((1.5 * rc) / Math.max(0.1, hs * spec.gf), 1.3));
+      const qLsm = Math.min(qBrk, qMax) * Math.sqrt(G * Math.pow(hs, 3)) * 1000;
+
+      // Goda caisson
+      const hD = 14.0;
+      const kF = resoudreK(tm * 1.1, hD);
+      const kh = kF * hD;
+      const alpha1 = 0.6 + 0.5 * Math.pow((2 * kh) / Math.sinh(Math.min(20, 2 * kh)), 2);
+      const alpha3 = 1 - (1 - 1 / Math.cosh(Math.min(20, kh)));
+      const hdMax = Math.min(1.8 * hs, 0.78 * hD + 4.5);
+      const etaStar = 1.5 * hdMax;
+      const p1 = (alpha1 + 0.15) * RHO_SEA * G * hdMax;
+      const p3 = alpha3 * p1;
+      const pu = alpha1 * alpha3 * RHO_SEA * G * hdMax;
+      const zTop = Math.min(etaStar, rc);
+      const pTop = p1 * Math.max(0, 1 - rc / Math.max(0.1, etaStar));
+      const P_f = 0.5 * (p1 + p3) * hD + 0.5 * (p1 + pTop) * zTop;
+      const U_f = 0.5 * pu * widthB;
+      const W_eff = widthB * (hD * (2350 - RHO_SEA) + rc * 2350) * G * 0.92;
+      const sf = (0.6 * Math.max(0, W_eff - U_f)) / Math.max(1, P_f);
+
+      document.getElementById("bw-t-m50").textContent = `${(m50Kg / 1000).toFixed(2)} t`;
+      document.getElementById("bw-t-dn").textContent = `Gabarit Dn50 = ${dn50.toFixed(2)} m (Δ = ${delta.toFixed(2)})`;
+      document.getElementById("bw-t-ru").textContent = `${ru2.toFixed(2)} m`;
+      document.getElementById("bw-t-xi").textContent = `Iribarren ξ = ${xi.toFixed(2)}`;
+      document.getElementById("bw-t-q").textContent = qLsm < 0.01 ? "< 0.01 L/s/m" : `${qLsm.toFixed(2)} L/s/m`;
+      document.getElementById("bw-t-q").className = qLsm <= 2 ? "tone-ok" : qLsm <= 20 ? "tone-warn" : "tone-bad";
+      document.getElementById("bw-t-sf").textContent = `SF = ${sf.toFixed(2)}`;
+      document.getElementById("bw-t-sf").className = sf >= 1.2 ? "tone-ok" : "tone-bad";
+
+      document.getElementById("ear-bw").innerHTML = bwMode === "talus"
+        ? `<strong>En clair :</strong> sous une houle de <strong>${hs.toFixed(2)} m</strong>, chaque bloc de type <strong>${spec.label}</strong> (K<sub>D</sub> = ${spec.kd}) doit peser au moins <strong>${(m50Kg / 1000).toFixed(2)} tonnes</strong> (D<sub>n50</sub> = ${dn50.toFixed(2)} m). Avec une crête à <strong>+${rc.toFixed(2)} m</strong>, il passe en moyenne <strong>${qLsm < 0.01 ? "moins de 0,01" : qLsm.toFixed(2)} litre/s/m</strong> par-dessus la digue.`
+        : `<strong>En clair :</strong> la vague exerce une poussée horizontale de <strong>${(P_f / 1000).toFixed(0)} kN/m</strong> sur la façade ET soulève le radier de <strong>${(U_f / 1000).toFixed(0)} kN/m</strong> par en dessous. Avec une largeur B = ${widthB.toFixed(1)} m, le coefficient de sécurité au glissement vaut <strong>${sf.toFixed(2)}</strong> (${sf >= 1.2 ? "conforme ≥ 1,20" : "risque de glissement !"}).`;
+
+      const cv = document.getElementById("cv-bw");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = C.skyTop;
+      ctx.fillRect(0, 0, W, H);
+
+      const swlY = 175;
+      const bedY = H - 44;
+      const sc = (bedY - swlY) / 14.0;
+
+      if (bwMode === "talus") {
+        const crestY = swlY - rc * sc;
+        const cX1 = 485, cX2 = 575;
+        const toeL = cX1 - (bedY - crestY) * cot * 0.68;
+        const toeR = cX2 + (bedY - crestY) * 1.45 * 0.68;
+
+        const ph = simTime * 2.4;
+        const runupOsc = Math.max(-0.3 * hs, ru2 * (0.55 + 0.45 * Math.sin(ph)));
+        const runupY = Math.max(crestY - 6, swlY - runupOsc * sc);
+        const runupX = cX1 - ((runupY - crestY) / Math.max(1, bedY - crestY)) * (cX1 - toeL);
+
+        ctx.fillStyle = C.waterTop;
+        ctx.beginPath();
+        ctx.moveTo(0, bedY);
+        for (let x = 0; x <= toeL; x += 6) ctx.lineTo(x, swlY - hs * 0.45 * sc * Math.sin(x * 0.024 - ph));
+        ctx.lineTo(runupX, runupY);
+        ctx.lineTo(toeL, bedY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = C.waterCalm;
+        ctx.fillRect(cX2, swlY, W - cX2, bedY - swlY);
+
+        // Noyau de digue
+        ctx.fillStyle = C.sandDeep;
+        ctx.beginPath();
+        ctx.moveTo(toeL, bedY); ctx.lineTo(cX1, crestY); ctx.lineTo(cX2, crestY); ctx.lineTo(toeR, bedY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Carapace mise à l'échelle Dn50
+        const rPx = Math.max(6, Math.min(20, dn50 * sc * 0.58));
+        ctx.fillStyle = C.concrete;
+        ctx.strokeStyle = C.concreteStroke;
+        ctx.lineWidth = 1.3;
+        const nB = Math.max(6, Math.floor(Math.hypot(cX1 - toeL, bedY - crestY) / (rPx * 1.65)));
+        for (let i = 0; i <= nB; i++) {
+          const t = i / nB;
+          const bx = toeL + t * (cX1 - toeL);
+          const by = bedY + t * (crestY - bedY);
+          ctx.beginPath();
+          ctx.roundRect(bx - rPx * 0.8, by - rPx * 1.1, rPx * 1.5, rPx * 1.2, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = C.concreteStroke;
+        ctx.fillRect(cX1, crestY - 12, cX2 - cX1, 14);
+
+        if (qLsm > 0.25 && Math.sin(ph) > 0.35) {
+          const jS = Math.min(1.0, Math.log10(1 + qLsm) / 2.2);
+          ctx.strokeStyle = C.fjord;
+          ctx.lineWidth = 3 + jS * 5;
+          ctx.beginPath();
+          ctx.moveTo(cX1, crestY - 12);
+          ctx.quadraticCurveTo(cX2 + 24, crestY - 36 * jS, cX2 + 85 * jS, swlY);
+          ctx.stroke();
+        }
+
+        drawCaliper(ctx, cX2 + 32, swlY, cX2 + 32, crestY, `Rc = ${rc.toFixed(1)} m`, C.kelp);
+      } else {
+        const cX = 490;
+        const bPx = widthB * sc * 1.15;
+        const crestY = swlY - rc * sc;
+        const baseY = bedY - 22;
+
+        ctx.fillStyle = C.waterTop;
+        ctx.fillRect(0, swlY - hs * 0.38 * sc, cX, bedY - (swlY - hs * 0.38 * sc));
+        ctx.fillStyle = C.waterCalm;
+        ctx.fillRect(cX + bPx, swlY, W - (cX + bPx), bedY - swlY);
+
+        ctx.fillStyle = C.sandDeep;
+        ctx.beginPath();
+        ctx.moveTo(cX - 70, bedY); ctx.lineTo(cX - 24, baseY); ctx.lineTo(cX + bPx + 24, baseY); ctx.lineTo(cX + bPx + 70, bedY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = C.concrete;
+        ctx.strokeStyle = C.concreteStroke;
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(cX, crestY, bPx, baseY - crestY);
+        ctx.strokeRect(cX, crestY, bPx, baseY - crestY);
+
+        // Trapèze de pression Goda (Carmin)
+        const pSc = 0.00115;
+        const p1Px = Math.min(200, p1 * pSc);
+        const p3Px = Math.min(200, p3 * pSc);
+        const topY = Math.max(crestY, swlY - etaStar * sc);
+        const pTopPx = pTop * pSc;
+
+        ctx.fillStyle = "rgba(159, 48, 37, 0.26)";
+        ctx.strokeStyle = C.carmine;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cX, topY);
+        ctx.lineTo(cX - pTopPx, topY);
+        ctx.lineTo(cX - p1Px, swlY);
+        ctx.lineTo(cX - p3Px, baseY);
+        ctx.lineTo(cX, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Triangle de sous-pression U (Ocre)
+        const puPx = Math.min(54, pu * pSc * 0.45);
+        ctx.fillStyle = "rgba(150, 84, 30, 0.28)";
+        ctx.strokeStyle = C.sienna;
+        ctx.beginPath();
+        ctx.moveTo(cX, baseY);
+        ctx.lineTo(cX, baseY + puPx);
+        ctx.lineTo(cX + bPx, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = C.carmine;
+        ctx.font = "700 12px 'Cascadia Mono', Consolas, monospace";
+        ctx.fillText(`Poussée P = ${(P_f / 1000).toFixed(0)} kN/m`, Math.max(16, cX - p1Px - 175), swlY - 8);
+        ctx.fillStyle = C.sienna;
+        ctx.fillText(`Sous-pression U = ${(U_f / 1000).toFixed(0)} kN/m`, cX + 6, baseY + 38);
+      }
+
+      ctx.fillStyle = C.sandDeep;
+      ctx.fillRect(0, bedY, W, H - bedY);
+    }
+
+    // =========================================================================
+    // 6. CHAPITRE 4 : BASSIN 2DH, DIFFRACTION & SDF SANS ESCALIER
+    // =========================================================================
+
+    let sdfMode = "sdf";
+    document.querySelectorAll("[data-sdf-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sdfMode = btn.dataset.sdfMode;
+        document.querySelectorAll("[data-sdf-mode]").forEach((b) => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+      });
+    });
+
+    function renderChapter4() {
+      const C = getChartColors();
+      const passW = parseFloat(document.getElementById("d2-pass").value);
+      const qAngle = parseFloat(document.getElementById("d2-qangle").value);
+      const tp = parseFloat(document.getElementById("d2-tp").value);
+
+      document.getElementById("d2-pass-val").textContent = `${passW.toFixed(0)} m`;
+      document.getElementById("d2-qangle-val").textContent = `${qAngle.toFixed(0)} °`;
+      document.getElementById("d2-tp-val").textContent = `${tp.toFixed(1)} s`;
+
+      const k = resoudreK(tp, 15.0);
+      const L = (2 * Math.PI) / k;
+      const wl = passW / L;
+      const kd = Math.max(0.11, Math.min(0.75, 0.16 * Math.sqrt(wl) + 0.06));
+
+      document.getElementById("d2-t-l").textContent = `${L.toFixed(1)} m`;
+      document.getElementById("d2-t-wl").textContent = wl.toFixed(2);
+      document.getElementById("d2-t-kd").textContent = kd.toFixed(2);
+      document.getElementById("d2-t-err").textContent =
+        sdfMode === "sdf" ? "Erreur 0.0 ° (SDF exact)" : `Biais escalier ${Math.abs(qAngle % 90).toFixed(0)} °`;
+      document.getElementById("d2-t-err").className = sdfMode === "sdf" ? "tone-ok" : "tone-bad";
+
+      document.getElementById("ear-2dh").innerHTML = sdfMode === "sdf"
+        ? `<strong>En clair :</strong> l'extrémité de la digue (musoir) envoie des arcs diffractés amortis dans le port (K<sub>d</sub> = ${kd.toFixed(2)}). Grâce à la <strong>distance signée SDF</strong>, votre quai tourné à <strong>${qAngle}°</strong> conserve ses vraies normales perpendiculaires (flèches vertes) sans aucun escalier.`
+        : `<strong>Défaut illustré :</strong> sans SDF, un quai tourné à <strong>${qAngle}°</strong> sur une grille carrée se transforme en marches d'escalier rouges qui diffractent faussement les vagues à <span class="math-inline">0°</span> et <span class="math-inline">90°</span>.`;
+
+      const cv = document.getElementById("cv-2dh");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = C.skyBot;
+      ctx.fillRect(0, 0, W, H);
+
+      const tipX = 390 + (passW - 150) * 0.85;
+      const tipY = 148;
+      const wLen = Math.max(24, Math.min(72, L * 0.44));
+      const phPx = (simTime * 46) % wLen;
+
+      ctx.strokeStyle = C.fjord;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2;
+      for (let y = -wLen + phPx; y < H; y += wLen) {
+        ctx.beginPath();
+        if (y < tipY) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+        else { ctx.moveTo(tipX, y); ctx.lineTo(W, y); }
+        ctx.stroke();
+      }
+
+      for (let r = phPx; r < 560; r += wLen) {
+        if (r < 8) continue;
+        ctx.globalAlpha = Math.max(0.08, 0.55 / Math.sqrt(1 + r / (wLen * 1.5)));
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, r, Math.PI * 0.5, Math.PI);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1.0;
+
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = C.sienna;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX, H);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Digue extérieure
+      ctx.fillStyle = C.concrete;
+      ctx.strokeStyle = C.concreteStroke;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(0, tipY - 15, tipX, 30, [0, 15, 15, 0]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = C.ink;
+      ctx.font = "700 12px 'Cascadia Mono', Consolas, monospace";
+      ctx.fillText("DIGUE DE PROTECTION & MUSOIR", 24, tipY + 4);
+
+      // Quai tourné à qAngle
+      const qCx = 240, qCy = 292, qL = 220, qB = 34;
+      const rad = (qAngle * Math.PI) / 180;
+
+      if (sdfMode === "sdf") {
+        ctx.save();
+        ctx.translate(qCx, qCy);
+        ctx.rotate(rad);
+        ctx.fillStyle = C.concrete;
+        ctx.strokeStyle = C.fjord;
+        ctx.lineWidth = 2.2;
+        ctx.fillRect(-qL / 2, -qB / 2, qL, qB);
+        ctx.strokeRect(-qL / 2, -qB / 2, qL, qB);
+
+        ctx.strokeStyle = C.kelp;
+        ctx.lineWidth = 2;
+        for (let sx = -qL / 2 + 24; sx <= qL / 2 - 24; sx += 34) {
+          ctx.beginPath();
+          ctx.moveTo(sx, -qB / 2);
+          ctx.lineTo(sx, -qB / 2 - 24);
+          ctx.stroke();
+        }
+        ctx.fillStyle = C.ink;
+        ctx.font = "700 11px 'Cascadia Mono', Consolas, monospace";
+        ctx.fillText("QUAI SDF LISSE (ϕ = 0)", -76, 4);
+        ctx.restore();
+      } else {
+        const cell = 18;
+        ctx.fillStyle = "rgba(159, 48, 37, 0.25)";
+        ctx.strokeStyle = C.carmine;
+        ctx.lineWidth = 1.4;
+        for (let gx = 100; gx <= 380; gx += cell) {
+          for (let gy = 200; gy <= 372; gy += cell) {
+            const dx = gx + cell * 0.5 - qCx;
+            const dy = gy + cell * 0.5 - qCy;
+            const s = dx * Math.cos(rad) + dy * Math.sin(rad);
+            const r = -dx * Math.sin(rad) + dy * Math.cos(rad);
+            if (Math.abs(s) <= qL / 2 && Math.abs(r) <= qB / 2) {
+              ctx.fillRect(gx, gy, cell, cell);
+              ctx.strokeRect(gx, gy, cell, cell);
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. CHAPITRE 5 : NAVIRE 6-DOF, CATÉNAIRE & CENTRALE SBG EKINOX
+    // =========================================================================
+
+    const SHIPS = {
+      lng: { label: "Méthanier GNL 295 m", beam: 46.0, draft: 11.8, troll: 14.2, mbl: 1350 },
+      box: { label: "Porte-Conteneurs 400 m", beam: 61.5, draft: 14.5, troll: 18.5, mbl: 1450 },
+      bulk: { label: "Vraquier 225 m", beam: 32.2, draft: 12.8, troll: 11.8, mbl: 1050 },
+      roro: { label: "Navire Ro-Ro 190 m", beam: 28.0, draft: 7.6, troll: 12.6, mbl: 850 }
+    };
+
+    function renderChapter5() {
+      const C = getChartColors();
+      const cls = SHIPS[document.getElementById("sh-class").value];
+      const hs = parseFloat(document.getElementById("sh-hs").value);
+      const tp = parseFloat(document.getElementById("sh-tp").value);
+      const depth = parseFloat(document.getElementById("sh-depth").value);
+      const slackPct = parseFloat(document.getElementById("sh-slack").value);
+      const leverZ = parseFloat(document.getElementById("sh-lever").value);
+
+      document.getElementById("sh-hs-val").textContent = `${hs.toFixed(2)} m`;
+      document.getElementById("sh-tp-val").textContent = `${tp.toFixed(1)} s`;
+      document.getElementById("sh-depth-val").textContent = `${depth.toFixed(1)} m`;
+      document.getElementById("sh-slack-val").textContent = `${slackPct.toFixed(1)} %`;
+      document.getElementById("sh-lever-val").textContent = `${leverZ.toFixed(1)} m`;
+
+      const ukcRatio = depth / cls.draft;
+      const ukcOk = ukcRatio >= 1.12;
+      const rF = tp / cls.troll;
+      const daf = 1 / Math.sqrt(Math.pow(1 - rF * rF, 2) + Math.pow(0.16 * rF, 2));
+      const rollDeg = Math.min(14.0, hs * 1.65 * Math.min(5.2, daf));
+      const swayM = hs * 0.65;
+
+      const spanX = 42.0 + swayM * 0.5;
+      const lineL = 42.0 * (1 + slackPct / 100);
+      const cat = solveCatenary(spanX, Math.max(spanX * 1.0006, lineL), 185.0);
+      const tensionKn = Math.min(cls.mbl * 1.15, cat.T / 1000 + hs * 210);
+      const mblPct = (tensionKn / cls.mbl) * 100;
+
+      const om = (2 * Math.PI) / tp;
+      const rRad = (rollDeg * Math.PI) / 180;
+      const sbgAcc = Math.hypot(rRad * om * om * leverZ, Math.pow(rRad * om, 2) * leverZ);
+
+      document.getElementById("sh-t-ukc").textContent = `${ukcRatio.toFixed(2)} (${ukcOk ? "OK ≥ 1.12" : "Talonnage !"})`;
+      document.getElementById("sh-t-ukc").className = ukcOk ? "tone-ok" : "tone-bad";
+      document.getElementById("sh-t-ukcm").textContent = `Clairance sous quille : ${(depth - cls.draft).toFixed(2)} m`;
+      document.getElementById("sh-t-roll").textContent = `${rollDeg.toFixed(2)} °`;
+      document.getElementById("sh-t-daf").textContent = `Amplification résonance ×${Math.min(5.2, daf).toFixed(2)}`;
+      document.getElementById("sh-t-mbl").textContent = `${mblPct.toFixed(1)} % MBL`;
+      document.getElementById("sh-t-mbl").className = mblPct <= 50 ? "tone-ok" : "tone-bad";
+      document.getElementById("sh-t-sag").textContent = `Flèche sag = ${cat.sag.toFixed(2)} m · T = ${tensionKn.toFixed(0)} kN`;
+      document.getElementById("sh-t-sbg").textContent = `${sbgAcc.toFixed(2)} m/s²`;
+
+      document.getElementById("ear-ship").innerHTML =
+        `<strong>En clair :</strong> ce <strong>${cls.label}</strong> (tirant d'eau ${cls.draft} m) dispose de <strong>${(depth - cls.draft).toFixed(2)} m</strong> d'eau sous sa quille (${ukcOk ? "pied de pilote conforme" : "danger de talonnage !"}). Il roule à <strong>${rollDeg.toFixed(2)}°</strong> et tire ses aussières à <strong>${mblPct.toFixed(1)} %</strong> de leur charge de rupture.`;
+
+      const cv = document.getElementById("cv-ship");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = C.skyTop;
+      ctx.fillRect(0, 0, W, H);
+
+      const swlY = 152;
+      const sc = 9.4;
+      const bedY = Math.min(H - 24, swlY + depth * sc);
+      const quayX = 720;
+
+      ctx.fillStyle = C.waterTop;
+      ctx.fillRect(0, swlY, quayX, bedY - swlY);
+
+      ctx.fillStyle = ukcOk ? C.sandDeep : C.carmine;
+      ctx.fillRect(0, bedY, W, H - bedY);
+
+      ctx.fillStyle = C.concrete;
+      ctx.strokeStyle = C.concreteStroke;
+      ctx.fillRect(quayX, swlY - 40, W - quayX, bedY - (swlY - 40));
+      ctx.fillStyle = C.sienna;
+      ctx.fillRect(quayX + 20, swlY - 52, 14, 12);
+
+      const ph = simTime * ((2 * Math.PI) / Math.max(4, tp * 0.45));
+      const dynRoll = ((rollDeg * Math.PI) / 180) * Math.sin(ph);
+      const dynHeave = hs * 0.42 * Math.cos(ph) * sc;
+      const shipCx = 355 - swayM * Math.sin(ph * 0.8) * sc * 2.2;
+      const shipCy = swlY + dynHeave;
+      const halfB = (cls.beam * 0.5) * sc * 0.68;
+      const draftPx = cls.draft * sc;
+
+      ctx.save();
+      ctx.translate(shipCx, shipCy);
+      ctx.rotate(dynRoll);
+
+      ctx.fillStyle = C.carmine;
+      ctx.beginPath();
+      ctx.roundRect(-halfB, 0, halfB * 2, draftPx, [0, 0, 18, 18]);
+      ctx.fill();
+
+      ctx.fillStyle = C.concreteStroke;
+      ctx.fillRect(-halfB, -42, halfB * 2, 42);
+
+      const mastH = leverZ * sc * 0.36;
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -42 - mastH); ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(0, 8, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = C.plum;
+      ctx.fillRect(-9, -49 - mastH, 18, 12);
+      ctx.font = "700 11px 'Cascadia Mono', Consolas, monospace";
+      ctx.fillText(`SBG Ekinox (rz=${leverZ.toFixed(0)}m)`, 14, -40 - mastH);
+
+      ctx.strokeStyle = C.plum;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -43 - mastH);
+      ctx.lineTo(Math.min(70, sbgAcc * 50) * Math.sin(ph), -43 - mastH);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Aussière caténaire
+      const fx = shipCx + halfB * Math.cos(dynRoll) + 38 * Math.sin(dynRoll);
+      const fy = shipCy + halfB * Math.sin(dynRoll) - 36 * Math.cos(dynRoll);
+      const bx = quayX + 26, by = swlY - 48;
+
+      ctx.strokeStyle = mblPct > 50 ? C.carmine : C.sienna;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      const sagPx = Math.min(bedY - swlY + 35, cat.sag * sc * 1.35);
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        const x = fx + u * (bx - fx);
+        const sN = 2 * u - 1;
+        const cShape = (Math.cosh(sN * 1.6) - 1) / (Math.cosh(1.6) - 1);
+        const y = fy + u * (by - fy) + sagPx * (1 - cShape);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // =========================================================================
+    // 8. CHAPITRE 6 : PIEUX MORISON, AFFOUILLEMENT, BARRAGE OGEE & FROUDE
+    // =========================================================================
+
+    let spMode = "morison";
+    function setupSpecialMode(mode) {
+      spMode = mode;
+      document.querySelectorAll("[data-sp-mode]").forEach((b) => {
+        b.setAttribute("aria-pressed", b.dataset.spMode === mode ? "true" : "false");
+      });
+      const p1 = document.getElementById("sp-p1");
+      const p2 = document.getElementById("sp-p2");
+      const p3 = document.getElementById("sp-p3");
+      if (mode === "morison") {
+        document.getElementById("sp-l1").textContent = "Vitesse orbitale au fond u_m";
+        p1.min = "0.3"; p1.max = "4.5"; p1.step = "0.1"; p1.value = "2.1";
+        document.getElementById("sp-l2").textContent = "Période de houle T";
+        p2.min = "3.0"; p2.max = "20.0"; p2.step = "0.5"; p2.value = "10.0";
+        document.getElementById("sp-l3").textContent = "Diamètre du pieu D";
+        p3.min = "0.4"; p3.max = "3.6"; p3.step = "0.1"; p3.value = "1.2";
+      } else if (mode === "ogee") {
+        document.getElementById("sp-l1").textContent = "Charge d'eau amont H";
+        p1.min = "0.4"; p1.max = "6.5"; p1.step = "0.1"; p1.value = "2.8";
+        document.getElementById("sp-l2").textContent = "Longueur utile du seuil Le";
+        p2.min = "8.0"; p2.max = "120.0"; p2.step = "2.0"; p2.value = "35.0";
+        document.getElementById("sp-l3").textContent = "Hauteur de pelle amont P";
+        p3.min = "3.0"; p3.max = "30.0"; p3.step = "0.5"; p3.value = "12.0";
+      } else {
+        document.getElementById("sp-l1").textContent = "Houle réelle en mer Hs_p";
+        p1.min = "1.5"; p1.max = "12.0"; p1.step = "0.2"; p1.value = "9.6";
+        document.getElementById("sp-l2").textContent = "Période réelle en mer Tp";
+        p2.min = "6.0"; p2.max = "20.0"; p2.step = "0.2"; p2.value = "14.2";
+        document.getElementById("sp-l3").textContent = "Facteur d'échelle bassin λ";
+        p3.min = "15"; p3.max = "100"; p3.step = "5"; p3.value = "60";
+      }
+      [p1, p2, p3].forEach(syncRange);
+    }
+
+    document.querySelectorAll("[data-sp-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => setupSpecialMode(btn.dataset.spMode));
+    });
+
+    function renderChapter6() {
+      const C = getChartColors();
+      const v1 = parseFloat(document.getElementById("sp-p1").value);
+      const v2 = parseFloat(document.getElementById("sp-p2").value);
+      const v3 = parseFloat(document.getElementById("sp-p3").value);
+
+      const cv = document.getElementById("cv-sp");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = C.skyTop;
+      ctx.fillRect(0, 0, W, H);
+
+      if (spMode === "morison") {
+        const um = v1, T = v2, D = v3;
+        document.getElementById("sp-v1").textContent = `${um.toFixed(2)} m/s`;
+        document.getElementById("sp-v2").textContent = `${T.toFixed(1)} s`;
+        document.getElementById("sp-v3").textContent = `${D.toFixed(2)} m`;
+
+        const kc = (um * T) / D;
+        const cd = 1.05;
+        const cm = kc < 3 ? 2.0 : Math.max(1.45, 2.0 - 0.044 * (kc - 3));
+        const om = (2 * Math.PI) / T;
+        const fdMax = 0.5 * RHO_SEA * cd * D * um * um;
+        const fiMax = RHO_SEA * cm * (Math.PI * D * D * 0.25) * (um * om);
+        const smSurD = kc < 6 ? 0 : 1.3 * (1 - Math.exp(-0.03 * (kc - 6)));
+        const sm = smSurD * D;
+
+        document.getElementById("sp-tk1").textContent = "Keulegan-Carpenter KC";
+        document.getElementById("sp-tv1").textContent = `KC = ${kc.toFixed(1)}`;
+        document.getElementById("sp-ts1").textContent = kc < 6 ? "Sous le seuil d'affouillement (6)" : "Tourbillon en fer à cheval actif";
+        document.getElementById("sp-tk2").textContent = "Traînée FD / Inertie FI";
+        document.getElementById("sp-tv2").textContent = `${(fdMax / 1000).toFixed(2)} / ${(fiMax / 1000).toFixed(2)} kN/m`;
+        document.getElementById("sp-ts2").textContent = "Décalées de 90° dans le temps";
+        document.getElementById("sp-tk3").textContent = "Fosse Sumer & Fredsøe Sm";
+        document.getElementById("sp-tv3").textContent = `${sm.toFixed(2)} m`;
+        document.getElementById("sp-ts3").textContent = `Sm / D = ${smSurD.toFixed(2)}`;
+        document.getElementById("sp-tk4").textContent = "Protection du pied";
+        document.getElementById("sp-tv4").textContent = sm > 0.15 ? "Tapis filtre requis" : "Fond stable";
+        document.getElementById("sp-ts4").textContent = "Autour du pieu ou prise d'eau";
+
+        document.getElementById("ear-sp").innerHTML =
+          `<strong>En clair :</strong> l'eau parcourt <strong>${kc.toFixed(1)} fois</strong> le diamètre du pieu par vague (KC = ${kc.toFixed(1)}), ce qui creuse sans protection une fosse de <strong>${sm.toFixed(2)} m</strong> dans le sable. À droite, voyez comme l'inertie culmine exactement quand la traînée passe par zéro.`;
+
+        const bedY = 255, pileX = 225, dPx = Math.min(86, D * 34), scPx = Math.min(86, sm * 42);
+        ctx.fillStyle = C.waterTop;
+        ctx.fillRect(24, 36, 410, bedY - 36 + scPx);
+
+        ctx.fillStyle = C.sandTop;
+        ctx.beginPath();
+        ctx.moveTo(24, H - 20);
+        for (let x = 24; x <= 434; x += 5) {
+          const dist = (x - pileX) / (dPx * 1.45);
+          ctx.lineTo(x, bedY + scPx * Math.exp(-dist * dist));
+        }
+        ctx.lineTo(434, H - 20);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = C.concrete;
+        ctx.strokeStyle = C.concreteStroke;
+        ctx.fillRect(pileX - dPx / 2, 46, dPx, H - 66);
+        ctx.strokeRect(pileX - dPx / 2, 46, dPx, H - 66);
+
+        const gX = 485, gW = 470, gMid = 195;
+        ctx.strokeStyle = C.rule;
+        ctx.beginPath(); ctx.moveTo(gX, gMid); ctx.lineTo(gX + gW, gMid); ctx.stroke();
+
+        const fNorm = Math.max(100, fdMax + fiMax);
+        const plot = (col, fn) => {
+          ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath();
+          for (let i = 0; i <= 150; i++) {
+            const th = (i / 150) * Math.PI * 2;
+            const x = gX + (i / 150) * gW;
+            const y = gMid - (fn(th) / fNorm) * 120;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        };
+        plot(C.fjord, (th) => fdMax * Math.cos(th) * Math.abs(Math.cos(th)));
+        plot(C.plum, (th) => -fiMax * Math.sin(th));
+        plot(C.sienna, (th) => fdMax * Math.cos(th) * Math.abs(Math.cos(th)) - fiMax * Math.sin(th));
+
+        ctx.font = "700 12px system-ui, sans-serif";
+        ctx.fillStyle = C.fjord; ctx.fillText("Traînée FD (vitesse)", gX, 42);
+        ctx.fillStyle = C.plum; ctx.fillText("Inertie FI (accélération, 90°)", gX + 150, 42);
+        ctx.fillStyle = C.sienna; ctx.fillText("Effort total", gX + 365, 42);
+      } else if (spMode === "ogee") {
+        const headH = v1, Le = v2, P = v3;
+        document.getElementById("sp-v1").textContent = `${headH.toFixed(2)} m`;
+        document.getElementById("sp-v2").textContent = `${Le.toFixed(1)} m`;
+        document.getElementById("sp-v3").textContent = `${P.toFixed(1)} m`;
+
+        const cSI = 3.95 / 1.811309;
+        const qSI = cSI * Le * Math.pow(headH, 1.5);
+        const qUS_err = 3.95 * Le * Math.pow(headH, 1.5);
+        const yc = (2 / 3) * headH;
+
+        document.getElementById("sp-tk1").textContent = "Débit évacué exact (SI)";
+        document.getElementById("sp-tv1").textContent = `${qSI.toFixed(1)} m³/s`;
+        document.getElementById("sp-ts1").textContent = `C_SI = ${cSI.toFixed(3)} m^0.5/s`;
+        document.getElementById("sp-tk2").textContent = "Erreur si coefficient US brut";
+        document.getElementById("sp-tv2").textContent = `${qUS_err.toFixed(1)} m³/s (FAUX)`;
+        document.getElementById("sp-ts2").textContent = "Surestimation dangereuse +81,1 %";
+        document.getElementById("sp-tk3").textContent = "Hauteur d'eau critique yc";
+        document.getElementById("sp-tv3").textContent = `${yc.toFixed(2)} m`;
+        document.getElementById("sp-ts3").textContent = "Vaut (2/3)·H pile sur la crête";
+        document.getElementById("sp-tk4").textContent = "Contrôle géométrique H / P";
+        document.getElementById("sp-tv4").textContent = `${(headH / P).toFixed(2)}`;
+        document.getElementById("sp-ts4").textContent = headH / P <= 1.25 ? "Domaine Ogee valide" : "Charge trop forte pour P";
+
+        document.getElementById("ear-sp").innerHTML =
+          `<strong>En clair :</strong> sous <strong>${headH.toFixed(2)} m</strong> de charge amont et sur <strong>${Le.toFixed(1)} m</strong> de crête profilée Ogee, le barrage évacue exactement <strong>${qSI.toFixed(1)} m³/s</strong> (${(qSI * 1000).toLocaleString("fr-FR")} litres chaque seconde).`;
+
+        const baseY = H - 36, crestX = 395, crestY = 175, hPx = headH * 19;
+        const upY = crestY - hPx;
+
+        ctx.fillStyle = C.waterTop;
+        ctx.beginPath();
+        ctx.moveTo(24, baseY); ctx.lineTo(24, upY); ctx.lineTo(crestX - 65, upY);
+        ctx.quadraticCurveTo(crestX, upY + hPx * 0.33, crestX + 48, crestY + 12);
+        ctx.quadraticCurveTo(crestX + 175, baseY - 30, W - 30, baseY - 26);
+        ctx.lineTo(W - 30, baseY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = C.concrete;
+        ctx.strokeStyle = C.concreteStroke;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(crestX - 40, baseY);
+        ctx.lineTo(crestX - 18, crestY + 14);
+        ctx.quadraticCurveTo(crestX, crestY, crestX + 28, crestY + 28);
+        ctx.quadraticCurveTo(crestX + 145, baseY - 8, crestX + 240, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        drawCaliper(ctx, 110, upY, 110, crestY, `H = ${headH.toFixed(2)} m`, C.carmine);
+      } else {
+        const hsP = v1, tpP = v2, lam = v3;
+        document.getElementById("sp-v1").textContent = `${hsP.toFixed(1)} m`;
+        document.getElementById("sp-v2").textContent = `${tpP.toFixed(1)} s`;
+        document.getElementById("sp-v3").textContent = `1 / ${lam.toFixed(0)}`;
+
+        const hsM = (hsP / lam) * 100;
+        const tpM = tpP / Math.sqrt(lam);
+        const mM = (21.6 * 1e6) / Math.pow(lam, 3);
+
+        document.getElementById("sp-tk1").textContent = "Houle & Période en cuve";
+        document.getElementById("sp-tv1").textContent = `${hsM.toFixed(1)} cm · ${tpM.toFixed(2)} s`;
+        document.getElementById("sp-ts1").textContent = `Temps accéléré ×${Math.sqrt(lam).toFixed(2)}`;
+        document.getElementById("sp-tk2").textContent = "Bloc de 21,6 t en maquette";
+        document.getElementById("sp-tv2").textContent = mM >= 1000 ? `${(mM / 1000).toFixed(2)} kg` : `${mM.toFixed(0)} g`;
+        document.getElementById("sp-ts2").textContent = `Divisé par λ³ = ${Math.pow(lam, 3).toLocaleString("fr-FR")}`;
+        document.getElementById("sp-tk3").textContent = "Biais eau douce (1000 vs 1025)";
+        document.getElementById("sp-tv3").textContent = "+13.7 % sur Δ³";
+        document.getElementById("sp-ts3").textContent = "Corrigé par la Source de Vérité 1:1";
+        document.getElementById("sp-tk4").textContent = "Chute du Reynolds Re";
+        document.getElementById("sp-tv4").textContent = `÷ ${Math.pow(lam, 1.5).toFixed(0)}`;
+        document.getElementById("sp-ts4").textContent = "Noyau maquette plus visqueux";
+
+        document.getElementById("ear-sp").innerHTML =
+          `<strong>En clair :</strong> regardez la différence de cadence entre les deux bassins ci-dessus : au <strong>1/${lam.toFixed(0)}</strong>, une houle de ${tpP.toFixed(1)} s bat toutes les <strong>${tpM.toFixed(2)} secondes</strong> (√${lam.toFixed(0)} = ${Math.sqrt(lam).toFixed(2)}× plus vite !), et un bloc de 21,6 tonnes ne pèse plus que <strong>${mM >= 1000 ? (mM / 1000).toFixed(2) + " kg" : mM.toFixed(0) + " grammes"}</strong>.`;
+
+        const drawTank = (yT, lbl, col, perS, withProbes) => {
+          const hB = 132;
+          ctx.strokeStyle = C.concreteStroke;
+          ctx.strokeRect(36, yT, W - 72, hB);
+          const mid = yT + 72;
+          const om = (2 * Math.PI) / perS;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(36, yT + hB);
+          for (let x = 36; x <= W - 36; x += 4) {
+            ctx.lineTo(x, mid - 25 * Math.sin((x - 36) * 0.032 - om * simTime * 2.4));
+          }
+          ctx.lineTo(W - 36, yT + hB);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = C.ink;
+          ctx.font = "700 12px 'Cascadia Mono', Consolas, monospace";
+          ctx.fillText(lbl, 50, yT + 24);
+
+          if (withProbes) {
+            [360, 412, 488].forEach((px, i) => {
+              ctx.strokeStyle = C.sienna;
+              ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(px, yT + 32); ctx.lineTo(px, yT + hB - 12); ctx.stroke();
+              ctx.fillStyle = C.sienna;
+              ctx.fillText(`S${i + 1}`, px - 8, yT + 24);
+            });
+          }
+        };
+        drawTank(32, `MER RÉELLE 1:1 (1025 kg/m³) — Période Tp = ${tpP.toFixed(1)} s`, C.waterTop, tpP, false);
+        drawTank(208, `CUVE LABORATOIRE 1/${lam.toFixed(0)} (1000 kg/m³) — Période Tm = ${tpM.toFixed(2)} s + 3 sondes Mansard-Funke`, C.waterCalm, tpM, true);
+      }
+    }
+
+    // =========================================================================
+    // 9. CHAPITRE 7 : EXPLORATEUR D'ARCHITECTURE LOGICIELLE
+    // =========================================================================
+
+    const ARCH_DATA = {
+      physics_core: {
+        file: "crates/physics/src/*.rs (17 modules sans aucune dépendance UI)",
+        title: "Le Noyau Physique Pur en Double Précision",
+        story: "C'est le cerveau scientifique du projet : il ne connaît ni écran, ni 3D, ni réseau. Chaque module code une famille d'équations publiées (Airy, JONSWAP, POT/GPD, Hudson, Van der Meer, EurOtop 2018, Goda-Takahashi, Darcy-Forchheimer, Jarlan, Morison, Sumer-Fredsøe, Ogee) et vérifie strictement les bornes de validité avant tout calcul.",
+        inp: "Grandeurs physiques en unités SI strictes (m, s, kg/m³) typées en Rust f64.",
+        work: "Résolution numérique garantie (Regula Falsi, Volumes Finis HLL/Audusse, 2DH multi-threads + SDF).",
+        out: "Result<Sortie, ErreurDomaine> : soit un résultat exact certifié, soit un refus motivé hors domaine.",
+        nodes: ["Entrées SI", "Vérif Domaine", "Calcul f64", "Tests VVUQ", "Résultat pur"]
+      },
+      domain_scene: {
+        file: "crates/domain/src/*.rs + crates/scene/src/*.rs",
+        title: "Cas d'Étude Métier, Provenance & Cuve Laboratoire Froude",
+        story: "Assemble les formules autour d'une vraie question d'ingénieur (« Ce quai calme-t-il le poste ? », « Cette digue tient-elle sous Hs100 ? »). Interdit toute valeur inventée grâce au marqueur obligatoire de provenance ([L] Livre, [V] Vérifié, [C] Calculé), cherche les ouvrages réels comparables dans la base CLASH, et quantifie les biais d'une maquette au 1/60.",
+        inp: "Site bathymétrique + Ouvrage + État de mer + Configuration éventuelle du bassin physique.",
+        work: "Orchestration des calculs, recherche des plus proches voisins CLASH et séparation multi-sondes Mansard-Funke.",
+        out: "Verdict d'ingénierie traçable + liste explicite des biais d'échelle (eau douce 1000 vs mer 1025).",
+        nodes: ["Cas Métier", "Preuve [L/V/C]", "Base CLASH", "Froude 1/60", "Verdict"]
+      },
+      lem2_wire: {
+        file: "crates/engine/src/routes_v3.rs ↔ apps/web/src/lib/lemEngineClient.ts",
+        title: "Le Pont Binaire Zéro-Copie LEM2 entre Rust et WebGL2",
+        story: "Quand vous déplacez un quai à la souris, le solveur 2DH renvoie 5 grilles complètes (fond zb, agitation Hs, surface libre η, vitesse |u|, déferlement). Plutôt que de les convertir lentement en texte JSON, Rust envoie un bloc mémoire binaire aligné sur 4 octets (0x324D454C = 'LEM2') que TypeScript branche directement sur la carte graphique via Float32Array.",
+        inp: "Position/taille des N ouvrages manipulés à la souris + paramètres de houle.",
+        work: "Empaquetage binaire : En-tête 32 octets + Métadonnées bilans + 5 tableaux contigus f32.",
+        out: "Textures flottantes GPU prêtes en quelques millisecondes sans copie mémoire inutile.",
+        nodes: ["Drag Souris", "POST /binary", "Trame LEM2", "ArrayBuffer", "Float32 GPU"]
+      },
+      brep_packer: {
+        file: "cad/hydraulic_structures_1_1.py + CadUnitCache.ts + NaturalArmorPacker.ts",
+        title: "Géométrie CAO Solide B-Rep & Pose Naturelle Anti-Grille",
+        story: "Pour bannir définitivement l'aspect « jeu de cubes », chaque ouvrage et chaque bloc (caisson perforé Jarlan, quai sur pieux, seuil Ogee, tour Velocity-Cap, Accropode, Antifer, roches polyédriques Voronoï) est modélisé en CAO exacte OpenCASCADE (.glb étanches), puis distribué par échantillonnage de Poisson-disk imbriqué sur les talus.",
+        inp: "Fichiers .glb 1:1 préchargés + gabarit Dn50 et pente locale du fond.",
+        work: "Mise à l'échelle métrique exacte et calcul des matrices d'instanciation GPU (InstancedMesh).",
+        out: "Digues et quais réalistes affichant des milliers de blocs naturels à 60 images/seconde.",
+        nodes: ["OpenCASCADE", "Fichiers .glb", "CadUnitCache", "Poisson-disk", "InstancedMesh"]
+      },
+      scene_glsl: {
+        file: "apps/web/src/twin3d/SpatialDomainScene3D.ts",
+        title: "Scène Maritime 3D, Shaders Optiques Beer-Lambert & Poignées 3D",
+        story: "Lit les grilles physiques reçues de Rust pour sculpter la surface de la mer en GLSL : absorption lumineuse selon la profondeur réelle (loi de Beer-Lambert), écume blanche là où le solveur signale le déferlement, assombrissement humide du béton battu par les vagues, et poignées 3D permettant de déplacer, tourner et allonger chaque quai à la souris.",
+        inp: "Textures physiques Domain2DBinaryResult + sélection souris de l'utilisateur.",
+        work: "Rendu WebGL2 + Raycasting sur les poignées move, end_a, end_b, width + chaînette navire.",
+        out: "Manipulation spatiale fluide 1:1 synchronisée avec le calcul hydrodynamique.",
+        nodes: ["Grilles Rust", "Beer-Lambert", "Béton humide", "Gizmos 3D", "Navire 6-DOF"]
+      },
+      studio_tauri: {
+        file: "apps/web/src/spatial/SpatialStudio.tsx + apps/desktop/src-tauri",
+        title: "Atelier Modulaire Sans Surcharge & Application Desktop Native",
+        story: "Dès l'ouverture, la fenêtre d'accueil adapte l'atelier au vrai type d'étude (Port maritime, Littoral/Plage, Station de dessalement, Barrage hydraulique — avec ou sans tenue de navire). L'écran reste dégagé autour du bassin 3D : l'inspecteur n'affiche que les contrôles de l'ouvrage cliqué, et l'ensemble compile en exécutable natif Windows via Rust/Tauri.",
+        inp: "Choix du type de projet, du domaine zoomable (-30 m à -120 m) et clics sur ouvrages.",
+        work: "Affichage contextuel ciblé + exécution native locale haute fiabilité.",
+        out: "Poste de travail d'ingénierie clair, rapide et adapté aussi bien aux barrages qu'aux grands ports.",
+        nodes: ["Accueil Projet", "Domaine 1:1", "Clic Ouvrage", "Inspecteur", "App Native .exe"]
+      }
+    };
+
+    let activeArch = "physics_core";
+    function selectArch(key) {
+      activeArch = key;
+      const d = ARCH_DATA[key];
+      document.getElementById("arch-file").textContent = d.file;
+      document.getElementById("arch-title").textContent = d.title;
+      document.getElementById("arch-story").textContent = d.story;
+      document.getElementById("arch-in").textContent = d.inp;
+      document.getElementById("arch-work").textContent = d.work;
+      document.getElementById("arch-out").textContent = d.out;
+      document.querySelectorAll("#arch-btn-list .arch-item-btn").forEach((b) => {
+        b.setAttribute("aria-pressed", b.dataset.comp === key ? "true" : "false");
+      });
+    }
+
+    document.querySelectorAll("#arch-btn-list .arch-item-btn").forEach((b) => {
+      b.addEventListener("click", () => selectArch(b.dataset.comp));
+    });
+    selectArch("physics_core");
+
+    function renderChapter7() {
+      const C = getChartColors();
+      const cv = document.getElementById("cv-arch");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = C.skyTop;
+      ctx.fillRect(0, 0, W, H);
+
+      const nodes = ARCH_DATA[activeArch].nodes;
+      const n = nodes.length;
+      const bW = 108, bH = 62;
+      const gap = (W - 56 - n * bW) / Math.max(1, n - 1);
+      const y0 = H * 0.5 - bH * 0.5;
+
+      ctx.strokeStyle = C.rule;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(36, H * 0.5);
+      ctx.lineTo(W - 36, H * 0.5);
+      ctx.stroke();
+
+      const pulseX = 36 + ((simTime * 115) % (W - 72));
+      ctx.fillStyle = C.sienna;
+      ctx.beginPath();
+      ctx.arc(pulseX, H * 0.5, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      nodes.forEach((lbl, i) => {
+        const x = 28 + i * (bW + gap);
+        const hit = Math.abs(pulseX - (x + bW * 0.5)) < 54;
+        ctx.fillStyle = hit ? C.skyBot : C.skyTop;
+        ctx.strokeStyle = hit ? C.fjord : C.concreteStroke;
+        ctx.lineWidth = hit ? 2.2 : 1.3;
+        ctx.beginPath();
+        ctx.roundRect(x, y0, bW, bH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = C.muted;
+        ctx.font = "600 10px 'Cascadia Mono', Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`Étape ${i + 1}`, x + bW * 0.5, y0 + 22);
+
+        ctx.fillStyle = C.ink;
+        ctx.font = "600 12px system-ui, sans-serif";
+        ctx.fillText(lbl, x + bW * 0.5, y0 + 43, bW - 10);
+      });
+    }
+
+    // =========================================================================
+    // 10. BOUCLE D'ANIMATION UNIQUE (DESSINE UNIQUEMENT LE CHAPITRE OUVERT)
+    // =========================================================================
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (!paused) simTime += dt;
+
+      switch (activeTab) {
+        case "tab-1": renderChapter1(); break;
+        case "tab-2": renderChapter2(); break;
+        case "tab-3": renderChapter3(); break;
+        case "tab-4": renderChapter4(); break;
+        case "tab-5": renderChapter5(); break;
+        case "tab-6": renderChapter6(); break;
+        case "tab-7": renderChapter7(); break;
+      }
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

@@ -521,6 +521,191 @@ fn nom_de_fichier(titre: &str, horodatage: &str) -> String {
     format!("lem-{}-{}.txt", slug(titre), h)
 }
 
+// =========================================================================
+// WAVE 2B-1 — Export Dossier d'Étude V2 avec verrouillage dur R-04
+// =========================================================================
+
+/// Dossier structuré d'étude côtière/maritime Wave 2 combinant l'évaluateur multi-domaines
+/// et l'éventuelle interrogation d'analogues CLASH.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DossierEtudeV2 {
+    /// Contenu texte formaté pour l'ingénieur.
+    pub texte_lisible: String,
+    /// Nom de fichier daté recommandé.
+    pub nom_fichier: String,
+    /// Domaine d'ouvrage évalué.
+    pub statut_domaine: String,
+    /// `true` uniquement si toutes les sorties sont présentables (aucun `[NV]` ni `OutOfDomain`).
+    pub est_presentable: bool,
+    /// Verrou dur R-04 : `true` si l'export officiel opposable doit être bloqué.
+    pub bloque_par_r04: bool,
+    /// Motif exact du blocage R-04 le cas échéant.
+    pub raison_blocage_r04: Option<String>,
+    /// Entrées ou statuts `[NV]` relevés.
+    pub entrees_non_verifiees: Vec<String>,
+    /// Réserves et manques recensés.
+    pub manques: Vec<String>,
+    /// Verdict global lisible (`"TIENT"`, `"NE TIENT PAS"`, `"calculé, sans seuil"`).
+    pub verdict_global: &'static str,
+    /// Métadonnées structurées clef -> valeur pour export machine.
+    pub indicateurs: Vec<(String, String)>,
+}
+
+/// Construit le [`DossierEtudeV2`] complet pour inspection/discussion.
+#[must_use]
+pub fn construire_dossier_etude_v2<'a>(
+    titre: &str,
+    cas: &crate::calcul::CasEtudeV2<'a>,
+    rep: &crate::calcul::ReponseEtudeV2<'a>,
+    clash: Option<&crate::clash_analogues::ResultatAnaloguesClash<'a>>,
+    horodatage: &str,
+) -> DossierEtudeV2 {
+    let mut nvs: Vec<String> = rep
+        .entrees_non_verifiees
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect();
+    if let Some(c) = clash
+        && !c.est_presentable
+    {
+        nvs.push(format!("CLASH {:?} [NV]", c.envelope));
+    }
+    let est_presentable = rep.est_presentable && clash.is_none_or(|c| c.est_presentable);
+    let bloque_par_r04 = !est_presentable;
+    let raison_blocage_r04 = if bloque_par_r04 {
+        if let Some(msg) = rep.message_indisponibilite {
+            Some(format!("R-04 bloquée ({msg})"))
+        } else {
+            Some(format!("R-04 bloquée : éléments non vérifiés [{}]", nvs.join(", ")))
+        }
+    } else {
+        None
+    };
+
+    let mut indicateurs = Vec::new();
+    indicateurs.push(("ouvrage".into(), cas.structure.nom().to_string()));
+    indicateurs.push(("domaine".into(), format!("{:?}", rep.domaine)));
+    indicateurs.push(("est_presentable".into(), est_presentable.to_string()));
+    indicateurs.push(("verdict".into(), rep.verdict.libelle().to_string()));
+
+    let mut t = String::with_capacity(2048);
+    t.push_str("══════════════════════════════════════════════════════════════════\n");
+    t.push_str("  LEM — DOSSIER D'ÉTUDE WAVE 2 (Option A)\n");
+    t.push_str("══════════════════════════════════════════════════════════════════\n");
+    t.push_str(&format!("  Objet    : {titre} ({})\n", cas.id));
+    t.push_str(&format!("  Ouvrage  : {}\n", cas.structure.nom()));
+    t.push_str(&format!("  Date     : {horodatage}\n"));
+    t.push_str(&format!("  Verdict  : {}\n\n", rep.verdict.libelle()));
+
+    if let Some(ref motif) = raison_blocage_r04 {
+        t.push_str("  ⚠️  VERROU R-04 ACTIF — DOCUMENT NON OPPOSABLE [NV] :\n");
+        t.push_str(&format!("      {motif}\n\n"));
+    }
+
+    if let Some(tr) = rep.transfert_pied {
+        t.push_str(&format!(
+            "  Transfert large->pied : H0' = {:.3} m | H1/3,toe = {:.3} m | beta_toe = {:.2}° | Qb = {:.4}\n",
+            tr.h_0_prime, tr.h_1_3_toe, tr.beta_toe_deg, tr.q_b
+        ));
+        indicateurs.push(("h_1_3_toe_m".into(), format!("{:.4}", tr.h_1_3_toe)));
+    }
+    if let Some(ref sq) = rep.surverse_q_l_s_m {
+        t.push_str(&format!(
+            "  Surverse / Débit      : {:.3} {} ({})\n",
+            sq.valeur(),
+            sq.unite(),
+            sq.provenance()
+        ));
+        indicateurs.push(("surverse_val".into(), format!("{:.4}", sq.valeur())));
+    }
+    if let Some(ref gp) = rep.grandeur_principale {
+        t.push_str(&format!(
+            "  Grandeur principale   : {:.4} {} ({})\n",
+            gp.valeur(),
+            gp.unite(),
+            gp.provenance()
+        ));
+        indicateurs.push(("grandeur_val".into(), format!("{:.4}", gp.valeur())));
+    }
+    if let Some(ca) = rep.indicateurs_caisson {
+        let berme_txt = match ca.berme_m50_t {
+            Some(m) => format!("{m:.2} t"),
+            None => String::from("N/A [NV]"),
+        };
+        t.push_str(&format!(
+            "  Caisson Goda-Takahashi: p1={:.2} kPa | alpha_I={:.3} | SF_slide={:?} | Berme M50={berme_txt}\n",
+            ca.p1_kpa, ca.alpha_i, ca.sf_glissement
+        ));
+        if let Some(m) = ca.berme_m50_t {
+            indicateurs.push(("berme_m50_t".into(), format!("{m:.4}")));
+        }
+    }
+    if let Some(aff) = rep.affouillement {
+        let sm_txt = match aff.s_m_m {
+            Some(s) => format!("{s:.3} m"),
+            None => String::from("N/A [NV]"),
+        };
+        t.push_str(&format!(
+            "  Affouillement P-02    : KC={:.2} | Sm={sm_txt} | Shields={:?}\n",
+            aff.kc, aff.ratio_shields
+        ));
+        if let Some(s) = aff.s_m_m {
+            indicateurs.push(("affouillement_sm_m".into(), format!("{s:.4}")));
+        }
+    }
+    if let Some(c) = clash {
+        t.push_str(&format!(
+            "  Analogues CLASH       : {:?} | d_mean={:.4} | q_med={:?} ({})\n",
+            c.envelope, c.d_mean, c.q_median_m3_s_m, c.provenance
+        ));
+        indicateurs.push(("clash_d_mean".into(), format!("{:.4}", c.d_mean)));
+    }
+    if !rep.manques.is_empty() {
+        t.push_str("\n  Réserves & Manques :\n");
+        for m in &rep.manques {
+            t.push_str(&format!("   · {m}\n"));
+        }
+    }
+
+    DossierEtudeV2 {
+        texte_lisible: t,
+        nom_fichier: nom_de_fichier(titre, horodatage),
+        statut_domaine: format!("{:?}", rep.domaine),
+        est_presentable,
+        bloque_par_r04,
+        raison_blocage_r04,
+        entrees_non_verifiees: nvs,
+        manques: rep.manques.clone(),
+        verdict_global: rep.verdict.libelle(),
+        indicateurs,
+    }
+}
+
+/// Exporte un dossier V2 sur disque **uniquement** si le verrou dur R-04 est levé (`!bloque_par_r04`).
+/// Refuse avec `ErrorKind::PermissionDenied` dès qu'une grandeur `[NV]` ou CLASH `OutOfDomain` est présente.
+pub fn exporter_dossier_defendable_v2(
+    dossier: &DossierEtudeV2,
+    repertoire: &std::path::Path,
+) -> std::io::Result<std::path::PathBuf> {
+    if dossier.bloque_par_r04 || !dossier.est_presentable {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            dossier
+                .raison_blocage_r04
+                .clone()
+                .unwrap_or_else(|| String::from("Export bloqué par verrou dur R-04 [NV]")),
+        ));
+    }
+    let chemin = repertoire.join(&dossier.nom_fichier);
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&chemin)?;
+    use std::io::Write;
+    f.write_all(dossier.texte_lisible.as_bytes())?;
+    Ok(chemin)
+}
+
 // Exposer le biais pour les appelants qui veulent le nom sans la constante.
 #[cfg(test)]
 mod tests {
@@ -1011,5 +1196,161 @@ mod tests {
             .biais()
             .contains(&BiaisConnu::PlageNeCouvrePasLaVariabiliteInterOuvrages));
         assert!(biais_plage_partielle(&r.resultat));
+    }
+
+    #[test]
+    fn v2_verrou_dur_r04_bloque_nv_et_clash_out_of_domain() {
+        use crate::calcul::{evaluer_cas_etude_v2, CasEtudeV2};
+        use crate::clash_analogues::{
+            rechercher_analogues_clash, EnregistrementClash, EnvelopeStatus, ModeNoyauClash,
+            PoolAnaloguesClash, G_CLASH,
+        };
+        use crate::provenance::Niveau;
+        use crate::site::EtatMerV2;
+        use crate::structure::StructureV2;
+
+        let mer_ok = EtatMerV2 {
+            hm0_m: Some(2.0),
+            tp_s: Some(7.0),
+            tm_minus_1_0_s: Some(6.3),
+            tm_s: Some(5.4),
+            beta_rad: Some(0.0),
+            profondeur_toe_m: Some(10.0),
+            hm0_ic95: None,
+            est_au_large: false,
+            bathymetrie_transfert: None,
+            provenance_houle: Niveau::Livre,
+            source_houle: "Test R-04",
+        };
+        let cas_ok = CasEtudeV2 {
+            id: "r04-ok",
+            titre: "Digue validée",
+            structure: StructureV2::TalusEnrochement {
+                nom: "Digue",
+                cot_alpha: 2.0,
+                dn50_m: Some(1.2),
+                delta: Some(1.65),
+                permeabilite: Some(0.4),
+                n_vagues: Some(3000.0),
+                sd_admissible: Some(2.0),
+                rc_m: Some(3.0),
+                revetement: Some(lem_physics::eurotop::Revetement::RochesDeuxCouchesPerm),
+            },
+            etat_mer: mer_ok,
+            q_admissible_l_s_m: Some(50.0),
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: lem_physics::eurotop::NiveauSurete::Moyenne,
+        };
+        let rep_ok = evaluer_cas_etude_v2(&cas_ok).unwrap();
+
+        let corpus: Vec<EnregistrementClash> = (0..10)
+            .map(|i| EnregistrementClash {
+                id: i,
+                test_name: format!("C-{i}"),
+                reference_id: (i as i32) + 1,
+                reference_citation: None,
+                hm0_toe_m: 0.10,
+                tm_m1_0_toe_s: 1.5,
+                beta_deg: 0.0,
+                h_m: 0.25,
+                ht_m: 0.25,
+                bt_m: 0.0,
+                hb_m: 0.0,
+                b_berm_m: 0.0,
+                rc_m: 0.10 + 0.005 * (i as f64),
+                ac_m: 0.10 + 0.005 * (i as f64),
+                gc_m: 0.0,
+                cotad: 2.0,
+                cotaincl: 2.0,
+                gf: 1.0,
+                wf_pool_eligible: true,
+                q_obs_m3_s_m: 1e-4,
+                log10_q_star: -3.5,
+            })
+            .collect();
+
+        let mut req_in = corpus[0].comme_requete(false);
+        req_in.hm0_toe_m = 0.101;
+        let clash_in = rechercher_analogues_clash(
+            &corpus,
+            &req_in,
+            10,
+            ModeNoyauClash::Gaussien,
+            PoolAnaloguesClash::WfFiableSeulement,
+        )
+        .unwrap();
+        assert_eq!(clash_in.envelope, EnvelopeStatus::InDomain);
+
+        let dir = std::env::temp_dir().join("lem-test-export-v2-r04");
+        std::fs::create_dir_all(&dir).unwrap();
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            std::fs::remove_file(e.path()).ok();
+        }
+
+        let dos_ok = construire_dossier_etude_v2(
+            "Test R04 OK",
+            &cas_ok,
+            &rep_ok,
+            Some(&clash_in),
+            "2026-11-28T02:20:00",
+        );
+        assert!(dos_ok.est_presentable);
+        assert!(!dos_ok.bloque_par_r04);
+        let p_ok = exporter_dossier_defendable_v2(&dos_ok, &dir).expect("export permis si présentable");
+        assert!(p_ok.exists());
+        std::fs::remove_file(&p_ok).ok();
+
+        // CLASH OutOfDomain -> verrou dur R-04 bloque avec PermissionDenied
+        let mut req_ood = corpus[0].comme_requete(false);
+        req_ood.hm0_toe_m = 8.0;
+        req_ood.cotad = 10.0;
+        req_ood.cotaincl = 20.0;
+        req_ood.beta_deg = 80.0;
+        req_ood.rc_m = -2.0;
+        let _ = G_CLASH;
+        let clash_ood = rechercher_analogues_clash(
+            &corpus,
+            &req_ood,
+            10,
+            ModeNoyauClash::Gaussien,
+            PoolAnaloguesClash::WfFiableSeulement,
+        )
+        .unwrap();
+        assert_eq!(clash_ood.envelope, EnvelopeStatus::OutOfDomain);
+        let dos_ood = construire_dossier_etude_v2(
+            "Test R04 OOD",
+            &cas_ok,
+            &rep_ok,
+            Some(&clash_ood),
+            "2026-11-28T02:20:01",
+        );
+        assert!(dos_ood.bloque_par_r04);
+        let err_ood = exporter_dossier_defendable_v2(&dos_ood, &dir).unwrap_err();
+        assert_eq!(err_ood.kind(), std::io::ErrorKind::PermissionDenied);
+
+        // Domaine non modélisé [NV] -> verrou dur R-04 bloque avec PermissionDenied
+        let cas_port = CasEtudeV2 {
+            id: "r04-port",
+            titre: "Port NV",
+            structure: StructureV2::PortAgitation { nom: "Bassin" },
+            etat_mer: mer_ok,
+            q_admissible_l_s_m: None,
+            sf_caisson_min: None,
+            duree_affouillement_s: None,
+            surete: lem_physics::eurotop::NiveauSurete::Moyenne,
+        };
+        let rep_port = evaluer_cas_etude_v2(&cas_port).unwrap();
+        let dos_port = construire_dossier_etude_v2(
+            "Test Port NV",
+            &cas_port,
+            &rep_port,
+            None,
+            "2026-11-28T02:20:02",
+        );
+        assert!(dos_port.bloque_par_r04);
+        let err_port = exporter_dossier_defendable_v2(&dos_port, &dir).unwrap_err();
+        assert_eq!(err_port.kind(), std::io::ErrorKind::PermissionDenied);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
     }
 }

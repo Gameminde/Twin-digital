@@ -15,6 +15,20 @@
 
 export const DEFAULT_AGENT_PORT = 48732;
 
+function isLocalRuntimeHost(protocol: string, hostname: string): boolean {
+  const normalizedProtocol = protocol.toLowerCase();
+  const normalizedHost = hostname.toLowerCase();
+  return (
+    normalizedProtocol === "tauri:" ||
+    normalizedHost === "127.0.0.1" ||
+    normalizedHost === "localhost" ||
+    normalizedHost === "::1" ||
+    normalizedHost === "[::1]" ||
+    normalizedHost === "tauri.localhost" ||
+    normalizedHost.endsWith(".tauri.localhost")
+  );
+}
+
 /** The resolved agent origin, without a trailing slash. */
 export function agentHttpBase(): string {
   const override = readEnv("VITE_AGENT_URL");
@@ -25,8 +39,9 @@ export function agentHttpBase(): string {
   // to the LAN (e.g. --host); it never makes a remote page worse than a dead loopback.
   if (typeof window !== "undefined" && window.location && window.location.hostname) {
     const { protocol, hostname } = window.location;
-    if (hostname && hostname !== "127.0.0.1" && hostname !== "localhost") {
-      return `${protocol}//${hostname}:${DEFAULT_AGENT_PORT}`;
+    if (!isLocalRuntimeHost(protocol, hostname)) {
+      const httpProtocol = protocol === "https:" ? "https:" : "http:";
+      return `${httpProtocol}//${hostname}:${DEFAULT_AGENT_PORT}`;
     }
   }
   return `http://127.0.0.1:${DEFAULT_AGENT_PORT}`;

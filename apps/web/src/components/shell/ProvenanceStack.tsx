@@ -66,32 +66,17 @@ export function ProvenanceStack({
         rollDeg={rollChannel?.display.value ?? null}
         pitchDeg={pitchChannel?.display.value ?? null}
         yawDeg={yawChannel?.display.value ?? null}
-        // The EKF's own 1-sigma heading uncertainty, decoded from EKF_EULER and carried on the
-        // sample. The gauge has rendered this since it was written, but nothing ever passed
-        // it, so the readout was unreachable in production: the instrument's stated
-        // uncertainty survived all the way from the binary log to this component and then
-        // vanished in the last few centimetres. It is the EKF's number — NOT dispersion
-        // recomputed from the sample buffer, which answers a different question (how much the
-        // vessel moved) rather than how well the filter knows where it is.
-        //
-        // Heading only, because heading is the one angle whose ABSOLUTENESS is in question: a
-        // relative yaw read as an absolute one is the error this guards against. Roll and
-        // pitch are gravity-referenced and carry no equivalent ambiguity, so their sigmas are
-        // not rendered here rather than being passed to props the gauge ignores.
         yawStdDevDeg={derived.latestSample?.yawStdDevDeg ?? null}
         quality={rollChannel?.display.quality}
         isZeroed={attitudeZero !== null}
-        // The measured rate, not an invented one. `sampleRateHz` is estimated from the
-        // actual sample intervals; when the estimate is unavailable the gauge shows the
-        // quality word alone rather than a fabricated "200 Hz".
         sampleRateHz={derived.sampleRateHz}
       />
 
       <header className="provenance-head">
-        <h2>Channels & Details</h2>
+        <h2>Channels</h2>
         <button
           type="button"
-          className="action"
+          className="action quiet"
           onClick={onZero}
           disabled={!canZero}
           title={
@@ -100,33 +85,21 @@ export function ProvenanceStack({
               : "Needs a live roll or pitch reading before a reference can be captured"
           }
         >
-          <Crosshair size={14} aria-hidden />
+          <Crosshair size={13} aria-hidden />
           <span>Zero</span>
         </button>
-        <span className="provenance-note">value · clock · age</span>
       </header>
 
-      {/* The shared cause, said once. When every channel lacks a source, repeating that in six
-          rows buries the one thing the operator needs to notice. This line is the notice. */}
       {allAbsent && (
         <p className="provenance-shared-note">
           No channel has a source. Every value below is absent, not zero.
         </p>
       )}
 
-      {/* The wave-filter note belongs to the translation channels as a group, so it is stated
-          once here rather than as an identical pill on each of the three rows. */}
-      <p className="provenance-group-note">
-        Translations are read through the SBG 5–20 s wave filter: on a bench, 0.00 cm is the
-        expected reading. Raw IMU shows the unfiltered motion.
-      </p>
-
-      {/* While a datum is active the offsets stay on screen. A zeroed reading must never
-          be mistakable for the instrument's own output. */}
       {attitudeZero && (
         <div className="zero-disclosure">
           <span>{describeAttitudeZero(attitudeZero)}</span>
-          <button type="button" className="action" onClick={onClearZero} title="Remove the zero and show the instrument's raw angles again">
+          <button type="button" className="action quiet" onClick={onClearZero} title="Remove the zero and show the instrument's raw angles again">
             <RotateCcw size={13} aria-hidden />
             <span>Clear</span>
           </button>
@@ -135,13 +108,22 @@ export function ProvenanceStack({
 
       <ul className="provenance-rows">
         {derived.channels.map(({ descriptor, display }) => (
-          <li key={descriptor.key} className={`provenance-row axis-${descriptor.axis} state-${display.state}`}>
+          <li
+            key={descriptor.key}
+            className={`provenance-row axis-${descriptor.axis} state-${display.state}`}
+            title={
+              descriptor.kind === "translation"
+                ? "Translations pass through the SBG 5 to 20 s wave filter (0.00 cm at rest on a bench). Raw IMU holds unfiltered motion."
+                : undefined
+            }
+          >
             <div className="provenance-identity">
               <span className={`axis-swatch axis-${descriptor.axis}`} aria-hidden />
               <span className="channel-glyph" aria-hidden>{descriptor.glyph}</span>
               <span className="channel-name">{descriptor.label}</span>
               <span className="channel-axis-tag">
-                {descriptor.axis.toUpperCase()} · {descriptor.kind === "rotation" ? "rot" : "trans"}
+                <span>{descriptor.axis.toUpperCase()}</span>
+                <span>{descriptor.kind === "rotation" ? "rot" : "trans"}</span>
               </span>
             </div>
 

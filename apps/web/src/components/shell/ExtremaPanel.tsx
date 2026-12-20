@@ -23,7 +23,6 @@ export function ExtremaPanel({ derived }: { derived: DerivedTelemetry }) {
     <article className="ops-card extrema-card">
       <header className="ops-card-head">
         <div>
-          <span className="section-kicker">Motion extrema</span>
           <h2>Peak amplitude</h2>
         </div>
         <Waves size={15} className="head-icon" aria-hidden />

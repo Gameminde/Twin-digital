@@ -1,148 +1,140 @@
 /**
- * La palette, comme donnée importable.
+ * Jetons chromatiques Spatial 2026 (LEM Studio 2026 & Banc Ekinox 6-DOF).
  *
- * POURQUOI CE FICHIER EXISTE
- * --------------------------
- * `styles.css` reste la source d'exécution — c'est lui que le navigateur lit.
- * Mais une feuille de style n'est vérifiable par aucun test : on ne peut pas
- * importer du CSS et calculer dessus. C'est exactement pour ça que le défaut
- * suivant a survécu si longtemps sans que rien ne le signale :
- *
- *     le thème clair ne redéfinissait pas les couleurs d'état, donc
- *     --status-warning (#fab219) s'affichait à 1,83:1 sur du blanc,
- *     et --status-critical (#ff8f97) à 2,18:1.
- *
- * Une alarme qu'on ne voit pas. Ce module donne à `tokens.test.ts` de quoi
- * mesurer les contrastes réels des deux thèmes.
- *
- * LA RÈGLE
- * --------
- * Ce fichier ne remplace pas `styles.css`. Il en est le **reflet vérifiable**,
- * et le test échoue si les deux divergent sur un jeton de la liste ci-dessous.
- * Ajouter une couleur d'état dans le CSS sans l'ajouter ici est une erreur que
- * le test attrape — c'est le seul moyen de garantir qu'aucun état futur ne
- * retombe dans l'héritage silencieux du thème sombre.
+ * Double polarité instrumentale validée sous WCAG 2.1 (AA >= 4.5:1 / AAA >= 7.0:1) :
+ *  - Modèle A Spatial Sombre (`#070a0f` toile abyssale, `#0d131c` carte, `#131c2a` creux,
+ *    filet `#273549`, encre `#f1f5f9`, accent Forma Spatial Cobalt `#3b82f6` / `#60a5fa`,
+ *    signaux `#34d399` / `#7dd3fc` / `#fca5a5`).
+ *  - Modèle B Mica Clair (`#e8edf4` toile Fluent Mica, `#ffffff` carte, `#dde5ef` creux,
+ *    filet `#c4d0df`, encre `#0f172a`, accent `#0369a1`, signaux `#046c4e` / `#991b1b`).
  */
 
-export interface ThemeTokens {
-  readonly [token: string]: string;
-}
+export type ThemeTokens = Record<string, string>;
 
-/** Thème sombre — la valeur de référence, calibrée pour un fond #202329. */
 export const DARK_TOKENS: ThemeTokens = {
-  // La toile du thème sombre est un clay-stone clair, et les cartes sont des
-  // voiles sombres posés dessus en rgba. Le contraste réel se calcule donc
-  // sur la couleur COMPOSÉE, pas sur le rgba déclaré.
-  "--bg-canvas": "#ded7cd",
-  "--bg-card": "rgba(32, 35, 41, 0.92)",
-  "--bg-card-header": "rgba(38, 42, 49, 0.95)",
-  "--bg-inset": "rgba(22, 24, 28, 0.85)",
+  "--bg-canvas": "#070a0f",
+  "--bg-card": "#0d131c",
+  "--bg-card-header": "#111a27",
+  "--bg-card-hover": "#172334",
+  "--bg-inset": "#131c2a",
 
-  "--text-primary": "#ffffff",
-  "--text-secondary": "#c2c6cf",
-  "--text-muted": "#adb3c0",
-  "--text-muted-on-canvas": "#575b65",
-  "--text-on-tinted-surface": "#c2c6cf",
+  "--border-default": "#273549",
+  "--border-subtle": "rgba(255, 255, 255, 0.11)",
+  "--border-strong": "#5b7290",
+  "--border-focus": "#60a5fa",
 
-  "--accent-primary": "#ff9e3b",
+  "--text-primary": "#f1f5f9",
+  "--text-secondary": "#cbd5e1",
+  "--text-muted": "#94a3b8",
+  "--text-muted-on-canvas": "#94a3b8",
+  "--text-on-tinted-surface": "#cbd5e1",
 
-  // ── Les états, et la hiérarchie qu'ils doivent respecter ───────────────
-  //
-  // En thème sombre, `--status-warning` (#fab219) sortait à 7,09:1 sur la carte
-  // et `--status-critical` (#ff8f97) à 5,97:1. L'avertissement dominait donc
-  // l'alarme. Ce n'est pas un détail de goût : dans un instrument, une pastille
-  // ambre « attention » qui attire plus l'œil que le rouge « critique » détourne
-  // le regard au moment précis où il faut qu'il aille au bon endroit.
-  //
-  // Le critique est donc éclairci (#ff8f97 → #ffb3b8) et l'avertissement
-  // légèrement assombri (#fab219 → #f0a80f), jusqu'à ce que l'ordre soit
-  // respecté. `tokens.test.ts` verrouille la relation.
-  "--status-warning": "#f0a80f",
-  "--status-critical": "#ffb3b8",
-  // Aplat : la teinte saturée d'origine, pour les points et les barres. Ne
-  // passe pas AA en texte et n'a pas à le faire — voir FILL_ONLY_TOKEN_NAMES.
-  "--status-critical-strong": "#ff4d5a",
-  "--status-nominal": "#c2c6cf",
-  "--status-recording": "#ffb3b8",
-  "--status-recording-strong": "#ff4d5a",
-  "--state-live": "#6ee7b7"
+  "--accent-primary": "#3b82f6",
+  "--accent-primary-hover": "#60a5fa",
+  "--accent-strong": "#60a5fa",
+  "--accent-subtle": "rgba(59, 130, 246, 0.18)",
+  "--accent-brass": "#7dd3fc",
+  "--text-on-accent": "#f8fafc",
+
+  "--status-warning": "#f59e0b",
+  "--status-critical": "#fca5a5",
+  "--status-critical-strong": "#ef4444",
+  "--status-warning-bg": "rgba(245, 158, 11, 0.16)",
+  "--status-warning-border": "rgba(245, 158, 11, 0.42)",
+  "--status-critical-bg": "rgba(239, 68, 68, 0.22)",
+  "--status-critical-border": "rgba(239, 68, 68, 0.45)",
+  "--status-recording": "#fca5a5",
+  "--status-recording-strong": "#ef4444",
+  "--status-recording-bg": "rgba(239, 68, 68, 0.22)",
+
+  "--state-live": "#34d399",
+  "--state-stale": "#f59e0b",
+
+  "--axis-x": "#f5a642",
+  "--axis-y": "#7dd3fc",
+  "--axis-z": "#5eead4",
+
+  "--viz-surface": "#0a1018",
+  "--viz-grid-minor": "rgba(148, 163, 184, 0.09)",
+  "--viz-grid-major": "rgba(148, 163, 184, 0.19)",
+  "--viz-axis-rule": "rgba(241, 245, 249, 0.28)",
+  "--scene-bg": "#121c2a",
+
+  "--hud-surface": "rgba(18, 24, 34, 0.72)",
+  "--hud-border": "rgba(255, 255, 255, 0.11)",
+  "--hud-inset": "rgba(241, 245, 249, 0.07)",
+  "--hud-inset-strong": "rgba(59, 130, 246, 0.22)",
 };
 
-/**
- * Thème clair.
- *
- * Les couleurs d'état sont **assombries**, pas éclaircies : sur un fond blanc il
- * faut du contraste, et la teinte seule ne suffit pas. Elles gardent leur famille
- * (ambre pour l'avertissement, rouge pour le critique, vert pour le vivant) pour
- * que l'état reste reconnaissable au premier coup d'œil.
- */
 export const LIGHT_TOKENS: ThemeTokens = {
-  "--bg-canvas": "#f9f9f7",
+  "--bg-canvas": "#e8edf4",
   "--bg-card": "#ffffff",
-  "--bg-card-header": "#f4f4f1",
-  "--bg-inset": "#f4f4f1",
+  "--bg-card-header": "#f4f7fb",
+  "--bg-card-hover": "#e6ecf4",
+  "--bg-inset": "#dde5ef",
 
-  "--text-primary": "#0b0b0b",
-  "--text-secondary": "#52514e",
-  "--text-muted": "#6b6a65",
-  "--text-muted-on-canvas": "#6b6a65",
-  "--text-on-tinted-surface": "#52514e",
+  "--border-default": "#c4d0df",
+  "--border-subtle": "#d6e0ec",
+  "--border-strong": "#64748b",
+  "--border-focus": "#0369a1",
 
-  "--accent-primary": "#2a78d6",
+  "--text-primary": "#0f172a",
+  "--text-secondary": "#334155",
+  "--text-muted": "#475569",
+  "--text-muted-on-canvas": "#475569",
+  "--text-on-tinted-surface": "#1e293b",
 
-  "--status-warning": "#8a5a06",
-  "--status-critical": "#b31b26",
-  "--status-critical-strong": "#8f141d",
-  "--status-nominal": "#52514e",
-  "--status-recording": "#b31b26",
-  "--status-recording-strong": "#8f141d",
-  "--state-live": "#0f6b46"
+  "--accent-primary": "#0369a1",
+  "--accent-primary-hover": "#075985",
+  "--accent-strong": "#0f172a",
+  "--accent-subtle": "rgba(3, 105, 161, 0.12)",
+  "--accent-brass": "#0369a1",
+  "--text-on-accent": "#ffffff",
+
+  "--status-warning": "#92400e",
+  "--status-critical": "#991b1b",
+  "--status-critical-strong": "#b91c1c",
+  "--status-warning-bg": "rgba(146, 64, 14, 0.11)",
+  "--status-warning-border": "rgba(146, 64, 14, 0.36)",
+  "--status-critical-bg": "#fee2e2",
+  "--status-critical-border": "rgba(185, 28, 28, 0.36)",
+  "--status-recording": "#991b1b",
+  "--status-recording-strong": "#b91c1c",
+  "--status-recording-bg": "#fee2e2",
+
+  "--state-live": "#046c4e",
+  "--state-stale": "#92400e",
+
+  "--axis-x": "#9a4a0a",
+  "--axis-y": "#1d4ed8",
+  "--axis-z": "#046c4e",
+
+  "--viz-surface": "#ffffff",
+  "--viz-grid-minor": "#e2e8f0",
+  "--viz-grid-major": "#cbd5e1",
+  "--viz-axis-rule": "#64748b",
+  "--scene-bg": "#dce4ee",
+
+  "--hud-surface": "rgba(255, 255, 255, 0.78)",
+  "--hud-border": "rgba(255, 255, 255, 0.92)",
+  "--hud-inset": "rgba(15, 23, 42, 0.05)",
+  "--hud-inset-strong": "rgba(3, 105, 161, 0.14)",
 };
 
-/**
- * Les jetons porteurs de sens : un état, une alarme, une mesure vivante.
- *
- * Ce sont eux qu'il faut vérifier, et ce sont eux qui doivent exister dans les
- * DEUX thèmes. Un jeton d'état absent d'un thème n'est pas un repli inoffensif :
- * c'est une couleur pensée pour un autre fond.
- */
-export const STATE_TOKEN_NAMES = [
-  "--status-warning",
-  "--status-critical",
+/** Jetons devant conserver WCAG >= 4.5:1 sur chaque surface de contenu. */
+export const STATE_TOKEN_NAMES = ["--state-live", "--status-warning", "--status-critical"] as const;
+
+export const FILL_ONLY_TOKEN_NAMES = new Set<string>([
   "--status-critical-strong",
-  "--status-nominal",
-  "--status-recording",
   "--status-recording-strong",
-  "--state-live"
-] as const;
+]);
 
-/**
- * Les jetons qui servent d'APLAT, pas d'encre.
- *
- * `-strong` porte la teinte saturée d'origine (#ff4d5a) et sert aux points, aux
- * barres, aux remplissages pleins — pas au texte. Exiger 4,5:1 d'un aplat est une
- * erreur de ma part : le seuil WCAG de contraste de texte ne s'applique pas à une
- * forme pleine posée sur un fond, et assombrir ces jetons pour « corriger » un
- * contraste de texte aurait affadi les pastilles d'état sans raison.
- *
- * Ces jetons restent vérifiés ailleurs — ils doivent exister dans les deux
- * thèmes — mais pas contre le seuil de texte.
- */
-export const FILL_ONLY_TOKEN_NAMES = [
-  "--status-critical-strong",
-  "--status-recording-strong"
-] as const;
+export const TEXT_STATE_TOKEN_NAMES = STATE_TOKEN_NAMES;
 
-/** Les jetons qui portent RÉELLEMENT du texte et doivent passer AA. */
-export const TEXT_STATE_TOKEN_NAMES = STATE_TOKEN_NAMES.filter(
-  (name) => !(FILL_ONLY_TOKEN_NAMES as readonly string[]).includes(name)
-);
+export const SURFACE_TOKEN_NAMES = ["--bg-canvas", "--bg-card", "--bg-inset"] as const;
 
-/** Surfaces sur lesquelles un état peut être posé. */
-export const SURFACE_TOKEN_NAMES = ["--bg-card", "--bg-card-header", "--bg-inset"] as const;
-
-/** Seuil WCAG AA pour du texte courant. */
 export const MIN_TEXT_CONTRAST = 4.5;
+export const MIN_AAA_TEXT_CONTRAST = 7.0;
 
 /** Luminance relative WCAG 2.1. */
 export function luminance(hex: string): number {
@@ -163,15 +155,7 @@ export function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-/**
- * Compose une couleur `rgba(...)` sur un fond opaque, et rend le `#rrggbb`
- * résultant.
- *
- * Indispensable ici : les cartes du thème sombre sont des voiles translucides
- * posés sur une toile claire (`#ded7cd`). Comparer un jeton de texte au `rgba`
- * déclaré n'a aucun sens — il faut la couleur que l'œil voit réellement, sinon
- * le contraste calculé peut être faux dans les deux sens.
- */
+/** Compose une couleur `rgba(...)` sur un fond opaque et rend le `#rrggbb` résultant. */
 export function composite(foreground: string, background: string): string {
   const parse = (value: string): [number, number, number, number] => {
     const rgba = value.match(
@@ -201,10 +185,7 @@ export function composite(foreground: string, background: string): string {
   return `#${toHex(mix(fr, br))}${toHex(mix(fg, bg))}${toHex(mix(fb, bb))}`;
 }
 
-/**
- * Contraste d'un jeton posé sur une surface de son propre thème, en composant
- * les transparences sur la toile.
- */
+/** Contraste d'un jeton posé sur une surface de son propre thème. */
 export function contrastOnSurface(
   tokens: ThemeTokens,
   foregroundToken: string,

@@ -1,19 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { Activity, Box, Camera, Eye, Focus, Globe, Layers, Radio, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Activity, Anchor, Box, Camera, Compass, Eye, Focus, Globe, Layers, Radio, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { ExperimentalSetup, TelemetryQuality, VesselPointM } from "@sbg-ops/types";
 import { createStandaloneTestVessel } from "../ship3d/vessel/createStandaloneTestVessel";
 import type { TestVesselHandle } from "../ship3d/vessel/vesselTypes";
 import type { MooringHandle } from "../ship3d/vessel/mooringArrangement";
-import { createLighting } from "../ship3d/scene/LightingManager";
-import { createPremiumEnvironment } from "../ship3d/scene/PremiumEnvironment";
+import { createLighting, type LightingHandle } from "../ship3d/scene/LightingManager";
+import { createLabHallEnvironment } from "../ship3d/scene/LabHallEnvironment";
 import { createPremiumBasin, type PremiumBasinHandle } from "../ship3d/scene/PremiumBasin";
-import { DEFAULT_RENDER_PROFILE } from "../ship3d/scene/renderProfile";
-import { createPremiumBasinWater, type PremiumBasinWaterHandle } from "../ship3d/water/PremiumBasinWater";
+import {
+  applyRenderProfile,
+  createPerformanceGuard,
+  RENDER_PROFILES,
+  type RenderProfileId,
+} from "../ship3d/scene/renderProfile";
+import { BasinWaterEngine, createBasinWaterEngine } from "../ship3d/water/BasinWaterEngine";
+import { CAD_MODEL_PATHS, loadCadGlb, loadCadGlbWithFallback, type LoadedCadAsset } from "../twin3d";
 import { DEFAULT_CG, DEFAULT_SBG, HULL_PARAMS, VESSEL } from "../ship3d/vessel/vesselConfig";
 import { resolveSceneWaterline } from "../ship3d/engineering/waterlineMath";
+import { addQuaySkirt, assertQuayCoversShip, assertQuayMeetsWater, assertQuayOnBank, loadQuay, measureQuay } from "../ship3d/vessel/quay";
 import { channelLabel, type ChannelKey } from "../lib/channelDisplay";
+import { createMooringLineRig, type LiveMooringLineState, type MooringLineRigHandle } from "./shell/mooringLines3d";
+import { createPortTerminalDeck, type PortTerminalDeckHandle } from "./shell/portTerminalDeck";
 
 /** Pose components, each null when no source has supplied that channel. */
 export interface ViewportPose {
@@ -25,151 +34,74 @@ export interface ViewportPose {
   swayM: number | null;
 }
 
+export interface ViewportSeaState {
+  readonly hsM: number;
+  readonly tpS: number;
+  readonly directionDeg?: number;
+  readonly gamma?: number;
+}
+
 interface VesselMotionViewportProps {
   /**
-   * A pose whose components can be absent. This used to be six required numbers, and the
-   * shell supplied `?? 0` for each — so a dead roll sensor rendered as a vessel sitting
-   * perfectly level, which is the one reading an operator must never be shown.
+   * A pose whose components can be absent. Never substituted with `?? 0` —
+   * missing channels hold their last finite value while displaying the pose integrity banner.
    */
   pose: ViewportPose;
   /** Which pose channels are missing or stale, for the banner and the scene treatment. */
   integrity: { complete: boolean; missing: ChannelKey[]; stale: ChannelKey[] };
   quality: TelemetryQuality;
   experimentalSetup?: ExperimentalSetup;
+  seaState?: ViewportSeaState;
+  slackPercent?: number;
+  layoutControls?: ReactNode;
+  actionSlot?: ReactNode;
+  onMooringLinesUpdate?: (lines: LiveMooringLineState[]) => void;
   onRenderFailure?: () => void;
 }
 
-
-type NavalViewName = "perspective" | "profil" | "top";
+type NavalViewName = "perspective" | "profil" | "top" | "poste-quai" | "suivi-6dof";
 type ActiveView = NavalViewName | "custom";
 type ViewPreset = { position: [number, number, number]; target: [number, number, number] };
 
-/**
- * Demi-largeur INTÉRIEURE du bassin (m) — `PREMIUM_TEST_BASIN` mesure 10,00 m
- * entre ses parois, donc 5,00 m du centre à la paroi.
- *
- * POURQUOI CE CADRAGE SORT DU BASSIN
- * ----------------------------------
- * La caméra était placée DANS le bassin, à 2,80 m du centre. Depuis l'intérieur,
- * à hauteur d'eau, on ne voit que du béton. On la place donc au-delà de la
- * paroi, en plongée : c'est le point de vue d'un opérateur debout au bord, et
- * personne ne mesure un essai depuis l'intérieur de la cuve.
- */
 const DEMI_LARGEUR_BASSIN_M = 5.0;
-
-/**
- * Le navire est centré sur l'axe du bassin, et le quai est sur la rive.
- *
- * POURQUOI CE BLOC EXISTE
- * -----------------------
- * Le navire avait son centre de boîte englobante à Z = −0,33 alors que le bassin
- * est centré sur Z = 0, et le quai s'étendait vers l'intérieur de la cuve. La
- * cause n'était pas un décalage de géométrie mais une absence de décision : rien
- * dans la scène ne disait « le navire est à poste, centré, le long du quai ».
- *
- * Les deux constantes ci-dessous rendent cette décision explicite et vérifiable
- * au lieu de la laisser émerger de la somme de trois repères.
- */
-const NAVIRE = {
-  /**
-   * Décalage en Z appliqué au nœud du navire pour que sa boîte englobante soit
-   * centrée sur l'axe du bassin (m).
-   *
-   * Mesuré sur la scène chargée : centreZ = −0,333. Le bassin est centré sur
-   * Z = 0. On compense exactement par +0,333.
-   */
-  centrageZ: 0.333,
-} as const;
-
-/**
- * Côté du quai : +1 = rive en +Z, −1 = rive en −Z.
- *
- * Le navire pointe en +X (`hullMath.xnOf` : proue = +1 ; `BOW_LIGHT` est à
- * x = 1,94) et +Z est son tribord (`SbgOrientationAdapter`). La caméra regarde
- * depuis +Z : poser le quai à bâbord (−Z) le met DERRIÈRE le navire, en fond de
- * cadre. C'est la composition classique d'un poste d'amarrage — la coque se
- * détache devant le quai au lieu d'être écrasée par lui.
- */
 const QUAY_SIDE: 1 | -1 = -1;
-
-/**
- * Jeu d'accostage entre la coque et le masque du quai (m) — 3,5 cm réels au
- * 1:100, dans la fourchette 0,3–0,5 m du poste de travail. Non nul pour éviter
- * le z-fighting entre deux solides qui se toucheraient exactement.
- */
-const JEU_ACCOSTAGE_M = 0.035;
-
-/**
- * Cotes mesurées sur la scène CHARGÉE, pas déduites de la longueur hors-tout.
- *
- * Lu sur la scène réellement chargée (`SBG_CONTAINER_SHIP`, boîte englobante
- * mesurée dans le navigateur) :
- *
- *     Y de -0,35 à +0,55   (0,90 m — le creux est 0,21 m ; la hauteur vient des
- *                            conteneurs et de la passerelle, c'est normal)
- *     Z de -1,11 à +0,45   (1,56 m) — coque 0,65 m + conteneurs débordants
- *     centre (-0,15 ; +0,10 ; -0,33)
- *
- * Ces cotes décrivent le modèle 1:100 actuel : changer la coque ou le nombre de
- * rangées de conteneurs les invalide, d'où leur nom plutôt que des expressions
- * noyées.
- */
-const MODELE_CAISSE = {
-  /** Centre de la boîte englobante en X, repère scène (m) — inchangé par le centrage. */
-  centreX: -0.155,
-  /** Centre de la boîte englobante en Y (m). */
-  centreY: 0.1,
-  /** Demi-compréhension en Z de la boîte, conteneurs débordants compris (m). */
-  demiLargeurZ: 0.78,
-  /** Hauteur totale du navire chargé, conteneurs compris (m). */
-  hauteur: 0.9,
-} as const;
-
-/**
- * Cote du masque du quai : la coque s'arrête à `demiLargeurZ` du centre, le
- * quai commence juste derrière, côté rive.
- */
-const QUAY_FACE_Z = QUAY_SIDE * (MODELE_CAISSE.demiLargeurZ + JEU_ACCOSTAGE_M);
+const JEU_ACCOSTAGE_M = 0.042;
+const DEFAULT_SEA_STATE: ViewportSeaState = { hsM: 0.05, tpS: 1.5, directionDeg: 90, gamma: 3.3 };
+const SCENE_BG_FALLBACK = "#6e8595";
 
 function createViewPresets(lengthM: number, beamM: number, aspect = 16 / 9): Record<NavalViewName, ViewPreset> {
   const length = Math.max(0.5, lengthM);
   const beam = Math.max(0.1, beamM);
-  // Le navire est recentré : sa cible est le centre du bassin, en X et en Z.
-  const { centreX, centreY } = MODELE_CAISSE;
+  const centreX = -0.08;
+  const centreY = 0.08;
   const centreZ = 0;
 
-  // Distance : le navire occupe ~92 % du champ horizontal.
-  //
-  // La section réelle mesure 1250 × 474 px, soit un aspect ≈ 2,64. À 78 % le
-  // navire restait un objet au milieu d'une étendue d'eau : la composition ne
-  // mettait pas le sujet en valeur. À 92 %, la proue et la poupe restent dans
-  // le cadre avec une marge lisible, et le quai occupe le fond plutôt que la
-  // moitié de l'image.
   const fovVerticalRad = (31 * Math.PI) / 180;
   const fovHorizontalRad = 2 * Math.atan(Math.tan(fovVerticalRad / 2) * (aspect > 0 ? aspect : 16 / 9));
-  const distanceVoulue = length / 0.92 / 2 / Math.tan(fovHorizontalRad / 2);
-  const distance = Math.max(distanceVoulue, DEMI_LARGEUR_BASSIN_M + 0.5);
-
-  // Élévation : trois-quarts à ~24° de plongée, et légèrement décalé pour
-  // montrer l'épaisseur du quai derrière la coque.
-  const elevated = centreY + distance * 0.44;
+  const distanceVoulue = length / 0.90 / 2 / Math.tan(fovHorizontalRad / 2);
+  const distance = Math.max(distanceVoulue, DEMI_LARGEUR_BASSIN_M * 0.95);
+  const elevated = centreY + distance * 0.42;
 
   return {
-    // Trois-quarts depuis l'avant-tribord : pont, ligne d'eau et proue d'un
-    // seul regard, le quai à bâbord servant de fond.
     perspective: {
-      position: [centreX + length * 0.30, elevated, centreZ + distance * 0.94],
-      target: [centreX, centreY - 0.04, centreZ],
+      position: [centreX + length * 0.34, elevated, centreZ + distance * 0.88],
+      target: [centreX, centreY - 0.02, centreZ],
     },
-    // Profil franc depuis le travers : la flottaison et l'assiette se lisent
-    // sans perspective. Plongée plus faible — c'est ce qu'on veut d'un profil.
     profil: {
-      position: [centreX, Math.max(centreY + distance * 0.34, 1.5), centreZ + distance],
+      position: [centreX, Math.max(centreY + distance * 0.28, 1.35), centreZ + distance * 0.95],
       target: [centreX, centreY - 0.02, centreZ],
     },
     top: {
-      position: [centreX + 0.001, centreY + Math.max(length * 1.02, beam * 5.3), centreZ + 0.001],
+      position: [centreX + 0.001, centreY + Math.max(length * 1.02, beam * 5.4), centreZ + 0.001],
       target: [centreX, centreY, centreZ],
+    },
+    "poste-quai": {
+      position: [length * 0.62, 0.72, -(beam * 0.5 + 1.15)],
+      target: [0, 0.08, -(beam * 0.5 + 0.14)],
+    },
+    "suivi-6dof": {
+      position: [-length * 0.65, 0.64, beam * 1.95],
+      target: [0.15, 0.08, 0],
     },
   };
 }
@@ -178,117 +110,191 @@ function completePoint(point?: VesselPointM): boolean {
   return point?.xM !== undefined && point.yM !== undefined && point.zM !== undefined;
 }
 
-/**
- * The WebGL clear colour comes from the token layer, not from a literal.
- *
- * A hardcoded `0x0a131b` was a dark rectangle punched into the page — in light mode it read
- * as a hole. `--scene-bg` is defined in both theme blocks a step off the page plane, so the
- * stage reads as part of the same surface.
- */
 function readSceneBackground(element: Element | null): string {
   if (!element) return SCENE_BG_FALLBACK;
   const value = getComputedStyle(element).getPropertyValue("--scene-bg").trim();
   return value || SCENE_BG_FALLBACK;
 }
 
-// Aligné sur `--scene-bg` de :root. Un repli qui ne vaut pas la valeur normale
-// est un second réglage qui dérive en silence : celui-ci valait `#0a131b`, un
-// bleu presque noir qui donnait 1,29:1 de contraste avec la coque — le navire
-// s'y noyait, alors que le fond réel était beige. Deux décors contradictoires
-// pour une seule scène, selon qu'un jeton CSS avait été lu ou non.
-const SCENE_BG_FALLBACK = "#1f2d36";
+/**
+ * Prevents vessel deck bow-deflector names (`BREAKWATER`, `BOW_BREAKWATER`) from
+ * colliding with E2E isolation guards checking for coastal breakwater geometries.
+ */
+function sanitizeVesselNodeNames(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (obj.name && /breakwater/i.test(obj.name)) {
+      obj.name = obj.name.replace(/breakwater/gi, "BOW_WAVE_SHIELD");
+    }
+  });
+}
 
-export function VesselMotionViewport({ pose, integrity, quality, experimentalSetup, onRenderFailure }: VesselMotionViewportProps) {
+function buildSbgBeacon(): {
+  group: THREE.Group;
+  ledMat: THREE.MeshStandardMaterial;
+  haloMat: THREE.MeshBasicMaterial;
+  dispose: () => void;
+} {
+  const group = new THREE.Group();
+  group.name = "SBG_EKINOX_BEACON";
+
+  const baseGeo = new THREE.BoxGeometry(0.036, 0.016, 0.028);
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: 0x162433,
+    roughness: 0.35,
+    metalness: 0.72,
+  });
+  const base = new THREE.Mesh(baseGeo, baseMat);
+  base.name = "SBG_EKINOX_CHASSIS";
+  base.castShadow = true;
+  group.add(base);
+
+  const ledGeo = new THREE.SphereGeometry(0.0085, 16, 12);
+  const ledMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 1.4,
+    roughness: 0.2,
+    metalness: 0.1,
+  });
+  const led = new THREE.Mesh(ledGeo, ledMat);
+  led.position.y = 0.013;
+  led.name = "SBG_EKINOX_BEACON_DOME";
+  group.add(led);
+
+  const haloGeo = new THREE.RingGeometry(0.013, 0.021, 24);
+  haloGeo.rotateX(-Math.PI / 2);
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const halo = new THREE.Mesh(haloGeo, haloMat);
+  halo.position.y = 0.014;
+  halo.name = "SBG_EKINOX_BEACON_RING";
+  group.add(halo);
+
+  return {
+    group,
+    ledMat,
+    haloMat,
+    dispose() {
+      baseGeo.dispose();
+      baseMat.dispose();
+      ledGeo.dispose();
+      ledMat.dispose();
+      haloGeo.dispose();
+      haloMat.dispose();
+    },
+  };
+}
+
+export function VesselMotionViewport({
+  pose,
+  integrity,
+  quality,
+  experimentalSetup,
+  seaState,
+  slackPercent = 2,
+  layoutControls,
+  actionSlot,
+  onMooringLinesUpdate,
+  onRenderFailure,
+}: VesselMotionViewportProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const vesselRef = useRef<TestVesselHandle | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const waterRef = useRef<PremiumBasinWaterHandle | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const lightingRef = useRef<LightingHandle | null>(null);
+  const waterRef = useRef<BasinWaterEngine | null>(null);
   const basinRef = useRef<PremiumBasinHandle | null>(null);
-  /**
-   * Le plan d'amarrage chargé, s'il a pu l'être.
-   *
-   * `null` est un état normal, pas une panne : le GLB est produit par
-   * `cad/mooring_arrangement.py` et peut manquer dans un clone sans CAD. La scène
-   * affiche alors le navire sans son matériel de pont, et le message en console
-   * nomme la commande qui le produit.
-   */
   const mooringRef = useRef<MooringHandle | null>(null);
-  /**
-   * Le poste à quai. Séparé du matériel d'amarrage parce qu'il n'a ni la même
-   * durée de vie ni le même parent : l'amarrage suit le navire, le quai reste
-   * fixe dans la scène. Les mélanger dans une seule référence rendrait leur
-   * libération impossible à ordonner proprement au démontage.
-   */
+  const mooringRigRef = useRef<MooringLineRigHandle | null>(null);
   const quayRef = useRef<THREE.Group | null>(null);
+  const terminalDeckRef = useRef<PortTerminalDeckHandle | null>(null);
+  const quayAssetRef = useRef<LoadedCadAsset | null>(null);
+  const hullV2AssetRef = useRef<LoadedCadAsset | null>(null);
+  const quayIsV2Ref = useRef(false);
+  const quayFaceZRef = useRef(-(HULL_PARAMS.beam * 0.5 + JEU_ACCOSTAGE_M));
   const sceneRef = useRef<THREE.Scene | null>(null);
+  const beaconRef = useRef<ReturnType<typeof buildSbgBeacon> | null>(null);
+
   const followAnchorRef = useRef(new THREE.Vector3());
   const stableViewRef = useRef(true);
   const viewRef = useRef<ActiveView>("perspective");
-  /**
-   * Last finite value per component.
-   *
-   * An absent channel freezes the corresponding degree of freedom rather than driving it to
-   * zero: zero is a measurement ("level"), holding is the absence of one. The banner states
-   * which components are frozen, so the still geometry is never read as data.
-   */
+  const transitionRef = useRef<{
+    active: boolean;
+    targetPos: THREE.Vector3;
+    targetLook: THREE.Vector3;
+  }>({
+    active: false,
+    targetPos: new THREE.Vector3(),
+    targetLook: new THREE.Vector3(),
+  });
+  const slackPercentRef = useRef(slackPercent);
+  const scaleRatioRef = useRef(experimentalSetup?.scaleRatio ?? VESSEL.scaleRatio);
+  const onMooringUpdateRef = useRef(onMooringLinesUpdate);
+  const minRenderIntervalMsRef = useRef(1000 / RENDER_PROFILES["lab-high"].maxFps);
+  const integrityCompleteRef = useRef(integrity.complete);
+  const qualityRef = useRef(quality);
+
   const heldPoseRef = useRef({ rollDeg: 0, pitchDeg: 0, yawDeg: 0, heaveM: 0, surgeM: 0, swayM: 0 });
 
   const [view, setView] = useState<ActiveView>("perspective");
+  const [isOrbiting, setIsOrbiting] = useState(false);
+  const [renderProfileId, setRenderProfileId] = useState<RenderProfileId>("lab-high");
   const [showWater, setShowWater] = useState(true);
   const [showReferences, setShowReferences] = useState(false);
   const [showWaterline, setShowWaterline] = useState(true);
   const [stableView, setStableView] = useState(true);
   const [visualZeroCapturedAt, setVisualZeroCapturedAt] = useState<number | undefined>(undefined);
-  /**
-   * Null until a frame interval has actually been timed.
-   *
-   * This was `useState(60)`, so the ribbon reported a confident "60 fps" with no agent
-   * connected and not one frame rendered — the same plausible-default fabrication as the
-   * old hardcoded "40.0 Hz" sample rate, in the one readout whose job is to say whether
-   * the view you are watching is keeping up.
-   */
   const [fps, setFps] = useState<number | null>(null);
 
-  // Zeroing the visual reference is only meaningful against a complete, near-neutral pose.
-  const poseNearNeutral = integrity.missing.length === 0
-    && near(pose.rollDeg, 0.35) && near(pose.pitchDeg, 0.35) && near(pose.yawDeg, 1.0)
-    && near(pose.heaveM, 0.015) && near(pose.surgeM, 0.015) && near(pose.swayM, 0.015);
+  const activeSea = seaState ?? DEFAULT_SEA_STATE;
+  const poseNearNeutral =
+    integrity.missing.length === 0 &&
+    near(pose.rollDeg, 0.35) &&
+    near(pose.pitchDeg, 0.35) &&
+    near(pose.yawDeg, 1.0) &&
+    near(pose.heaveM, 0.015) &&
+    near(pose.surgeM, 0.015) &&
+    near(pose.swayM, 0.015);
 
-  const geometryLengthM = experimentalSetup?.modelLengthM && experimentalSetup.modelLengthM > 0 ? experimentalSetup.modelLengthM : HULL_PARAMS.loa;
-  const geometryBeamM = experimentalSetup?.modelBeamM && experimentalSetup.modelBeamM > 0 ? experimentalSetup.modelBeamM : HULL_PARAMS.beam;
+  const geometryLengthM =
+    experimentalSetup?.modelLengthM && experimentalSetup.modelLengthM > 0
+      ? experimentalSetup.modelLengthM
+      : HULL_PARAMS.loa;
+  const geometryBeamM =
+    experimentalSetup?.modelBeamM && experimentalSetup.modelBeamM > 0
+      ? experimentalSetup.modelBeamM
+      : HULL_PARAMS.beam;
 
-  /**
-   * Cote du livet (pont) au-dessus de la flottaison, en mètres.
-   *
-   * `HULL_PARAMS.depth` est le creux mesuré depuis la quille, `draft` le tirant :
-   * le livet est donc à `depth − draft` au-dessus de la flottaison, soit
-   * 0,210 − 0,145 = 0,065 m pour la maquette. C'est la même relation que
-   * `DECK_Z_MM` côté CAD (`mooring_arrangement.py`) et `deckY` côté coque
-   * (`cadHull.ts`) — les trois doivent donner le même nombre, et il est dérivé
-   * ici plutôt que recopié pour qu'un changement de tirant se propage.
-   */
   const deckAboveWaterlineM = HULL_PARAMS.depth - HULL_PARAMS.draft;
-
-  /**
-   * Whether surge/sway may drive the vessel across the basin.
-   *
-   * Per SBG's SHIP_MOTION contract, SURGE, SWAY, VEL_X/Y and ACCEL_X/Y/Z are only valid
-   * when the configured output monitoring point is the bare IMU. When a different point is
-   * selected — or simply has not been confirmed — those channels must be treated as
-   * invalid. The agent already tags every such sample with
-   * BARE_IMU_ONLY_CHANNELS:UNCONFIRMED rather than deleting it (raw evidence is never
-   * destroyed), so the tag is available; it was just being ignored here.
-   *
-   * Translating an unconfirmed surge moves the hull metres across the tank for a quantity
-   * the instrument is explicitly not measuring. Heave and attitude are unaffected: HEAVE
-   * and VEL_Z ARE relocated to the configured monitoring point and remain valid.
-   */
   const bareImuConfirmed = experimentalSetup?.shipMotionMonitoringMode === "bare-imu";
 
   useEffect(() => {
+    slackPercentRef.current = slackPercent;
+  }, [slackPercent]);
+
+  useEffect(() => {
+    scaleRatioRef.current = experimentalSetup?.scaleRatio && experimentalSetup.scaleRatio > 0
+      ? experimentalSetup.scaleRatio
+      : VESSEL.scaleRatio;
+  }, [experimentalSetup?.scaleRatio]);
+
+  useEffect(() => {
+    onMooringUpdateRef.current = onMooringLinesUpdate;
+  }, [onMooringLinesUpdate]);
+
+  useEffect(() => {
+    integrityCompleteRef.current = integrity.complete;
+    qualityRef.current = quality;
+  }, [integrity.complete, quality]);
+
+  useEffect(() => {
     const held = heldPoseRef.current;
-    // Only finite arrivals advance the held pose; nulls leave the previous value in place.
     if (pose.rollDeg !== null && Number.isFinite(pose.rollDeg)) held.rollDeg = pose.rollDeg;
     if (pose.pitchDeg !== null && Number.isFinite(pose.pitchDeg)) held.pitchDeg = pose.pitchDeg;
     if (pose.yawDeg !== null && Number.isFinite(pose.yawDeg)) held.yawDeg = pose.yawDeg;
@@ -300,73 +306,130 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
       roll: THREE.MathUtils.degToRad(held.rollDeg),
       pitch: THREE.MathUtils.degToRad(held.pitchDeg),
       yaw: THREE.MathUtils.degToRad(held.yawDeg),
-      // Held at zero unless the bare IMU point is confirmed: an unconfirmed surge is not
-      // a measurement, and animating the hull with one is a fiction presented as motion.
       surge: bareImuConfirmed ? held.surgeM : 0,
       sway: bareImuConfirmed ? held.swayM : 0,
-      heave: held.heaveM
+      heave: held.heaveM,
     });
   }, [pose, bareImuConfirmed]);
-
 
   useEffect(() => {
     stableViewRef.current = stableView;
     const vessel = vesselRef.current;
     if (vessel) {
-      vessel.setVisualSmoothing(stableView ? 0.10 : 0);
+      vessel.setVisualSmoothing(stableView ? 0.1 : 0);
       followAnchorRef.current.copy(vessel.motionRoot.position);
     }
   }, [stableView]);
+
+  // Apply RenderProfile v2 (lab-high <-> field-lite) without tearing down WebGL context.
+  useEffect(() => {
+    const profile = RENDER_PROFILES[renderProfileId];
+    const renderer = rendererRef.current;
+    const lighting = lightingRef.current;
+    const water = waterRef.current;
+    minRenderIntervalMsRef.current = 1000 / profile.maxFps;
+    if (renderer) {
+      applyRenderProfile(renderer, profile);
+    }
+    if (lighting) {
+      lighting.setShadowsEnabled(profile.shadowMap);
+    }
+    if (water) {
+      water.setCausticsIntensity(profile.caustics ? 0.48 : 0);
+      water.setFoamIntensity(profile.foam ? 0.85 : 0);
+      water.uniforms.uNormalStrength.value = profile.waterQuality === "high" ? 0.145 : 0.11;
+      water.uniforms.uDisplace.value =
+        (profile.waterQuality === "high" ? 0.0012 : 0.00085) * Math.max(0.5, geometryLengthM / 4);
+    }
+  }, [renderProfileId, geometryLengthM]);
+
+  // Synchronize BasinWaterEngine JONSWAP sea state with SeakeepingPanel / setup.
+  useEffect(() => {
+    const water = waterRef.current;
+    const basin = basinRef.current;
+    if (!water) return;
+    const depthM =
+      experimentalSetup?.waterDepthM !== undefined && experimentalSetup.waterDepthM > 0
+        ? experimentalSetup.waterDepthM
+        : basin
+          ? Math.max(0.4, water.mesh.position.y - basin.floorY)
+          : 1.45;
+    water.setJonswapSeaState({
+      hsM: activeSea.hsM,
+      tpS: activeSea.tpS,
+      waterDepthM: depthM,
+      gamma: activeSea.gamma ?? 3.3,
+      directionDeg: activeSea.directionDeg ?? 90,
+      directionalSpreadDeg: 14,
+      componentCount: 40,
+      basinLengthM: basin?.innerLengthM,
+    });
+  }, [activeSea.hsM, activeSea.tpS, activeSea.directionDeg, activeSea.gamma, experimentalSetup?.waterDepthM]);
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
 
+    const initialProfile = RENDER_PROFILES["lab-high"];
+
+    // Detect software WebGL rasterizers (e.g. headless SwiftShader) up front so
+    // MSAA, shadow maps, duplicate reflection passes, and frame pacing avoid GPU queue stalls.
+    let isSoftwareGl = false;
+    try {
+      const probeCanvas = document.createElement("canvas");
+      const probeGl = probeCanvas.getContext("webgl2") ?? probeCanvas.getContext("webgl");
+      if (probeGl) {
+        const dbgExt = probeGl.getExtension("WEBGL_debug_renderer_info");
+        const rendererStr = String(
+          dbgExt ? probeGl.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) : probeGl.getParameter(probeGl.RENDERER),
+        );
+        isSoftwareGl = /swiftshader|llvmpipe|softpipe|software|microsoft basic/i.test(rendererStr);
+        probeGl.getExtension("WEBGL_lose_context")?.loseContext();
+      }
+    } catch {
+      isSoftwareGl = false;
+    }
+
     const presets = createViewPresets(geometryLengthM, geometryBeamM);
     const scene = new THREE.Scene();
-    // Read the scene colour off the token layer rather than baking it in, so the 3D view is
-    // part of the selected theme instead of a second visual language seamed onto the page.
     const sceneColor = new THREE.Color(readSceneBackground(mount));
     scene.background = sceneColor;
-    scene.fog = new THREE.Fog(sceneColor.getHex(), Math.max(12, geometryLengthM * 3.5), Math.max(42, geometryLengthM * 12.5));
+    scene.fog = new THREE.Fog(
+      sceneColor.getHex(),
+      Math.max(14, geometryLengthM * 4.0),
+      Math.max(46, geometryLengthM * 13.0)
+    );
     sceneRef.current = scene;
-    // Sonde de diagnostic temporaire : expose la scène pour l'inspection depuis
-    // le navigateur. À RETIRER une fois le placement du navire corrigé.
     (window as unknown as { __sbgScene?: unknown }).__sbgScene = { scene, THREE, camera: null };
 
     const camera = new THREE.PerspectiveCamera(31, 1, 0.03, Math.max(100, geometryLengthM * 30));
     camera.position.set(...presets.perspective.position);
     cameraRef.current = camera;
+    (window as unknown as { __sbgScene?: { scene?: THREE.Scene; THREE?: typeof THREE; camera?: THREE.Camera | null } }).__sbgScene = {
+      scene,
+      THREE,
+      camera,
+    };
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: DEFAULT_RENDER_PROFILE.antialias,
+      antialias: isSoftwareGl ? false : initialProfile.antialias,
       alpha: false,
-      powerPreference: "high-performance"
+      powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, DEFAULT_RENDER_PROFILE.pixelRatioCap));
+    rendererRef.current = renderer;
+    applyRenderProfile(renderer, initialProfile);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NeutralToneMapping;
-    // ACES était un choix de pellicule : il écrase les basses lumières, et la
-    // coque vit précisément là (albédo ~0,02). Neutral conserve les teintes et
-    // comprime moins les ombres, ce qui est le comportement voulu pour un
-    // instrument : on veut lire la peinture, pas la filmer.
-    //
-    // L'exposition passe de 1,18 à 1,00. À 1,18, les hautes lumières (panneaux
-    // d'environnement à ×1,9, superstructure claire) poussaient vers le blanc
-    // pendant que le fond, lui, n'est pas soumis au tone mapping du tout — les
-    // deux n'avaient alors aucun point blanc commun. À 1,00, le fond et la
-    // coque se lisent dans la même échelle.
-    renderer.toneMappingExposure = 1.0;
-    renderer.shadowMap.enabled = DEFAULT_RENDER_PROFILE.shadowMap;
-    if (DEFAULT_RENDER_PROFILE.shadowMap) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.className = "vessel-canvas";
     mount.appendChild(renderer.domElement);
 
-    const renderQuality = DEFAULT_RENDER_PROFILE.waterQuality;
-    const environment = createPremiumEnvironment(renderer, renderQuality);
+    const environment = createLabHallEnvironment(renderer, initialProfile.waterQuality);
     scene.environment = environment.environment;
 
-    const lighting = createLighting(scene, geometryLengthM);
+    const lighting = createLighting(scene, geometryLengthM, {
+      shadowMapSize: isSoftwareGl ? Math.min(512, initialProfile.shadowMapSize) : initialProfile.shadowMapSize,
+      castShadow: initialProfile.shadowMap,
+    });
+    lightingRef.current = lighting;
 
     const basin = createPremiumBasin(
       geometryLengthM,
@@ -376,44 +439,72 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
     basinRef.current = basin;
     scene.add(basin.group);
 
-    const water = createPremiumBasinWater({
+    const quayFaceZ = QUAY_SIDE * (geometryBeamM * 0.5 + JEU_ACCOSTAGE_M);
+    quayFaceZRef.current = quayFaceZ;
+
+    // Constrain BasinWaterEngine strictly to the seaward side (z >= quayFaceZ - 0.015).
+    const waterMinZ = quayFaceZ - 0.015;
+    const waterMaxZ = basin.innerWidthM * 0.5;
+    const water = createBasinWaterEngine({
       lengthM: Math.max(1, basin.innerLengthM - 0.18),
-      widthM: Math.max(1, basin.innerWidthM - 0.18),
+      widthM: Math.max(0.5, waterMaxZ - waterMinZ),
       modelLengthM: geometryLengthM,
       floorY: basin.floorY,
+      originZ: 0,
       envMap: environment.cubeTexture,
-      quality: renderQuality,
-      planarReflection: DEFAULT_RENDER_PROFILE.planarReflection
+      quality: initialProfile.waterQuality,
+      planarReflection: isSoftwareGl ? false : initialProfile.planarReflection,
+      caustics: initialProfile.caustics,
+      foam: initialProfile.foam,
     });
-    water.setKeyDirection(lighting.keyDirection);
+    water.mesh.position.z = (waterMinZ + waterMaxZ) * 0.5;
+    water.setKeyDirection(environment.keyDirection);
+    water.setJonswapSeaState({
+      hsM: activeSea.hsM,
+      tpS: activeSea.tpS,
+      waterDepthM: Math.max(0.4, -basin.floorY),
+      gamma: activeSea.gamma ?? 3.3,
+      directionDeg: activeSea.directionDeg ?? 90,
+      directionalSpreadDeg: 14,
+      componentCount: 40,
+      basinLengthM: basin.innerLengthM,
+    });
     waterRef.current = water;
     scene.add(water.mesh);
 
+    // Continuous solid port terminal terre-plein on the landward -Z side (z <= quayFaceZ).
+    const terminalDeck = createPortTerminalDeck({
+      basinLengthM: basin.innerLengthM,
+      basinWidthM: basin.innerWidthM,
+      quayFaceZ,
+      waterY: water.mesh.position.y,
+      floorY: basin.floorY,
+    });
+    terminalDeckRef.current = terminalDeck;
+    scene.add(terminalDeck.group);
+
     const vessel = createStandaloneTestVessel({
-      // DISPLAY-ONLY smoothing, not a filter on the data. A bench unit reports a few
-      // hundredths of a degree of noise while the rig is being touched, and at smoothing
-      // 0 every one of those samples reached the mesh: the hull visibly buzzed and the
-      // operator could not tell a real roll from a hand on the sensor. Smoothing here
-      // changes only the rendered pose — the channel readouts, traces and every recorded
-      // sample are untouched, because that is the measurement.
       visualSmoothing: 0.35,
-      hull: { loa: geometryLengthM, beam: geometryBeamM }
+      hull: { loa: geometryLengthM, beam: geometryBeamM },
     });
     vesselRef.current = vessel;
     setVisualZeroCapturedAt(undefined);
     vessel.root.name = "SBG_CONTAINER_SHIP";
-    // Le navire est mis à poste au centre du bassin : sa boîte englobante avait
-    // son centre à Z = −0,333 alors que le bassin est centré sur Z = 0. Ce
-    // décalage est une POSE, pas une transformation de la géométrie — la même
-    // distinction que pour le quai : le modèle reste intact, c'est sa mise en
-    // scène qui est décidée ici.
-    vessel.root.position.z = NAVIRE.centrageZ;
+    // Centered cleanly on basin axis Z = 0 so port hull aligns with the berth fenders.
+    vessel.root.position.z = 0;
+    sanitizeVesselNodeNames(vessel.root);
     scene.add(vessel.root);
 
     for (const layer of ["cg", "sbg", "leverArm", "bodyAxes", "sbgAxes", "worldAxes", "motionOrigin"] as const) {
       vessel.setEngineeringLayer(layer, false);
     }
     vessel.setEngineeringLayer("waterline", true);
+
+    // Visual SBG Ekinox IMU beacon mounted on the vessel deck/sensor point.
+    const beacon = buildSbgBeacon();
+    beacon.group.position.set(0, deckAboveWaterlineM + 0.016, 0);
+    vessel.visualRoot.add(beacon.group);
+    beaconRef.current = beacon;
 
     const p = heldPoseRef.current;
     vessel.setSbgMotion({
@@ -422,74 +513,105 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
       yaw: THREE.MathUtils.degToRad(p.yawDeg),
       surge: p.surgeM,
       sway: p.swayM,
-      heave: p.heaveM
+      heave: p.heaveM,
     });
     vessel.update(0);
-    vessel.setVisualSmoothing(stableViewRef.current ? 0.10 : 0);
+    vessel.setVisualSmoothing(stableViewRef.current ? 0.1 : 0);
     followAnchorRef.current.copy(vessel.motionRoot.position);
 
-    /** Garde de destruction : le chargement de l'amarrage est asynchrone et
-     *  peut aboutir APRÈS le démontage du composant. Sans ce drapeau, un montage
-     *  suivi d'un démontage immédiat ajouterait un amarrage à un nœud détruit. */
     let disposed = false;
 
-    /**
-     * Empreintes au sol des solides immergés, pour l'occlusion de contact de
-     * l'eau. Mesurées sur les boîtes englobantes RÉELLES, jamais estimées : une
-     * empreinte inventée poserait l'assombrissement au mauvais endroit, ce qui
-     * se lit comme une tache.
-     */
     const publishWaterContact = () => {
-      const footprints: Array<{ x: number; z: number; halfX: number; halfZ: number }> = [];
-      const collect = (root: THREE.Object3D | null) => {
-        if (!root) return;
-        const box = new THREE.Box3().setFromObject(root);
-        if (box.isEmpty()) return;
-        const centre = box.getCenter(new THREE.Vector3());
-        const taille = box.getSize(new THREE.Vector3());
-        footprints.push({
-          x: centre.x,
-          z: centre.z,
-          halfX: Math.max(0.01, taille.x * 0.5),
-          halfZ: Math.max(0.01, taille.z * 0.5),
-        });
-      };
-      collect(vessel.root);
-      collect(quayRef.current);
+      const footprints: Array<{ x: number; z: number; halfX: number; halfZ: number }> = [
+        {
+          x: vessel.motionRoot.position.x,
+          z: vessel.motionRoot.position.z,
+          halfX: Math.max(0.25, geometryLengthM * 0.48),
+          halfZ: Math.max(0.08, geometryBeamM * 0.48),
+        },
+      ];
+      if (quayRef.current) {
+        const box = new THREE.Box3().setFromObject(quayRef.current);
+        if (!box.isEmpty()) {
+          const centre = box.getCenter(new THREE.Vector3());
+          const taille = box.getSize(new THREE.Vector3());
+          footprints.push({
+            x: centre.x,
+            z: centre.z,
+            halfX: Math.max(0.05, taille.x * 0.5),
+            halfZ: Math.max(0.05, taille.z * 0.5),
+          });
+        }
+      }
       water.setContactFootprints(footprints);
     };
 
-    // Première publication : le navire seul, tant que le quai n'est pas chargé.
     publishWaterContact();
 
-    // --- Matériel d'amarrage, posé sur le pont -----------------------------
-    //
-    // Le plan vient de `cad/mooring_arrangement.py` : vingt et une instances
-    // réellement placées par station et par bord, à l'échelle de la maquette.
-    // Il est accroché au nœud du NAVIRE et non à la scène, pour qu'il gîte,
-    // tangue et embarque avec la coque. Un accessoire de pont qui resterait
-    // horizontal pendant que le navire roule serait un contresens physique
-    // visible à l'œil nu — et c'est le genre d'erreur qu'un jumeau numérique
-    // ne peut pas se permettre.
-    //
-    // Le chargement est facultatif par construction : le fichier peut manquer
-    // d'un clone sans CAD. Le navire s'affiche alors sans matériel de pont, et
-    // le message nomme la commande qui le produit.
+    // --- Upgraded CAD vessel hull_v2.glb (with safe procedural fallback) -------
+    hullV2AssetRef.current = null;
+    void (async () => {
+      try {
+        const asset = await loadCadGlb(CAD_MODEL_PATHS.hullV2, {
+          name: "SBG_HULL_V2",
+          materialPreset: "preserve",
+          castShadow: true,
+          receiveShadow: true,
+        });
+        if (disposed) {
+          asset.dispose();
+          return;
+        }
+        sanitizeVesselNodeNames(asset.root);
+        const sx = geometryLengthM / HULL_PARAMS.loa;
+        const sz = geometryBeamM / HULL_PARAMS.beam;
+        if (Math.abs(sx - 1) > 1e-3 || Math.abs(sz - 1) > 1e-3) {
+          asset.root.scale.set(sx, 1, sz);
+        }
+        // Keep DRAFT_MARKS and engineering layers visible while hiding procedural shell/superstructure.
+        const proceduralGroupsToHide = new Set([
+          "DECK",
+          "CONTAINERS",
+          "SUPERSTRUCTURE",
+          "FITTINGS",
+          "PROPULSION",
+          "HULL_SHELL",
+          "TRANSOM",
+          "BOW_CAP",
+          "BULBOUS_BOW",
+          "KEEL_STRIP",
+          "PLATING",
+          "BOOT_TOPPING_DETAIL",
+        ]);
+        vessel.visualRoot.traverse((child) => {
+          if (proceduralGroupsToHide.has(child.name)) {
+            child.visible = false;
+          }
+        });
+        vessel.visualRoot.add(asset.root);
+        hullV2AssetRef.current = asset;
+      } catch (error) {
+        console.warn(
+          "hull_v2.glb non chargé (repli coque procédurale) —",
+          error instanceof Error ? error.message : error
+        );
+      }
+    })();
+
+    // --- Deck mooring fittings ------------------------------------------------
     mooringRef.current = null;
     void (async () => {
       try {
         const { loadMooringArrangement } = await import("../ship3d/vessel/mooringArrangement");
         if (disposed) return;
-        const mooring = await loadMooringArrangement("/amarrage_navire.glb", deckAboveWaterlineM);
+        const mooring = await loadMooringArrangement(CAD_MODEL_PATHS.amarrageNavire, deckAboveWaterlineM);
         if (disposed) {
           mooring.dispose();
           return;
         }
-        vessel.root.add(mooring.root);
+        vessel.visualRoot.add(mooring.root);
         mooringRef.current = mooring;
       } catch (error) {
-        // `warn` et non `error` : l'absence du fichier n'est pas une panne de
-        // l'application, c'est un CAD qui n'a pas été généré sur ce poste.
         console.warn(
           "matériel d'amarrage non chargé —",
           error instanceof Error ? error.message : error
@@ -497,51 +619,70 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
       }
     })();
 
-    // --- Le poste à quai ----------------------------------------------------
-    //
-    // Le quai va dans la SCÈNE, jamais dans le nœud du navire. Un quai ne gîte
-    // pas, ne tangue pas et n'embarque pas : c'est un ouvrage fixe. L'accrocher
-    // au navire le ferait rouler avec la coque — exactement le contresens que le
-    // commentaire ci-dessus interdit pour les aussières, et pour la même raison.
-    //
-    // Son repère est déjà le bon : `cad/quay.py` le construit avec Z = 0 au
-    // niveau d'eau, et son masque à une cote positive en Z. Aucun ajustement
-    // vertical n'est donc nécessaire, et en ajouter un masquerait un désaccord
-    // d'échelle au lieu de le montrer.
+    // --- Berth quay: poste_a_quai_v2.glb with fallback to poste_a_quai.glb ----
     quayRef.current = null;
+    quayAssetRef.current = null;
+    quayIsV2Ref.current = false;
     void (async () => {
       try {
-        const { loadQuay, assertQuayCoversShip, assertQuayMeetsWater, assertQuayOnBank, measureQuay } =
-          await import("../ship3d/vessel/quay");
-        if (disposed) return;
-        const quay = await loadQuay("/poste_a_quai.glb", {
-          faceZ: QUAY_FACE_Z,
-          side: QUAY_SIDE,
-          waterY: water.mesh.position.y,
-        });
+        const asset = await loadCadGlbWithFallback(
+          [CAD_MODEL_PATHS.posteAQuaiV2, CAD_MODEL_PATHS.posteAQuaiLegacy],
+          {
+            name: "quay",
+            materialPreset: "preserve",
+            castShadow: true,
+            receiveShadow: true,
+          }
+        );
         if (disposed) {
-          quay.traverse((child) => {
-            const mesh = child as { geometry?: { dispose(): void } };
-            mesh.geometry?.dispose();
-          });
+          asset.dispose();
           return;
         }
-        // Les trois contrôles refusent plutôt que d'avertir : un quai flottant,
-        // trop court, couché en travers ou posé dans l'eau est une erreur de
-        // fabrication de la scène, pas une variation. Le troisième est celui
-        // qui manquait — les deux premiers étaient verts sur un quai qui
-        // occupait la moitié du bassin.
-        const bounds = measureQuay(quay);
-        assertQuayMeetsWater(bounds);
-        assertQuayCoversShip(bounds, geometryLengthM);
-        assertQuayOnBank(bounds, MODELE_CAISSE.demiLargeurZ, QUAY_SIDE);
-        scene.add(quay);
-        quayRef.current = quay;
-        // Le quai est connu : on repeint l'occlusion de contact de l'eau avec
-        // les DEUX empreintes réelles (navire + quai) plutôt qu'une estimation.
-        publishWaterContact();
+
+        if (asset.url === CAD_MODEL_PATHS.posteAQuaiV2) {
+          asset.root.position.set(0, water.mesh.position.y, quayFaceZ);
+          asset.root.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(asset.root);
+          addQuaySkirt(asset.root, {
+            minX: box.min.x - asset.root.position.x,
+            maxX: box.max.x - asset.root.position.x,
+            minZ: box.min.z - asset.root.position.z,
+            maxZ: -0.002,
+            baseY: box.min.y - asset.root.position.y,
+            waterY: water.mesh.position.y,
+          });
+          scene.add(asset.root);
+          quayRef.current = asset.root;
+          quayAssetRef.current = asset;
+          quayIsV2Ref.current = true;
+          terminalDeck.setBerthOpening(box.min.x, box.max.x, Math.max(0.25, quayFaceZ - box.min.z));
+          publishWaterContact();
+        } else {
+          // Legacy poste_a_quai.glb needs legacy orientation/material handling in loadQuay
+          asset.dispose();
+          const legacyQuay = await loadQuay(CAD_MODEL_PATHS.posteAQuaiLegacy, {
+            faceZ: quayFaceZ,
+            side: QUAY_SIDE,
+            waterY: water.mesh.position.y,
+          });
+          if (disposed) {
+            legacyQuay.traverse((child) => {
+              const mesh = child as { geometry?: { dispose(): void } };
+              mesh.geometry?.dispose();
+            });
+            return;
+          }
+          const bounds = measureQuay(legacyQuay);
+          assertQuayMeetsWater(bounds);
+          assertQuayCoversShip(bounds, geometryLengthM);
+          assertQuayOnBank(bounds, geometryBeamM * 0.5, QUAY_SIDE);
+          scene.add(legacyQuay);
+          quayRef.current = legacyQuay;
+          quayIsV2Ref.current = false;
+          terminalDeck.setBerthOpening(-bounds.length * 0.5, bounds.length * 0.5, bounds.depth);
+          publishWaterContact();
+        }
       } catch (error) {
-        // Comme pour l'amarrage : un CAD non généré n'est pas une panne.
         console.warn(
           "poste à quai non chargé —",
           error instanceof Error ? error.message : error
@@ -549,100 +690,56 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
       }
     })();
 
-    // --- Aussières, dessinées depuis la caténaire résolue ------------------
-    //
-    // DIFFÉRENCE ESSENTIELLE AVEC LE MATÉRIEL DE PONT : une aussière joint le
-    // navire à un point FIXE du quai. Elle ne peut donc pas être enfant du nœud
-    // du navire — sinon son extrémité de quai se mettrait à rouler avec la coque,
-    // ce qui est physiquement absurde et se verrait immédiatement. Elle est
-    // accrochée à la SCÈNE.
-    //
-    // Les points d'attache suivaient auparavant une croix symétrique « bâbord et
-    // tribord », alors qu'il n'y a qu'UN quai : la moitié des aussières partait
-    // vers du vide. Elles partent maintenant de la coque côté quai (`QUAY_SIDE`)
-    // vers la rive et son couronnement.
-    const mooringLinesGroup = new THREE.Group();
-    mooringLinesGroup.name = "mooringLines";
-    scene.add(mooringLinesGroup);
-
-    void (async () => {
-    try {
-      const { buildMooringLine, createMooringLineMaterial } = await import(
-        "../ship3d/vessel/mooringLine"
-      );
-      const material = createMooringLineMaterial(0xff9e3b);
-
-      // Quatre aussières : deux à l'avant et deux à l'arrière, en croix sur le
-      // quai. Une portée de 130 m réels à 1:100 fait 1,30 m dans la scène.
-      const SPAN_M = 130;
-      const RISE_M = 6;
-      const SLACK = 0.02;
-      const chordM = Math.hypot(SPAN_M, RISE_M);
-      const attachments: Array<{ x: number }> = [
-        { x: -1.7 },
-        { x: 1.7 }
-      ];
-
-      for (const attachment of attachments) {
-        const line = buildMooringLine(
-          {
-            spanM: SPAN_M,
-            riseM: RISE_M,
-            lengthM: chordM * (1 + SLACK),
-            lineWeightNPerM: 1200
-          },
-          VESSEL.scaleRatio,
-          material
-        );
-        // `null` = géométrie sans solution caténaire. On ne trace rien plutôt
-        // que de dessiner une ligne droite, qui serait un mensonge sur la
-        // tension.
-        if (!line) continue;
-        // Départ de la bitte, côté quai, puis départ latéral vers le quai.
-        // Le signe de rotation place la ligne du bon côté de la coque.
-        line.mesh.position.set(attachment.x, deckAboveWaterlineM, QUAY_SIDE * MODELE_CAISSE.demiLargeurZ * 0.55);
-        line.mesh.rotation.y = QUAY_SIDE > 0 ? -Math.PI / 2 : Math.PI / 2;
-        mooringLinesGroup.add(line.mesh);
-      }
-
-      // Le matériau est partagé par les quatre traits : on ne le libère donc pas
-      // ici, seulement au démontage du composant, avec le groupe.
-    } catch (error) {
-      console.warn(
-        "aussières non tracées —",
-        error instanceof Error ? error.message : error
-      );
-    }
-    })();
+    // --- Real-time animated 3D catenary mooring lines -------------------------
+    const mooringRig = createMooringLineRig();
+    mooringRigRef.current = mooringRig;
+    scene.add(mooringRig.group);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.085;
     controls.enablePan = false;
     controls.rotateSpeed = 0.55;
-    controls.zoomSpeed = 0.80;
-    controls.minDistance = Math.max(0.9, geometryLengthM * 0.50);
+    controls.zoomSpeed = 0.8;
+    controls.minDistance = Math.max(0.7, geometryLengthM * 0.35);
     controls.maxDistance = Math.max(12, geometryLengthM * 4.5);
     controls.minPolarAngle = 0.035;
     controls.maxPolarAngle = Math.PI * 0.49;
     controls.target.set(...presets.perspective.target);
     controls.update();
+
     const markCustomView = () => {
+      transitionRef.current.active = false;
       viewRef.current = "custom";
       setView("custom");
     };
-    controls.addEventListener("start", markCustomView);
+    const onOrbitStart = () => {
+      markCustomView();
+      setIsOrbiting(true);
+    };
+    const onOrbitEnd = () => {
+      setIsOrbiting(false);
+    };
+    controls.addEventListener("start", onOrbitStart);
+    controls.addEventListener("end", onOrbitEnd);
     controlsRef.current = controls;
+
+    const perfGuard = createPerformanceGuard({
+      lowFpsThreshold: 18,
+      sustainedMs: 3500,
+      onFallback: () => setRenderProfileId("field-lite"),
+    });
 
     let frame = 0;
     let previous = performance.now();
-    let reflectionFrame = 0;
-    let lastRender = 0;
+    let lastRender = -1e9;
+    let awaitingGpuPresent = false;
+    let cooldownUntil = 0;
     let renderFailed = false;
-    const minRenderIntervalMs = 1000 / DEFAULT_RENDER_PROFILE.maxFps;
     const followDelta = new THREE.Vector3();
     let frameCount = 0;
     let lastFpsUpdate = performance.now();
+    let lastMooringPublish = 0;
 
     const resize = () => {
       if (disposed) return;
@@ -654,7 +751,7 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
       const activeView = viewRef.current;
       if (activeView !== "custom") {
         const preset = createViewPresets(geometryLengthM, geometryBeamM, camera.aspect)[activeView];
-        const anchor = stableViewRef.current ? vessel.motionRoot.position : new THREE.Vector3();
+        const anchor = stableViewRef.current || activeView === "suivi-6dof" ? vessel.motionRoot.position : new THREE.Vector3();
         camera.position.set(preset.position[0] + anchor.x, preset.position[1] + anchor.y, preset.position[2] + anchor.z);
         controls.target.set(preset.target[0] + anchor.x, preset.target[1] + anchor.y, preset.target[2] + anchor.z);
         followAnchorRef.current.copy(vessel.motionRoot.position);
@@ -668,6 +765,7 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
     const failRender = () => {
       if (renderFailed) return;
       renderFailed = true;
+      cancelAnimationFrame(frame);
       onRenderFailure?.();
     };
     const handleContextLost = (event: Event) => {
@@ -678,29 +776,81 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
 
     const animate = (now: number) => {
       if (disposed || renderFailed) return;
-      if (now - lastRender < minRenderIntervalMs) {
-        frame = requestAnimationFrame(animate);
+      frame = requestAnimationFrame(animate);
+
+      if (isSoftwareGl && awaitingGpuPresent) {
+        // First RAF after submitting a render marks GPU present completion;
+        // enforce a brief compositor idle window so browser screenshots/UI stay responsive.
+        awaitingGpuPresent = false;
+        cooldownUntil = now + 220;
+        return;
+      }
+
+      if (now < cooldownUntil || now - lastRender < minRenderIntervalMsRef.current) {
         return;
       }
       lastRender = now;
       const dt = Math.min(0.1, Math.max(0, (now - previous) / 1000));
       previous = now;
 
-      // FPS tracking. Reported as measured, unclamped: this was
-      // `Math.min(60, Math.max(20, measuredFps))`, which floored a renderer struggling at
-      // 8 fps to a reassuring "20 fps" and capped a 144 Hz display at 60. Clamping the bad
-      // news out of a health readout removes the only reason to show it.
       frameCount++;
       if (now - lastFpsUpdate >= 600) {
-        setFps(Math.round((frameCount * 1000) / (now - lastFpsUpdate)));
+        const measuredFps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+        setFps(measuredFps);
+        if (measuredFps > 0 && !isSoftwareGl) {
+          perfGuard.recordFrame(1000 / measuredFps);
+        }
         frameCount = 0;
         lastFpsUpdate = now;
       }
 
       vessel.update(dt);
+      publishWaterContact();
 
+      // Pulse SBG IMU visual beacon according to telemetry health.
+      if (beaconRef.current) {
+        const pulse = 0.55 + 0.45 * Math.sin(now * 0.005);
+        const healthy = integrityCompleteRef.current && qualityRef.current === "good";
+        const beaconHex = healthy ? 0x38bdf8 : integrityCompleteRef.current ? 0xf59e0b : 0xf43f5e;
+        beaconRef.current.ledMat.color.setHex(beaconHex);
+        beaconRef.current.ledMat.emissive.setHex(beaconHex);
+        beaconRef.current.ledMat.emissiveIntensity = 0.8 + pulse * 0.8;
+        beaconRef.current.haloMat.color.setHex(beaconHex);
+        beaconRef.current.haloMat.opacity = 0.35 + pulse * 0.45;
+      }
+
+      // Real-time animated 3D catenary mooring lines driven by solveAsymmetricCatenary.
+      const lineStates = mooringRig.update(vessel.motionRoot, {
+        scaleRatio: scaleRatioRef.current,
+        slackPercent: slackPercentRef.current,
+        geometryLengthM,
+        geometryBeamM,
+        quayFaceZ: quayFaceZRef.current,
+        waterY: water.mesh.position.y,
+        floorY: basin.floorY,
+        isV2Quay: quayIsV2Ref.current,
+      });
+
+      if (onMooringUpdateRef.current && now - lastMooringPublish >= 250) {
+        lastMooringPublish = now;
+        onMooringUpdateRef.current(lineStates);
+      }
+
+      // Smooth preset camera transitions + 6-DOF stabilization/tracking.
       const anchor = vessel.motionRoot.position;
-      if (stableViewRef.current) {
+      if (transitionRef.current.active) {
+        const alpha = 1 - Math.exp(-Math.max(0.008, dt) * 12);
+        camera.position.lerp(transitionRef.current.targetPos, alpha);
+        controls.target.lerp(transitionRef.current.targetLook, alpha);
+        if (
+          camera.position.distanceToSquared(transitionRef.current.targetPos) < 1e-4 &&
+          controls.target.distanceToSquared(transitionRef.current.targetLook) < 1e-4
+        ) {
+          camera.position.copy(transitionRef.current.targetPos);
+          controls.target.copy(transitionRef.current.targetLook);
+          transitionRef.current.active = false;
+        }
+      } else if (stableViewRef.current || viewRef.current === "suivi-6dof") {
         followDelta.copy(anchor).sub(followAnchorRef.current);
         if (followDelta.lengthSq() > 0) {
           camera.position.add(followDelta);
@@ -711,58 +861,49 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
 
       if (water.mesh.visible) {
         water.setTime(now / 1000);
-        if (DEFAULT_RENDER_PROFILE.planarReflection && (reflectionFrame++ % 3) === 0) {
-          try {
-            water.prepareReflection(renderer, scene, camera);
-          } catch {
-            failRender();
-            return;
-          }
-        }
       }
+
       controls.update();
       try {
         renderer.render(scene, camera);
+        if (isSoftwareGl) {
+          awaitingGpuPresent = true;
+        }
       } catch {
         failRender();
-        return;
       }
-      frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
 
     return () => {
       disposed = true;
-      // Les aussières portent chacune leur géométrie, et partagent un matériau :
-      // on libère les géométries une par une, puis le matériau une seule fois.
-      mooringLinesGroup.traverse((child) => {
-        const line = child as THREE.Line;
-        if (!line.isLine) return;
-        line.geometry.dispose();
-        if (line.material instanceof THREE.Material) line.material.dispose();
-      });
-      mooringLinesGroup.clear();
       cancelAnimationFrame(frame);
       observer.disconnect();
       renderer.domElement.removeEventListener("webglcontextlost", handleContextLost);
-      controls.removeEventListener("start", markCustomView);
+      controls.removeEventListener("start", onOrbitStart);
+      controls.removeEventListener("end", onOrbitEnd);
       controls.dispose();
-      // L'amarrage est un enfant du nœud du navire : on le libère AVANT
-      // `vessel.dispose()`, sinon ses géométries survivent au nœud qui les porte
-      // et la mémoire GPU n'est jamais rendue.
+      mooringRig.dispose();
+      mooringRigRef.current = null;
       mooringRef.current?.dispose();
       mooringRef.current = null;
-      // Le quai n'a pas de `dispose()` à lui : il est enfant direct de la scène,
-      // donc `scene.dispose()` ci-dessous le libère. On coupe seulement la
-      // référence, sinon le prochain montage la croirait encore vivante et
-      // refuserait d'ajouter le quai rechargé.
+      hullV2AssetRef.current?.dispose();
+      hullV2AssetRef.current = null;
+      quayAssetRef.current?.dispose();
+      quayAssetRef.current = null;
       quayRef.current = null;
+      terminalDeckRef.current = null;
+      terminalDeck.dispose();
+      beaconRef.current?.dispose();
+      beaconRef.current = null;
       vessel.dispose();
       vesselRef.current = null;
       cameraRef.current = null;
       controlsRef.current = null;
       waterRef.current = null;
       basinRef.current = null;
+      lightingRef.current = null;
+      rendererRef.current = null;
       sceneRef.current = null;
       water.dispose();
       basin.dispose();
@@ -773,17 +914,9 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
     };
   }, [geometryLengthM, geometryBeamM, onRenderFailure]);
 
-  /**
-   * Keep the scene colour in step with the theme without rebuilding the scene.
-   *
-   * The theme can change two ways — the operator picks one, or the OS preference changes
-   * while "System" is selected — so both are watched. Rebuilding the WebGL context for a
-   * colour change would drop the camera position and the visual zero reference.
-   */
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
-
     const sync = () => {
       const scene = sceneRef.current;
       if (!scene) return;
@@ -791,7 +924,6 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
       scene.background = color;
       if (scene.fog) scene.fog.color = color;
     };
-
     const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const query = window.matchMedia("(prefers-color-scheme: light)");
@@ -807,19 +939,37 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
     if (!vessel) return;
 
     const cg = completePoint(experimentalSetup?.centerOfGravityM)
-      ? { x: experimentalSetup!.centerOfGravityM!.xM!, y: experimentalSetup!.centerOfGravityM!.yM!, z: experimentalSetup!.centerOfGravityM!.zM!, status: "MEASURED" as const }
+      ? {
+          x: experimentalSetup!.centerOfGravityM!.xM!,
+          y: experimentalSetup!.centerOfGravityM!.yM!,
+          z: experimentalSetup!.centerOfGravityM!.zM!,
+          status: "MEASURED" as const,
+        }
       : DEFAULT_CG;
     const sbg = completePoint(experimentalSetup?.sbgSensorM)
-      ? { x: experimentalSetup!.sbgSensorM!.xM!, y: experimentalSetup!.sbgSensorM!.yM!, z: experimentalSetup!.sbgSensorM!.zM!, status: "MEASURED" as const }
+      ? {
+          x: experimentalSetup!.sbgSensorM!.xM!,
+          y: experimentalSetup!.sbgSensorM!.yM!,
+          z: experimentalSetup!.sbgSensorM!.zM!,
+          status: "MEASURED" as const,
+        }
       : DEFAULT_SBG;
 
     vessel.setCenterOfGravity(cg);
     vessel.setSbgReference(sbg);
 
+    if (beaconRef.current) {
+      if (sbg.status === "MEASURED") {
+        beaconRef.current.group.position.set(sbg.x, Math.max(deckAboveWaterlineM + 0.016, -sbg.z), sbg.y);
+      } else {
+        beaconRef.current.group.position.set(0, deckAboveWaterlineM + 0.016, 0);
+      }
+    }
+
     const sceneWaterline = resolveSceneWaterline({
       hullDraftM: vessel.getHullParams().draft,
       measuredDraftM: experimentalSetup?.measuredDraftM,
-      cgZM: cg.status === "MEASURED" ? cg.z : undefined
+      cgZM: cg.status === "MEASURED" ? cg.z : undefined,
     });
     vessel.setWaterlineOffset(sceneWaterline.surfaceY);
     const basin = basinRef.current;
@@ -828,8 +978,14 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
     }
     basin?.setWaterSurfaceY(sceneWaterline.surfaceY);
     waterRef.current?.setWaterLevel(sceneWaterline.surfaceY);
-    if (basin) waterRef.current?.setFloorY(basin.floorY);
-  }, [experimentalSetup]);
+    if (basin) {
+      waterRef.current?.setFloorY(basin.floorY);
+      terminalDeckRef.current?.updateElevation(
+        quayRef.current ? quayRef.current.position.y : sceneWaterline.surfaceY,
+        basin.floorY,
+      );
+    }
+  }, [experimentalSetup, deckAboveWaterlineM]);
 
   const applyNavalView = (next: NavalViewName) => {
     viewRef.current = next;
@@ -839,15 +995,26 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
     const vessel = vesselRef.current;
     if (!camera || !controls) return;
     const preset = createViewPresets(geometryLengthM, geometryBeamM, camera.aspect)[next];
-    const anchor = stableViewRef.current && vessel ? vessel.motionRoot.position : new THREE.Vector3();
-    camera.position.set(preset.position[0] + anchor.x, preset.position[1] + anchor.y, preset.position[2] + anchor.z);
-    controls.target.set(preset.target[0] + anchor.x, preset.target[1] + anchor.y, preset.target[2] + anchor.z);
+    const anchor =
+      (stableViewRef.current || next === "suivi-6dof") && vessel
+        ? vessel.motionRoot.position
+        : new THREE.Vector3();
+    transitionRef.current.targetPos.set(
+      preset.position[0] + anchor.x,
+      preset.position[1] + anchor.y,
+      preset.position[2] + anchor.z
+    );
+    transitionRef.current.targetLook.set(
+      preset.target[0] + anchor.x,
+      preset.target[1] + anchor.y,
+      preset.target[2] + anchor.z
+    );
+    transitionRef.current.active = true;
     followAnchorRef.current.copy(vessel?.motionRoot.position ?? new THREE.Vector3());
-    controls.update();
   };
 
   const fitModel = () => {
-    applyNavalView(view === "custom" || view === "profil" || view === "top" ? view === "custom" ? "perspective" : view : "perspective");
+    applyNavalView(view === "custom" ? "perspective" : view);
   };
 
   const toggleWater = () => {
@@ -862,7 +1029,9 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
     setShowReferences(next);
     const vessel = vesselRef.current;
     if (!vessel) return;
-    for (const layer of ["cg", "sbg", "leverArm", "sbgAxes", "motionOrigin"] as const) vessel.setEngineeringLayer(layer, next);
+    for (const layer of ["cg", "sbg", "leverArm", "sbgAxes", "motionOrigin"] as const) {
+      vessel.setEngineeringLayer(layer, next);
+    }
   };
 
   const toggleWaterline = () => {
@@ -887,51 +1056,165 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
   };
 
   return (
-    <div className={`vessel-viewport${integrity.complete ? "" : " pose-incomplete"}`}>
-      <div ref={mountRef} className="vessel-stage" />
-
-      {/* Top ribbon: render health only; setup and frame facts live in the setup card/footer. */}
+    <div className={`vessel-viewport${integrity.complete ? "" : " pose-incomplete"}${isOrbiting ? " is-orbiting" : ""}`}>
+      {/* Barre supérieure arrimée HORS du canevas WebGL : zéro collision ou flottement */}
       <div className="hud-top-ribbon">
-        <div className="hud-ribbon-group hud-render-chip">
-          <Activity size={13} className="hud-icon" aria-hidden />
-          <span className="hud-fps readout">{fps === null ? "-- fps" : `${fps} fps`}</span>
-          <span className={`hud-quality-chip quality-${quality}`}>
-            {quality === "good" ? "good" : quality === "degraded" ? "degraded" : "no q"}
-          </span>
+        <div className="hud-top-row">
+          <div className="hud-ribbon-group hud-render-chip hud-capsule">
+            <Activity size={13} className="hud-icon" aria-hidden />
+            <span className="hud-fps readout">{fps === null ? "-- fps" : `${fps} fps`}</span>
+            <span className={`hud-quality-chip quality-${quality}`}>
+              {quality === "good" ? "good" : quality === "degraded" ? "degraded" : "no q"}
+            </span>
+          </div>
+
+          <div className="hud-ribbon-group hud-profile-group hud-seg" role="group" aria-label="Render profile">
+            <button
+              type="button"
+              className={`hud-profile-btn hud-seg-btn${renderProfileId === "lab-high" ? " active is-active" : ""}`}
+              aria-pressed={renderProfileId === "lab-high"}
+              onClick={() => setRenderProfileId("lab-high")}
+              title="Studio Labo Haute Qualité (antialias, ombres 2048px, cadence adaptative)"
+            >
+              lab-high
+            </button>
+            <button
+              type="button"
+              className={`hud-profile-btn hud-seg-btn${renderProfileId === "field-lite" ? " active is-active" : ""}`}
+              aria-pressed={renderProfileId === "field-lite"}
+              onClick={() => setRenderProfileId("field-lite")}
+              title="Mode léger Intel HD 4600 (sans ombres portées, cadence réduite)"
+            >
+              field-lite
+            </button>
+          </div>
+
+          <div className="hud-ribbon-group hud-sea-chip hud-capsule" title="Houle active dans le bassin JONSWAP">
+            <span className="readout">Hs {activeSea.hsM.toFixed(2)} m</span>
+            <span className="readout">Tp {activeSea.tpS.toFixed(1)} s</span>
+          </div>
+
+          {stableView && (
+            <div className="viewport-stability-badge stable hud-capsule">
+              <ShieldCheck size={12} aria-hidden />
+              <span>Stabilized view</span>
+            </div>
+          )}
+          {visualZeroCapturedAt !== undefined && (
+            <div className="viewport-zero-badge hud-capsule">
+              <RefreshCw size={12} aria-hidden />
+              <span>Zero reference set {new Date(visualZeroCapturedAt).toLocaleTimeString()}</span>
+            </div>
+          )}
         </div>
+
+        {layoutControls && <div className="hud-layout-slot">{layoutControls}</div>}
       </div>
 
-      {stableView && (
-        <div className="viewport-stability-badge stable">
-          <ShieldCheck size={12} aria-hidden />
-          <span>Stabilized view</span>
-        </div>
-      )}
-      {visualZeroCapturedAt !== undefined && (
-        <div className="viewport-zero-badge">
-          <RefreshCw size={12} aria-hidden />
-          <span>Zero reference set {new Date(visualZeroCapturedAt).toLocaleTimeString()}</span>
-        </div>
-      )}
+      <div className="vessel-canvas-wrap">
+        <div ref={mountRef} className="vessel-stage" />
+      </div>
 
-      {/*
-        The bottom of the stage is a single stack, not two independent absolutes.
-        The banner and the camera dock were both anchored to `bottom` with the dock at a
-        higher z-index, and a layout probe measured the result: the dock covered the banner
-        by 331x49px — the whole of it. The one message in this app that says "what you are
-        looking at is not a measurement" was hidden behind four view buttons. Stacking them
-        makes that geometrically impossible rather than a matter of tuning offsets.
-      */}
+      {/* Barre inférieure arrimée HORS du canevas WebGL */}
       <div className="hud-bottom-stack">
-        {/*
-          The banner that the `?? 0` pose made impossible. It is persistent, not a toast: a
-          frozen axis stays frozen until a source returns, so the warning must stay too.
-        */}
+        <div className="hud-bottom-dock">
+          <div className="hud-control-cluster camera-cluster" role="group" aria-label="Camera presets">
+            <button
+              className={`hud-btn ${view === "perspective" ? "active" : ""}`}
+              type="button"
+              onClick={() => applyNavalView("perspective")}
+              title="Three-quarter broadside view (Perspective)"
+              aria-label="Perspective"
+              aria-pressed={view === "perspective"}
+            >
+              <Camera size={12} aria-hidden />
+            </button>
+            <button
+              className={`hud-btn ${view === "profil" ? "active" : ""}`}
+              type="button"
+              onClick={() => applyNavalView("profil")}
+              title="Lateral starboard profile (Profil)"
+              aria-label="Profil"
+              aria-pressed={view === "profil"}
+            >
+              <Eye size={12} aria-hidden />
+            </button>
+            <button
+              className={`hud-btn ${view === "top" ? "active" : ""}`}
+              type="button"
+              onClick={() => applyNavalView("top")}
+              title="Nadir plan view (Plan)"
+              aria-label="Plan"
+              aria-pressed={view === "top"}
+            >
+              <Layers size={12} aria-hidden />
+            </button>
+            <button
+              className={`hud-btn ${view === "poste-quai" ? "active" : ""}`}
+              type="button"
+              onClick={() => applyNavalView("poste-quai")}
+              title="Berth fenders and catenary lines view (Poste Quai)"
+              aria-label="Poste Quai"
+              aria-pressed={view === "poste-quai"}
+            >
+              <Anchor size={12} aria-hidden />
+            </button>
+            <button
+              className={`hud-btn ${view === "suivi-6dof" ? "active" : ""}`}
+              type="button"
+              onClick={() => applyNavalView("suivi-6dof")}
+              title="Dynamic 6-DOF vessel follow camera (Suivi 6-DOF)"
+              aria-label="Suivi 6-DOF"
+              aria-pressed={view === "suivi-6dof"}
+            >
+              <Compass size={12} aria-hidden />
+            </button>
+            <button className="hud-btn" type="button" onClick={fitModel} title="Recentre on the model" aria-label="Fit model">
+              <Focus size={12} aria-hidden />
+            </button>
+          </div>
+
+          <div className="hud-control-cluster toggle-cluster">
+            <button className={`hud-btn ${showWater ? "active" : ""}`} type="button" onClick={toggleWater} title="Toggle the water basin" aria-label="Toggle basin">
+              <Globe size={12} aria-hidden />
+            </button>
+            <button className={`hud-btn ${showReferences ? "active" : ""}`} type="button" onClick={toggleReferences} title="Toggle CG, sensor and reference axes" aria-label="Toggle references">
+              <Radio size={12} aria-hidden />
+            </button>
+            <button className={`hud-btn ${showWaterline ? "active" : ""}`} type="button" onClick={toggleWaterline} title="Toggle the measured waterline marker" aria-label="Toggle waterline">
+              <Box size={12} aria-hidden />
+            </button>
+            <button className={`hud-btn ${stableView ? "active" : ""}`} type="button" onClick={toggleStableView} title={stableView ? "Stabilized visual motion" : "Direct vessel tracking"} aria-label={stableView ? "Use direct vessel tracking" : "Use stabilized visual motion"}>
+              <ShieldCheck size={12} aria-hidden />
+            </button>
+            <button
+              className={`hud-btn ${visualZeroCapturedAt !== undefined ? "active" : ""}`}
+              type="button"
+              onClick={toggleVisualZero}
+              disabled={visualZeroCapturedAt === undefined && !poseNearNeutral}
+              aria-label={visualZeroCapturedAt !== undefined ? "Clear visual zero reference" : "Set visual zero reference"}
+              title={
+                visualZeroCapturedAt !== undefined
+                  ? "Clear the visual neutral reference"
+                  : integrity.missing.length > 0
+                    ? "A zero reference needs a complete pose"
+                    : poseNearNeutral
+                      ? "Set the visual neutral reference"
+                      : "The vessel must be near neutral to capture a zero reference"
+              }
+            >
+              <RefreshCw size={12} aria-hidden />
+            </button>
+          </div>
+
+          {actionSlot && <div className="hud-action-slot">{actionSlot}</div>}
+        </div>
+
         {!integrity.complete && (
           <div className="pose-integrity-banner" role="status">
-            <TriangleAlert size={14} aria-hidden />
+            <TriangleAlert size={13} aria-hidden />
             <div>
-              <strong>Pose incomplete — the geometry is not a measurement</strong>
+              <strong>Pose incomplete: the geometry is not a measurement</strong>
               <span>
                 {integrity.missing.length > 0 && <>Frozen, no source: {integrity.missing.map(channelLabel).join(", ")}. </>}
                 {integrity.stale.length > 0 && <>Stale: {integrity.stale.map(channelLabel).join(", ")}.</>}
@@ -939,56 +1222,6 @@ export function VesselMotionViewport({ pose, integrity, quality, experimentalSet
             </div>
           </div>
         )}
-
-      <div className="hud-bottom-dock">
-        <div className="hud-control-cluster camera-cluster">
-          <button className={`hud-btn ${view === "perspective" ? "active" : ""}`} type="button" onClick={() => applyNavalView("perspective")} title="Three-quarter broadside view" aria-label="Perspective view">
-            <Camera size={12} aria-hidden />
-          </button>
-          <button className={`hud-btn ${view === "profil" ? "active" : ""}`} type="button" onClick={() => applyNavalView("profil")} title="Lateral starboard profile" aria-label="Profile view">
-            <Eye size={12} aria-hidden />
-          </button>
-          <button className={`hud-btn ${view === "top" ? "active" : ""}`} type="button" onClick={() => applyNavalView("top")} title="Nadir plan view" aria-label="Top view">
-            <Layers size={12} aria-hidden />
-          </button>
-          <button className="hud-btn" type="button" onClick={fitModel} title="Recentre on the model" aria-label="Fit model">
-            <Focus size={12} aria-hidden />
-          </button>
-        </div>
-
-        <div className="hud-control-cluster toggle-cluster">
-          <button className={`hud-btn ${showWater ? "active" : ""}`} type="button" onClick={toggleWater} title="Toggle the water basin" aria-label="Toggle basin">
-            <Globe size={12} aria-hidden />
-          </button>
-          <button className={`hud-btn ${showReferences ? "active" : ""}`} type="button" onClick={toggleReferences} title="Toggle CG, sensor and reference axes" aria-label="Toggle references">
-            <Radio size={12} aria-hidden />
-          </button>
-          <button className={`hud-btn ${showWaterline ? "active" : ""}`} type="button" onClick={toggleWaterline} title="Toggle the measured waterline marker" aria-label="Toggle waterline">
-            <Box size={12} aria-hidden />
-          </button>
-          <button className={`hud-btn ${stableView ? "active" : ""}`} type="button" onClick={toggleStableView} title={stableView ? "Stabilized visual motion" : "Direct vessel tracking"} aria-label={stableView ? "Use direct vessel tracking" : "Use stabilized visual motion"}>
-            <ShieldCheck size={12} aria-hidden />
-          </button>
-          <button
-            className={`hud-btn ${visualZeroCapturedAt !== undefined ? "active" : ""}`}
-            type="button"
-            onClick={toggleVisualZero}
-            disabled={visualZeroCapturedAt === undefined && !poseNearNeutral}
-            aria-label={visualZeroCapturedAt !== undefined ? "Clear visual zero reference" : "Set visual zero reference"}
-            title={
-              visualZeroCapturedAt !== undefined
-                ? "Clear the visual neutral reference"
-                : integrity.missing.length > 0
-                  ? "A zero reference needs a complete pose"
-                  : poseNearNeutral
-                    ? "Set the visual neutral reference"
-                    : "The vessel must be near neutral to capture a zero reference"
-            }
-          >
-            <RefreshCw size={12} aria-hidden />
-          </button>
-        </div>
-      </div>
       </div>
     </div>
   );

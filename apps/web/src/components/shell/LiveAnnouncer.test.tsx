@@ -60,6 +60,10 @@ describe("deriveAnnouncements", () => {
     );
   });
 
+  it("treats null gapCount as unknown without announcing gaps", () => {
+    expect(deriveAnnouncements({ ...quiet, gapCount: null })).toEqual([]);
+  });
+
   it("pluralises the gap count", () => {
     expect(deriveAnnouncements({ ...quiet, gapCount: 1 })[0].text).toBe(
       "One gap detected in the received sequence."

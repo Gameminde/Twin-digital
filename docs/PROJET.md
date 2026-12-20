@@ -1,558 +1,154 @@
-# PLAN DE GESTION DE PROJET — SBG Ops / LEM
+# PLAN DE GESTION DE PROJET V2 — SBG Ops / LEM
 
-> **Ce que ce document est.** La réponse à une question simple : *avant d'écrire une
-> ligne de code, qu'est-ce qu'un bureau d'études produit ?*
->
-> **Ce que ce document n'est pas.** Un plan de projet inventé par un modèle de langage.
-> Chaque section s'appuie sur un cadre publié, cité.
+> **Statut** : Référentiel projet **V2 (28/11/2026)** — Remplace le constat de démarrage du 11–13/11/2026 en intégrant :
+> 1. Le déverrouillage de la bibliothèque **`.books/`** et la spécification physique certifiée **`docs/SPEC_PHYSIQUE_V2.md`** ;
+> 2. L'audit forensique des jeux **CLASH**, **ONNX vs analogues empiriques**, et **31 fichiers Copernicus `.nc`** dans **`docs/AUDIT_DATASETS_V2.md`** ;
+> 3. La chirurgie logicielle et l'**Établi d'Étude Option A** (`docs/ARCHITECTURE_V2.md`) ;
+> 4. Les portes d'audit obligatoires par étape **`docs/AUDIT_GATES.md` (`AG-01..AG-08`)**.
 >
 > | Cadre | Ce qu'il apporte | Référence |
 > | --- | --- | --- |
-> | **ISO/IEC/IEEE 15288:2023** | Les processus du cycle de vie d'un système | `iso.org/standard/81702.html` |
-> | **ASME V&V 10-2006** (rév. 2019) | La hiérarchie vérification / validation / UQ | `asme.org/.../vvuq-intro-module-combined-v3.pdf` |
-> | **ISO 23247-2:2021** | Le cadre du jumeau numérique | `iso.org/standard/78743.html` |
+> | **ISO/IEC/IEEE 15288:2023** | Cycle de vie système : Vérification vs Validation distincts | `iso.org/standard/81702.html` |
+> | **ASME V&V 10 / VVUQ** | Hiérarchie à 6 niveaux (SQA $\to$ Solution $\to$ Validation $\to$ UQ) | `asme.org/.../verification-validation-uncertainty` |
+> | **ISO 23247-2:2021** | Architecture de jumeau numérique | `iso.org/standard/78743.html` |
+> | **Williams et al. 2017** | Séparation calibration / validation & bonnes pratiques côtières | DOI `10.1155/2017/5251902` |
 >
-> **Convention de preuve** (identique à `REFERENCE.md`) :
-> `[V]` vérifié en ligne · `[L]` lu dans un ouvrage · `[C]` calculé · `[NV]` non vérifié.
+> **Convention de provenance (`crates/domain/src/provenance.rs`)** :
+> `[V]` vérifié · `[L]` lu dans un ouvrage primaire · `[C]` calculé / calibré · `[F]` loi analytique / Froude · `[NV]` non vérifié (bloquant à l'export `R-04`).
 
 ---
 
-# PARTIE 0 — Pourquoi ce document existe
+# PARTIE 0 — Bilan de Transition V1 $\to$ V2 (État au 28/11/2026)
 
-Le projet a déjà produit 800 ko de recherche, 12 pièces CAD, 789 tests verts, et une
-scène 3D qui ne ressemble à rien.
+Le projet n'est plus à l'étape de démarrage sans spécification : un socle Rust solide (`crates/physics`, `crates/domain`, `crates/scene`, `crates/engine`), une suite WebGL2/Three.js (`apps/web`), une chaîne CAO GLB (`cad/*.py`) et un agent d'acquisition Ekinox (`apps/agent` + **24 sessions réelles** dans `apps/agent/sessions/`) existent.
 
-**C'est le symptôme d'un projet sans cadrage.** On a construit avant de définir ce qu'on
-construisait. Un bureau d'études ne fait pas ça.
+En revanche, l'audit Vague 1 (28/11/2026) a mis au jour quatre écarts structurels que le **Plan V2** résout :
 
-Le guide ASME V&V 10 ouvre par cet avertissement [V] :
-
-> « A proper hierarchy of VVUQ activities must be followed to **avoid a build up of
-> uncertainties** »
-
-Et ISO 15288 [V] :
-
-> « The first few phases bring to light **whether the project is even worth undertaking** »
-
-**C'est exactement ce qu'on n'a pas fait.** Ce document rattrape ça.
+1. **Dispersion des interfaces** : deux UI Rust `egui` (`crates/app` et `crates/scene --features gui`) doublonnent l'application Web (`apps/web`), elle-même éclatée entre bassin, navire porte-conteneurs (`?view=ekinox`) et page autonome (`validation.html`). **Décision V2** : un **établi web unique Option A** à bassin fixe + tiroir optionnel Ekinox, alimenté par une unique source de vérité Rust.
+2. **Contournement du domaine par le serveur** : `crates/engine/src/routes.rs` n'expose encore ni `lem_domain::cas::Cas`, ni `hudson`, `morison`, `barrage`, `export`, ni le plan de sondes dynamique `3..N` ou l'obliquité $\beta$.
+3. **Lacunes physiques V1 identifiées dans `.books/`** : absence de Stream Function de Dean, d'un transfert large $\to$ pied d'ouvrage (`Snell`, `Shuto`, `Goda 2010 CEJ`, `Battjes-Janssen`, `Battjes-Groenendijk`), des caissons Goda–Takahashi / Tanimoto oblique, du facteur $\gamma_\beta$ carapace (`Eq 6.9`), des blocs béton (`Antifer`, `Accropode`), de `Morison` haut-$Re$/rugueux Sarpkaya et de l'affouillement `Sumer & Fredsøe` — causes directes du score **4/9** sur Djen Djen.
+4. **Impasse du modèle neuronal `clash_residual.onnx` & lacune `larhat`** : `clash_residual.onnx` (`b2 = +0.667414`) obtient `R² = -0.3193` hors-échantillon par `Reference` ; et les fichiers `larhat_*.nc` pointent à terre (`0/20` points mer) suite à une erreur de latitude dans `_dl_waves_2sites.ps1`. **Décision V2** : retrait d'`ONNX`/`tract-onnx` au profit d'EurOtop 2018 Ch.5/Ch.7 + **Appariement d'analogues empiriques CLASH** (`LORO R² = +0.4454` pour `k15`), et verrou `[NV]` strict sur `larhat` jusqu'au re-téléchargement corrigé.
 
 ---
 
-# PARTIE 1 — LA SÉQUENCE NORMALE D'UN PROJET
+# PARTIE 1 — SÉQUENCE DE DÉVELOPPEMENT V2 (VAGUES 1 À 5)
 
-## 1.1 Les phases, telles qu'un bureau d'études les vit
-
-Ce n'est pas ma structure. C'est ce que produisent les deux cadres croisés.
+En cohérence avec `ISO/IEC/IEEE 15288:2023` et `docs/ARCHITECTURE_V2.md` §3 :
 
 ```
-PHASE 0  CADRAGE          → « le projet vaut-il la peine ? »
-PHASE 1  EXIGENCES        → « qu'est-ce qu'on doit livrer, précisément ? »
-PHASE 2  ARCHITECTURE     → « comment le découpe-t-on ? »
-PHASE 3  PLAN V&V         → « comment saura-t-on qu'on a réussi ? »
-PHASE 4  RÉALISATION      → code, par module, avec ses tests
-PHASE 5  VÉRIFICATION     → « le code fait-il ce que la spec dit ? »
-PHASE 6  VALIDATION       → « le modèle reproduit-il la réalité ? »
-PHASE 7  MISE EN SERVICE  → transfert au client, formation, maintenance
+VAGUE 1  SPEC & CHIRURGIE     → AUDIT_GATES, ARCHITECTURE_V2, SPEC_PHYSIQUE_V2, AUDIT_DATASETS_V2, PROJET, PLAN_VV [ACCOMPLI]
+VAGUE 2  PURGE & SOCLE RUST   → Retrait ONNX/dead-code + implémentation SPEC_PHYSIQUE_V2 + analogues CLASH dans physics/domain
+VAGUE 3  BASSIN & ENGINE V2   → PlanCapteurs 3..N (Zelt-Skjelbreia), obliquité β, exposition complète Cas/Export dans lem-engine
+VAGUE 4  ÉTABLI WEB OPTION A  → Unification apps/web sur bassin LEM fixe + N sondes + tiroir Ekinox optionnel + CAD/E2E
+VAGUE 5  RETRAIT EGUI & V&V   → Parité vérifiée -> archivage/retrait lem-app, campagne VVUQ Niveaux 2–6, réindexation GitNexus
 ```
 
-**Le code ne commence qu'à la phase 4.** On est actuellement coincé entre 1 et 2.
-
-## 1.2 La correspondance avec les processus ISO 15288
-
-| Notre phase | Processus 15288 | Ce qu'il impose |
-| --- | --- | --- |
-| 0. Cadrage | *Business or Mission Analysis* | définir le problème et la solution de référence |
-| 1. Exigences | *Stakeholder Needs → System Requirements Definition* | transformer le besoin en exigences **vérifiables** |
-| 2. Architecture | *Architecture Definition → Design Definition* | découper en éléments avec des **interfaces** |
-| 3. Plan V&V | *Verification Planning* (implicite, couplé à chaque exigence) | chaque exigence a **sa** méthode de preuve |
-| 4. Réalisation | *Implementation* | construire |
-| 5. Vérification | *Verification* | prouver que le code fait ce que la spec dit |
-| 6. Validation | *Validation* | prouver que le modèle prédit la réalité |
-| 7. Mise en service | *Transition, Operation, Maintenance* | transférer et maintenir |
-
-**Point critique** [V, 15288] : la **vérification** et la **validation** sont **deux
-processus distincts**, pas un seul.
-
-> **Vérification** : « avons-nous construit le système correctement ? » → contre la spec
-> **Validation** : « avons-nous construit le bon système ? » → contre le besoin réel
-
-Cette distinction est la clé de tout. Un modèle peut être parfaitement **vérifié**
-(tous ses tests passent) et complètement faux en **validation** (il prédit mal).
+La séparation normative `ISO 15288` entre **Vérification** (*le code implémente exactement `SPEC_PHYSIQUE_V2` et les portes `AG-01..AG-08`*) et **Validation** (*le modèle confronté à CLASH, Djen Djen et au bassin LEM reproduit la réalité dans sa marge d'incertitude*) gouverne chaque fin de vague.
 
 ---
 
-# PARTIE 2 — LA HIÉRARCHIE VVUQ
+# PARTIE 2 — ÉTAT DES LIVRABLES `.books/` & HIÉRARCHIE VVUQ
 
-## 2.1 Les six niveaux (ASME V&V 10)
+## 2.1 Couverture réelle de la bibliothèque `.books/` (Audit `SPEC_PHYSIQUE_V2 §0.1`)
 
-Le guide ASME impose une **hiérarchie** : chaque niveau réduit une incertitude précise.
-Sauter un niveau, c'est laisser une incertitude s'accumuler sans la mesurer [V].
+| Répertoire `.books/` | État sur disque | Apport V2 certifié |
+|---|---|---|
+| `01_Goda_Random_Seas_and_Design_of_Maritime_Structures` | 2nd éd. (2000) + `Goda_2010_CEJ_52-1.pdf` (3rd éd. 2010 absente) | Shoaling Shuto `3.17–3.21`, surf `3.25–3.26`, révision `c_s = 15 -> 11`, caisson `4.2–4.21`, 2-sondes `10.106–116` |
+| `02_CIRIA_C683_The_Rock_Manual` | Complet (`Ch. 01..10`, éd. 2007) | `B&G Box 4.4`, réfraction `4.94–4.97`, blocs béton `Eqs 5.150–162 / Tables 5.33–35`, berme Tanimoto `5.189` / Madrigal `5.190` |
+| `03_Sarpkaya_Wave_Forces_on_Offshore_Structures_2010` | Complet (Cambridge 2010) | `§3.9` paramètres $KC, Re, \beta_S, Re_k$, crise inertielle / rugosité en complément des abaques `CEM VI-5` |
+| `04_Sarpkaya_Isaacson_1981` | **Absent** sur disque | Compensé par `03_Sarpkaya_2010` + `CEM VI-5 pp.VI-5-301..308` |
+| `05_PROVERBS` | PDF principal = TOC 11 p. uniquement ; compléments complets (`SR443`, `SR465`, `Takahashi_2002`, `Burcharth`, `PIANC_WG28`) | Extension impulsive de Takahashi (`delta1 = 20 delta11`), rotation `-15°`, effet longueur caisson `Battjes 1982` / mise en garde `Franco` |
+| `06_Sumer_Fredsoe` | **Tome 2002 absent** ; compensé par `CEM VI-5`, `CEM III-6`, `DTU_Pipeline_Seabed_Interaction.pdf`, `Deltares_Handbook` | Affouillement pieux (`267–269`), conduites (`272–274`, `DTU Eq 7`), musoir/digue (`253–263`), critère Shields–Swart |
+| `07_USACE_Coastal_Engineering_Manual` | Complet (`Parts II, III, VI`) | Stream Function `II-1-99..113`, Miche `II-1-72`, Fenton `II-1-104..105`, diffraction `II-7`, `Battjes-Janssen II-4`, `Morison VI-5-307` |
+| `08_Ouvrages_de_reference_complementaires` | `EurOtop_2018.pdf` complet (320 p., décalage PDF `+16` vs manuel) | Obliquité $\gamma_\beta$ lisse `5.28–5.31`, carapace **`6.9` (`0.0063`)**, vertical impulsif `max{}` `7.18–7.19`, `Table 6.2` blocs |
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  1. SQA — Software Quality Assurance                            │
-│     Réduit : les bugs logiciels                                 │
-│     Comment : revue de code, tests unitaires, CI verte          │
-│     Notre état : ✅ 789 tests, typecheck vert                   │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│  2. VÉRIFICATION DE CODE                                        │
-│     Réduit : les erreurs de discrétisation / solution numérique │
-│     Comment : solution manufacturée, ordre de convergence       │
-│     Notre état : ❌ RIEN                                        │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│  3. VÉRIFICATION DE SOLUTION                                    │
-│     Estime : l'incertitude numérique (maillage, pas de temps)   │
-│     Comment : étude de convergence mesh/temps                    │
-│     Notre état : ⚠️ fait pour la FEA bittes, pas pour la houle  │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│  4. CALIBRATION                                                 │
-│     Estime : l'incertitude des PARAMÈTRES                       │
-│     Comment : ajuster les coefficients sur des données          │
-│     Notre état : ❌ RIEN                                        │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│  5. VALIDATION                                                  │
-│     Estime : l'incertitude de FORME DU MODÈLE                   │
-│     Comment : confronter aux mesures de bassin                  │
-│     Notre état : ❌ RIEN — c'est le cœur du projet              │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│  6. QUANTIFICATION TOTALE                                       │
-│     Combine toutes les incertitudes                             │
-│     Désigne la plus grosse → où améliorer en priorité            │
-│     Notre état : ❌ RIEN                                        │
-└─────────────────────────────────────────────────────────────────┘
-```
+## 2.2 Hiérarchie ASME V&V 10 — Cible V2 (Niveaux 1 à 6)
 
-## 2.2 Conséquence immédiate
-
-**Le projet n'est pas à 20 % ou 80 %. Il est au niveau 1 sur 6.**
-
-Les 789 tests prouvent que le code fait ce qu'il dit. **Ils ne prouvent rien sur la
-physique.** C'est le niveau 1, le plus bas.
-
-C'est un constat dur, mais c'est le seul honnête.
-
-## 2.3 Le principe qui découle du niveau 2
-
-La **vérification de code** exige une **solution manufacturée** : on injecte une
-solution analytique connue dans les équations, et on vérifie que le code la retrouve
-à l'ordre annoncé.
-
-Pour un code de houle, ça veut dire :
-- prendre une houle d'Airy de solution exacte connue
-- la faire passer dans le code
-- vérifier que `u`, `w`, `p` sont retrouvés à `1e-10` près
-- vérifier l'**ordre de convergence** quand on raffine
-
-**Sans ça, aucune formule ajoutée plus tard n'est fiable.**
+| Niveau | Nom | État fin V1 | Cible V2 (`docs/PLAN_VV.md`) |
+|---|---|---|---|
+| **1** | SQA logiciel | Actif (suites Rust/Vitest/E2E) | Maintenu + zéro régression + `check:timing` + `verify:provenance` + `GitNexus` |
+| **2** | Vérification de code | Partiel (`verification_codage.rs` Airy/V2-01..05) | Résidus `< 1e-10` sur Dean SF (`Benchmark 1A`), Miche `II-1-72`, Snell/Shuto/Goda, Zelt–Skjelbreia, Goda–Takahashi, Tanimoto, Morison, Affouillement |
+| **3** | Vérification de solution | Ponctuel | Convergence d'ordre $N$ (Dean), raffinement spectral $m_0$ (`< 1e-4`), conditionnement sondes $\det(\mathbf{M})/(\sum W_p)^2 \ge 10^{-3}$ |
+| **4** | Calibration sans fuite | Compromis par `clash_residual.onnx` & `tp_power_law_s` (`r² ≈ 0.19`) | Split par `Reference` (`SEED=20261112` & **158-fold LORO**), analogue CLASH `k10/k15`, distributions conditionnelles `Tp | Hm0` Copernicus, calibration Froude `±3%` |
+| **5** | Validation physique | Djen Djen `4/9`, CLASH neural négatif | EurOtop vs Analogue CLASH (`LORO R²=+0.4454`), Djen Djen révisé (`-13m/ZH` + Antifer + caisson), campagne bassin multi-échelles LEM |
+| **6** | Quantification UQ totale | Absente / partielle | `Plage` [min; central; max] + `IC95` couplant Copernicus, données `None` (`R-01`), dispersion CLASH `[q10, q90]` & bruit bassin EurOtop §4.9.3 |
 
 ---
 
-# PARTIE 3 — LES DOCUMENTS À PRODUIRE
+# PARTIE 3 — EXIGENCES SYSTÈME V2 (TRAÇABLES CODE $\leftrightarrow$ TESTS)
 
-Un bureau d'études produit ces documents **avant** le code. Voilà la liste, avec ce qui
-existe déjà et ce qui manque.
+## 3.1 Exigences fonctionnelles (`F-01` à `F-12`)
 
-## 3.1 Phase 0 — Cadrage
+| ID | Exigence | Source physique | Cible code V2 & Preuve |
+|---|---|---|---|
+| **F-01** | Cinématique de houle exacte ($u, w, a_x, a_z, p$) en toute profondeur | `REFERENCE.md` ; `SPEC_PHYSIQUE_V2 §1` | `lem-physics::cinematique` (Airy + Dean SF `N=8..20`, résidu `< 1e-10`) |
+| **F-02** | Sélection automatique de théorie ($U_R$, Fenton–McKee `II-1-104`) + rejet hors domaine / déferlement Miche `II-1-72` & Fenton `II-1-105` | `SPEC_PHYSIQUE_V2 §1.1, 1.3` | `lem-physics::houle` + tests négatifs `ErreurDomaine` |
+| **F-03** | Franchissement `q` EurOtop 2018 unifié Ch.5/Ch.6/Ch.7 (sans double-comptage $\gamma_b$ sur `cotaincl`, avec $\gamma_\beta$ Eq `6.9`/`5.29`/`7.18–7.19`) | `SPEC_PHYSIQUE_V2 §3.2` ; `AUDIT_DATASETS_V2 §2.2` | `lem-physics::eurotop` + tests exemples manuels & benchmark `8 864` lignes |
+| **F-04** | Charge hydrodynamique de Morison étendue (garde $D/L < 0.2$, loi `CEM VI-5-307` haut-$Re$, tables rugueuses Sarpkaya $k/D$) | `SPEC_PHYSIQUE_V2 §5.1` | `lem-physics::morison` + fixture `Re=5.726e6` |
+| **F-05** | Stabilité des carapaces enrochement et blocs béton (`VdM`, `Hudson Table 5.34`, `Eq 5.152` corrigée, `Accropode`/`Tétrapode`) | `SPEC_PHYSIQUE_V2 §4.3` | `lem-physics::stabilite` + fixture Antifer Djen Djen |
+| **F-06** | Verdict global structure (`Tient / Limite / Cède`) multi-ouvrages avec plage, biais, sensibilité et confrontation Djen Djen | `SPEC_PHYSIQUE_V2 §2–4` | `lem-domain::cas` & `calcul.rs` (levant la limite `Protection` seule) |
+| **F-07** | Import audité des états de mer Copernicus (`VHM0`, `VTPK`, `VMDR`, gestion des variables absentes `VTM02/VTM10` & masque terre `larhat [NV]`) | `AUDIT_DATASETS_V2 §4` | `lem-engine::netcdf` + `MetoceanSiteStatus` (`0/20` pts mer $\to$ bloqué `[NV]`) |
+| **F-08** | Niveaux de retour POT & distributions conditionnelles conjointes (`Tp | Hm0`, secteurs `VMDR`) remplaçant `tp_power_law_s` | `AUDIT_DATASETS_V2 §4.3–4.4` | Réconciliation `< 1e-6 m` sur `extremes_results.json` (Bou-Ismail `6.269 m`, etc.) |
+| **F-09** | Transfert hydrodynamique large $\to$ pied d'ouvrage (`Snell Kr`, `Shuto Ks`, `Goda 2010 CEJ c_s=11`, `Battjes–Janssen Qb`, `Battjes–Groenendijk H2%`) | `SPEC_PHYSIQUE_V2 §2` | Nouveau module `lem-physics::propagation` + fixture `Goda Ex 3.7` & pipeline V2 |
+| **F-10** | Bassin fixe Option A, clapotis partiel oblique, diffraction musoir (`3.14`) et décomposition $3..N$ sondes (`Zelt & Skjelbreia`, seuil `sin²(k_x Δx)`) | `SPEC_PHYSIQUE_V2 §3` ; `ARCHITECTURE_V2 §2` | `lem-scene::jumeau` + `PlanCapteurs` dynamique + `GraduatedBasinTank` / `WaveProbeArray3D` |
+| **F-11** | Stabilité des caissons (`Goda–Takahashi`, `delta1=20 delta11`, rotation `-15°`, `SF >= 1.2`) et butée de berme oblique (`Tanimoto 5.189`, `Madrigal 5.190`) | `SPEC_PHYSIQUE_V2 §4.1–4.2` | `lem-physics::caisson` / `stabilite` + `Goda Ex 4.1`, `Ex 4.3`, Tanimoto `60°` |
+| **F-12** | Appariement d'analogues empiriques CLASH (`15` traits adimensionnels, noyau gaussien `WF > 0`, enveloppe `d_mean`) | `AUDIT_DATASETS_V2 §3` | `lem-physics` / `lem-domain` + `ClashAnalogueVerdictDto` (remplace `clash_residual.onnx`) |
 
-| Document | Contenu | État |
-| --- | --- | --- |
-| **Note de cadrage** | le problème, les clients, la valeur, le périmètre | ⚠️ partiel dans `REFERENCE.md` §1-2 |
-| **Analyse des parties prenantes** | qui utilise, qui paie, qui valide | ❌ **à écrire** |
-| **Registre des risques** | ce qui peut faire échouer le projet | ❌ **à écrire** |
-| **Étude d'opportunité** | pourquoi le faire, pourquoi maintenant | ❌ **à écrire** |
+## 3.2 Exigences de fiabilité (`R-01` à `R-05`) — Renforcées par `AUDIT_GATES.md`
 
-## 3.2 Phase 1 — Exigences
+| ID | Exigence | Mise en œuvre V2 |
+|---|---|---|
+| **R-01** | **Donnée manquante $\ne$ zéro** (`AG-04`) | `Option<f64>` / `null` bout en bout ; blocage explicite (`larhat [NV]`, `VTM02` absent) sans fallback `0.0` ni calcul client factice |
+| **R-02** | **Provenance universelle** (`AG-05`) | Balises `[V]/[L]/[C]/[F]/[NV]` obligatoires dans `lem-domain`, `lem-engine`, `cad/check_provenance.py` et UI Option A |
+| **R-03** | **Biais & effets d'échelle visibles** | Affichage permanent des biais de modèle (bassin Froude `Re_a`, capillarité, perméabilité, biais oblique EurOtop, écart `IC95` / `[q10, q90]`) |
+| **R-04** | **Blocage d'export sur `[NV]`** (`AG-05`) | `lem-domain::export::est_presentable()` + `/api/study/export` interdisent l'émission d'un rapport certifié si un verdict ou paramètre clé est `[NV]` / `OutOfDomain` |
+| **R-05** | **Traçabilité des entrées** | Chaque résultat embarque ses paramètres effectifs, l'ordre de théorie, le jeu de référence et les analogues CLASH cités (`Reference`, `reference_citation`) |
 
-| Document | Contenu | État |
-| --- | --- | --- |
-| **Spécification des exigences** | exigences numérotées, chacune **vérifiable** | ❌ **à écrire** |
-| **Cas d'utilisation** | qui fait quoi, dans quel ordre | ❌ **à écrire** |
-| **Matrice de traçabilité** | exigence → code → test | ❌ **à écrire** |
-| **Critères d'acceptation** | ce qui doit être vrai pour dire « livré » | ⚠️ partiel dans `REFERENCE.md` §13 |
+## 3.3 Exigences non-fonctionnelles (`N-01` à `N-06`)
 
-## 3.3 Phase 2 — Architecture
+| ID | Exigence | Critère V2 |
+|---|---|---|
+| **N-01** | Exécution hors-ligne au LEM | `lem-engine` (`48733`) + `apps/web` + corpus JSON CLASH (`~2.3 Mo`) + NetCDF locaux sans dépendance cloud à l'exécution |
+| **N-02** | Temps de réponse interactif | Évaluation d'étude + requête analogues CLASH `< 50 ms` côté Rust (budget UI `< 2 s`) ; zéro blocage du thread de rendu WebGL2 |
+| **N-03** | Interface unifiée en français technique cohérent | Unification `apps/web` Option A en français d'ingénierie maritime (suppression du mélange FR/EN hérité des multiples routes) |
+| **N-04** | Portabilité matérielle LEM (Intel HD / WebGL2) | Profils WebGL2 adaptatifs (`renderProfile.ts`), zéro pas `60 fps` codé en dur (`AG-07`, `check:timing`) ; retrait progressif de `crates/app` (`wgpu` déjà mort) |
+| **N-05** | Socle commun multi-ouvrages | Un même `Cas` + `Site` + `Houle(β)` pilote `Talus`, `Caisson`, `Pieu`, `Barrage`, `Port` |
+| **N-06** | Extensibilité sans casser le noyau | Ajout d'un type d'ouvrage ou d'un jeu de capteurs via catalogue/trait sans duplication des équations |
 
-| Document | Contenu | État |
-| --- | --- | --- |
-| **Document d'architecture** | les modules, leurs responsabilités, leurs interfaces | ⚠️ esquissé dans `REFERENCE.md` §15 |
-| **Spécification d'interface** | le contrat entre modules | ❌ **à écrire** |
-| **Choix technologiques** | pourquoi ces bibliothèques, ce langage | ⚠️ partiel |
+## 3.4 État révisé du périmètre élargi (`P-01` à `P-06`)
 
-## 3.4 Phase 3 — Plan V&V
-
-| Document | Contenu | État |
-| --- | --- | --- |
-| **Plan de Vérification & Validation** | pour **chaque** exigence : comment on la prouve | ❌ **à écrire** |
-| **Plan de gestion de la configuration** | versions, releases, traçabilité | ❌ **à écrire** |
-| **Plan qualité** | qui relit, qui signe, quels seuils | ❌ **à écrire** |
-
-## 3.5 Phases 4-7
-
-| Document | Contenu | État |
-| --- | --- | --- |
-| **Dossier de vérification** | preuves que le code fait ce que la spec dit | ❌ |
-| **Dossier de validation** | preuves que le modèle prédit la réalité | ❌ |
-| **Manuel d'utilisation** | comment s'en sert l'opérateur | ⚠️ `docs/operator-guide.md` existe (ancien) |
-| **Plan de maintenance** | comment on fait évoluer | ❌ |
-
----
-
-# PARTIE 4 — LES SEIZE EXIGENCES FONDATRICES
-
-Avant de rédiger une spec complète, il faut **savoir ce qu'on exige**. Voici les
-exigences qui découlent directement de la recherche déjà faite, chacune avec sa
-méthode de preuve. Elles sont proposées — **pas encore validées par toi.**
-
-## 4.1 Exigences fonctionnelles (F)
-
-| ID | Exigence | Origine | Preuve |
-| --- | --- | --- | --- |
-| **F-01** | Le système calcule la cinématique de la houle (u, w, du/dt) à toute profondeur pour un état de mer donné | `REFERENCE.md` §6 module 1 | test analytique vs Airy exact |
-| **F-02** | Le système choisit la théorie de houle selon le nombre d'Ursell, et **signale** quand aucune ne s'applique | OrcaFlex [V] | test sur les 4 régimes |
-| **F-03** | Le système calcule le dépassement `q` d'une digue ou d'un mur selon EurOtop | `REFERENCE.md` §6 module 2 | reproduction des exemples EurOtop |
-| **F-04** | Le système calcule la charge de Morison sur un pieu | `REFERENCE.md` §6 module 3 | test vs cas Sarpkaya |
-| **F-05** | Le système calcule le nombre de dommages `S_d` et le compare aux seuils | Rock Manual ch.5 équ. 5.100 [L] | test vs cas de digue documenté |
-| **F-06** | Le système détermine si une structure tient ou casse sous un état de mer | synthèse de F-03/F-04/F-05 | test sur cas validé |
-| **F-07** | Le système importe des états de mer réels depuis Copernicus | `REFERENCE.md` §8 [V] | test sur Bou-Ismail |
-| **F-08** | Le système calcule les périodes de retour d'une série de houle | `REFERENCE.md` §9 [V] | test vs Hs100 = 7,03 m documenté |
-
-## 4.2 Exigences de fiabilité (R)
-
-| ID | Exigence | Origine | Preuve |
-| --- | --- | --- | --- |
-| **R-01** | Aucun chiffre affiché ne vient d'une valeur absente, d'un défaut ou d'un LLM | `PRODUCT.md` règle non négociable | test qui échoue si une valeur par défaut est affichée |
-| **R-02** | Tout chiffre affiché porte son statut de provenance `[V]`/`[L]`/`[C]`/`[NV]` | `REFERENCE.md` convention | revue systématique des composants |
-| **R-03** | Les trois biais du bassin sont affichés avec chaque prédiction | `REFERENCE.md` Partie II | test sur le composant de résultat |
-| **R-04** | Une valeur `[NV]` ne peut pas être présentée comme un résultat | `REFERENCE.md` §24 | test : le composant refuse |
-| **R-05** | Chaque grandeur calculée nomme ses entrées et leur qualité | `PRODUCT.md` | revue |
-
-## 4.3 Exigences de non-fonctionnel (N)
-
-| ID | Exigence | Origine | Preuve |
-| --- | --- | --- | --- |
-| **N-01** | Le système fonctionne hors ligne sur le réseau du laboratoire | `PRODUCT.md` contraintes | test sans réseau |
-| **N-02** | Une prédiction s'affiche en moins de 2 secondes | exigence opérateur (à confirmer) | mesure |
-| **N-03** | L'application est en français | `PRODUCT.md` | audit chaînes |
-| **N-04** | Le système fonctionne sur le matériel du labo (à documenter) | — | **à mesurer** |
-| **N-05** | Les **cinq domaines d'étude** partagent un même socle (cas, site, état de mer) | périmètre élargi (§5 bis) | les 5 types résolus par le même `Case` |
-| **N-06** | Ajouter un **sixième domaine** ne demande aucun changement au noyau | périmètre élargi | test : un nouveau `StructureType` sans toucher `domain` |
-
-## 4.4 Exigences du périmètre élargi (P)
-
-Le LEM a confirmé **le 11/11/2026** que le périmètre couvre : **ports, sablettes
-(chenaux/dragage), barrages, stations de dessalement, tenue de navire**. Ces exigences
-n'existaient pas avant cette décision.
-
-| ID | Domaine | Exigence | Physique dominante | Module | Statut de la formule |
-| --- | --- | --- | --- | --- | --- |
-| **P-01** | **Port** | Prédire l'agitation dans un bassin portuaire et la tenue des navires à quai | diffraction, RAO, amarrage | 1, 3 | ⚠️ `[L]` partiel |
-| **P-02** | **Sablette** | Prédire l'ensablement d'un chenal et son tirant d'eau utile | transport sédimentaire, affouillement | 7 | ❌ **formulaire absent** |
-| **P-03** | **Barrage** | Évaluer la stabilité d'un ouvrage sous charge hydraulique | charge, franchissement | 2, 5 | ❌ **formulaire absent** |
-| **P-04** | **Dessalement** | Prédire la dispersion d'un rejet de saumure | densité, flottabilité, courant | 1, 7 | ❌ **formulaire absent** |
-| **P-05** | **Tenue de navire** | Prédire les mouvements 6 DOF et les efforts d'amarrage | RAO, caténaire | — | ❌ **aucun module** — voir DC-03 |
-| **P-06** | **Protection côtière** | Prédire la stabilité d'une digue sous houle | Hudson, Van der Meer | 5 | ✅ `[L]` **Rock Manual ch.5 lu** |
-
-**Trois de ces six domaines (P-02, P-03, P-04) n'ont pas de formulaire disponible dans
-la bibliothèque actuelle.** C'est le principal manque que le périmètre élargi révèle.
-
-## 4.5 Ce que cette liste révèle
-
-**Vérifié le 11/11/2026 sur le code existant :**
-
-| Exigence | État réel de vérification |
-| --- | --- |
-| **R-01** | ⚠️ **partiellement rempli** — le mécanisme existe (`NotMeasured`, statut `PROVISIONAL` dans `ExtremaPanel`, `LinkPanel`), mais il n'est pas garanti partout |
-| **N-03** | ⚠️ **PARTIEL** (revérifié 13/11/2026) — 174/176 chaînes en français. Les 2 anglaises **ne sont PAS corrigées** : `vues.rs:1249` affiche toujours `"rho_rocher"` et `vues.rs:1251` `"rho_eau"`, en doublon du libellé français `ρrocher`/`ρeau` de `vues.rs:1248`/`:1250`. ⚠️ Le « 54 chaînes » de `PROJET.md:275` comptait l'**ancienne app TypeScript** |
-| **P-05** | ❌ **AUCUN CODE** — voir DC-03 |
-| **P-06** | ✅ formules `[L]` désormais accessibles (Rock Manual ch.5, 292 p.) |
-| **P-02, P-03, P-04** | ❌ **aucun formulaire** — pas de source, pas de code |
-| **F-01 à F-08** | ✅ **sept sur huit implémentées** (13/11/2026) — voir le détail ci-dessous |
-| **R-02** | ✅ **rempli** (D-02 + RV-02) — les marques viennent du domaine, l'export porte l'avertissement `[NV]` |
-| **R-04** | ✅ **rempli** (D-01) — `Resultat::non_verifie` force `[NV]`, `export` le signale |
-| **R-03, R-05** | ⚠️ partiel — les biais sont lus du résultat, mais pas testés sur chaque chemin |
-| **N-01, N-02** | ✅ **remplis** (audit 13/11/2026) — 0 crate réseau · **2,14 µs** par prédiction (marge ×936) |
-| **N-04** | ⚠️ **démarre sur 3 backends** (mesuré 13/11/2026 : défaut, `dx12`, `gl` — voir `docs/audits/AUDIT_EXIGENCES.md`). La 3D wgpu est **désactivée par décision** (`main.rs:239-268` : `initialiser_gpu` retourne `None`, trois tentatives mesurées sans succès), l'écran affiche le plan CPU **et le dit**. ⚠️ **Défaut ouvert** : `main.rs:128-131` remonte exactement 3 niveaux pour trouver `data/`, donc les données sont introuvables avec `CARGO_TARGET_DIR` ou pour un binaire livré hors dépôt |
-| **N-05** | ✅ socle *cas/site/état de mer* commun · ⚠️ socle *géométrique* partiel (3 formes / 6 domaines) |
-| **N-06** | ✅ **rempli** — `StructureType::TOUS` (`cas.rs`), ajouter une variante apparaît à l'écran |
-
-**Détail F-01 à F-08** (vérifié module par module, 13/11/2026) :
-
-| ID | Exigence | Module | État |
-| --- | --- | --- | --- |
-| F-01 | Cinématique de houle (u, w, du/dt) | `physics/cinematique.rs` | ✅ |
-| F-02 | Théorie selon Ursell, signale hors domaine | idem | ✅ |
-| F-03 | Dépassement `q` EurOtop 5.10/5.11 | `physics/eurotop.rs` | ✅ |
-| F-04 | Charge de Morison | `physics/morison.rs` | ✅ |
-| F-05 | Nombre de dommages `S_d` | `physics/stabilite.rs` | ✅ |
-| F-06 | Tient / ne tient pas | `domain/calcul.rs` | ✅ calculé. ⚠️ **confronté** aux 9 essais Djen Djen : la plateforme **reproduit 4 verdicts sur 9** et est **plus pessimiste** que le bassin — voir `docs/audits/CONFRONTATION_DJEN_DJEN.md` |
-| F-07 | Import Copernicus | `domain/donnees.rs` | ✅ |
-| F-08 | Périodes de retour | `domain/donnees.rs` | ✅ (cible réécrite : `6,269` et non `7,03` — voir `PLAN_VV.md`) |
-
-> ⚠️ **DC-05 de l'audit doc/code du 13/11/2026 — CE TABLEAU ÉTAIT PÉRIMÉ.**
->
-> Il affirmait *« F-01 à F-08 : ❌ aucune »* et *« N-01, N-02, N-04, N-05, N-06 : jamais
-> posées »*. C'était vrai de l'**ancienne application TypeScript**, pas de la version
-> Rust actuelle : six modules de `crates/physics` et neuf de `crates/domain`
-> implémentent ces exigences, avec 358 tests.
->
-> **Une documentation qui sous-estime l'état du code est aussi fausse qu'une qui le
-> surestime** — et elle décourage de chercher ce qui existe déjà.
+| ID | Domaine | Statut fin V1 | Statut cible V2 & Couverture |
+|---|---|---|---|
+| **P-01** | **Port** | Partiel (scène portuaire / amarrage `-Z`) | **Actif V2** — Diffraction musoir/passe (`Goda 3.14`), clapotis partiel oblique, agitation ; amarrage/caténaire Ekinox accessible dans le tiroir optionnel |
+| **P-02** | **Sablette / Affouillement** | Formulaire absent, reporté vague 7 | **DÉBLOQUÉ V2** — Équations Sumer & Fredsøe (`CEM Eqs VI-5-253..274`), critère de Shields–Swart (`CEM III-6`, Soulsby & Whitehouse), échelle temporelle `DTU Eq 7` |
+| **P-03** | **Barrage** | `barrage.rs` écrit, non branché | **À BRANCHER V2** — Raccordement complet `crates/physics/src/barrage.rs` $\to$ `lem-domain::calcul` $\to$ `lem-engine` $\to$ UI Option A |
+| **P-04** | **Dessalement** | Formulaire absent, reporté vague 7 | **Hors V2** (maintenu en vague ultérieure sauf fourniture d'une spec dédiée plume/rejet de saumure `[L]/[V]`) |
+| **P-05** | **Tenue de navire** | Jumeau Ekinox concurrent (`/?view=ekinox`) | **Recadré (Tiroir Optionnel)** — `apps/agent` (`48732`), rejeu des 24 sessions (`apps/agent/sessions/`), vue 6-DOF/amarrage et qualification 6 axes conservés dans le tiroir `Banc Ekinox` |
+| **P-06** | **Protection côtière** | Digues à talus partielles, Djen Djen 4/9 | **Cœur V2** — Digues enrochement & blocs béton, musoirs, caissons Goda–Takahashi, propagation large $\to$ pied, franchissement EurOtop + analogues CLASH |
 
 ---
 
-# PARTIE 5 — LA QUESTION QUI N'A PAS ÉTÉ POSÉE
-
-## 5.1 À qui le LEM livre-t-il ?
-
-On a construit un logiciel. **On n'a jamais défini le client.**
-
-Trois hypothèses, qui donnent trois logiciels différents :
-
-### Hypothèse A — Outil interne de l'ingénieur du LEM
-- L'utilisateur est un ingénieur du labo, qui connaît la physique
-- Il veut **aller vite** et avoir **la formule exacte**
-- L'interface peut être dense, technique
-- **Contrainte : 2 secondes, pas 2 heures**
-
-### Hypothèse B — Outil de vente pour les appels d'offres
-- L'utilisateur est un client, une autorité portuaire
-- Il veut **comprendre en dix secondes** que le LEM sait faire
-- L'interface doit être spectaculaire et pédagogique
-- **Contrainte : le 3D porte le sens**
-
-### Hypothèse C — Produit séparé, vendu par le LEM
-- Le LEM devient éditeur de logiciel
-- Il faut un support, des mises à jour, un modèle économique
-- **Contrainte : périmètre beaucoup plus large**
-
-**Ces trois sont incompatibles sur la priorité.** La A privilégie la précision, la B la
-démonstration, la C la robustesse.
-
-**Le projet actuel oscille entre A et B sans jamais trancher.** C'est pour ça que
-certains jours on optimise le rendu 3D, et d'autres jours les formules FEA.
-
-## 5.2 DÉCISION PRISE — 11/11/2026
-
-> **Le LEM a tranché : outil INTERNE, avec périmètre élargi.**
-
-### Ce que « interne » implique
-
-| Conséquence | Détail |
-| --- | --- |
-| **L'utilisateur est un ingénieur du LEM** | connaît la physique, veut la formule exacte et la vitesse |
-| **Contrainte de vitesse : 2 secondes** | ⚠️ **interdit le CFD** — confirme le choix « formules + modèles de substitution » |
-| **L'interface peut être technique** | pas besoin de pédagogie pour un client ; densité acceptée |
-| **Pas de support commercial** | pas de licence, pas de mises à jour publiques, pas de documentation client |
-| **Provenance obligatoire mais différée** | l'ingénieur veut savoir d'où vient le coefficient, mais peut déplier |
-
-### Ce que « périmètre élargi » implique
-
-Le périmètre couvre **six domaines d'étude** :
-
-| Domaine | Ce qu'on prédit |
-| --- | --- |
-| **Port** | agitation, tenue des navires à quai |
-| **Sablette** | ensablement du chenal, tirant d'eau utile |
-| **Barrage** | stabilité sous charge hydraulique, franchissement |
-| **Dessalement** | dispersion du rejet de saumure |
-| **Tenue de navire** | mouvements 6 DOF, efforts d'amarrage |
-| **Protection côtière** | stabilité des digues sous houle |
-
-**C'est un changement de nature du projet.** On ne construit plus un outil d'amarrage,
-on construit une **plateforme d'études maritimes**. L'architecture actuelle (Partie 2 de
-`AUDIT_ARCHITECTURE.md`) ne le supporte pas : elle est bâtie autour d'un seul objet,
-la coque 1:100.
-
-### La conséquence la plus lourde
-
-> **Trois des six domaines n'ont pas de formulaire disponible.**
->
-> | Domaine | Manque |
-> | --- | --- |
-> | **Sablette** (P-02) | transport sédimentaire, affouillement — **Sumer & Fredsøe absent** |
-> | **Barrage** (P-03) | charge hydraulique, stabilité — **aucune source** |
-> | **Dessalement** (P-04) | densité, dilution — **aucune source** |
->
-> Il faut **décider** : on les couvre dans la v1, ou dans une vague ultérieure ?
-
-## 5.3 Ce qui reste à décider
-
-La décision « interne + élargi » tranche le **pourquoi**. Restent trois questions qui
-conditionnent les specs :
-
-| # | Question | Bloque |
-| --- | --- | --- |
-| 1 | **Les trois domaines sans formulaire (P-02, P-03, P-04) sont-ils dans la v1 ?** | le périmètre de la spec |
-| 2 | **Quels bassins, quelle instrumentation ?** (R10) | les données disponibles |
-| 3 | **La base d'essais est-elle exploitable ?** (R9) | la validation entière |
-
----
-
-# PARTIE 6 — LE REGISTRE DES RISQUES
-
-Un projet sans registre de risques n'est pas un projet. Voici les risques identifiés
-par la recherche, classés par gravité.
-
-| # | Risque | Gravité | Probabilité | Mitigation |
-| --- | --- | --- | --- | --- |
-| **R1** | Le bassin est biaisé sur la résistance du béton (modèle trop raide) [V] | **Élevée** | Certaine | afficher le biais ; ne jamais promettre la résistance absolue |
-| **R2** | Le bassin sous-estime le dépassement rugueux (facteur jusqu'à 31) [V] | **Élevée** | Certaine | correction `fq` EurOtop §6.3.6 |
-| **R3** | Aucune bouée algérienne en accès libre [V] | Moyenne | Certaine, **résolu** | réanalyse Copernicus (vérifiée) |
-| **R4** | Le `Tp` associé aux `Hs` de retour n'est pas documenté [V] | Moyenne | Certaine | extraire de Copernicus |
-| **R5** | Les formules sont dans des livres non lus au démarrage | Moyenne | **résolu** | livres récupérés, extraction testée |
-| **R6** | Le client n'est pas défini (§5) | **Élevée** | Actuelle | **décision à prendre** |
-| **R7** | Le projet confond vérification et validation | Élevée | Actuelle | ce document |
-| **R8** | Les seuils de ruine `S` se contredisent de 50 % [V] | Moyenne | Certaine | table configurable avec source |
-| **R9** | Le LEM n'a pas de base d'essais exploitable (les 138 240 lignes sont-elles utilisables ?) | **Élevée** | Inconnue | **à vérifier** |
-| **R10** | Le matériel de bassin cible n'est pas documenté (quels bassins, quelles sondes) | Moyenne | Actuelle | **à demander au LEM** |
-
-**R6, R9 et R10 sont bloquants.** Ils dépendent de toi ou du LEM, pas de moi.
-
----
-
-# PARTIE 7 — CE QUE JE PROPOSE COMME SÉQUENCE
-
-## 7.1 Ce qu'on peut faire maintenant, sans décision de ta part
-
-1. **Écrire le plan de V&V** (phase 3) — il ne dépend d'aucune décision de périmètre
-2. **Écrire le document d'architecture** (phase 2) — même raison
-3. **Lire les livres** et peupler `REFERENCE.md` avec les formules sourcées `[L]`
-
-## 7.2 Ce qui attend ta décision
-
-| Décision | Statut |
-| --- | --- |
-| ~~Le client est-il interne, commercial, ou produit ?~~ | ✅ **INTERNE** (11/11/2026) |
-| ~~Les trois domaines sans formulaire sont-ils en v1 ?~~ | ✅ **NON — vague ultérieure** (11/11/2026) |
-| **Quel bassin, quelle instrumentation ?** (R10) | ⏳ en attente |
-| **La base d'essais est-elle exploitable ?** (R9) | ⏳ en attente |
-| **Le délai et le budget ?** | ⏳ en attente |
-
-## 7.3 Ce que je ne ferai plus
-
-- Coder un module sans que sa formule soit sourcée
-- Ajouter une fonctionnalité sans qu'elle corresponde à une exigence numérotée
-- Produire de la géométrie 3D sans savoir quel essai elle représente
-- Annoncer un chiffre sans son statut de provenance
-
----
-
-# PARTIE 8 — LA MÉMOIRE DU PROJET
-
-## 8.1 Le problème réel
-
-Un assistant a une **fenêtre de contexte limitée**. Sur un projet de plusieurs mois,
-ce qui n'est pas écrit finit par être oublié — et un agent qui « se souvient » mal
-invente. C'est la pire panne possible pour un projet dont la règle est *aucun chiffre
-fabriqué*.
-
-**La solution n'est pas de mieux se souvenir. C'est que les documents soient la
-mémoire.**
-
-## 8.2 La règle
-
-> **Ce qui n'est pas dans `docs/` n'existe pas.**
->
-> Une décision non écrite sera reprise. Une formule non écrite sera réinventée. Un
-> chiffre non écrit sera fabriqué.
-
-**Conséquence opérationnelle :** toute session de travail commence par lire les
-documents, et se termine par les mettre à jour. Pas de mémoire « dans la tête ».
-
-## 8.3 Les documents et leur rôle
-
-| Document | Rôle | Change quand |
-| --- | --- | --- |
-| **`docs/REFERENCE.md`** | La vérité technique : but, physique, données, validation | une formule est sourcée ou corrigée |
-| **`docs/PROJET.md`** | Le plan : phases, exigences, risques, décisions | une décision est prise |
-| **`docs/AUDIT_ARCHITECTURE.md`** | L'état du code existant | l'architecture change |
-| **`docs/ETAT.md`** | **Où on en est, maintenant** | à chaque session |
-| `docs/recherche/` | La base de connaissance sourcée | une recherche est menée |
-| `docs/SPEC_*.md` | Les spécifications par module | un module est spécifié |
-| `docs/PV_*.md` | Les procès-verbaux de vérification | un test est passé |
-
-## 8.4 Le journal d'état
-
-`docs/ETAT.md` est le document **le plus lu** : c'est le point d'entrée de toute
-session. Il contient, en moins de deux pages :
-
-- la vague en cours et son avancement
-- ce qui a été fait depuis la dernière session (avec les chiffres)
-- ce qui bloque
-- la prochaine action
-
-**Il est mis à jour à la fin de chaque session, sans exception.**
-
-## 8.5 La règle de découpage
-
-Un document ne doit pas dépasser ce qu'un agent peut lire d'un coup. Au-delà de
-**~1 500 lignes**, on le découpe :
-
-```
-REFERENCE.md (physique)  →  SPEC_HOULE.md, SPEC_EUROTOP.md, SPEC_STABILITE.md
-```
-
-Chaque module a **sa** spécification, autonome, lisible seule.
-
-## 8.6 Ce qui protège contre l'oubli
-
-| Risque | Protection |
-| --- | --- |
-| Un agent réinvente une formule | la formule est dans `REFERENCE.md` avec sa source |
-| Un agent reprend une décision déjà tranchée | la décision est dans `PROJET.md` §5 avec sa date |
-| Un agent re-casse ce qui marchait | les tests verrouillent le comportement |
-| Un agent perd le fil du projet | `ETAT.md` est le point d'entrée obligatoire |
-| Un agent invente un chiffre | la convention `[V]/[L]/[C]/[NV]` l'interdit |
-
----
-
-# ANNEXE — Les documents de référence
-
-| Sujet | Document |
-| --- | --- |
-| La référence technique du projet | `docs/REFERENCE.md` |
-| La recherche (15 documents) | `docs/recherche/` |
-| Le contrat produit | `apps/web/PRODUCT.md` |
-| Le monde visuel | `apps/web/DESIGN.md` |
-| Ce plan | `docs/PROJET.md` (ce fichier) |
-
-## Sources des cadres
-
-- **ISO/IEC/IEEE 15288:2023** — Systems and software engineering — System life cycle processes [V] `iso.org/standard/81702.html`
-- **ASME V&V 10** — Guide for verification and validation in computational solid mechanics [V]
-- **ASME VVUQ** — Verification, Validation and Uncertainty Quantification [V] `asme.org/codes-standards/publications-information/verification-validation-uncertainty`
-- **Sandia SAND2019-5205C** — VVUQ Hierarchy [V] `osti.gov/servlets/purl/1640015`
-- **ISO 23247-2:2021** — Digital twin framework [V] `iso.org/standard/78743.html`
-- **Williams et al. 2017** — Guidance on Setup, Calibration, and Validation of Hydrodynamic, Wave, and Sediment Models [V] DOI `10.1155/2017/5251902`
-
-## Décision — `meta/astryx` (12/11/2026)
-
-**Verdict : NON pour le code, OUI pour un format.** Détail : `docs/audits/DECISION_ASTRYX.md`.
-
-Vérifié sur GitHub API le 12/11/2026 : **25 078 ★, MIT, TypeScript, 1,3 Go, actif
-aujourd''hui**, créé le 2026-01-09, **en Beta**, **React 19 + StyleX requis**.
-
-- **Tokens non portables.** `packages/themes/neutral/palette.config.json` est un
-  **générateur de palettes de marque** (9 familles × 21 nuances = 189 couleurs,
-  curseur `vibrancy: 50`). Le LEM a besoin de **6 couleurs dont chacune passe
-  WCAG AA contre DEUX fonds** — déjà fait et **testé** (`theme.rs:179-196`).
-  Copier la palette dégraderait le thème.
-- **Composants inutilisables** : React 19, notre app est egui/Rust natif.
-- **`IME_GUARD_DESIGN.md` n''est PAS une doc** : « Scratch design doc for the
-  reviewer. Not shipped. » C''est un brouillon de revue sur une branche perso.
-- **Ce qui vaut d''être pris** : `packages/themes/neutral/neutral.spec.md` porte
-  **ses preuves de contraste**, sa **carte de vérification** et son **journal de
-  décisions `DEC-n`**. Ce projet applique déjà ces principes sans les formaliser ;
-  on adopte le **format**.
-
-**Aucune ligne de TypeScript importée. React n''est pas réintroduit.**
+# PARTIE 4 — DÉCISIONS D'ARCHITECTURE & REGISTRE DES RISQUES V2
+
+## 4.1 Arbitrages techniques V2 (Succédant aux décisions V1)
+
+1. **Client & Périmètre (confirmation du 11/11/2026 étendue en V2)** : outil interne d'ingénierie et de laboratoire pour le LEM, couvrant en V2 `P-01`, `P-02` (affouillement), `P-03` (barrage), `P-06` (protection côtière) et `P-05` en tiroir expérimental optionnel.
+2. **Décision UI / Moteur V2 (remplace la note `egui`-seule `meta/astryx` du 12/11/2026)** :
+   - En novembre 2026, `meta/astryx` avait été écarté parce que l'interface principale était alors `egui` (`crates/app`). Depuis, le projet a validé l'interface WebGL2 (`apps/web`) qui surclasse `egui` pour l'hydrodynamique 3D, le clip de coupe et l'instrumentation bassin.
+   - **Règle V2** : **`apps/web` (Option A)** devient l'unique interface utilisateur cible ; **`crates/app` (`lem-app`) et `lem-scene --features gui` sont gelés puis retirés en Vague 5** après parité ; **`crates/` (Rust) demeure l'unique détenteur des calculs physiques et de la logique métier** (zéro solveur physique autonome en TypeScript).
+3. **Décision Modèle CLASH** : suppression définitive de `clash_residual.onnx` / `tract-onnx` (`residu.rs`) au profit du moteur analytique EurOtop 2018 unifié + **Appariement d'analogues empiriques CLASH** (`docs/AUDIT_DATASETS_V2.md §3`).
+
+## 4.2 Registre des Risques V2 (`R1` à `R10`)
+
+| # | Risque | Statut V2 | Mitigation normative |
+|---|---|---|---|
+| **R1** | Distorsion échelle/rigidité & perméabilité en modèle réduit | Actif | `BilanSimilitude` + seuils `Re_a < 3e4`, $T_m < 0.35\text{ s}$, $H_{m0,m} < 0.02\text{ m}$ (`AG-06`) |
+| **R2** | Biais EurOtop rugueux & oblique (`11.25x` à `21.98x` sur `oblique_rubble`) | Quantifié | Utiliser `Eq (6.9)` (`0.0063`) au lieu de `Eq (5.29)`, afficher le biais + intervalle empirique `[q10, q90]` des analogues CLASH |
+| **R3** | Absence de bouées algériennes en accès libre | Résolu (`5/6` sites) ; **`larhat [NV]`** | Corriger bbox `larhat` (`36.50..36.75N, 1.70..1.95E`), ajouter `T23:00:00` + `VTM02/VTM10` ; garder `larhat` bloqué `[NV]` tant que non téléchargé |
+| **R4** | `Tp` mal modélisé par `tp_power_law_s` ($r² \approx 0.19$) | Résolu par audit | Remplacer par distributions conditionnelles `Tp | Hm0` et stats directionnelles `VMDR` (`AUDIT_DATASETS_V2 §4.4`) |
+| **R5** | Formules dispersées hors des livres | **Résolu** | Spécification unifiée `docs/SPEC_PHYSIQUE_V2.md` issue de `.books/` (`01..08`) |
+| **R6** | Client / Usage final flou | **Résolu** | Bureau d'études & bancs d'essai internes du LEM, workflow centré sur `Cas` |
+| **R7** | Confusion Vérification vs Validation | Actif (gouverné) | Séparation stricte dans `docs/PLAN_VV.md` + verrou par étape `docs/AUDIT_GATES.md` |
+| **R8** | Contradictions de seuils et erreurs de formules (`Goda 15->11`, `VdM 5.152`, `Box 5.22`, `0.1684`) | **Documenté** | Registre d'errata `SPEC_PHYSIQUE_V2 §0.3` + tests unitaires négatifs obligatoires (`AG-03`) |
+| **R9** | Base d'essais hétérogène (`Database_20050101.xls` sans labos explicites sur 86/163 préfixes ; `D:\TENUE DE NAVIRE\` hors digues) | **Maîtrisé** | Corpus CLASH audité (`8 864` / `8 195 WF>0`, `7 716` citations `.xls` conservées), `TENUE DE NAVIRE` cantonné au tiroir Ekinox |
+| **R10** | Bassin & capteurs figés (4 sondes fixes / $\beta = 0$) | **Résolu en architecture** | `PlanCapteurs` dynamique (`3..N` sondes, détection `k·Δx`, pression caisson, bac) + bassins LEM `N°01 Musoir`, `N°02`, `Canal 2D` (`ARCHITECTURE_V2`) |

@@ -421,8 +421,9 @@ géométrique, pas un comptage.
   > Vérifié par l'identité `ρr·g·Dn50³ = 2650 × 9,80665 × 0,697418³ =
   > 8815,47 N = W50` — exactement.
 - Van der Meer `Hs=3, Tm=8, N=3000, Sd=2, P=0,4, cotα=2, Δ=1,65` →
-  `ξm = 2,885159` (déferlante, `ξcr` non atteint), `Ns = 1,596509`,
-  `Hs adm. = 2,634240 m` pour `Dn50 = 1,00 m`.
+  à l'entrée `ξm(Hs=3) = 2,885159`, puis au point fixe auto-cohérent `Hs_adm = Ns(ξm(Hs_adm))·Δ·Dn50` :
+  `ξm_eq = 3,146398` (déferlante, `ξcr` non atteint), `Ns = 1,528796`,
+  `Hs adm. = 2,522513 m` pour `Dn50 = 1,00 m`.
 
 **Ces chiffres sont EXÉCUTÉS par un test** (`verification_documentaire.rs`, 
 	est `d_06`) : le document ne peut plus publier une valeur que le code ne
@@ -508,44 +509,16 @@ réanalyse couvre. **40 ans de houle horaire au droit de n'importe quel port alg
 
 ## 9. Les états de mer algériens vérifiés
 
-**Bou-Ismail, POT sur 29 ans (1992-2020)** — *source externe, pas ce dépôt* :
+Source unique du dépôt (`[F]`, `data/houle/extremes_results.json`) — POT sur **41,73 ans (1985-2026)**, 542 pics > 2,17 m, 365 837 enregistrements :
 
-| Période de retour | `Hs` |
+| Période de retour | `Hs` Bou-Ismail (point côtier `36,6458 N / 2,6667 E`, `5,07 km`) |
 | --- | --- |
-| 1 an | 4,74 m |
-| 10 ans | 6,06 m |
-| 30 ans | 6,56 m |
-| 100 ans | **7,03 m** `[NV]` — voir l'avertissement ci-dessous |
+| 1 an | 4,079 m |
+| 10 ans | 5,333 m |
+| 30 ans | 5,814 m |
+| 100 ans | **6,269 m** · IC95 `[5,50 ; 6,91]` · `Tp = 11,09 s` |
 
-Recoupé par une observation de **6,85 m**.
-
-> ⚠️⚠️ **CE TABLEAU N'EST PAS DANS LE DÉPÔT (constat D-02, 12/11/2026).**
->
-> L'audit de données a vérifié : **aucun de ces quatre chiffres n'apparaît dans un
-> fichier du dépôt.** Ils viennent de `C_formules_et_validation.md` (publication
-> externe, POT sur **29 ans, 1992-2020**), et ils étaient marqués `[V]` **sans
-> URL** — en violation de la convention de ce document.
->
-> # Ce que le dépôt contient réellement
->
-> `data/houle/extremes_results.json` — POT sur **41,73 ans (1985-2026)**,
-> 542 pics > 2,17 m, 365 837 enregistrements :
->
-> | Période de retour | `Hs` (point côtier `36,6458 / 2,6667`) |
-> | --- | --- |
-> | 1 an | 4,079 m |
-> | 10 ans | 5,333 m |
-> | 30 ans | 5,814 m |
-> | 100 ans | **6,269 m**  · IC95 `[5,50 ; 6,91]` |
->
-> **L'écart `7,03 → 6,269` (−10,8 %) n'est pas une erreur de calcul : ce sont
-> deux périodes d'analyse différentes** (29 ans contre 41,73 ans), sur deux
-> points de grille possiblement différents. L'observation de `6,85 m` tombe
-> **entre les deux**.
->
-> ⚠️ **Décision qui attend le LEM** : quel jeu est la référence ? Tant qu'elle
-> n'est pas tranchée, l'exigence **F-08** de `PLAN_VV.md` (« écart < 10 % ») ne
-> peut être ni passée ni définitivement échouée.
+*(Note historique — constat D-02 : une ancienne table citant `7,03 m` sur 29 ans [1992-2020] venait d'une publication externe hors dépôt et au large `11,1 km`, pas devant le LEM ; elle est archivée dans `docs/audits/AUDIT_DONNEES.md`.)*
 
 ⚠️ **Le `Tp` associé à ces `Hs` de retour n'a PAS été trouvé.** C'est le trou le plus
 gênant pour un jumeau opérationnel. **À combler par la réanalyse Copernicus**, qui

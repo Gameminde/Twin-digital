@@ -38,21 +38,22 @@
 pub mod bassin;
 pub mod essais;
 pub mod houle;
+pub mod jumeau;
 pub mod ouvrage;
-pub mod physique;
+#[cfg(feature = "gui")]
 pub mod vue;
 
-// ⚠️ RÉEXPORTS ATTENDUS PAR LES FICHIERS INCLUS — ne pas retirer.
-//
-// Les fichiers de `crates/physics` inclus par `#[path]` dans [`physique`]
-// écrivent `use crate::erreur::ErreurDomaine;` et `use crate::G;`. Dans leur
-// crate d'origine, `crate` désigne `lem-physics` ; inclus ici, il désigne
-// `lem-scene`. Ces deux réexports rendent les chemins valides **sans modifier
-// une ligne** des fichiers d'origine — condition pour qu'il n'y ait qu'UNE
-// seule version de la dispersion dans le projet.
-pub use physique::erreur;
-pub use physique::G;
+pub use lem_physics::erreur;
+pub use lem_physics::G;
 
-pub use bassin::{Bassin, Parois};
+pub use bassin::{
+    Bassin, EnceinteBassin, LimitesBatteurs, Parois, RHO_EAU_DOUCE, RHO_EAU_MER, ZonesAmortissement,
+};
 pub use houle::ChampHoule;
+pub use jumeau::{
+    BancSondes, BilanConditionnementSondes, BilanSimilitude, BilanSimilitudeDensite,
+    ConfrontationMesure, PlanCapteurs, PresetPlanCapteurs, RelevePlanCapteurs, RoleSonde,
+    TypeCapteur, separer_ondes_multi_sondes, separer_spectre_plan_capteurs,
+    verifier_conditionnement_positions, verifier_conditionnement_sondes,
+};
 pub use ouvrage::{CotesOuvrage, Ouvrage};

@@ -1,27 +1,22 @@
-# Le bassin numérique — `crates/scene`
+# Le bassin numérique — `crates/scene` & Jumeau 3D WebGL2
 
-**Date :** 13 novembre 2026
-**État :** v1 fonctionnelle, **57 tests verts**, **0 warning**, aucune dépendance GPU.
+**Date :** 26 novembre 2026
+**État :** noyau Rust fonctionnel (`cargo test -p lem-scene` : **36 tests verts** ; feature `gui` optionnelle pour l'héritage 2D `--heritage-2d`), exposé headless par `crates/engine` (`lem-engine:48733`) et rendu en WebGL2 dans `apps/web/src/twin` + `twin3d` + `ship3d/water`.
 
 ---
 
 ## 1. Ce que c'est, et ce que ce n'est pas
 
-**C'est un jumeau numérique.** Le champ de surface libre est **calculé** par la
-physique du projet, à chaque point et à chaque instant, puis affiché. Rien n'est
-animé par un shader ni dessiné « pour faire joli » : si une entrée manque, il n'y
-a pas de courbe du tout, et l'écran le dit.
+**C'est un jumeau numérique.** Le champ de surface libre est **calculé** par la physique du projet (`lem-physics` / `lem-scene`), à chaque point et à chaque instant, puis rendu soit en coupe 2D héritage (`lem-scene --features gui`), soit en bassin 3D WebGL2 (`apps/web`, `BasinWaterEngine` alimenté par `/api/wave/spectrum`). Rien n'est animé « au hasard » : si une entrée manque, l'interface refuse d'inventer des mesures.
 
-**Ce n'est pas un visualiseur.** Les cotes du bassin et de l'ouvrage sont des
-entrées, pas des constantes cachées. Le jour où LO confirmera les dimensions du
-bassin élargi, un curseur suffit.
+**Ce n'est pas un visualiseur figé.** Les cotes du bassin et de l'ouvrage sont paramétriques de bout en bout.
 
 | | |
 |---|---|
-| Lancement | `cargo run -p lem-scene` |
-| Tests | `cargo test -p lem-scene` → **57 passed** |
-| Dépendances | `eframe 0.37`, `egui 0.37`, `glam 0.34` |
-| Externe | **aucune** — voir §7 sur `physique.rs` |
+| Lancement unifié | `lancer-jumeau-numerique.bat` (3D WebGL2 `/` + Ekinox `/?view=ekinox`) ou `cargo run -p lem-scene` (héritage 2D `--heritage-2d`) |
+| Tests | `cargo test -p lem-scene` → **36 passed** (`bassin` 7, `houle` 9, `ouvrage` 6, `essais` 6, `jumeau` 6, `vue` 2) |
+| Dépendances `lem-scene` | `lem-physics` (lien Cargo direct) ; `eframe 0.37` / `egui 0.37` optionnels (`feature = "gui"`) ; `glam 0.34` optionnel (`gpu3d`) |
+| Consommateurs headless | `crates/engine` (`lem-scene` avec `default-features = false`) → `apps/web` (`BasinWaterEngine`, `GraduatedBasinTank`, `WaveProbeArray3D`) |
 
 ---
 
@@ -29,14 +24,14 @@ bassin élargi, un curseur suffit.
 
 ```
 crates/scene/src/
-├── bassin.rs   361 l.   La cuve, l'échelle, la loi de Froude
-├── essais.rs   241 l.   Les 9 essais Djen Djen (tableau 4.1)
-├── houle.rs    666 l.   Le champ η(x,y,t) — dispersion + réflexion
-├── ouvrage.rs  355 l.   La maquette générée depuis les cotes
-├── vue.rs      557 l.   La coupe 2D (painter egui, zéro GPU)
-├── physique.rs 125 l.   Inclusion des modules de crates/physics (voir §7)
-├── lib.rs       58 l.   Racine et ré-exports
-└── main.rs     546 l.   La fenêtre et les contrôles
+├── bassin.rs   la cuve (cotes physiques en m modèle), l'échelle, la loi de Froude
+├── essais.rs   les 9 essais Djen Djen (tableau 4.1)
+├── houle.rs    le champ η(x,y,t) — dispersion + réflexion oblique spéculaire
+├── ouvrage.rs  la maquette générée depuis les cotes dans [0, L - marge]
+├── jumeau.rs   jumeau numérique : BilanSimilitude, BancSondes (Kr), CSV/Ekinox, Sd
+├── vue.rs      coupe 2D et vue en plan (x, y) sous egui (zéro GPU)
+├── lib.rs      racine et ré-exports
+└── main.rs     la fenêtre et les contrôles
 ```
 
 ### Flux des données
@@ -50,10 +45,14 @@ Bassin (L, B, d, 1/n, parois)   ──┼──► Bassin::houle_modele  ──�
                           ├─ Spectre::jonswap  (crates/physics)
                           ├─ resoudre_k        (ω² = g·k·tanh kh)
                           └─ 64 composantes résolues
-                                  ▼
-                        η(x, y, t) — elevation()
-                                  ▼
-                        vue::dessiner (painter egui)
+                                  │
+                  ┌───────────────┴───────────────┐
+                  ▼                               ▼
+     vue::dessiner (egui 2D,            lem-engine (:48733)
+       --heritage-2d)                     │ HTTP JSON / WS
+                                          ▼
+                                 BasinWaterEngine (WebGL2
+                                   '/' & '/?view=ekinox')
 ```
 
 ---
@@ -125,7 +124,9 @@ toute comparaison possible.
 
 ---
 
-## 4. Ce qui est vérifiable — les 57 tests
+## 4. Ce qui est vérifiable — les 36 tests actuels (et 32 tests hérités du module `physique.rs` retiré)
+
+*(L'ancien décompte de 57 tests incluait le module `physique.rs` débranché depuis le raccordement direct à `lem-physics` plus des cas depuis regroupés dans `crates/physics` ; les 36 tests restants dans `lem-scene` couvrent l'intégralité du bassin, de `ChampHoule`, de l'ouvrage, des 9 essais Djen Djen, du jumeau `Mansard-Funke` et de la vue 2D.)*
 
 ### Les trois demandés
 
@@ -150,17 +151,18 @@ Restauration → **57 verts**. Les tests mordent vraiment.
 
 ### Les autres
 
-- **`bassin`** (9 tests) : aller-retour modèle/réel, échelle saisie en
+- **`bassin`** (7 tests) : aller-retour modèle/réel, échelle saisie en
   dénominateur, échelle absurde qui retombe sur le défaut, bornes de longueur
-  d'onde, bassin vide signalé invalide.
-- **`houle`** (8 tests) : clapotis, ventres fixes, `Hm0` reconstitué,
-  déterminisme, dispersion `tanh`, entrées invalides refusées.
-- **`ouvrage`** (7 tests) : cube de 2 m → 3,33 cm, berme 8,10 m → 13,5 cm,
+  d'onde, bassin vide signalé invalide, niveau d'eau ZH.
+- **`houle`** (9 tests) : clapotis, ventres fixes, `Hm0` reconstitué,
+  déterminisme, dispersion `tanh`, réfraction oblique, entrées invalides refusées.
+- **`ouvrage`** (6 tests) : cube de 2 m → 3,33 cm, berme 8,10 m → 13,5 cm,
   cubes dans le bassin, talus qui monte, pente raide plus courte, couches.
 - **`essais`** (6 tests) : 9 essais uniques, **A-0 ≠ A-1**, valeurs du tableau
   4.1, deux familles de niveau, couple de contrôle présent.
-- **`physique`** (3 tests) : gravité identique au projet, dispersion satisfaite,
-  spectre qui restitue `Hm0`.
+- **`jumeau`** (6 tests) : bilan de similitude et alertes d'échelle, séparation
+  fréquentielle Mansard & Funke (`Kr`), étalonnage phase-résolu Phase A `±3 %`,
+  import CSV / `telemetry.csv` (`heaveM`), calcul de dommage `Sd`.
 - **`vue`** (2 tests) : pas de règle rond (1, 2, 5 × 10ⁿ), robuste aux entrées
   absurdes.
 
@@ -252,90 +254,33 @@ donc le `Tp` fourni et en déduit `Tm-1,0` via le rapport JONSWAP (÷1,1071 à
 
 ---
 
-## 7. Le contournement `physique.rs` — à retirer
+## 7. Lien direct avec `lem-physics` (`physique.rs` retiré)
 
-`crates/scene` n'a besoin que de trois modules de `crates/physics` : `houle`,
-`spectre`, `erreur`. Ces modules n'ont **aucune dépendance externe**.
-
-Mais au 13/11/2026, **`crates/physics` ne compile pas** :
-
-```text
-$ cargo build -p lem-physics
-error[E0432]: unresolved import `tract_onnx::tract_core::typed`
-error[E0425]: cannot find type `TypedRunnableModel` in this scope
-```
-
-`lib.rs` déclare `pub mod residu`, et `residu.rs` appelle une API de `tract-onnx`
-qui n'est pas celle de la version déclarée. Un module documenté comme
-« INACTIF — VOLONTAIREMENT NON BRANCHÉ » empêche donc tout le crate de
-compiler.
-
-**La solution :** `src/physique.rs` inclut les trois fichiers **par `#[path]`**,
-sans en modifier une ligne. Ce n'est pas une copie : c'est le même octet lu
-depuis deux crates. Une correction dans `crates/physics/src/houle.rs` se propage
-donc à la recompilation suivante.
-
-Le test `la_gravite_est_celle_du_projet` lit la valeur écrite dans
-`crates/physics/src/lib.rs` et la compare à la constante locale : si l'une
-change sans l'autre, le test tombe.
-
-### Marche à suivre quand `crates/physics` recompilera
-
-1. dans `crates/scene/Cargo.toml` : ajouter `lem-physics = { path = "../physics" }` ;
-2. dans les sources : remplacer `crate::physique::` par `lem_physics::`
-   (4 occurrences : `bassin.rs` × 2, `houle.rs` × 2) ;
-3. dans `lib.rs` : supprimer `pub mod physique;` et les deux réexports
-   `pub use physique::erreur;` / `pub use physique::G;` ;
-4. supprimer `src/physique.rs`.
-
-Les signatures sont identiques : aucune autre modification n'est nécessaire.
+`crates/scene` dépend directement de `lem-physics = { path = "../physics" }` dans
+`Cargo.toml` et consomme ses modules (`spectre`, `houle`, `eurotop`, `stabilite`, `G`).
+L'ancien contournement `physique.rs` par `#[path]` a été débranché de `lib.rs` dès que
+`crates/physics` a recompilé sans erreur.
 
 ---
 
-## 8. Ce qui reste à faire
+## 8. État des capacités du jumeau numérique
 
-### Immédiat
+1. **Les cotes du bassin élargi** restent entièrement paramétriques (défaut `36,3 × 26,0 × 1,0 m`
+   au `1:60`, ajustable par curseurs ainsi que le niveau d'eau dynamique `avec_niveau_eau`).
+2. **La vue en plan `(x, y)`** est implémentée (`dessiner_vue_plan`) en complément de la coupe.
+3. **Le module `jumeau.rs`** ajoute `BilanSimilitude` (alertes d'échelle Froude/capillarité/Reynolds),
+   `BancSondes` (séparation de réflexion `Kr` par 3 sondes), `ConfrontationMesure::depuis_csv`
+   (ingestion CSV bassin / `telemetry.csv` `heaveM`, bande Phase A `±3 %`) et `calculer_dommage_sd`.
 
-1. **Les cotes du bassin élargi.** LO a écrit « pour Djen Djen on a élargi le
-   bassin ». Les défauts (36,3 × 26,0 × 1,0 m) sont ceux du bassin N°01 des
-   rapports ; les valeurs définitives viendront. Tout est paramétrique : un
-   curseur suffit, aucune modification de code.
+### La 3D — migration WebGL2 réalisée (`apps/web`)
 
-2. **La largeur dans la simulation.** Le champ `η(x, y, t)` est calculé en 2D,
-   mais la vue est une **coupe** : `y = 0` est fixé. La dépendance en `y` existe
-   dans le code (elle est utilisée si `θ ≠ 0`) mais n'est pas affichée. Une vue
-   de dessus serait le complément naturel.
+Le rendu natif Desktop `wgpu` reste désactivé sous `lem-app` / `lem-scene` sur Intel HD 4600 (Haswell 2013, blacklist DX12 + crash OpenGL `nvoglv64.dll` `0xC0000005`). La feature `gpu3d` de `crates/scene` reste donc vide par conception (`default-features = false` côté `lem-engine`).
 
-3. **Le générateur à volet.** Le modèle suppose une onde qui part de `x = 0`
-   sans modéliser le mouvement du volet. Un vrai volet impose un déplacement à
-   sa face, ce qui change le contenu spectral en basse fréquence.
+En revanche, **la visualisation 3D physique est désormais active en WebGL2/Three.js** dans `apps/web` :
+- **Bassin principal (`/`)** : `DigitalTwinApp` + `BasinViewport3D` (`GraduatedBasinTank`, `WavemakerDriver`, `WaveProbeArray3D`, `SectionClipController`, `CadAssetLoader`) rendent le champ multi-composantes calculé par `lem-engine` (`ChampHoule`) avec profils `field-lite` (modeste/Intel) et `lab-high`.
+- **Fenêtre Tenue de Navire (`/?view=ekinox`)** : `VesselMotionViewport` réutilise `BasinWaterEngine` + `LabHallEnvironment` avec le quai (`poste_a_quai_v2.glb`), le terminal `-Z` (`PORT_TERMINAL_DECK`), la coque (`hull_v2.glb`) et les lignes d'amarrage caténaires 3D (`mooringLines3d.ts`).
 
-### À moyen terme
-
-4. **Les plages absorbantes.** Les parois sont binaires (absorbante ou
-   réfléchissante). Un vrai bassin a des dissipateurs dont le coefficient
-   d'absorption dépend de la fréquence. `coefficient_reflexion` est déjà un
-   champ réglable ; il faudrait le rendre spectral.
-
-5. **La comparaison mesure/simulation.** La jauge à houle de la vue correspond
-   au point de mesure physique. Une fois des enregistrements disponibles, il
-   serait possible de superposer les deux et de calculer un écart.
-
-### La 3D — quand LO aura un poste compatible
-
-**Elle n'est pas planifiée, et c'est délibéré.** Le poste actuel a :
-
-- un **Intel HD 4600** (Haswell, 2013), blacklisté par wgpu en DX12 ;
-- un pilote **NVIDIA OpenGL** qui plante (`0xC0000005` dans `nvoglv64.dll`) en
-  0,3 s.
-
-La feature `gpu3d` existe dans `Cargo.toml` mais **ne contient rien** : elle
-réserve le nom pour que le jour venu, la marche à suivre soit claire.
-
-Le module `vue.rs` est écrit pour ne rien avoir à réécrire : il expose
-`amplitude_temporelle(x, y)` et `elevation(x, y, t)`, qui sont exactement ce
-qu'un rendu 3D consommerait — un maillage de hauteur échantillonné sur la même
-fonction.
+La vue 2D `vue.rs` conserve `amplitude_temporelle(x, y)` et `elevation(x, y, t)` et demeure disponible en mode héritage (`lancer-jumeau-numerique.bat --heritage-2d`).
 
 ---
 

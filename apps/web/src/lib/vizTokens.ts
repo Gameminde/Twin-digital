@@ -1,16 +1,12 @@
 import type { MotionAxis } from "./channelDisplay.js";
+import { LIGHT_TOKENS } from "../designTokens.js";
 
 /**
- * Canvas cannot read CSS custom properties, so every colour in TelemetryGraphs was a
- * hardcoded light-mode hex ("#ffffff", "#f1f5f9", "#e2e8f0", "#cbd5e1", "#94a3b8",
- * "#64748b", "#475569"). That is why the plots could not follow a theme. This module
- * resolves the token layer once per render so the canvas draws in the selected mode.
+ * Canvas cannot read CSS custom properties directly, so this module resolves the
+ * Spatial 2026 token layer once per render so plots draw in the active polarity.
  *
- * Note what is deliberately absent: the status colours. Critical `#d03b3b` sits ΔE 6.8
- * from the Y-axis series hue `#d95926`, which is only safe because status is carried by
- * an icon and a label outside the plot frame and never as a mark inside one. Leaving
- * `warning`/`critical` out of this interface is what keeps that a property of the code
- * rather than a rule someone has to remember.
+ * Status colours stay outside this interface so plot series hues remain visually
+ * separated from critical/warning alerts rendered beside the frame.
  */
 export interface VizTokens {
   surface: string;
@@ -26,21 +22,19 @@ export interface VizTokens {
 }
 
 /**
- * Light-mode fallbacks, used only if the stylesheet has not loaded. They match the
- * light column of the validated token table so a flash of unstyled canvas is not a
- * different palette.
+ * Light-mode fallbacks matching Model B LIGHT_TOKENS when styles have not loaded yet.
  */
 const FALLBACK: VizTokens = {
-  surface: "#ffffff",
-  gridMinor: "#f2f1ec",
-  gridMajor: "#e1e0d9",
-  axisRule: "#c3c2b7",
-  ink: "#0b0b0b",
-  inkSecondary: "#52514e",
-  inkMuted: "#898781",
-  axisX: "#2a78d6",
-  axisY: "#eb6834",
-  axisZ: "#1baf7a"
+  surface: LIGHT_TOKENS["--viz-surface"],
+  gridMinor: LIGHT_TOKENS["--viz-grid-minor"],
+  gridMajor: LIGHT_TOKENS["--viz-grid-major"],
+  axisRule: LIGHT_TOKENS["--viz-axis-rule"],
+  ink: LIGHT_TOKENS["--text-primary"],
+  inkSecondary: LIGHT_TOKENS["--text-secondary"],
+  inkMuted: LIGHT_TOKENS["--text-muted"],
+  axisX: LIGHT_TOKENS["--axis-x"],
+  axisY: LIGHT_TOKENS["--axis-y"],
+  axisZ: LIGHT_TOKENS["--axis-z"]
 };
 
 const TOKEN_NAMES: Record<keyof VizTokens, string> = {
