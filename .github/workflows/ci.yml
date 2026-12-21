@@ -18,7 +18,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Run Rust tests
-        run: cargo test -p lem-physics -p lem-domain -p lem-scene -p lem-engine
+        run: cargo test --locked -p lem-physics -p lem-domain -p lem-scene -p lem-engine
 
   web:
     name: TypeScript & Vitest

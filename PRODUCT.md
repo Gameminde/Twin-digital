@@ -1,5 +1,7 @@
 # PRODUCT — LEM, Plateforme d'études maritimes
 
+> Contexte métier initial. Pour le périmètre actuel : [cahier des charges](docs/CAHIER_DES_CHARGES.md) et [pilotage](docs/PILOTAGE.md).
+
 > Outil **interne** au Laboratoire d'Études Maritimes (Alger). Décision LEM du
 > 11/11/2026. Pas un produit commercial : un instrument de travail.
 

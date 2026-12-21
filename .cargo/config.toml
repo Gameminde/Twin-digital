@@ -1,5 +1,2 @@
-﻿[build]
-target-dir = "D:\\cargo-target-lem"
-
 [net]
 retry = 3

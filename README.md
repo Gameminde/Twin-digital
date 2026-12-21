@@ -1,5 +1,8 @@
 # LEM Studio — Maritime Digital Twin
 
+**Start here:** [Cahier des charges v1.0](docs/CAHIER_DES_CHARGES.md) · [Current milestone and evidence](docs/PILOTAGE.md) · [Synthetic port test](crates/engine/tests/port_pilote.rs).
+The roadmap below provides context; the live register supersedes older status snapshots.
+
 [![CI](https://github.com/Gameminde/Twin-digital/actions/workflows/ci.yml/badge.svg)](https://github.com/Gameminde/Twin-digital/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 

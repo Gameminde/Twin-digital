@@ -39,6 +39,7 @@ experimental-setup.json
 Thumbs.db
 *.suo
 *.user
+*.lnk
 
 # --- Données et sorties non versionnées -------------------------------------
 #  Les données de houle se retéléchargent depuis Copernicus (voir ETAT.md).
@@ -92,16 +93,12 @@ research/
 .claude/
 .impeccable/
 .gitnexus/
-.impeccable/
 logs/
 
-
+# Rust : conserver le verrou du workspace et ignorer les sorties locales.
 target/
 Cargo.lock
-.temp/
-
+!/Cargo.lock
 data/houle/tmp/
 # Sortie de cargo-mutants : 455 fichiers, jamais du code
 mutants.out*/
-archive/legacy-egui-app/target/
-.temp/

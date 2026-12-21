@@ -45,12 +45,17 @@ npm run build
 
 ## Verification Checklist
 
+The workspace tracks the root `Cargo.lock`. Use `--locked` for acceptance runs.
+On the lab PC with a dedicated disk, set `$env:CARGO_TARGET_DIR = 'D:\cargo-target-lem'`
+in the current PowerShell session to reuse that cache. Otherwise Cargo uses its
+local default. Never commit a workstation-specific build path.
+
 Run the checks relevant to your changes before opening a PR:
 
 ```bash
 # Rust crates (scientific core + HTTP/WS engine + desktop shell)
-cargo test -p lem-physics -p lem-domain -p lem-scene -p lem-engine
-cargo test -p lem-desktop
+cargo test --locked -p lem-physics -p lem-domain -p lem-scene -p lem-engine
+cargo test --locked -p lem-desktop
 
 # TypeScript strict checks & Vitest suite
 npm run typecheck

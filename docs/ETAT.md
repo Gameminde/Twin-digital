@@ -1,5 +1,7 @@
 # État Technique Vérifié — LEM Studio 2026 · Option A (V2)
 
+> Archive technique V2. Les mentions de validation ci-dessous sont historiques. Voir le [pilotage actuel](PILOTAGE.md) et les [exigences de réception](CAHIER_DES_CHARGES.md).
+
 > **Statut** : Référentiel canonique de l'état d'implémentation **LEM Studio 2026 (Tauri v2 + Frontend Spatial 2026)** après complétion et vérification V&V de **M1..M5** (noyau physique/domaine/scène/moteur V2+M5, solveur Celeris/MS92 2DH + benchmarks internationaux Beji-Battjes 1993 & Berkhoff 1982 + Étalon 20 sondes, export OpenFOAM/`olaFlow`, coque desktop Tauri v2, Spatial 2026 3D WebGL2).
 > **Sources primaires vérifiées** : `docs/SPEC_PHYSIQUE_V2.md`, `docs/AUDIT_DATASETS_V2.md`, `docs/AUDIT_GATES.md`, `docs/ARCHITECTURE_V2.md`, `apps/web/DESIGN.md`, code source des crates Rust & paquets TS, jeux de données `data/`.
 

@@ -1,5 +1,7 @@
 # PLAN DE GESTION DE PROJET V2 — SBG Ops / LEM
 
+> Plan historique V2. Voir désormais le [cahier des charges](CAHIER_DES_CHARGES.md) et le [pilotage courant](PILOTAGE.md).
+
 > **Statut** : Référentiel projet **V2 (28/11/2026)** — Remplace le constat de démarrage du 11–13/11/2026 en intégrant :
 > 1. Le déverrouillage de la bibliothèque **`.books/`** et la spécification physique certifiée **`docs/SPEC_PHYSIQUE_V2.md`** ;
 > 2. L'audit forensique des jeux **CLASH**, **ONNX vs analogues empiriques**, et **31 fichiers Copernicus `.nc`** dans **`docs/AUDIT_DATASETS_V2.md`** ;
