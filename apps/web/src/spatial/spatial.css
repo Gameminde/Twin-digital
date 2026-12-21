@@ -3204,6 +3204,35 @@
 }
 .port-launcher-card button:disabled { opacity: .45; cursor: not-allowed; }
 .port-launcher-head, .port-launcher-foot { flex: none; }
+.revision-link { margin-left: auto; }
+.revision-heading { flex: 1; }
+.revision-fields {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr 1.2fr 1fr;
+  gap: 10px;
+}
+.revision-fields label, .revision-entry small {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.revision-fields input { display: block; margin-top: 6px; }
+.revision-actions { display: flex; align-items: center; gap: 8px; }
+.revision-alert { color: var(--accent-brass); font-size: var(--text-xs); }
+.revision-entry {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 160px 125px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 6px;
+  font-size: var(--text-xs);
+  text-align: left;
+  color: var(--text-primary);
+  border-top: 1px solid var(--border-subtle);
+}
+.revision-entry span { overflow-wrap: anywhere; }
+.revision-entry small { display: block; margin-top: 3px; }
+.revision-entry:hover { background: var(--bg-inset); }
 
 .port-launcher-foot {
   display: flex;

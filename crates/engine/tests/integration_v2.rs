@@ -299,6 +299,31 @@ fn study_evaluate_v2_ag01_ag04_symetrie_et_domaines() {
 }
 
 #[test]
+fn spatial_receipt_rejected_as_section_export() {
+    let revision = serde_json::json!({
+        "etude_id": "edca5170-3cdc-47de-a2f2-338902d3edf9",
+        "numero": 1, "sha256": "a".repeat(64)
+    });
+    for nested in [false, true] {
+        let mut request = serde_json::json!({
+            "titre": "Djen Djen",
+            "horodatage": "2026-11-28T03:00:00",
+            "evaluation": payload_antifer_large(Some(0.02), Some(20.0), "[L]"),
+            "format": "json"
+        });
+        if nested {
+            request["evaluation"]["revision"] = revision.clone();
+        } else {
+            request["revision"] = revision.clone();
+        }
+        let response = dispatch_http(
+            "POST", "/api/study/export", &serde_json::to_vec(&request).unwrap(), &data_dir(),
+        );
+        assert_eq!(response.status, 400, "body={}", response.body);
+    }
+}
+
+#[test]
 fn study_export_v2_enforces_r04_lock_and_draft_watermark() {
     let valid_eval = payload_antifer_large(Some(0.02), Some(20.0), "[L]");
     let exp_ok = dispatch_http(

@@ -205,6 +205,7 @@ export interface SpatialStudioState {
   readonly sbgReplayActive: boolean;
   readonly sbgRollHistoryDeg: readonly number[];
   readonly projectLauncherOpen: boolean;
+  readonly awaitingFirstProject?: boolean;
   readonly spatialProject: SpatialDomainProjectConfig;
   readonly spatialSolver: AsyncResultState<Domain2DBinaryResult>;
   readonly spatialSelectedTarget: SpatialSelectedTarget;
@@ -294,6 +295,7 @@ export interface SpatialStudioActions {
   readonly applySpatialProjectPreset: (
     typeProjet: TypeProjetHydrauliqueDto,
     customPatch?: Partial<SpatialDomainProjectConfig>,
+    gauges?: readonly SpatialWaveGaugeItem[],
   ) => void;
   readonly updateSpatialProject: (patch: Partial<SpatialDomainProjectConfig>) => void;
   readonly selectSpatialTarget: (target: SpatialSelectedTarget, openInspector?: boolean) => void;

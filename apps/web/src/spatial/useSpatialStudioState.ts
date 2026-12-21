@@ -101,6 +101,7 @@ import {
   type SpatialSelectedTarget,
   type SpatialWaveGaugeItem,
 } from "./domain2dCatalog.js";
+import { inputSignature, sameRevision } from "./spatialArchive.js";
 import {
   buildCasePresetDefaults,
   buildProbeCheckRequest,
@@ -145,11 +146,7 @@ export interface SpatialV4SceneBridgeSnapshot {
 }
 
 function domainKey(project: SpatialDomainProjectConfig, gauges: readonly SpatialWaveGaugeItem[]) {
-  const req = toDomain2DSimulateRequest(project, {
-    jauges: gauges.map((g) => ({ id: g.id, x_m: g.xM, z_m: g.zM })),
-  });
-  // Never serialize the entire survey on each frame or pointer move.
-  return JSON.stringify({ ...req, terrain: project.terrain?.reference });
+  return (project.archive?.revision.sha256 ?? "") + ":" + inputSignature(project, gauges);
 }
 
 function domainFailure(error: unknown) {
@@ -2380,10 +2377,15 @@ export function SpatialStudioProvider({
           celerisStepOnly: false,
           jauges: curGauges.map((g) => ({ id: g.id, x_m: g.xM, z_m: g.zM })),
         });
-        const res = await client.simulateDomain2DBinary(req, controller.signal);
+        const revision = curProj.archive?.signature === inputSignature(curProj, curGauges)
+          ? curProj.archive.revision : undefined;
+        const res = await client.simulateDomain2DBinary(revision ?? req, controller.signal);
         if (obsolete()) {
           console.info("[LEM] Réponse 2D périmée ignorée", sessionId);
           return null;
+        }
+        if (!sameRevision(revision, res.header.revision)) {
+          throw new LemEngineError("Révision du calcul incohérente.", 409, "spatial-studies/replay");
         }
         if (curProj.terrain && (!res.is_lem3_celeris ||
             res.header.terrain?.sha256 !== curProj.terrain.reference.sha256)) {
@@ -2454,6 +2456,7 @@ export function SpatialStudioProvider({
         .stepCelerisDomain2DBinary(
           {
             sessionId: activeSessionId,
+            revision: spatialEngineResult.header.revision,
             frame,
             timeS,
             substeps: 5,
@@ -2464,6 +2467,7 @@ export function SpatialStudioProvider({
           if (!obsolete()) {
             const h = nextFrame.header;
             if (!nextFrame.is_lem3_celeris || h.celeris_session_id !== activeSessionId ||
+                !sameRevision(h.revision, spatialEngineResult.header.revision) ||
                 h.terrain?.sha256 !== spatialEngineResult.header.terrain?.sha256 ||
                 h.celeris_frame !== frame + 1 || !(h.temps_final_s > timeS)) {
               failStep("Trame Celeris incohérente. Relancer la simulation.");
@@ -2510,7 +2514,8 @@ export function SpatialStudioProvider({
   }, [awaitingFirstProject, domainSig, dragging, flatbedBenchmark.active, sceneViewMode, runSpatialDomain2DSolver]);
 
   const applySpatialProjectPreset = useCallback(
-    (typeProjet: TypeProjetHydrauliqueDto, customPatch?: Partial<SpatialDomainProjectConfig>) => {
+    (typeProjet: TypeProjetHydrauliqueDto, customPatch?: Partial<SpatialDomainProjectConfig>,
+      gauges?: readonly SpatialWaveGaugeItem[]) => {
       isDraggingGizmoRef.current = false;
       flatbedAbortRef.current?.abort();
       flatbedActiveRef.current = false;
@@ -2524,7 +2529,14 @@ export function SpatialStudioProvider({
       setSpatialProject(next);
       setSeicheLayerActive(false);
       setCelerisLiveStreaming(false);
-      setSpatialWaveGauges(next.terrain ? [] : buildDefaultWaveGauges(typeProjet));
+      const stations = gauges ?? (next.terrain ? [] : buildDefaultWaveGauges(typeProjet));
+      gaugeSeqRef.current = Math.max(3, ...stations.map(g => g.id));
+      ouvrageSeqRef.current = next.ouvrages.reduce((max, o) => {
+        const n = Number(o.id.match(/-(\d+)$/)?.[1]);
+        return Number.isSafeInteger(n) ? Math.max(max, n) : max;
+      }, 10);
+      spatialWaveGaugesRef.current = stations;
+      setSpatialWaveGauges(stations);
       setSpatialGaugeHistory({});
       setGaugePlacementArmed(false);
       if (!next.modules.domaine3D && next.modules.canal2DV) {
@@ -3323,6 +3335,7 @@ export function SpatialStudioProvider({
       sbgReplayActive,
       sbgRollHistoryDeg,
       projectLauncherOpen,
+      awaitingFirstProject,
       spatialProject,
       spatialSolver,
       spatialSelectedTarget,
@@ -3398,6 +3411,7 @@ export function SpatialStudioProvider({
       sbgReplayActive,
       sbgRollHistoryDeg,
       projectLauncherOpen,
+      awaitingFirstProject,
       spatialProject,
       spatialSolver,
       spatialSelectedTarget,

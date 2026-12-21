@@ -16,12 +16,30 @@
 | J5 · Extensions | Non qualifiées | Une preuve par métier ; barrage conditionné à une décision de périmètre. |
 | J6 · Réception | Non acquise | Paquet hors ligne, second PC, restauration, formation et PV du LEM. |
 
-### Prochaine livraison : J1.1
+### J1.1 · Reprise des études spatiales
 
-1. Fixer le contrat d'une révision : identifiants étude, site et variante, empreintes des sources, transformation, géométrie, seuils, unités, forçages, versions et paramètres numériques. Une session de calcul n'est pas une révision.
-2. Enregistrer A, fermer et rouvrir, créer B de même nom avec un paramètre modifié. Rejouer A sans réutiliser B. Prouver qu'une modification de seuil ou de terrain invalide le résultat associé.
-3. Tester directement le serveur : refuser la substitution de révision et un résultat obsolète. Conserver R-04 et la suspension du rapport spatial. Ne pas réutiliser une note de coupe comme rapport du domaine.
-4. Pour J1.2, réserver hors Git un levé autorisé, ses repères, un profil de contrôle et deux plans cotés. Définir avec le LEM les marges et tolérances avant calcul. Une fixture ne remplace pas cette fourniture.
+Branche de travail : `codex/lem-cadrage-recette-port`. Le socle J0 est dans `8954a0b`. Sur un autre clone, après vérification des modifications locales : `git fetch origin`, puis `git switch codex/lem-cadrage-recette-port` et `git pull --ff-only`. Pour le même dossier ouvert dans un autre IDE, vérifier seulement `git status -sb`.
+
+- **Usage PC.** Dans le domaine 3D, cliquer sur le nom du projet puis **Études et révisions**. Renseigner étude, site, variante et éventuellement seuil Hm0 en mètres. Enregistrer R1, puis une nouvelle révision. Le seuil documente un critère, pas un forçage ni un verdict. L'astérisque signale un domaine modifié. Depuis l'accueil on peut rouvrir une révision. Pour repartir d'une ancienne version sans écraser la suite, **Créer une copie** donne un autre identifiant.
+- **Stockage.** Le moteur conserve les entrées initiales, pas l'animation en cours, les réglages de caméra ou une note 2DV. Sous Windows : `%LOCALAPPDATA%\LEMStudio\etudes` ou chemin absolu `LEM_STUDIES_DIR` fourni au moteur. Chaque JSON peut contenir le levé complet. Pour changer de poste : fermer le moteur, sauvegarder tout le répertoire hors Git, restaurer dans un dossier dédié vide et vérifier les révisions à l'ouverture. Pas de synchronisation, de chiffrement ni de signature d'auteur par cette fonction.
+- **Contrat.** [Stockage Rust](../crates/engine/src/spatial_studies.rs) et [adaptateur UI](../apps/web/src/spatial/spatialArchive.ts). Sous `/api/spatial-studies/` : GET `list`, POST `save`, `open`, `replay`, `export`. UUID, numéro et SHA-256 du dossier sérialisé lient le calcul à ses entrées : parent, date, version déclarée, repère local, terrain éventuel, ouvrages, jauges, houle et paramètres numériques. La référence ne remplace pas le contrôle des repères sur site. Le rejeu relit les entrées côté moteur ; une nouvelle session n'est pas une révision.
+- **Preuves et limites.** [Tests Rust](../crates/engine/src/spatial_studies/tests.rs) et [recette Chromium](../tests/e2e/spatial-revisions.mjs). Cas synthétique, moteur et navigateur locaux : arrêt et redémarrage du moteur après R2, rejeu de R1 dans une autre session, sept champs binaires identiques, conflit d'écriture depuis R1. Un calcul périmé ou substitué est refusé (409). Même cohérent, le rapport spatial reste bloqué (403, R-04). Pas de garantie d'identité numérique entre deux compilations, aucun avis technique.
+
+```powershell
+npm run build -w packages/types
+cargo build --locked -p lem-engine
+node tests/e2e/spatial-revisions.mjs
+node tests/e2e/lem-integrity.mjs
+```
+
+Les tests navigateur nécessitent Chromium et les dépendances du dépôt. Si la cible Cargo est déplacée, définir la même variable `CARGO_TARGET_DIR` pour le build et Node.
+
+**Recette du 21/12, J1.1 :** 409 tests Rust réussis sur les quatre composants, puis deux tests ajoutés et moteur relancé (39/39, dont deux écritures concurrentes avec un seul successeur et rejet du mélange des exports). 915 tests Vitest réussis, typage et deux scripts Chromium ci-dessus réussis. Contrôle GitNexus : 57 parcours potentiellement touchés, risque critique sur le serveur et le studio partagés. Pas de fusion automatique ni de qualification hydraulique.
+
+### Suite de J1 · T08 reste ouvert
+
+1. Étendre la recette à deux fenêtres, à une restauration sur un second poste et au contrôle des versions de calcul. Maintenir la séparation entre note de coupe et futur rapport spatial.
+2. J1.2 : réserver hors Git un levé autorisé, ses repères, un profil de contrôle et deux plans cotés. Définir avec le LEM les marges et tolérances avant calcul. Une fixture ne remplace pas cette fourniture.
 
 ## Preuve de départ
 

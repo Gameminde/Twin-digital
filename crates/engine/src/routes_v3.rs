@@ -1754,6 +1754,7 @@ pub const LEM2_BINARY_MAGIC: u32 = 0x324D_454C; // "LEM2" en little-endian (5 gr
 pub const LEM3_BINARY_MAGIC: u32 = 0x334D_454C; // "LEM3" en little-endian (7 grilles Celeris temps réel : zb, Hs, η, ux, uz, écume, η_seiche)
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Domain2DJaugeDto {
     pub id: u32,
     pub x_m: f64,
@@ -1771,6 +1772,7 @@ pub struct Domain2DJaugeMesureDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Domain2DOuvrageDto {
     pub id: String,
     pub label: String,
@@ -1803,6 +1805,7 @@ fn d2d_default_kd() -> f64 { 7.0 }
 fn d2d_default_porosite() -> f64 { 0.35 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Domain2DNavireRequestDto {
     pub classe: String,
     pub quai_id: String,
@@ -1815,7 +1818,8 @@ pub struct Domain2DNavireRequestDto {
 fn d2d_default_mou() -> f64 { 1.5 }
 fn d2d_default_aussieres() -> u32 { 12 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Domain2DSimulateRequestDto {
     #[serde(default)]
     pub terrain: Option<crate::terrain::SourceTerrain>,
@@ -1914,6 +1918,8 @@ pub struct Domain2DNavireBilanDto {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Domain2DHeaderDto {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<crate::spatial_studies::RevisionRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terrain: Option<crate::terrain::ReferenceTerrain>,
     pub nx: usize,
@@ -2100,6 +2106,7 @@ fn executer_domaine_2d(
     });
 
     let header = Domain2DHeaderDto {
+        revision: None,
         terrain: None,
         nx: out.nx,
         nz: out.nz,
@@ -2152,6 +2159,10 @@ struct CachedCelerisSession {
 
 type CelerisCache = std::sync::Mutex<std::collections::VecDeque<CachedCelerisSession>>;
 
+// Multi-request tests must not evict one another from the two-session cache.
+#[cfg(test)]
+pub(crate) static SESSION_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn get_celeris_cache() -> &'static CelerisCache {
     static CACHE: std::sync::OnceLock<CelerisCache> = std::sync::OnceLock::new();
     CACHE.get_or_init(Default::default)
@@ -2170,6 +2181,8 @@ fn new_celeris_id() -> String {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CelerisStep {
+    #[serde(default)]
+    revision: Option<crate::spatial_studies::RevisionRef>,
     celeris_step_only: bool,
     celeris_session_id: String,
     celeris_frame: u64,
@@ -2193,7 +2206,8 @@ fn advance_celeris(step: CelerisStep) -> HttpReply {
         return celeris_conflict("Session Celeris inconnue. Relancer la simulation.");
     };
     let header = &mut cached.base_header;
-    if !step.celeris_step_only || cached.last_used.elapsed().as_secs() >= 300
+    if step.revision != header.revision
+        || !step.celeris_step_only || cached.last_used.elapsed().as_secs() >= 300
         || header.celeris_frame != Some(step.celeris_frame)
         || (header.temps_final_s - step.temps_final_s).abs() > 1e-9
     {
@@ -2213,6 +2227,22 @@ fn advance_celeris(step: CelerisStep) -> HttpReply {
         Ok(pkt) => HttpReply::binary(200, "OK", pkt),
         Err(r) => r,
     }
+}
+
+pub(crate) fn current_spatial_result(
+    revision: &crate::spatial_studies::RevisionRef,
+    session: &str,
+    frame: u64,
+    time_s: f64,
+) -> bool {
+    get_celeris_cache().lock().is_ok_and(|cache| cache.iter().any(|entry| {
+        let header = &entry.base_header;
+        entry.last_used.elapsed().as_secs() < 300
+            && header.revision.as_ref() == Some(revision)
+            && header.celeris_session_id.as_deref() == Some(session)
+            && header.celeris_frame == Some(frame)
+            && (header.temps_final_s - time_s).abs() <= 1e-9
+    }))
 }
 
 fn empaqueter_binaire_aligne(magic: u32, header: &Domain2DHeaderDto, nx: usize, nz: usize, slices: &[&[f32]]) -> Result<Vec<u8>, HttpReply> {
@@ -2266,7 +2296,10 @@ fn construire_mesures_jauges_celeris(
         .collect()
 }
 
-fn handle_celeris_streaming_binary(req: Domain2DSimulateRequestDto) -> HttpReply {
+pub(crate) fn handle_celeris_streaming_binary(
+    req: Domain2DSimulateRequestDto,
+    revision: Option<crate::spatial_studies::RevisionRef>,
+) -> HttpReply {
     use lem_physics::solveur_2d::{
         ConfigDomaineSpatial2D, FamilleOuvrage2D, NavireAmarreSpatial2D, OuvrageSpatial2D,
         TypeProjetHydraulique, evaluer_bilans_sur_champs_2d,
@@ -2438,6 +2471,7 @@ fn handle_celeris_streaming_binary(req: Domain2DSimulateRequestDto) -> HttpReply
     });
 
     let header = Domain2DHeaderDto {
+        revision,
         terrain: reference,
         nx: trame.nx,
         nz: trame.nz,
@@ -2504,7 +2538,7 @@ pub fn handle_solver_domain2d_binary(body: &[u8]) -> HttpReply {
             return HttpReply::bad_request("Un pas Celeris ne doit pas modifier le domaine.");
         }
         if req.celeris_session_id.as_deref().is_some_and(|id| !id.trim().is_empty()) {
-            return handle_celeris_streaming_binary(req);
+            return handle_celeris_streaming_binary(req, None);
         }
     } else if let Ok(step) = serde_json::from_slice::<CelerisStep>(body) {
         return advance_celeris(step);
@@ -3919,6 +3953,7 @@ mod tests {
 
     #[test]
     fn celeris_lem3_expose_mbl_kn_navire_et_jauges() {
+        let _guard = super::SESSION_TEST.lock().unwrap();
         let dummy_dir = Path::new(".");
         let req = serde_json::json!({
             "type_projet": "port_maritime",

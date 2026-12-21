@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Anchor, Compass, Droplets, FileDown, Layers, Play, Shield, Upload, Waves, X } from "lucide-react";
+import { Anchor, Compass, Droplets, FileDown, FolderOpen, Layers, Play, Shield, Upload, Waves, X } from "lucide-react";
+import { SpatialRevisions } from "./SpatialRevisions.js";
 import type { TypeProjetHydrauliqueDto } from "@sbg-ops/types";
 import { buildPresetSpatialProject, type ActiveProjectModules, type SiteTerrain } from "./domain2dCatalog.js";
 import { useSpatialStudio } from "./useSpatialStudioState.js";
@@ -50,6 +51,7 @@ export function ProjectLauncherModal() {
   const [draftDepthMax, setDraftDepthMax] = useState<number>(cur.profondeurLargeM);
   const [site, setSite] = useState<SiteTerrain>();
   const [loading, setLoading] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
@@ -80,6 +82,7 @@ export function ProjectLauncherModal() {
   };
 
   if (!state.projectLauncherOpen) return null;
+  if (historyOpen) return <SpatialRevisions back={() => setHistoryOpen(false)} />;
 
   const handleSelectFamily = (nextType: TypeProjetHydrauliqueDto) => {
     if (nextType === "barrage_hydraulique" || site || loading || error) {
@@ -148,6 +151,10 @@ export function ProjectLauncherModal() {
             <span className="port-launcher-kicker">LEM STUDIO · ÉTUDE AVANT CONSTRUCTION</span>
             <h1 className="port-launcher-title">Nouvelle étude maritime</h1>
           </div>
+          <button type="button" className="port-secondary-btn revision-link" disabled={loading}
+            onClick={() => setHistoryOpen(true)} data-testid="open-revisions">
+            <FolderOpen size={15} />Études et révisions
+          </button>
           <button
             type="button"
             data-testid="close-launcher-btn"

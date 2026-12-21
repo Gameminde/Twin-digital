@@ -37,6 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     rt.block_on(async move {
         let addr = format!("{}:{}", cli.host, cli.port);
         let listener = TcpListener::bind(&addr).await?;
+        let addr = listener.local_addr()?;
         eprintln!(
             "[lem-engine v{}] écoute sur http://{addr} (data_dir={})",
             env!("CARGO_PKG_VERSION"),

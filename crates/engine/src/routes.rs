@@ -156,6 +156,9 @@ pub fn dispatch_http_with_runtime(
 ) -> HttpReply {
     let clean_path = path.split('?').next().unwrap_or(path);
     match (method, clean_path) {
+        (_, path) if path.starts_with("/api/spatial-studies/") => {
+            crate::spatial_studies::dispatch(method, path, body)
+        }
         ("GET", "/api/health") => handle_health(),
         ("GET", "/api/catalog") => handle_catalog(data_dir),
         ("GET", "/api/datasets/copernicus") => handle_datasets_copernicus(data_dir),

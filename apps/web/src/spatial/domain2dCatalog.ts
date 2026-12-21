@@ -1,6 +1,8 @@
 import type {
   ApercuTerrainDto,
   SourceTerrainDto,
+  SpatialRevisionRef,
+  SpatialStudyMetadata,
   ClasseNavirePortuaireDto,
   Domain2DBinaryResult,
   Domain2DHeaderDto,
@@ -90,6 +92,7 @@ export interface SiteTerrain extends ApercuTerrainDto {
 }
 
 export interface SpatialDomainProjectConfig {
+  readonly archive?: SpatialStudyMetadata & { revision: SpatialRevisionRef; signature: string };
   readonly terrain?: SiteTerrain;
   readonly coupeXM: number;
   readonly projectName: string;

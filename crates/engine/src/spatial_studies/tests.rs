@@ -1,0 +1,158 @@
+use super::*;
+use serde_json::Value;
+
+fn example() -> Value {
+    json!({
+        "titre":"Mission pilote", "site_id":"T01", "variante":"A", "seuil_hm0_m":0.4,
+        "domaine":{
+            "type_projet":"port_maritime", "largeur_domaine_x_m":252,"longueur_domaine_z_m":252,
+            "hm0_large_m":0.8,"tp_s":8.0,"resolution_grille":64,"nb_pas_temps":45,
+            "terrain":{"nom":"port.csv","texte":include_str!("../../tests/fixtures/port_pilote.csv")}
+        }
+    })
+}
+
+fn post(dir: &Path, action: &str, data: &Value, expected: u16) -> HttpReply {
+    let path = format!("/api/spatial-studies/{action}");
+    let reply = route(dir, "POST", &path, &serde_json::to_vec(data).unwrap()).unwrap_or_else(|r| r);
+    assert_eq!(reply.status, expected, "{path}: {}", reply.body);
+    reply
+}
+
+fn saved(dir: &Path, study: &Value, parent: &Value) -> Value {
+    let reply = post(dir, "save", &json!({"etude":study,"parent":parent}), 201);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+fn replay(dir: &Path, key: &Value) -> (Value, Vec<u8>) {
+    let packet = post(dir, "replay", key, 200).body_bytes.unwrap();
+    assert_eq!(&packet[0..4], b"LEM3");
+    let start = 16 + u32::from_le_bytes(packet[4..8].try_into().unwrap()) as usize;
+    let h: Value = serde_json::from_slice(&packet[16..start]).unwrap();
+    assert_eq!(&h["revision"], key);
+    assert_eq!(h["provenance"]["presentable"], false);
+    let receipt = json!({"revision":key,"celeris_frame":h["celeris_frame"],
+        "temps_final_s":h["temps_final_s"],"celeris_session_id":h["celeris_session_id"]});
+    (receipt, packet[start..].to_vec())
+}
+
+#[test]
+fn homonyms_stale_results_and_explicit_replay() {
+    let _guard = crate::routes_v3::SESSION_TEST.lock().unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut study = example();
+    let a = saved(dir, &study, &Value::Null);
+    let (result, fields) = replay(dir, &a);
+    let refused = post(dir, "export", &result, 403);
+    assert!(refused.body.contains("r04_blocked"));
+    study["domaine"]["hm0_large_m"] = json!(4.5);
+    let b = saved(dir, &study, &Value::Null);
+    assert_ne!(a["etude_id"], b["etude_id"]);
+    assert!(fields != replay(dir, &b).1);
+    let mut swapped = result.clone();
+    swapped["revision"] = b.clone();
+    post(dir, "export", &swapped, 409);
+    swapped["celeris_step_only"] = json!(true);
+    let step = |req: &Value| {
+        crate::routes_v3::handle_solver_domain2d_binary(&serde_json::to_vec(req).unwrap())
+    };
+    assert_eq!(step(&swapped).status, 409);
+    swapped["revision"] = a.clone();
+    assert_eq!(step(&swapped).status, 200);
+    post(dir, "export", &result, 409);
+    let mut substitution = a.clone();
+    substitution["sha256"] = b["sha256"].clone();
+    post(dir, "open", &substitution, 409);
+    let mut injected = a.clone();
+    injected["domaine"] = study["domaine"].clone();
+    post(dir, "replay", &injected, 400);
+    assert!(fields == replay(dir, &a).1);
+}
+
+#[test]
+fn only_one_successor_and_no_silent_overwrite() {
+    let _guard = crate::routes_v3::SESSION_TEST.lock().unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut study = example();
+    let first = saved(dir, &study, &Value::Null);
+    let (prior, _) = replay(dir, &first);
+    study["seuil_hm0_m"] = json!(0.25);
+    let second = saved(dir, &study, &first);
+    post(dir, "save", &json!({"parent":first,"etude":study}), 409);
+    post(dir, "export", &prior, 409);
+    assert_eq!(second["numero"], 2);
+    let open =
+        |key: &Value| serde_json::from_str::<Value>(&post(dir, "open", key, 200).body).unwrap();
+    assert_eq!(open(&first)["dossier"]["etude"]["seuil_hm0_m"], 0.4);
+    assert_eq!(open(&second)["dossier"]["parent"], first);
+    let (receipt, _) = replay(dir, &second);
+    let csv = study["domaine"]["terrain"]["texte"]
+        .as_str()
+        .unwrap()
+        .replace("-8", "-9");
+    study["domaine"]["terrain"]["texte"] = json!(csv);
+    let third = saved(dir, &study, &second);
+    assert_ne!(
+        open(&third)["dossier"]["terrain"]["sha256"],
+        open(&second)["dossier"]["terrain"]["sha256"]
+    );
+    post(dir, "export", &receipt, 409);
+    let mut damaged = open(&third);
+    damaged["dossier"]["etude"]["variante"] = json!("Autre");
+    fs::write(
+        dir.join(format!("{}.3.json", third["etude_id"].as_str().unwrap())),
+        damaged.to_string(),
+    )
+    .unwrap();
+    post(dir, "replay", &third, 500);
+    let index = route(dir, "GET", "/api/spatial-studies/list", b"")
+        .ok()
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&index.body).unwrap()["illisibles"],
+        1
+    );
+}
+
+#[test]
+fn concurrent_saves_preserve_a_single_successor() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let first = saved(dir, &example(), &Value::Null);
+    let barrier = std::sync::Barrier::new(2);
+    let write = |name| {
+        let mut study = example();
+        study["variante"] = json!(name);
+        let request = serde_json::to_vec(&json!({"parent":first,"etude":study})).unwrap();
+        barrier.wait();
+        let reply = route(dir, "POST", "/api/spatial-studies/save", &request).unwrap_or_else(|r| r);
+        (reply.status, name)
+    };
+    let mut replies = std::thread::scope(|s| {
+        let other = s.spawn(|| write("A"));
+        [write("B"), other.join().unwrap()]
+    });
+    replies.sort_by_key(|r| r.0);
+    assert_eq!([replies[0].0, replies[1].0], [201, 409]);
+    let id = serde_json::from_value(first["etude_id"].clone()).unwrap();
+    let winner = read(dir, id, 2).ok().unwrap();
+    assert_eq!(winner.dossier.etude.variante, replies[0].1);
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 2);
+}
+
+#[test]
+fn invalid_inputs_never_create_a_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut study = example();
+    study["domaine"]["terrain"]["texte"] = json!("x;z;cote");
+    post(dir.path(), "save", &json!({"etude":study}), 400);
+    let mut live = example();
+    live["domaine"]["celeris_session_id"] = json!("runtime");
+    post(dir.path(), "save", &json!({"etude":live}), 400);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+    assert!(!local_origin(Some("http://192.168.1.10")));
+    assert!(local_origin(Some("http://localhost:5173")));
+    assert!(local_origin(Some("http://tauri.localhost")));
+}

@@ -82,6 +82,17 @@ async fn handle_connection(
     let origin_allowed = is_allowed_origin(origin, &config.allowed_origins);
     let clean_path = target.split('?').next().unwrap_or(target);
 
+    // A CORS response header alone cannot stop a write from a foreign origin.
+    if clean_path.starts_with("/api/spatial-studies/")
+        && (!origin_allowed
+            || !stream_is_local(reader.get_ref())
+            || !crate::spatial_studies::local_origin(origin))
+    {
+        let mut s = reader.into_inner();
+        let _ = write_empty_response(&mut s, 403, "Forbidden", origin, false).await;
+        return;
+    }
+
     if method == "OPTIONS" {
         let mut s = reader.into_inner();
         if !origin_allowed {
@@ -193,6 +204,10 @@ async fn handle_connection(
     );
     let mut s = reader.into_inner();
     let _ = write_http_response(&mut s, origin, origin_allowed, &reply).await;
+}
+
+fn stream_is_local(stream: &TcpStream) -> bool {
+    stream.peer_addr().is_ok_and(|addr| addr.ip().is_loopback())
 }
 
 fn append_cors_headers(buf: &mut String, origin: Option<&str>, origin_allowed: bool) {

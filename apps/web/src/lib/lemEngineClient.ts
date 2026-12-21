@@ -1,6 +1,10 @@
 import type {
   ApercuTerrainDto,
   SourceTerrainDto,
+  SpatialRevisionRef,
+  SpatialStudyIndex,
+  SpatialStudyInput,
+  SpatialStudyRecord,
   BathymetryPropagateRequest,
   BathymetryPropagateResponse,
   CalibrateJumeauRequest,
@@ -167,6 +171,18 @@ export class LemEngineClient {
     return this.request<LemEngineHealthResponse>("GET", "/api/health", undefined, signal);
   }
 
+  listSpatialStudies(signal?: AbortSignal): Promise<SpatialStudyIndex> {
+    return this.request("GET", "/api/spatial-studies/list", undefined, signal);
+  }
+
+  saveSpatialStudy(etude: SpatialStudyInput, parent?: SpatialRevisionRef): Promise<SpatialRevisionRef> {
+    return this.request("POST", "/api/spatial-studies/save", { etude, parent });
+  }
+
+  openSpatialStudy(revision: SpatialRevisionRef, signal?: AbortSignal): Promise<SpatialStudyRecord> {
+    return this.request("POST", "/api/spatial-studies/open", revision, signal);
+  }
+
   checkHealth(signal?: AbortSignal): Promise<LemEngineHealthResponse> {
     return this.health(signal);
   }
@@ -293,10 +309,10 @@ export class LemEngineClient {
    * (`Float32Array` slices directly backed by the response `ArrayBuffer`).
    */
   async simulateDomain2DBinary(
-    req: Domain2DSimulateRequestDto | CelerisStepRequest,
+    req: Domain2DSimulateRequestDto | CelerisStepRequest | SpatialRevisionRef,
     signal?: AbortSignal
   ): Promise<Domain2DBinaryResult> {
-    const path = "/api/solver/domain2d/binary";
+    const path = "etude_id" in req ? "/api/spatial-studies/replay" : "/api/solver/domain2d/binary";
     const url = `${this.baseUrl}${path}`;
     let response: Response;
     try {
@@ -412,6 +428,7 @@ export class LemEngineClient {
   stepCelerisDomain2DBinary(
     params: {
       sessionId: string;
+      revision?: SpatialRevisionRef;
       frame: number;
       timeS: number;
       substeps?: number;
@@ -421,6 +438,7 @@ export class LemEngineClient {
     return this.simulateDomain2DBinary(
       {
         celeris_session_id: params.sessionId,
+        revision: params.revision,
         celeris_frame: params.frame,
         temps_final_s: params.timeS,
         celeris_step_only: true,

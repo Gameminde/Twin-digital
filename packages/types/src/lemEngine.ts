@@ -1396,7 +1396,46 @@ export interface Domain2DNavireBilanDto {
   verdict: string;
 }
 
+export interface SpatialRevisionRef {
+  etude_id: string;
+  numero: number;
+  sha256: string;
+}
+
+export interface SpatialStudyMetadata {
+  titre: string;
+  site_id: string;
+  variante: string;
+  seuil_hm0_m: number | null;
+}
+
+export interface SpatialStudyInput extends SpatialStudyMetadata {
+  domaine: Domain2DSimulateRequestDto;
+  carapaces: string[];
+  libelles_jauges: string[];
+}
+
+export interface SpatialStudyRecord {
+  revision: SpatialRevisionRef;
+  dossier: {
+    schema: number;
+    moteur: string;
+    terrain: ReferenceTerrainDto | null;
+    etude: SpatialStudyInput;
+  };
+}
+
+export interface SpatialStudyIndex {
+  revisions: (SpatialStudyMetadata & {
+    revision: SpatialRevisionRef;
+    cree_ms: number;
+    hm0_large_m: number;
+  })[];
+  illisibles: number;
+}
+
 export interface CelerisStepRequest {
+  revision?: SpatialRevisionRef;
   celeris_session_id: string;
   celeris_frame: number;
   temps_final_s: number;
@@ -1405,6 +1444,7 @@ export interface CelerisStepRequest {
 }
 
 export interface Domain2DHeaderDto {
+  revision?: SpatialRevisionRef;
   terrain?: ReferenceTerrainDto;
   celeris_session_id?: string;
   celeris_frame?: number;

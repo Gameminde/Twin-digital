@@ -749,6 +749,7 @@ pub struct SeaStateV2Dto {
 
 /// `POST /api/study/evaluate` — requête.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StudyEvaluateRequest {
     pub id: String,
     pub titre: String,
@@ -873,6 +874,7 @@ pub enum ExportFormatDto {
 
 /// `POST /api/study/export` — requête.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StudyExportRequest {
     pub titre: String,
     pub horodatage: String,

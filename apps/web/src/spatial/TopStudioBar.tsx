@@ -20,6 +20,7 @@ import {
 import type { ExtendedSpatialVisualLayerId } from "../twin3d/SpatialDomainScene3D.js";
 import { hasHydroLayer } from "../twin3d/hydroLayer.js";
 import { EXEMPLARY_STRUCTURES_CATALOG } from "./domain2dCatalog.js";
+import { inputSignature } from "./spatialArchive.js";
 import type { SpatialStudioBridgeHooks } from "./types.js";
 import { useSpatialStudio, useSpatialStudioV4 } from "./useSpatialStudioState.js";
 
@@ -74,11 +75,16 @@ export function TopStudioBar({ bridge }: { readonly bridge?: SpatialStudioBridge
           type="button"
           data-testid="open-project-launcher-btn"
           className="port-project-btn"
-          title={proj.projectName}
+          title={proj.archive
+            ? `${proj.projectName} · ${proj.archive.variante} · ${proj.archive.revision.sha256}`
+            : "Nouvelle étude, enregistrement et révisions"}
           onClick={() => actions.setProjectLauncherOpen(true)}
         >
           <FolderCog size={14} aria-hidden />
           <span className="truncate max-w-[148px]">{proj.projectName}</span>
+          {is3DMode && proj.archive && <b>R{proj.archive.revision.numero}{
+            proj.archive.signature !== inputSignature(proj, state.spatialWaveGauges ?? []) ? " *" : ""
+          }</b>}
         </button>
 
         {is3DMode && (
