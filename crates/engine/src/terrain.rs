@@ -6,11 +6,17 @@ use lem_physics::terrain::Terrain;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod controle;
+use controle::{Bilan, Ecart, FichierControle};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceTerrain {
     pub nom: String,
     pub texte: String,
+    // Omit absent extensions so the original revision fingerprints remain valid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controle: Option<FichierControle>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,12 +32,16 @@ pub struct ReferenceTerrain {
     pub min_zh_m: f64,
     pub max_zh_m: f64,
     pub profondeur_large_zh_m: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controle: Option<Bilan>,
 }
 
 #[derive(Serialize)]
 struct Apercu<'a> {
     reference: ReferenceTerrain,
     cotes_zh_m: &'a [f64],
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    ecarts: Vec<Ecart>,
 }
 
 fn axe(mut valeurs: Vec<f64>, nom: &str) -> Result<Vec<f64>, String> {
@@ -51,6 +61,16 @@ fn axe(mut valeurs: Vec<f64>, nom: &str) -> Result<Vec<f64>, String> {
 
 impl SourceTerrain {
     pub fn lire(&self) -> Result<(ReferenceTerrain, Terrain), String> {
+        let (reference, terrain, _) = self.examiner()?;
+        if let Some(bilan) = &reference.controle
+            && bilan.hors_tolerance != 0
+        {
+            return Err(format!("Contrôle du levé : {} cote(s) hors tolérance. Calcul suspendu.", bilan.hors_tolerance));
+        }
+        Ok((reference, terrain))
+    }
+
+    fn examiner(&self) -> Result<(ReferenceTerrain, Terrain, Vec<Ecart>), String> {
         if self.nom.trim().is_empty() || self.nom.len() > 255 || self.nom.contains(['/', '\\']) || self.nom.chars().any(char::is_control) {
             return Err("Nom de fichier invalide.".into());
         }
@@ -109,7 +129,7 @@ impl SourceTerrain {
         let largeur_m = xs[nx - 1] - xs[0];
         let longueur_m = zs[nz - 1] - zs[0];
         let t = Terrain::grille(nx, nz, largeur_m, longueur_m, cotes)?;
-        let reference = ReferenceTerrain {
+        let mut reference = ReferenceTerrain {
             nom: self.nom.clone(),
             sha256: Sha256::digest(self.texte.as_bytes()).iter().map(|b| format!("{b:02x}")).collect(),
             nx, nz, largeur_m, longueur_m,
@@ -118,8 +138,15 @@ impl SourceTerrain {
             min_zh_m: t.cotes().iter().copied().fold(f64::INFINITY, f64::min),
             max_zh_m: t.cotes().iter().copied().fold(f64::NEG_INFINITY, f64::max),
             profondeur_large_zh_m: t.profondeur_large(0.)?,
+            controle: None,
         };
-        Ok((reference, t))
+        let mut ecarts = Vec::new();
+        if let Some(fichier) = &self.controle {
+            let (bilan, lignes) = fichier.comparer(&reference, &t)?;
+            reference.controle = Some(bilan);
+            ecarts = lignes;
+        }
+        Ok((reference, t, ecarts))
     }
 }
 
@@ -128,8 +155,8 @@ pub fn inspecter(body: &[u8]) -> HttpReply {
         Ok(source) => source,
         Err(e) => return HttpReply::bad_request(format!("Fichier de terrain invalide : {e}")),
     };
-    match source.lire() {
-        Ok((reference, terrain)) => HttpReply::json(200, "OK", &Apercu { reference, cotes_zh_m: terrain.cotes() }),
+    match source.examiner() {
+        Ok((reference, terrain, ecarts)) => HttpReply::json(200, "OK", &Apercu { reference, cotes_zh_m: terrain.cotes(), ecarts }),
         Err(e) => HttpReply::bad_request(e),
     }
 }
@@ -139,7 +166,7 @@ mod tests {
     use super::*;
 
     fn lire(lignes: &str) -> Result<(ReferenceTerrain, Terrain), String> {
-        SourceTerrain { nom: "plan.csv".into(), texte: format!("\u{feff}x_m;z_m;cote_zh_m\r\n{lignes}") }.lire()
+        SourceTerrain { nom: "plan.csv".into(), texte: format!("\u{feff}x_m;z_m;cote_zh_m\r\n{lignes}"), controle: None }.lire()
     }
 
     #[test]

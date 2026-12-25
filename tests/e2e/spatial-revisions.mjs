@@ -1,5 +1,6 @@
 // Run after cargo build -p lem-engine. Uses only a temporary study directory.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs/promises";
@@ -19,9 +20,9 @@ async function stopEngine() {
   engine.kill();
   await stopped;
 }
-async function startEngine(port = "0") {
+async function startEngine(port = "0", studies = path.join(dir, "original")) {
   engine = spawn(engineBin, ["--port", port, "--host", "127.0.0.1"], {
-    env: { ...process.env, LEM_STUDIES_DIR: dir }, windowsHide: true,
+    env: { ...process.env, LEM_STUDIES_DIR: studies }, windowsHide: true,
     stdio: ["ignore", "ignore", "pipe"],
   });
   const lines = createInterface({ input: engine.stderr });
@@ -57,17 +58,38 @@ try {
   const button = name => page.getByRole("button", { name, exact: true });
   const history = () => page.getByTestId("open-revisions").click();
   const project = page.getByTestId("open-project-launcher-btn");
-  const replay = () => page.waitForResponse(r => r.url().endsWith("/spatial-studies/replay"), {timeout: 45000});
+  const replay = (window = page) => window.waitForResponse(r => r.url().endsWith("/spatial-studies/replay"), {timeout: 60000});
   const read = async response => {
     assert.equal(response.status(), 200, response.url());
     const data = await response.body();
     const pos = 16 + data.readUInt32LE(4);
     const h = JSON.parse(data.subarray(16, pos));
-    return { key: h.revision, data: data.subarray(pos), session: h.celeris_session_id };
+    return { key: h.revision, data: data.subarray(pos), session: h.celeris_session_id, check: h.terrain.controle };
   };
   await page.goto(server.resolvedUrls.local[0]);
-  await page.getByTestId("site-file").setInputFiles("crates/engine/tests/fixtures/port_pilote.csv");
+  const csv = "crates/engine/tests/fixtures/port_pilote.csv";
+  await page.getByTestId("site-file").setInputFiles(csv);
   await page.getByTestId("site-preview").waitFor();
+  const href = await page.getByLabel("Modèle de contrôle JSON").getAttribute("href");
+  const template = JSON.parse(decodeURIComponent(href.slice(href.indexOf(",") + 1)));
+  assert.equal(template.leve_sha256, createHash("sha256").update(await fs.readFile(csv)).digest("hex"));
+  assert.equal(template.tolerance_m, null);
+  const fiche = "crates/engine/tests/fixtures/port_pilote.controle.json";
+  const control = JSON.parse(await fs.readFile(fiche, "utf8"));
+  assert.equal(control.leve_sha256, template.leve_sha256);
+  control.temoins[0].cote_zh_m = -7.8;
+  await page.getByTestId("check-file").setInputFiles({
+    name: "temoins.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(control)),
+  });
+  const summary = page.getByTestId("check-summary");
+  await summary.filter({ hasText: "1 hors tolérance" }).waitFor();
+  assert.ok(await page.getByTestId("launcher-confirm-btn").isDisabled());
+  await summary.click();
+  await page.getByText("Témoin · T1").waitFor();
+  assert.match(await page.getByRole("table").innerText(), /-0,2 \(hors limite\)/);
+  if (process.env.LEM_CHECK_SCREENSHOT) await page.screenshot({ path: process.env.LEM_CHECK_SCREENSHOT });
+  await page.getByTestId("check-file").setInputFiles(fiche);
+  await summary.filter({ hasText: "Écarts dans la tolérance" }).waitFor();
   await page.getByTestId("launcher-confirm-btn").click();
   await project.click();
   await history();
@@ -76,6 +98,20 @@ try {
   await button("Enregistrer l’étude").click();
   const a = await read(await first);
   assert.equal(a.key.numero, 1);
+  assert.equal(a.check.sha256, createHash("sha256").update(await fs.readFile(fiche)).digest("hex"));
+  const other = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  other.on("pageerror", e => errors.push(e.message));
+  await other.routeWebSocket("**/*", socket => socket.close());
+  await other.goto(server.resolvedUrls.local[0]);
+  await other.getByTestId("open-revisions").click();
+  const secondWindow = replay(other);
+  await other.locator(".revision-entry").first().click();
+  const concurrent = await read(await secondWindow);
+  assert.deepEqual(concurrent.key, a.key);
+  assert.notEqual(concurrent.session, a.session);
+  await other.getByTestId("open-project-launcher-btn").click();
+  await other.getByTestId("open-revisions").click();
+  await other.getByLabel("Seuil Hm0 (m)", { exact: true }).fill("0,15");
   await project.click();
   await history();
   await page.getByLabel("Seuil Hm0 (m)", { exact: true }).fill("0,25");
@@ -85,8 +121,14 @@ try {
   assert.equal(b.key.etude_id, a.key.etude_id);
   assert.equal(b.key.numero, 2);
   assert.notEqual(a.key.sha256, b.key.sha256);
+  await other.getByRole("button", { name: "Enregistrer une révision" }).click();
+  await other.getByRole("alert").filter({ hasText: "périmé" }).waitFor();
+  assert.equal(await other.getByLabel("Seuil Hm0 (m)", { exact: true }).inputValue(), "0,15");
+  await other.close();
   await stopEngine();
-  assert.equal(await startEngine(new URL(base).port), base);
+  const restored = path.join(dir, "restauration");
+  await fs.cp(path.join(dir, "original"), restored, { recursive: true, force: false, errorOnExist: true });
+  assert.equal(await startEngine(new URL(base).port, restored), base);
   await page.reload();
   await history();
   const entries = page.locator(".revision-entry");
@@ -98,6 +140,7 @@ try {
   await entries.nth(1).click();
   const reloaded = await read(await again);
   assert.deepEqual(reloaded.key, a.key);
+  assert.deepEqual(reloaded.check, a.check);
   assert.notEqual(reloaded.session, a.session);
   assert.ok(reloaded.data.equals(a.data));
   await project.click();
@@ -110,7 +153,7 @@ try {
   await button("Enregistrer une révision").click();
   await page.getByRole("alert").filter({ hasText: "périmé" }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("Études : sauvegarde, R2, redémarrage moteur, rejeu R1 et conflit vérifiés.");
+  console.log("Études : contrôles du levé, conflit entre deux fenêtres, copie, restauration et rejeu vérifiés.");
 } finally {
   await browser?.close();
   await server?.close();

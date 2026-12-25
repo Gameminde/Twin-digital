@@ -1,6 +1,6 @@
 # LEM Studio | Pilotage
 
-**21 décembre 2026 · Version exploratoire.** [Cahier des charges v1.0](CAHIER_DES_CHARGES.md) : cible contractuelle. Cette page est le registre courant des jalons, preuves et blocages. Le [relevé du 26 novembre](archive/PILOTAGE_2026-11-26.md) et les audits décrivent leurs versions d'origine.
+**26 décembre 2026 · Version exploratoire.** [Cahier des charges v1.0](CAHIER_DES_CHARGES.md) : cible contractuelle. Cette page est le registre courant des jalons, preuves et blocages. Le [relevé du 26 novembre](archive/PILOTAGE_2026-11-26.md) et les audits décrivent leurs versions d'origine.
 
 **Mission :** avant la maquette, comparer l'agitation aux mêmes postes pour l'existant et deux implantations, puis éprouver les prévisions en bassin. Pas d'avis technique sur le domaine spatial à ce stade.
 
@@ -36,10 +36,13 @@ Les tests navigateur nécessitent Chromium et les dépendances du dépôt. Si la
 
 **Recette du 21/12, J1.1 :** 409 tests Rust réussis sur les quatre composants, puis deux tests ajoutés et moteur relancé (39/39, dont deux écritures concurrentes avec un seul successeur et rejet du mélange des exports). 915 tests Vitest réussis, typage et deux scripts Chromium ci-dessus réussis. Contrôle GitNexus : 57 parcours potentiellement touchés, risque critique sur le serveur et le studio partagés. Pas de fusion automatique ni de qualification hydraulique.
 
-### Suite de J1 · T08 reste ouvert
+### J1.2 · Contrôle du terrain initial
 
-1. Étendre la recette à deux fenêtres, à une restauration sur un second poste et au contrôle des versions de calcul. Maintenir la séparation entre note de coupe et futur rapport spatial.
-2. J1.2 : réserver hors Git un levé autorisé, ses repères, un profil de contrôle et deux plans cotés. Définir avec le LEM les marges et tolérances avant calcul. Une fixture ne remplace pas cette fourniture.
+[Guide et exemple](CONTROLE_LEVE.md). Comparaison de la grille à une coupe et à des témoins hors coupe, limites et date déclarées, contrôle de l'empreinte et des écarts verticaux. Joindre la fiche au CSV dans le lanceur. Sans fiche : exploration non qualifiée.
+
+Recette du 26/12 : 43 tests moteur, 915 tests Vitest et typage réussis. Chromium 1366 × 768 : dépassement bloqué, fiche corrigée, conflit entre deux fenêtres, copie hors processus, restauration dans un nouveau dossier sur le même PC, contrôles et sept champs identiques. Une version déclarée incompatible est consultable mais pas rejouable (test Rust).
+
+**Restent ouverts :** T08 (rapport spatial suspendu), restauration sur second PC, identification précise des compilations, réception P01 et maillage sur levé autorisé. Réserver hors Git le levé, ses repères, le profil indépendant, des témoins par zone et deux plans cotés. Définir les tolérances avec le LEM avant calcul.
 
 ## Preuve de départ
 

@@ -1308,6 +1308,35 @@ export interface Domain2DNavireRequestDto {
 export interface SourceTerrainDto {
   readonly nom: string;
   readonly texte: string;
+  readonly controle?: { readonly nom: string; readonly texte: string };
+}
+
+export interface BilanControleTerrainDto {
+  readonly nom: string;
+  readonly sha256: string;
+  readonly source: string;
+  readonly date_leve: string;
+  readonly repere_horizontal: string;
+  readonly rattachement_zh: string;
+  readonly origine_controles: string;
+  readonly tolerance_m: number;
+  readonly nb_profil: number;
+  readonly nb_temoins: number;
+  readonly hors_tolerance: number;
+  readonly biais_m: number;
+  readonly rmse_m: number;
+  readonly max_abs_m: number;
+  readonly id_max: string;
+}
+
+export interface EcartTerrainDto {
+  readonly id: string;
+  readonly x_m: number;
+  readonly z_m: number;
+  readonly cote_zh_m: number;
+  readonly grille_zh_m: number;
+  readonly ecart_m: number;
+  readonly hors_tolerance: boolean;
 }
 
 export interface ReferenceTerrainDto {
@@ -1322,11 +1351,13 @@ export interface ReferenceTerrainDto {
   readonly min_zh_m: number;
   readonly max_zh_m: number;
   readonly profondeur_large_zh_m: number;
+  readonly controle?: BilanControleTerrainDto;
 }
 
 export interface ApercuTerrainDto {
   readonly reference: ReferenceTerrainDto;
   readonly cotes_zh_m: readonly number[];
+  readonly ecarts?: readonly EcartTerrainDto[];
 }
 
 export interface Domain2DSimulateRequestDto {

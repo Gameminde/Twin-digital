@@ -101,7 +101,7 @@ import {
   type SpatialSelectedTarget,
   type SpatialWaveGaugeItem,
 } from "./domain2dCatalog.js";
-import { inputSignature, sameRevision } from "./spatialArchive.js";
+import { inputSignature, sameRevision, sameTerrain } from "./spatialArchive.js";
 import {
   buildCasePresetDefaults,
   buildProbeCheckRequest,
@@ -2387,8 +2387,8 @@ export function SpatialStudioProvider({
         if (!sameRevision(revision, res.header.revision)) {
           throw new LemEngineError("Révision du calcul incohérente.", 409, "spatial-studies/replay");
         }
-        if (curProj.terrain && (!res.is_lem3_celeris ||
-            res.header.terrain?.sha256 !== curProj.terrain.reference.sha256)) {
+        if ((curProj.terrain && !res.is_lem3_celeris) ||
+            !sameTerrain(res.header.terrain, curProj.terrain?.reference)) {
           setSpatialSolverStatus("error");
           setSpatialSolverError("Le moteur n’a pas confirmé le levé du site.");
           setCelerisLiveStreaming(false);
@@ -2468,7 +2468,7 @@ export function SpatialStudioProvider({
             const h = nextFrame.header;
             if (!nextFrame.is_lem3_celeris || h.celeris_session_id !== activeSessionId ||
                 !sameRevision(h.revision, spatialEngineResult.header.revision) ||
-                h.terrain?.sha256 !== spatialEngineResult.header.terrain?.sha256 ||
+                !sameTerrain(h.terrain, spatialEngineResult.header.terrain) ||
                 h.celeris_frame !== frame + 1 || !(h.temps_final_s > timeS)) {
               failStep("Trame Celeris incohérente. Relancer la simulation.");
               return;

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "leve_sha256": "79ad530822bc76dc5bc9836943ca7e8e8deb110b242fc8106848e1051ddac569",
+  "date_leve": "2026-01-02",
+  "source": "Plan synthétique",
+  "repere_horizontal": "XZ local",
+  "rattachement_zh": "ZH fictif",
+  "origine_controles": "Calcul manuel",
+  "tolerance_m": 0.05,
+  "emprise": {
+    "x_min_m": 1000,
+    "x_max_m": 1252,
+    "z_min_m": 2000,
+    "z_max_m": 2252,
+    "nx": 3,
+    "nz": 3
+  },
+  "profil": [
+    { "id": "P1", "x_m": 1100, "z_m": 2000, "cote_zh_m": -8 },
+    { "id": "P2", "x_m": 1100, "z_m": 2126, "cote_zh_m": -8 },
+    { "id": "P3", "x_m": 1100, "z_m": 2252, "cote_zh_m": -8 }
+  ],
+  "temoins": [
+    { "id": "T1", "x_m": 1180, "z_m": 2126, "cote_zh_m": -7.98 }
+  ]
+}

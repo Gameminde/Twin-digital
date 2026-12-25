@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Anchor, Compass, Droplets, FileDown, FolderOpen, Layers, Play, Shield, Upload, Waves, X } from "lucide-react";
 import { SpatialRevisions } from "./SpatialRevisions.js";
+import { ControleTerrain, modeleControle } from "./ControleTerrain.js";
 import type { TypeProjetHydrauliqueDto } from "@sbg-ops/types";
 import { buildPresetSpatialProject, type ActiveProjectModules, type SiteTerrain } from "./domain2dCatalog.js";
 import { useSpatialStudio } from "./useSpatialStudioState.js";
@@ -54,6 +55,7 @@ export function ProjectLauncherModal() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const fiche = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
 
   useEffect(() => () => pending.current?.abort(), []);
@@ -81,6 +83,32 @@ export function ProjectLauncherModal() {
     }
   };
 
+  const controler = async (file: File) => {
+    if (!site) return;
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    setLoading(true);
+    setError("");
+    try {
+      if (file.size > 256 * 1024) throw new Error("Fiche de contrôle : maximum 256 Kio.");
+      const texte = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
+      if (controller.signal.aborted) return;
+      const source = { ...site.source, controle: { nom: file.name, texte } };
+      const result = await client.inspectTerrain(source, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!result.reference.controle || result.reference.sha256 !== site.reference.sha256) {
+        throw new Error("Contrôle du levé non confirmé par le moteur.");
+      }
+      setSite({ ...result, source });
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Fiche non lisible.");
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  };
+
+  const horsTolerance = Boolean(site?.reference.controle?.hors_tolerance);
   if (!state.projectLauncherOpen) return null;
   if (historyOpen) return <SpatialRevisions back={() => setHistoryOpen(false)} />;
 
@@ -111,7 +139,7 @@ export function ProjectLauncherModal() {
   };
 
   const handleLaunch = () => {
-    if (error || loading) return;
+    if (error || loading || horsTolerance) return;
     actions.applySpatialProjectPreset(draftType, site ? {
       projectName: draftName.trim() || site.reference.nom,
       terrain: site,
@@ -182,7 +210,7 @@ export function ProjectLauncherModal() {
           {/* 2. Famille d'ouvrage / site */}
           <div>
             <span className="port-launcher-label">Famille d’étude</span>
-            <div className="port-launcher-grid">
+            <div className={site ? "port-launcher-grid site-families" : "port-launcher-grid"}>
               {PROJECT_FAMILIES.map((fam) => {
                 const active = draftType === fam.id;
                 return (
@@ -207,7 +235,7 @@ export function ProjectLauncherModal() {
                         <Shield size={14} aria-hidden />
                       )}
                     </div>
-                    <p className="port-family-desc">{fam.subtitle}</p>
+                    {!site && <p className="port-family-desc">{fam.subtitle}</p>}
                     {!site && <span className="port-family-meta">{fam.depthHint}</span>}
                   </button>
                 );
@@ -216,7 +244,7 @@ export function ProjectLauncherModal() {
           </div>
           <div className="site-import">
             <div className="site-import-row">
-              <strong>{loading ? "Contrôle du levé…" : site ? "Terrain importé · état initial" : "Terrain synthétique"}</strong>
+              <strong>{loading ? "Contrôle du levé…" : site ? site.reference.nom : "Terrain synthétique"}</strong>
               <input type="file" hidden ref={input} data-testid="site-file" accept=".csv,text/csv"
                 onChange={e => {
                   const file = e.target.files?.[0];
@@ -236,9 +264,25 @@ export function ProjectLauncherModal() {
             {site ? <div className="site-facts" data-testid="site-preview">
               <span>Emprise <b>{site.reference.largeur_m} × {site.reference.longueur_m} m</b></span>
               <span>Grille <b>{site.reference.nx} × {site.reference.nz}</b></span>
-              <span>Cotes <b>{site.reference.min_zh_m.toFixed(2)} à {site.reference.max_zh_m.toFixed(2)} m ZH</b></span>
+              <span>Cotes <b>{site.reference.min_zh_m.toFixed(2).replace(".", ",")} à {site.reference.max_zh_m.toFixed(2).replace(".", ",")} m ZH</b></span>
               <span>Houle <b>Au repos</b></span>
             </div> : draftType !== "barrage_hydraulique" && <small>Grille locale régulière · x_m ; z_m ; cote_zh_m · −Z au large, +Z à terre</small>}
+            {site && <>
+              <div className="site-import-row">
+                <strong>Coupe et points témoins</strong>
+                <input type="file" ref={fiche} hidden data-testid="check-file" accept=".json,application/json"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void controler(file);
+                  }} />
+                <a className="port-icon-btn" title="Modèle de contrôle JSON" aria-label="Modèle de contrôle JSON"
+                  download="controle-terrain.json" href={modeleControle(site.reference.sha256)}><FileDown size={15}/></a>
+                <button type="button" disabled={loading} className="port-secondary-btn"
+                  onClick={() => fiche.current?.click()}><Upload size={14}/>Importer la fiche JSON</button>
+              </div>
+              {!loading && !error && <ControleTerrain site={site} />}
+            </>}
           </div>
           {!site && <>
           <div>
@@ -358,12 +402,14 @@ export function ProjectLauncherModal() {
 
         <div className="port-launcher-foot">
           <span className="text-xs opacity-75">
-            {site ? "Site seul · sans ouvrages ni navire · données non qualifiées" : "Exemple paramétrique · données synthétiques"}
+            {!site ? "Exemple paramétrique · données synthétiques" :
+              error || horsTolerance ? "Ouverture suspendue · contrôle à corriger" :
+              site.reference.controle ? "Contrôle ponctuel · site non qualifié" : "Exploration · sans contrôle indépendant"}
           </span>
           <button
             type="button"
             data-testid="launcher-confirm-btn"
-            disabled={loading || Boolean(error)}
+            disabled={loading || Boolean(error) || horsTolerance}
             className="port-simulate-cta"
             onClick={handleLaunch}
           >

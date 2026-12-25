@@ -1,4 +1,4 @@
-import type { SpatialRevisionRef, SpatialStudyInput, SpatialStudyMetadata } from "@sbg-ops/types";
+import type { ReferenceTerrainDto, SpatialRevisionRef, SpatialStudyInput, SpatialStudyMetadata } from "@sbg-ops/types";
 import type { LemEngineClient } from "../lib/lemEngineClient.js";
 import {
   buildPresetSpatialProject, toDomain2DSimulateRequest,
@@ -8,6 +8,10 @@ import type { BreakwaterArmorKind } from "./portTwinPhysics.js";
 
 export function sameRevision(a?: SpatialRevisionRef, b?: SpatialRevisionRef) {
   return a?.etude_id === b?.etude_id && a?.numero === b?.numero && a?.sha256 === b?.sha256;
+}
+
+export function sameTerrain(a?: ReferenceTerrainDto | null, b?: ReferenceTerrainDto | null) {
+  return a?.sha256 === b?.sha256 && a?.controle?.sha256 === b?.controle?.sha256;
 }
 
 export function createSpatialInput(
@@ -48,8 +52,10 @@ export async function restoreSpatialStudy(
   const { domaine: d, carapaces, libelles_jauges, ...metadata } = dossier.etude;
   const preset = buildPresetSpatialProject(d.type_projet);
   const terrain = d.terrain && { ...await client.inspectTerrain(d.terrain, signal), source: d.terrain };
-  if (terrain?.reference.sha256 !== dossier.terrain?.sha256) {
-    throw new Error("Empreinte du terrain incohérente.");
+  if (!sameTerrain(terrain?.reference, dossier.terrain) ||
+      Boolean(terrain?.reference.controle) !== Boolean(d.terrain?.controle) ||
+      terrain?.reference.controle?.hors_tolerance) {
+    throw new Error("Le levé ou sa fiche de contrôle ne correspond pas à la révision.");
   }
   const gauges = (d.jauges ?? []).map((g, i) => ({
     id: g.id, xM: g.x_m, zM: g.z_m, label: libelles_jauges[i],

@@ -37,6 +37,46 @@ fn replay(dir: &Path, key: &Value) -> (Value, Vec<u8>) {
 }
 
 #[test]
+fn fiche_pilote_sauvegarde_uniquement_si_conforme() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut study = example();
+    let source = &mut study["domaine"]["terrain"];
+    source["controle"] = json!({
+        "nom": "port_pilote.controle.json",
+        "texte": include_str!("../../tests/fixtures/port_pilote.controle.json")
+    });
+    let first = saved(dir, &study, &Value::Null);
+    let record: Value = serde_json::from_str(&post(dir, "open", &first, 200).body).unwrap();
+    let bilan = &record["dossier"]["terrain"]["controle"];
+    assert_eq!(bilan["hors_tolerance"], 0);
+    assert!((bilan["max_abs_m"].as_f64().unwrap() - 0.02).abs() < 1e-12);
+    let texte = &mut study["domaine"]["terrain"]["controle"]["texte"];
+    *texte = json!(texte.as_str().unwrap().replace("-7.98", "-7.80"));
+    post(dir, "save", &json!({"etude":study,"parent":first}), 400);
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
+}
+
+#[test]
+fn ancienne_version_consultable_sans_rejeu() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let key = saved(dir, &example(), &Value::Null);
+    let id = serde_json::from_value(key["etude_id"].clone()).unwrap();
+    let mut record = read(dir, id, 1).ok().unwrap();
+    record.dossier.moteur = "lem-engine/ancien".into();
+    record.revision = fingerprint(&record.dossier).ok().unwrap();
+    let bytes = serde_json::to_vec(&record).unwrap();
+    fs::write(path(dir, id, 1), &bytes).unwrap();
+    let ancienne = json!(record.revision);
+    post(dir, "open", &ancienne, 200);
+    assert!(post(dir, "replay", &ancienne, 400).body.contains("Version du moteur"));
+    let nouvelle = saved(dir, &example(), &ancienne);
+    assert_eq!(nouvelle["numero"], 2);
+    assert_eq!(fs::read(path(dir, id, 1)).unwrap(), bytes);
+}
+
+#[test]
 fn homonyms_stale_results_and_explicit_replay() {
     let _guard = crate::routes_v3::SESSION_TEST.lock().unwrap();
     let tmp = tempfile::tempdir().unwrap();

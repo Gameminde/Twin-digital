@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ControleTerrain } from "./ControleTerrain.js";
 import { coteLevee, type SpatialDomainProjectConfig } from "./domain2dCatalog";
 
 export function TerrainProfile({ project, onChange }: {
@@ -54,6 +55,7 @@ export function TerrainProfile({ project, onChange }: {
         <span>Origine fichier</span>
         <span>{f(ref.centre_x_m)} ; {f(ref.centre_z_m)} m</span>
       </div>
+      {ref.controle ? <ControleTerrain site={site} /> : <span className="site-filename">Sans contrôle indépendant</span>}
     </section>
   );
 }

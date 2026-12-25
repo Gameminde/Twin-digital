@@ -1,0 +1,3 @@
+# Keep the exact bytes referenced by the synthetic control sheet on every OS.
+port_pilote.csv text eol=lf
+port_pilote.controle.json text eol=lf
