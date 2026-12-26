@@ -14,6 +14,10 @@
 8. Après placement d'une grille, tracer un axe à deux sommets au minimum. La **coupe du maillage** suit les faces de la grille, même si une crête se trouve entre deux sommets. Son curseur déplace le repère blanc dans le plan ou la perspective. Distance horizontale cumulée, cotes en m ZH positives vers le haut, échelles horizontale et verticale distinctes. Intersections avec les lignes, colonnes et diagonales des triangles du rendu, interpolation linéaire entre intersections ; ni interpolation bilinéaire du solveur, ni profondeur d'eau. Au-delà de 32 000 points de coupe, la ligne et le profil sont suspendus ; les sommets restent disponibles. Pas de profil ZH sur la carte.
 9. Nommer le site puis **Enregistrer le site**. Après modification, **Enregistrer la révision** ajoute une version sans remplacer la précédente. **Atlas** ramène à l'emprise et demande confirmation en cas de modifications non sauvegardées. Rouvrir avec **Sites enregistrés** (pas avec « Ouvrir le site 3D », qui part d'une emprise vierge). Filtrer par nom, date de levé, source ou identifiant, et éventuellement par égalité exacte d'emprise. **Créer une copie** repart en R1 sous un autre identifiant. Les scénarios locaux et leurs révisions restent indépendants.
 
+## Construction 1:1
+
+**Tracer un axe → Configurer un ouvrage → Créer depuis l'axe**. Le panneau **Ouvrages** regroupe les dimensions, musoirs, matériaux, coupe par tronçon et métrés. Le support doit être une grille déclarée ou une cote hypothétique saisie explicitement. La vue du dessus est orthographique. Les ouvrages enregistrés sont reconstruits à la relecture. Voir [la fiche de contrôle S01](OUVRAGES_1_1.md) pour le cas manuel, les exportations, les limites de construction et la distinction avec le calcul hydraulique.
+
 ## Contrôles et reprise
 
 Les deux modèles JSON téléchargeables sont liés par SHA-256 au CSV UTF-8 exact, fins de lignes et éventuelle marque BOM comprises. Les compléter à partir de pièces du LEM, pas à partir du résultat attendu. Un nouvel import de CSV réussi retire les fiches précédentes et nécessite une nouvelle déclaration. Un refus de lecture laisse le fichier précédent en place.

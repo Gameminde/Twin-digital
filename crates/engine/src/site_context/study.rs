@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 
 mod campaign;
+mod works;
+use works::{Model, Works};
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -20,6 +22,8 @@ pub(crate) struct GeographicStudy {
     controle_xy: Option<Attachment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     campagnes: Option<Attachment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    projet: Option<Works>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -133,7 +137,15 @@ impl Attachment {
     }
 }
 
-type Inspection = Result<(Option<ReferenceTerrain>, Option<Check>, Option<Value>), String>;
+type Inspection = Result<
+    (
+        Option<ReferenceTerrain>,
+        Option<Check>,
+        Option<Value>,
+        Vec<Model>,
+    ),
+    String,
+>;
 
 #[cfg(test)]
 mod tests {
@@ -173,6 +185,7 @@ mod tests {
             terrain: Some(source.clone()),
             declaration: true,
             campagnes: None,
+            projet: None,
             controle_xy: Some(Attachment {
                 nom: "xy.json".into(),
                 texte: f.to_string(),
@@ -219,9 +232,13 @@ impl GeographicStudy {
             if self.declaration || self.controle_xy.is_some() {
                 return Err("Levé requis pour confirmer le repère ou joindre des témoins.".into());
             }
-            return Ok((None, None, inventory));
+            let models = match &self.projet {
+                Some(project) => project.build(self.frame, None)?,
+                None => Vec::new(),
+            };
+            return Ok((None, None, inventory, models));
         };
-        let (reference, _) = source.lire()?;
+        let (reference, terrain) = source.lire()?;
         if (reference.largeur_m - self.frame.width).abs() > 1e-6
             || (reference.longueur_m - self.frame.height).abs() > 1e-6
         {
@@ -232,7 +249,14 @@ impl GeographicStudy {
             .as_ref()
             .map(|file| file.compare(self.frame, &reference))
             .transpose()?;
-        Ok((Some(reference), check, inventory))
+        let models = match &self.projet {
+            Some(project) if self.declaration => {
+                project.build(self.frame, Some((&reference, &terrain)))?
+            }
+            Some(_) => return Err("Confirmer le repère du levé avant de construire.".into()),
+            None => Vec::new(),
+        };
+        Ok((Some(reference), check, inventory, models))
     }
 
     pub(crate) fn validate(&self) -> Inspection {
@@ -253,6 +277,7 @@ impl GeographicStudy {
             "terrain": terrain, "declaration": self.declaration,
             "controle_xy": self.controle_xy.is_some(),
             "campagnes":self.campagnes.as_ref().map(|c| &c.nom),
+            "ouvrages":self.projet.as_ref().map_or(0,|p|p.ouvrages.len()),
         })
     }
 }

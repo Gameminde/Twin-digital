@@ -81,13 +81,14 @@ export function SiteHistory({ frame, close, restore }: {
       <div className="site-list">
         {(!rows || !rows.length || busy) && !error &&
           <p role="status">{!rows || busy ? "Lecture en cours…" : "Aucune révision trouvée."}</p>}
-        {rows?.map(({ revision, titre, frame: f, terrain: t, sommets, cree_ms, declaration, controle_xy, campagnes }) =>
+        {rows?.map(({ revision, titre, frame: f, terrain: t, sommets, cree_ms, declaration, controle_xy, campagnes, ouvrages }) =>
           <button key={revision.sha256} disabled={busy} onClick={() => void open(revision)}
             className="site-entry" title={revision.etude_id}>
             <span><strong>{titre} · R{revision.numero}</strong>
               <small>{date.format(cree_ms)} · {revision.etude_id.slice(0,8)} · {sommets} sommet(s)</small>
               <small>{f.width} × {f.height} m · {f.bearing}° · {f.center.lat}° N, {f.center.lon}° E</small>
               {campagnes && <small>Campagnes : {campagnes}</small>}
+              {!!ouvrages && <small>{ouvrages} ouvrage(s)</small>}
             </span>
             <span>{t ? <>
               <b>{t.nom} · {t.nx} × {t.nz}</b>

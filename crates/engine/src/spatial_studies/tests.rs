@@ -2,6 +2,79 @@ use super::*;
 use serde_json::Value;
 
 #[test]
+fn coastal_works_rebuild_same_mesh_and_reject_invalid_revision() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let frame = json!({"center":{"lat":36.82387,"lon":5.8898},"width":252.0,"height":252.0,"bearing":35.0});
+    let context = crate::site_context::prepare_site(&serde_json::to_vec(&frame).unwrap());
+    let context: Value = serde_json::from_str(&context.body).unwrap();
+    let project = json!({"plan_zh_m":null,"ouvrages":[{
+        "nom":"Digue 1","axe":[[-50.,0.],[50.,0.]],"crete_zh_m":2.0,"largeur_m":6.0,
+        "gauche_h_v":1.0,"droite_h_v":2.0,"debut_arrondi":false,"fin_arrondie":false,
+        "materiau":"Roche","porosite":0.4,"masse_volumique_kg_m3":2500.
+    }]});
+    let study = json!({"titre":"Test ouvrage", "frame":frame, "edition":context["edition"],
+        "satellite":context["satellite"],"axe":[], "declaration":true,
+        "terrain":example()["domaine"]["terrain"], "projet":project});
+    let mesh = |s:&Value| -> Value {
+        serde_json::from_str(&post(dir,"sites/works",s,200).body).unwrap()
+    };
+    let near = |a:&Value,b:f64| assert!((a.as_f64().unwrap()-b).abs()<1e-6,"{a} != {b}");
+    let first = mesh(&study);
+    near(&first[0]["volume_m3"],21000.);
+    near(&first[0]["emprise_m2"],3600.);
+    near(&first[0]["volume_solide_m3"],12600.);
+    near(&first[0]["masse_t"],31500.);
+    let revision:Value = serde_json::from_str(&post(dir,"sites/save",&json!({"etude":study}),201).body).unwrap();
+    let reopened:Value = serde_json::from_str(&post(dir,"sites/open",&revision,200).body).unwrap();
+    assert_eq!(mesh(&reopened["dossier"]["etude"]),first);
+    let mut flat=study.clone();
+    flat["terrain"]=Value::Null;
+    flat["declaration"]=json!(false);
+    flat["projet"]["plan_zh_m"]=json!(-8.);
+    near(&mesh(&flat)[0]["volume_m3"],21000.);
+    let mut inclined=study.clone();
+    inclined["terrain"]["texte"]=json!("x_m;z_m;cote_zh_m\n0;0;-10\n252;0;-6\n0;252;-10\n252;252;-6\n");
+    // h(x)=10-4x/252. Integrate 6h + 1.5h^2 from -50 to +50.
+    near(&mesh(&inclined)[0]["volume_m3"],21000.+1.5*(4_f64/252.).powi(2)*100_f64.powi(3)/12.);
+    let mut pier=study.clone();
+    pier["projet"]["ouvrages"][0]["gauche_h_v"]=json!(0.);
+    pier["projet"]["ouvrages"][0]["droite_h_v"]=json!(0.);
+    let pier_mesh=mesh(&pier);
+    near(&pier_mesh[0]["volume_m3"],6000.);
+    assert!(pier_mesh[0]["parois"].as_array().unwrap().len()>=8);
+    let mut rounded=study.clone();
+    let work=&mut rounded["projet"]["ouvrages"][0];
+    work["gauche_h_v"]=json!(2.);
+    work["debut_arrondi"]=json!(true);
+    work["fin_arrondie"]=json!(true);
+    let polygon_area=32.*(std::f64::consts::PI/32.).sin();
+    near(&mesh(&rounded)[0]["volume_m3"],26000.+polygon_area*10.*(9.+69.+529.)/3.);
+    let mut bent=study.clone();
+    bent["projet"]["ouvrages"][0]["axe"]=json!([[-50.,0.],[0.,0.],[0.,50.]]);
+    assert_eq!(mesh(&bent)[0]["troncons"].as_array().unwrap().len(),2);
+    let mut pair=study.clone();
+    let mut second=project["ouvrages"][0].clone();
+    second["nom"]=json!("B");
+    pair["projet"]["ouvrages"].as_array_mut().unwrap().push(second);
+    post(dir,"sites/works",&pair,400);
+    pair["projet"]["ouvrages"][1]["axe"]=json!([[-50.,70.],[50.,70.]]);
+    assert_eq!(mesh(&pair)[0],first[0]);
+    for (pointer,v) in [
+        ("/projet/ouvrages/0/porosite",json!(1.)),
+        ("/projet/ouvrages/0/axe",json!([[0.,0.],[100.,120.]])),
+        ("/projet/ouvrages/0/axe",json!([[0.,0.],[10.,0.],[0.,0.]])),
+        ("/projet/ouvrages/0/crete_zh_m",json!(-9.)),
+        ("/projet/plan_zh_m",json!(-8.)),
+        ("/declaration",json!(false)),
+    ] {
+        let mut bad=study.clone();
+        *bad.pointer_mut(pointer).unwrap()=v;
+        post(dir,"sites/save",&json!({"parent":revision,"etude":bad}),400);
+    }
+}
+
+#[test]
 fn campaign_inventory_never_fills_gaps_or_merges_depths() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();

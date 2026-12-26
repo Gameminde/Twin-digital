@@ -10,6 +10,8 @@ import { pilot, toGeoJson, worldPoint, type Frame, type LocalPoint, type SiteCon
 import { siteScene, type Inspection, type Tool } from "./siteScene.js";
 import { section, type SectionPoint } from "./siteProfile.js";
 import { SiteSection } from "./SiteSection.js";
+import { WorkEditor } from "./WorkEditor.js";
+import type { Slice, WorkModel } from "./works.js";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const names = { building:"Bâtiment", pier:"Jetée", coast:"Trait de côte" };
@@ -37,15 +39,48 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
   const [inventory, setInventory] = useState<CampaignIndex | null>(opened?.inventaire ?? null);
   const [stationId, setStationId] = useState<string>();
   const station = inventory?.stations.find(s => s.id === stationId && s.dans_emprise);
-  const [baseline, setBaseline] = useState({ title, points, file, survey, xy, campaigns });
+  const [project, setProject] = useState(original?.projet);
+  const [editing, setEditing] = useState(!!original?.projet);
+  const [active, setActive] = useState(0);
+  const [hidden, setHidden] = useState(false);
+  const [baseline, setBaseline] = useState({ title, points, file, survey, xy, campaigns, project });
   const dirty = title !== baseline.title || points !== baseline.points || file !== baseline.file ||
-    survey !== baseline.survey || xy !== baseline.xy || campaigns !== baseline.campaigns;
+    survey !== baseline.survey || xy !== baseline.xy || campaigns !== baseline.campaigns || project !== baseline.project;
   const [reading, setReading] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof siteScene> | null>(null);
   const pending = useRef<AbortController | null>(null);
   const rejected = !!check?.hors_tolerance || !!file?.reference.controle?.hors_tolerance;
   const terrain = survey && !rejected ? file : undefined;
+  const design = useMemo(() => site && project ? {
+    titre:"Géométrie", frame, edition:site.edition, satellite:site.satellite, axe:[],
+    terrain:file?.source ?? null, declaration:survey, controle_xy:xy, projet:project,
+  } : undefined,[site, frame, file, survey, xy, project]);
+  const [preview, setPreview] = useState<{ request:SiteStudy; models?:WorkModel[]; problem?:string }>();
+  const current = preview && preview.request === design ? preview : undefined;
+  const models = current?.models;
+  const plane = !terrain && preview?.models ? preview.request.projet?.plan_zh_m ?? null : null;
+  const issue = current?.problem ?? "";
+  useEffect(() => {
+    if (!design) { setPreview(undefined); return; }
+    if (design.projet.ouvrages.some(w=>![w.crete_zh_m,w.largeur_m,w.gauche_h_v,w.droite_h_v,
+      w.porosite,w.masse_volumique_kg_m3,...w.axe.flat()].every(Number.isFinite)) ||
+      (design.projet.plan_zh_m!==null && !Number.isFinite(design.projet.plan_zh_m))) {
+      setPreview({request:design,problem:"Une valeur numérique est manquante."});
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await client.buildWorks(design,controller.signal);
+        if (!controller.signal.aborted) setPreview({request:design,models:result});
+      } catch (e) {
+        if (!controller.signal.aborted) setPreview({request:design,problem:e instanceof Error ? e.message : "Calcul géométrique refusé."});
+      }
+    },250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  },[client,design]);
+  const markSlice = useCallback((slice:Slice) => scene.current?.works.slice(hidden ? [] : slice),[hidden]);
   const add = useCallback((p: LocalPoint) => setPoints(prev => {
     const last = prev.at(-1);
     if (prev.length >= 4096 || (last && last[0] === p[0] && last[1] === p[1])) return prev;
@@ -57,14 +92,14 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
       width: frame.width, height: frame.height,
       nx: terrain?.reference.nx ?? site.grid,
       nz: terrain?.reference.nz ?? site.grid,
-      level: i => Math.fround(terrain ? terrain.cotes_zh_m[i] : site.surface[i][2]),
+      level: i => Math.fround(terrain ? terrain.cotes_zh_m[i] : plane ?? site.surface[i][2]),
     }, points);
-  }, [site, terrain, frame, points]);
+  }, [site, terrain, plane, frame, points]);
   const mark = useCallback((p: SectionPoint | null) => scene.current?.mark(p), []);
   const selected = site && pick?.id != null ? site.objects[pick.id] : null;
   const coordinates = pick && worldPoint(frame,pick.point);
   const ref = file?.reference;
-  const blocked = !site || reading || saving || rejected || !title.trim();
+  const blocked = !site || reading || saving || rejected || !title.trim() || (!!project && !models);
   const leave = () => {
     if (!dirty || window.confirm("Quitter le site sans enregistrer les modifications ?")) back();
   };
@@ -93,10 +128,14 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
   useLayoutEffect(() => {
     if (!site || !host.current || failure) return;
     const fail = () => setFailure("Vue 3D indisponible. Vérifier WebGL et les données locales.");
-    try { scene.current = siteScene(host.current, site, terrain, setPick, add, fail); }
+    try { scene.current = siteScene(host.current, site, terrain, setPick, add, fail, plane); }
     catch (e) { console.error(e); fail(); }
     return () => { scene.current?.dispose(); scene.current = null; };
-  }, [site, terrain, failure, add]);
+  }, [site, terrain, failure, add, plane]);
+
+  useEffect(() => {
+    scene.current?.works.replace(project, hidden ? undefined : models, active);
+  },[site, terrain, plane, models, project, hidden, active]);
 
   useEffect(() => {
     scene.current?.update(tool, points, pick, coast, built, samples);
@@ -104,12 +143,12 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
 
   useEffect(() => {
     scene.current?.locate(station?.local ?? null);
-  }, [site, terrain, station]);
+  }, [site, terrain, plane, station]);
 
   const study = (context: SiteContext): SiteStudy => ({
     titre: title, frame, edition: context.edition, satellite: context.satellite, axe: points,
     terrain: file?.source ?? null, declaration: survey, controle_xy: xy,
-    campagnes: campaigns,
+    campagnes: campaigns, projet:project,
   });
 
   const persist = async (copy: boolean) => {
@@ -119,7 +158,7 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
     try {
       const key = await client.saveSite(study(site), copy ? undefined : revision);
       setRevision(key);
-      setBaseline({ title, points, file, survey, xy, campaigns });
+      setBaseline({ title, points, file, survey, xy, campaigns, project });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Enregistrement impossible.");
     } finally { setSaving(false); }
@@ -137,7 +176,7 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
       if (controller.signal.aborted) return;
       const attachment = { nom:input.name, texte };
       if (kind === "stations") {
-        const result = await client.inspectCampaigns({ ...study(site), campagnes: attachment }, controller.signal);
+        const result = await client.inspectCampaigns({ ...study(site), projet:undefined, campagnes: attachment }, controller.signal);
         if (controller.signal.aborted) return;
         setInventory(result);
         setStationId(undefined);
@@ -145,7 +184,7 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
         return;
       }
       if (kind === "xy") {
-        const result = await client.checkSite({ ...study(site), controle_xy: attachment }, controller.signal);
+        const result = await client.checkSite({ ...study(site), projet:undefined, controle_xy: attachment }, controller.signal);
         if (controller.signal.aborted || !result) return;
         setXY(attachment);
         setCheck(result);
@@ -188,7 +227,7 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
     </div>
   );
   const save = async () => {
-    if (!site || points.length < 2) return;
+    if (!site) return;
     const base = toGeoJson(pilot, frame);
     const axis = {
       type:"Feature", properties: {
@@ -198,8 +237,30 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
       geometry:{type:"LineString", coordinates:points.map(p => worldPoint(frame,p))},
     };
     try {
-      await writeExportFile("djendjen-axe.geojson", JSON.stringify({ ...base, features:[...base.features,axis] }), "geojson");
+      const features = [...base.features, ...(points.length>=2 ? [axis] : [])];
+      const designs = project?.ouvrages.map(({axe,...spec})=>({
+        type:"Feature", properties:{role:"axe_ouvrage",...spec, hydraulique:false, plan_zh_m:project.plan_zh_m,
+          grille_declaree_sha256:terrain?.reference.sha256},
+        geometry:{type:"LineString",coordinates:axe.map(p=>worldPoint(frame,p))},
+      })) ?? [];
+      await writeExportFile("djendjen-axe.geojson", JSON.stringify({ ...base, features:[...features,...designs] }), "geojson");
     } catch { setError("Export impossible."); }
+  };
+  const report = async () => {
+    if (!project || !models || !site) return;
+    try {
+      const ouvrages = project.ouvrages.map((work,i) => {
+        const {longueur_m,emprise_m2,volume_m3,volume_solide_m3,masse_t}=models[i];
+        return {...work,longueur_m,emprise_m2,volume_m3,volume_solide_m3,masse_t};
+      });
+      await writeExportFile("metre-ouvrages.json",JSON.stringify({
+        titre:title,revision:dirty ? null : revision,frame,edition:site.edition, hydraulique:false,
+        statut:"Géométrie exploratoire 1:1, matériau homogène, sans avis de dimensionnement",
+        plan_hypothetique_zh_m:project.plan_zh_m, leve_sha256:terrain?.reference.sha256, ouvrages,
+        volume_brut_total_m3:models.reduce((s,m)=>s+m.volume_m3,0),
+        masse_seche_totale_t:models.reduce((s,m)=>s+m.masse_t,0),
+      },null,2),"json");
+    } catch { setError("Export du métré impossible."); }
   };
 
   return (
@@ -212,7 +273,7 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
         <span className="site-version" role="status" title={revision?.sha256}>
           {saving ? "Enregistrement…" : (revision ? "R" + revision.numero : "Nouveau") + (dirty ? " · modifié" : revision ? " · enregistré" : "")}
         </span>
-        <button onClick={() => void save()} disabled={points.length<2}><Download />Exporter l’axe</button>
+        <button onClick={() => void save()} disabled={(!project && points.length<2) || (!!project && !models)}><Download />Exporter l’axe</button>
         {revision && <button title="Créer une copie" aria-label="Créer une copie" disabled={blocked}
           onClick={() => void persist(true)}><Copy /></button>}
         <button className="atlas-cta" onClick={() => void persist(false)} disabled={blocked || (!!revision && !dirty)}>
@@ -231,7 +292,8 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
               <button title="Annuler le dernier point" aria-label="Annuler le dernier point" disabled={!points.length}
                 onClick={() => setPoints(p => p.slice(0,-1))}><Undo2 /></button>
             </div>}
-          <div className="atlas-source">{terrain ? "Cotes déclarées · m ZH" : "Copernicus Sentinel-2 modifié · 26/06/2025 · 10 m"}</div>
+          <div className="atlas-source">{terrain ? "Cotes déclarées · m ZH" :
+            "Sentinel-2 · 26/06/2025 · 10 m"+(plane!==null ? " · Fond hypothétique · "+fmt(plane)+" m ZH" : "")}</div>
           {station && <button className="site-location" title="Masquer la position" onClick={() => setStationId(undefined)}>
             <span />{station.id} · position en plan<X />
           </button>}
@@ -239,11 +301,23 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
             <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
             <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a>
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
-            {!terrain && <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">Mapzen</a>}
+            {!terrain && plane===null && <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">Mapzen</a>}
           </div>
         </section>
         <aside className="atlas-panel">
-          <div className="atlas-fields">
+          <div className="work-tabs">
+            <button aria-pressed={!editing} onClick={()=>setEditing(false)}>Site et levé</button>
+            <button aria-pressed={editing} onClick={()=>setEditing(true)}>Ouvrages{project ? " · "+project.ouvrages.length : ""}</button>
+          </div>
+          {editing ? <WorkEditor project={project} models={models} index={active} points={points}
+            problem={issue} survey={!!terrain} unplaced={!!file && !terrain} select={setActive}
+            change={next=>{setProject(next); setPick(null);}} hidden={hidden} toggle={()=>setHidden(!hidden)}
+            mark={markSlice} focus={()=>scene.current?.focusWork(active)} report={()=>void report()}
+            create={next=>{
+              setActive(next.ouvrages.length-1);
+              setProject(next); setPoints([]); setTool("select"); setHidden(false); setPick(null);
+            }}/>
+          : <div className="atlas-fields">
             <section>
               <div className="atlas-row"><h2>Emprise WGS84</h2><span>{fmt(frame.bearing)}° nord vrai</span></div>
               <div className="site-value">{fmt(frame.width)} × {fmt(frame.height)} m</div>
@@ -251,10 +325,10 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
             </section>
             <section>
               <h2>Couches du site</h2>
-              <div className="atlas-note">{terrain ? "Grille locale · repère déclaré" : "Relief terrestre indicatif · Mapzen"}</div>
+              <div className="atlas-note">{terrain ? "Grille locale · repère déclaré" : plane!==null ? "Plan hypothétique" : "Relief terrestre indicatif · Mapzen"}</div>
               <label className="site-layer"><input type="checkbox" checked={coast} onChange={() => { setCoast(!coast); setPick(null); }} />Trait de côte OSM</label>
-              <label className="site-layer"><input type="checkbox" disabled={survey} checked={built && !survey} onChange={() => { setBuilt(!built); setPick(null); }} />Bâti et jetées OSM</label>
-              {site && !survey && <div className="atlas-note">{site.objects.filter(f=>f.kind==="building").length} empreintes · {site.objects.filter(f=>f.kind==="pier").length} jetées · hauteurs indicatives</div>}
+              <label className="site-layer"><input type="checkbox" disabled={survey || plane!==null} checked={built && !survey && plane===null} onChange={() => { setBuilt(!built); setPick(null); }} />Bâti et jetées OSM</label>
+              {site && !survey && plane===null && <div className="atlas-note">{site.objects.filter(f=>f.kind==="building").length} empreintes · {site.objects.filter(f=>f.kind==="pier").length} jetées · hauteurs indicatives</div>}
               {pick && coordinates && <div className="site-inspect" data-testid="site-pick">
                 <div className="atlas-row"><b>{selected ? names[selected.kind] : "Point du site"}</b>
                   <button onClick={()=>setPick(null)} aria-label="Fermer la sélection"><X /></button>
@@ -274,6 +348,7 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
               {points.length >= 4096 && <div className="atlas-warning">Limite de 4 096 sommets atteinte.</div>}
               {!samples && <div className="atlas-warning">Plus de 32 000 intersections : tracé 3D et coupe suspendus.</div>}
               {terrain && samples && samples.length > 1 && <SiteSection samples={samples} mark={mark} />}
+              {points.length>=2 && <button className="work-create" onClick={()=>setEditing(true)}>Configurer un ouvrage</button>}
             </section>
             <section>
               <h2>Levé du laboratoire</h2>
@@ -288,7 +363,13 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
                   Cotes : {fmt(ref.min_zh_m)} à {fmt(ref.max_zh_m)} m ZH<br />
                   Centre source : X {fmt(ref.centre_x_m)} · Z {fmt(ref.centre_z_m)} m
                 </div>
-                <label className="site-layer"><input type="checkbox" checked={survey} disabled={reading || rejected} onChange={() => {setSurvey(!survey);setPick(null);}} />
+                <label className="site-layer"><input type="checkbox" checked={survey} disabled={reading || rejected} onChange={() => {
+                  if (!survey && project && project.plan_zh_m!==null) {
+                    if (!window.confirm("Remplacer le plan hypothétique par ce levé pour tous les ouvrages ?")) return;
+                    setProject({...project,plan_zh_m:null});
+                  }
+                  setSurvey(!survey);setPick(null);
+                }} />
                   Je confirme le même centre et les axes de l’emprise (+X droite, +Z bas), cotes en m ZH</label>
                 {importCheck("zh", "Contrôle des cotes ZH", modeleControle(ref.sha256))}
                 <ControleTerrain site={file} />
@@ -329,8 +410,9 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
                 <SiteCampaigns inventory={inventory} selected={stationId} select={setStationId} />
               </> : <div className="atlas-note">Houle · Niveaux · ADCP fixe</div>}
             </section>
-          </div>
+          </div>}
           <footer>
+            {!editing && issue && <div className="atlas-warning">{issue}</div>}
             {error && <div role="alert" className="atlas-warning">{error}</div>}
             <div className="atlas-row"><Focus size={16} /><b>Calcul hydraulique bloqué</b></div>
             <div className="atlas-note">{rejected ? "Hors tolérance · enregistrement bloqué" :

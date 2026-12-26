@@ -1,6 +1,7 @@
 import type { ReferenceTerrainDto, SourceTerrainDto, SpatialRevisionRef } from "@sbg-ops/types";
 import type { Frame, LocalPoint } from "./atlas.js";
 import type { SiteTerrain } from "../domain2dCatalog.js";
+import type { Works } from "./works.js";
 
 export type Attachment = Pick<SourceTerrainDto, "nom" | "texte">;
 export interface SiteStudy {
@@ -13,6 +14,7 @@ export interface SiteStudy {
   declaration: boolean;
   controle_xy: Attachment | null;
   campagnes?: Attachment;
+  projet?: Works;
 }
 
 export interface CampaignIndex {
@@ -73,6 +75,7 @@ export interface SiteIndex {
     declaration: boolean;
     controle_xy: boolean;
     campagnes: string | null;
+    ouvrages: number;
   }[];
 }
 

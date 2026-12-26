@@ -1,0 +1,188 @@
+import { useEffect, useMemo, useState } from "react";
+import { Crosshair, Download, Eye, EyeOff, Plus, Trash2, Undo2, X } from "lucide-react";
+import type { LocalPoint } from "./atlas.js";
+import { formatMeasure as fmt, sliceMetrics, transverse, type Slice, type Work, type WorkModel, type Works } from "./works.js";
+
+type Props = {
+  project?: Works;
+  models?: WorkModel[];
+  index: number;
+  points: LocalPoint[];
+  survey: boolean;
+  unplaced: boolean;
+  problem: string;
+  hidden: boolean;
+  toggle: () => void;
+  change: (next?: Works) => void;
+  select: (index:number) => void;
+  create: (next:Works) => void;
+  focus: () => void;
+  report: () => void;
+  mark: (slice:Slice) => void;
+};
+
+function CrossSection({ model, work, mark }: { model: WorkModel; work: Work; mark: Props["mark"] }) {
+  const [segment,setSegment] = useState(0);
+  const [percent,setPercent] = useState(50);
+  const reach = Math.min(segment,model.troncons.length-1);
+  const slice = useMemo(()=>transverse(model,work,reach,percent/100),[work,model,reach,percent]);
+  useEffect(()=>{
+    mark(slice);
+    return ()=>mark([]);
+  },[mark,slice]);
+  const {area,width}=sliceMetrics(slice);
+  if (!slice.length) return <div className="atlas-warning">Coupe indisponible.</div>;
+  const left=slice[0][0].x, right=slice[slice.length-1][1].x;
+  const bottom=slice.reduce((v,[a,b])=>Math.min(v,a.bed,b.bed),work.crete_zh_m);
+  const scale=Math.min(292/(right-left),100/(work.crete_zh_m-bottom));
+  const x=(d:number)=>150+(d-(right+left)/2)*scale;
+  const y=(h:number)=>106-(h-bottom)*scale;
+  return <>
+    <div className="atlas-row"><h2>Coupe transversale</h2>
+      <select aria-label="Tronçon de coupe" value={reach} onChange={e=>setSegment(Number(e.target.value))}>
+        {model.troncons.map((_,i)=><option key={i} value={i}>T{i+1} · {percent} %</option>)}
+      </select>
+    </div>
+    {slice.length>0 && <>
+      <svg className="work-cut" data-testid="work-cut" viewBox="0 0 300 112" aria-label="Section de remblai à échelle égale">
+        {slice.map(([a,b],i)=><g key={i}>
+          <polygon points={[x(a.x),y(a.top),x(b.x),y(b.top),x(b.x),y(b.bed),x(a.x),y(a.bed)].join(" ")}
+            fill="#ad8554" stroke="#ad8554" strokeWidth="0.7" />
+          <line x1={x(a.x)} y1={y(a.bed)} x2={x(b.x)} y2={y(b.bed)} stroke="#7ce6d4" strokeWidth={2}/>
+          <line x1={x(a.x)} y1={y(a.top)} x2={x(b.x)} y2={y(b.top)} stroke="#ffe4ae" strokeWidth={1.6}/>
+        </g>)}
+        <line x1={x(0)} y1="2" x2={x(0)} y2="110" stroke="white" strokeDasharray="4 4"/>
+      </svg>
+      <div className="atlas-row"><span>Largeur cumulée {fmt(width)} m</span><strong>{fmt(area)} m²</strong></div>
+    </>}
+    <input type="range" aria-label="Position de coupe du tronçon" min={1} max={99} value={percent}
+      onChange={e=>setPercent(Number(e.target.value))}/>
+    <div className="atlas-note">Tronçon seul · échelles identiques · fond en vert</div>
+  </>;
+}
+
+export function WorkEditor({project,models,index,points,survey,unplaced,problem,hidden,
+  toggle,change,select,create,focus,report,mark}: Props) {
+  const work=project?.ouvrages[index];
+  const model=models?.[index];
+  const [level,setLevel]=useState("");
+  const [undo,setUndo]=useState<Works>();
+  const flat=project?.plan_zh_m ?? (level.trim() ? Number(level.replace(",",".")) : NaN);
+  const canCreate = points.length>=2 && points.length<=128 && !unplaced &&
+    (survey || Number.isFinite(flat)) && (!project || project.ouvrages.length<12);
+  const add = () => {
+    if (!canCreate) return;
+    const all=project?.ouvrages ?? [];
+    let n=all.length+1;
+    while (all.some(w=>w.nom.trim()==="Digue "+n)) n++;
+    const next:Work={
+      nom:"Digue "+n, axe:points, crete_zh_m:3, largeur_m:6,
+      gauche_h_v:1.5,droite_h_v:1.5,debut_arrondi:false,fin_arrondie:true,
+      materiau:"Enrochement",porosite:0.35,masse_volumique_kg_m3:2650,
+    };
+    setUndo(undefined);
+    create({plan_zh_m:survey ? null : flat,ouvrages:[...all,next]});
+  };
+  const patch = (fields:Partial<Work>) => {
+    if (!project) return;
+    setUndo(project);
+    change({...project,ouvrages:project.ouvrages.map((w,i)=>i===index ? {...w,...fields} : w)});
+  };
+  const remove = () => {
+    if (!project || !work || !window.confirm("Retirer « "+work.nom+" » et son axe du projet ?")) return;
+    const remaining=project.ouvrages.filter((_,i)=>i!==index);
+    setUndo(undefined);
+    select(Math.max(0,index-1));
+    change(remaining.length ? {...project,ouvrages:remaining} : undefined);
+  };
+  const field = (label:string,value:number,set:(v:number)=>void,step=0.1) =>
+    <label>{label}<input type="number" step={step} aria-label={label} value={Number.isFinite(value) ? value : ""}
+      onChange={e=>set(e.target.valueAsNumber)} /></label>;
+  const updatePoint = (i:number,k:number,v:number) => {
+    if (!work) return;
+    const axe=work.axe.slice();
+    axe[i]=[...axe[i]];
+    axe[i][k]=v;
+    patch({axe});
+  };
+
+  return <div className="atlas-fields work-fields">
+    <section>
+      <div className="atlas-row"><h2>Ouvrages 1:1</h2>
+        <span>{survey ? "Levé déclaré" : unplaced ? "Levé à rattacher" : "Plan hypothétique"}</span>
+      </div>
+      {!survey && !unplaced && !project && <label className="work-level">Fond hypothétique (m ZH)
+        <input aria-label="Fond hypothétique (m ZH)" type="number" step="0.1" value={level} onChange={e=>setLevel(e.target.value)}/>
+      </label>}
+      {(!project || points.length>0) && <button className="work-create" onClick={add} disabled={!canCreate}>
+        <Plus/>Créer depuis l’axe · {points.length} pts
+      </button>}
+      {points.length>128 && <div className="atlas-warning">128 sommets maximum par ouvrage.</div>}
+      {unplaced && <div className="atlas-warning">Repère de grille non confirmé.</div>}
+      {project && work && <div className="work-selector">
+        <select aria-label="Ouvrage actif" value={index} onChange={e=>{select(Number(e.target.value));setUndo(undefined);}}>
+          {project.ouvrages.map((w,i)=><option key={i} value={i}>{i+1} · {w.nom}</option>)}
+        </select>
+        <button title="Cadrer l’ouvrage" aria-label="Cadrer l’ouvrage" onClick={focus} disabled={!model || hidden}><Crosshair/></button>
+        <button title={hidden?"Afficher les ouvrages":"Masquer les ouvrages"} aria-label={hidden?"Afficher les ouvrages":"Masquer les ouvrages"}
+          onClick={toggle}>{hidden?<EyeOff/>:<Eye/>}</button>
+        <button title="Retirer l’ouvrage" aria-label="Retirer l’ouvrage" onClick={remove}><Trash2/></button>
+      </div>}
+      {problem && <div className="atlas-warning" role="alert">{problem}</div>}
+      {project && !models && !problem && <div role="status" className="atlas-note">Calcul géométrique…</div>}
+      {model && <div className="work-quantities" data-testid="work-quantities">
+        <div>Volume brut<strong>{fmt(model.volume_m3)} m³</strong></div>
+        <div>Emprise<strong>{fmt(model.emprise_m2)} m²</strong></div>
+        <div>Volume solide<strong>{fmt(model.volume_solide_m3)} m³</strong></div>
+        <div>Masse sèche<strong>{fmt(model.masse_t)} t</strong></div>
+      </div>}
+    </section>
+    {work && project && <>
+      <section>
+        <div className="atlas-row"><h2>Section type</h2>
+          <button title="Annuler la dernière édition" aria-label="Annuler la dernière édition" disabled={!undo}
+            onClick={()=>{change(undo);setUndo(undefined);}}><Undo2/></button>
+        </div>
+        <div className="atlas-grid">
+          <label>Nom<input aria-label="Nom de l’ouvrage" value={work.nom} onChange={e=>patch({nom:e.target.value})}/></label>
+          {project.plan_zh_m!==null ? field("Fond supposé (m ZH)",project.plan_zh_m,v=>{
+            setUndo(project);change({...project,plan_zh_m:v});
+          }) : <div className="atlas-area">Support<strong>Grille ZH</strong></div>}
+          {field("Crête (m ZH)",work.crete_zh_m,v=>patch({crete_zh_m:v}))}
+          {field("Largeur crête (m)",work.largeur_m,v=>patch({largeur_m:v}))}
+          {field("Gauche (H/V)",work.gauche_h_v,v=>patch({gauche_h_v:v}))}
+          {field("Droite (H/V)",work.droite_h_v,v=>patch({droite_h_v:v}))}
+        </div>
+        <div className="atlas-row">
+          <label className="site-layer"><input type="checkbox" checked={work.debut_arrondi}
+            onChange={e=>patch({debut_arrondi:e.target.checked})}/>Musoir début</label>
+          <label className="site-layer"><input type="checkbox" checked={work.fin_arrondie}
+            onChange={e=>patch({fin_arrondie:e.target.checked})}/>Musoir fin</label>
+        </div>
+        <details>
+          <summary>Matériau homogène · hypothèse</summary>
+          <label className="work-level">Matériau<input aria-label="Matériau" value={work.materiau}
+            onChange={e=>patch({materiau:e.target.value})}/></label>
+          <div className="atlas-grid">
+            {field("Porosité (0 à <1)",work.porosite,v=>patch({porosite:v}),0.01)}
+            {field("Masse vol. (kg/m³)",work.masse_volumique_kg_m3,v=>patch({masse_volumique_kg_m3:v}),10)}
+          </div>
+        </details>
+        <details>
+          <summary>Axe local · {work.axe.length} pts {model && "· "+fmt(model.longueur_m)+" m"}</summary>
+          {work.axe.map(([x,z],i)=><div key={i} className="work-point">
+            {field("X"+(i+1)+" (m)",x,v=>updatePoint(i,0,v))}
+            {field("Z"+(i+1)+" (m)",z,v=>updatePoint(i,1,v))}
+            <button aria-label={"Retirer le point "+(i+1)} title="Retirer le point" disabled={work.axe.length<=2}
+              onClick={()=>patch({axe:work.axe.filter((_,j)=>j!==i)})}><X/></button>
+          </div>)}
+          {points.length>=2 && points.length<=128 && <button onClick={()=>patch({axe:points})}>Remplacer par l’axe tracé</button>}
+        </details>
+      </section>
+      {model && <section>
+        <CrossSection key={index} model={model} work={work} mark={mark}/>
+        <button className="work-create" onClick={report}><Download/>Métré du projet · JSON</button>
+      </section>}
+    </>}
+  </div>;
+}

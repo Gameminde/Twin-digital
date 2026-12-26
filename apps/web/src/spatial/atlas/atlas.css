@@ -203,6 +203,32 @@
 .site-entry strong { color: var(--active); font-size: 14px; }
 .site-entry small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .site-entry span { min-width: 0; }
+.work-tabs { display: flex; gap: 4px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.work-tabs button { flex: 1; height: 31px; }
+.atlas .work-create { margin-top: 9px; width: 100%; border-color: #557479; }
+.work-fields .atlas-grid { gap: 7px 12px; }
+.work-fields input:not([type="checkbox"]), .work-fields select {
+  width: 100%; height: 30px; padding: 0 7px; font-size: 13px; color: #fff;
+}
+.work-fields input[type="range"] { accent-color: var(--active); cursor: ew-resize; margin: 0; }
+.work-fields .atlas-row select { width: auto; }
+.work-fields details { border-top: 1px solid var(--line); }
+.work-fields summary { cursor: pointer; padding: 7px 0; }
+.work-fields details[open] { padding-bottom: 8px; }
+.work-selector, .work-point { display: grid; align-items: end; gap: 5px; margin-top: 7px; }
+.work-selector { grid-template-columns: minmax(0,1fr) repeat(3,30px); }
+.work-point { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 30px; }
+.work-level { margin-top: 6px; display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 8px; }
+.work-selector button, .work-point button { width: 30px; height: 30px; padding: 0; }
+.work-quantities { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; margin-top: 10px; }
+.work-quantities div, .work-point label, .work-level { font-size: 12px; color: var(--muted); }
+.work-quantities strong { display: block; color: #f8dfac; font-size: 14px; overflow-wrap: anywhere; }
+.work-cut { display: block; width: 100%; height: 103px; margin: 6px 0; background: #111d20; }
+.work-fields .site-layer { font-size: 12px; }
+.atlas .work-fields section { padding: 12px 16px; }
+.work-fields .atlas-warning { overflow-wrap: anywhere; }
+.work-fields .atlas-note { margin-top: 6px; }
+.work-fields .atlas-row strong { color: var(--active); }
 @media (max-width: 1180px) {
   .atlas-head { gap: 7px; padding: 0 10px; }
   .atlas-head button { padding: 0 8px; }

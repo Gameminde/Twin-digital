@@ -4,6 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { ApercuTerrainDto } from "@sbg-ops/types";
 import type { LocalPoint, SiteContext, SiteFeature } from "./atlas.js";
 import { meshLevel, type SectionPoint } from "./siteProfile.js";
+import { worksLayer } from "./worksLayer.js";
 
 export type Tool = "select" | "draw";
 export type CameraView = "plan" | "perspective";
@@ -12,13 +13,16 @@ export type Inspection = { id: number | null; point: LocalPoint; level: number }
 export function siteScene(
   host: HTMLElement, site: SiteContext, terrain: ApercuTerrainDto | undefined,
   inspect: (value: Inspection | null) => void, add: (p: LocalPoint) => void, fail: () => void,
+  plane: number | null = null,
 ) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: false });
   const canvas = renderer.domElement;
   host.appendChild(canvas);
   renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio));
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(36, 1, 0.5, 60000);
+  const perspective = new T.PerspectiveCamera(36, 1, 0.5, 60000);
+  const plan = new T.OrthographicCamera(-1,1,1,-1,0.1,60000);
+  let camera: T.PerspectiveCamera | T.OrthographicCamera = perspective;
   const controls = new OrbitControls(camera, canvas);
   controls.maxPolarAngle = Math.PI * 0.472;
   controls.enableDamping = false;
@@ -61,11 +65,12 @@ export function siteScene(
       const h = terrain.cotes_zh_m[i];
       ground.attributes.position.setY(i,h);
       const t = high === low ? 0.5 : (h-low)/(high-low);
-      depths.setHSL(0.62-t*0.49, 0.6, 0.32+t*0.34, T.SRGBColorSpace);
+      if (low===high) depths.setHex(0x275563);
+      else depths.setHSL(0.62-t*0.49, 0.5, 0.27+t*0.38, T.SRGBColorSpace);
       colors.setXYZ(i,depths.r,depths.g,depths.b);
     } else {
       const [u,v,h] = site.surface[i];
-      ground.attributes.position.setY(i,h);
+      ground.attributes.position.setY(i,plane ?? h);
       ground.attributes.uv.setXY(i,u,1-v);
     }
   }
@@ -129,7 +134,7 @@ export function siteScene(
   line.renderOrder = 1;
   scene.add(line);
   objects.push(line);
-  if (!terrain) {
+  if (!terrain && plane === null) {
     outlines("building",0xdbedee);
     outlines("pier",0xffa453);
   }
@@ -161,7 +166,7 @@ export function siteScene(
     if (!surface) { inspect(null); return; }
     const point: LocalPoint = [surface.point.x,surface.point.z];
     if (tool === "draw") { add(point); return; }
-    ray.params.Line.threshold = controls.getDistance()*3/r.height;
+    ray.params.Line.threshold = (camera===plan ? (plan.top-plan.bottom)/plan.zoom : controls.getDistance())*3/r.height;
     const hit = ray.intersectObjects(objects.filter(obj => obj.visible),false)[0];
     const id = !hit ? null : hit.object === line ? lineId :
       hit.faceIndex == null ? null : pickIds.get(hit.object)?.[hit.faceIndex] ?? null;
@@ -174,10 +179,21 @@ export function siteScene(
   let view: CameraView = "perspective";
   function fit(next: CameraView) {
     view = next;
-    const distance = Math.max(height,width/camera.aspect) / (2*Math.tan(Math.PI/10));
+    const aspect=perspective.aspect;
+    const extent=Math.max(height,width/aspect);
+    const distance = extent / (2*Math.tan(Math.PI/10));
+    camera=next==="plan" ? plan : perspective;
+    controls.object=camera;
+    controls.enableRotate=camera===perspective;
+    plan.top=extent*0.605;
+    plan.bottom=-plan.top;
+    plan.right=plan.top*aspect;
+    plan.left=-plan.right;
+    plan.zoom=1;
+    plan.updateProjectionMatrix();
     controls.target.set(0, terrain ? (low+high)/2 : elevation([0,0]),0);
     const direction = next === "plan" ? new T.Vector3(0,1,0.00001) : new T.Vector3(0.13,0.77,0.76);
-    camera.position.copy(controls.target).addScaledVector(direction.normalize(), distance * (next === "plan" ? 1.21 : 1.29));
+    camera.position.copy(controls.target).addScaledVector(direction.normalize(), next==="plan" ? Math.max(600,distance) : distance*1.29);
     controls.update();
     draw();
   }
@@ -185,15 +201,33 @@ export function siteScene(
     const {clientWidth:w,clientHeight:h} = host;
     if (!w || !h) return;
     renderer.setSize(w,h);
-    camera.aspect = w/h;
-    camera.updateProjectionMatrix();
+    perspective.aspect = w/h;
+    perspective.updateProjectionMatrix();
     fit(view);
   };
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
+  const works = worksLayer(scene, draw);
   return {
     fit,
+    works,
+    focusWork(index:number) {
+      const box = works.bounds(index);
+      if (!box || box.isEmpty()) return;
+      const sphere=box.getBoundingSphere(new T.Sphere());
+      const angle=Math.atan(Math.tan(Math.PI/10)*Math.min(1,perspective.aspect));
+      const distance=Math.max(controls.minDistance,1.12*sphere.radius/Math.sin(angle));
+      controls.target.copy(sphere.center);
+      const direction=view==="plan" ? new T.Vector3(0,1,0.00001) : new T.Vector3(0.34,0.63,0.92);
+      if (camera===plan) {
+        plan.zoom=Math.min(plan.right,plan.top)/(sphere.radius*1.12);
+        plan.updateProjectionMatrix();
+      }
+      camera.position.copy(controls.target).addScaledVector(direction.normalize(),camera===plan ? Math.max(600,distance) : distance);
+      controls.update();
+      draw();
+    },
     locate(p: LocalPoint | null) {
       station.visible = p !== null;
       if (p) station.position.set(p[0],elevation(p),p[1]);
@@ -217,7 +251,7 @@ export function siteScene(
       const id = selectedPoint?.id;
       if (selectedPoint) {
         const [x,z] = selectedPoint.point;
-        const r = controls.getDistance()*0.006;
+        const r = (camera===plan ? (plan.top-plan.bottom)/plan.zoom : controls.getDistance())*0.006;
         selected.push(toVector([x-r,z]),toVector([x+r,z]),toVector([x,z-r]),toVector([x,z+r]));
       }
       if (id != null) {
