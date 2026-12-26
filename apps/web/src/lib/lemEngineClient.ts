@@ -1,5 +1,5 @@
 import type { Frame, SiteContext } from "../spatial/atlas/atlas.js";
-import type { CheckXY, SiteIndex, SiteRecord, SiteStudy } from "../spatial/atlas/siteArchive.js";
+import type { CampaignIndex, CheckXY, SiteIndex, SiteRecord, SiteStudy } from "../spatial/atlas/siteArchive.js";
 import type {
   ApercuTerrainDto,
   SourceTerrainDto,
@@ -211,6 +211,10 @@ export class LemEngineClient {
 
   checkSite(etude: SiteStudy, signal?: AbortSignal): Promise<CheckXY | null> {
     return this.request("POST", "/api/spatial-studies/sites/check", etude, signal);
+  }
+
+  inspectCampaigns(etude: SiteStudy, signal?: AbortSignal): Promise<CampaignIndex> {
+    return this.request("POST", "/api/spatial-studies/sites/campaigns", etude, signal);
   }
 
   catalog(signal?: AbortSignal): Promise<CatalogResponse> {

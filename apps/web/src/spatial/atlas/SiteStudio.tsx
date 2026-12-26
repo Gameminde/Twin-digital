@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowLeft, Box, Copy, Download, Focus, Map, MousePointer2, Route, Save, Undo2, Upload, X } from "lucide-react";
 import type { SiteTerrain } from "../domain2dCatalog.js";
 import { ControleTerrain, modeleControle } from "../ControleTerrain.js";
-import { xyTemplate, type Attachment, type CheckXY, type OpenSite, type SiteStudy } from "./siteArchive.js";
+import { xyTemplate, type Attachment, type CampaignIndex, type CheckXY, type OpenSite, type SiteStudy } from "./siteArchive.js";
+import { SiteCampaigns } from "./SiteCampaigns.js";
 import { writeExportFile } from "../../lib/tauriBridge.js";
 import { useSpatialStudio } from "../useSpatialStudioState.js";
 import { pilot, toGeoJson, worldPoint, type Frame, type LocalPoint, type SiteContext } from "./atlas.js";
@@ -32,9 +33,13 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
   const [survey, setSurvey] = useState(original?.declaration ?? false);
   const [xy, setXY] = useState<Attachment | null>(original?.controle_xy ?? null);
   const [check, setCheck] = useState<CheckXY | null>(opened?.planimetrie ?? null);
-  const [baseline, setBaseline] = useState({ title, points, file, survey, xy });
+  const [campaigns, setCampaigns] = useState(original?.campagnes);
+  const [inventory, setInventory] = useState<CampaignIndex | null>(opened?.inventaire ?? null);
+  const [stationId, setStationId] = useState<string>();
+  const station = inventory?.stations.find(s => s.id === stationId && s.dans_emprise);
+  const [baseline, setBaseline] = useState({ title, points, file, survey, xy, campaigns });
   const dirty = title !== baseline.title || points !== baseline.points || file !== baseline.file ||
-    survey !== baseline.survey || xy !== baseline.xy;
+    survey !== baseline.survey || xy !== baseline.xy || campaigns !== baseline.campaigns;
   const [reading, setReading] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof siteScene> | null>(null);
@@ -97,9 +102,14 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
     scene.current?.update(tool, points, pick, coast, built, samples);
   }, [site, terrain, tool, points, pick, coast, built, samples]);
 
+  useEffect(() => {
+    scene.current?.locate(station?.local ?? null);
+  }, [site, terrain, station]);
+
   const study = (context: SiteContext): SiteStudy => ({
     titre: title, frame, edition: context.edition, satellite: context.satellite, axe: points,
     terrain: file?.source ?? null, declaration: survey, controle_xy: xy,
+    campagnes: campaigns,
   });
 
   const persist = async (copy: boolean) => {
@@ -109,13 +119,13 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
     try {
       const key = await client.saveSite(study(site), copy ? undefined : revision);
       setRevision(key);
-      setBaseline({ title, points, file, survey, xy });
+      setBaseline({ title, points, file, survey, xy, campaigns });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Enregistrement impossible.");
     } finally { setSaving(false); }
   };
 
-  const load = async (input: File, kind: "csv" | "zh" | "xy" = "csv") => {
+  const load = async (input: File, kind: "csv" | "zh" | "xy" | "stations" = "csv") => {
     if (!site || reading || saving) return;
     setError("");
     setReading(true);
@@ -126,6 +136,14 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
       const texte = new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(await input.arrayBuffer());
       if (controller.signal.aborted) return;
       const attachment = { nom:input.name, texte };
+      if (kind === "stations") {
+        const result = await client.inspectCampaigns({ ...study(site), campagnes: attachment }, controller.signal);
+        if (controller.signal.aborted) return;
+        setInventory(result);
+        setStationId(undefined);
+        setCampaigns(attachment);
+        return;
+      }
       if (kind === "xy") {
         const result = await client.checkSite({ ...study(site), controle_xy: attachment }, controller.signal);
         if (controller.signal.aborted || !result) return;
@@ -214,6 +232,9 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
                 onClick={() => setPoints(p => p.slice(0,-1))}><Undo2 /></button>
             </div>}
           <div className="atlas-source">{terrain ? "Cotes déclarées · m ZH" : "Copernicus Sentinel-2 modifié · 26/06/2025 · 10 m"}</div>
+          {station && <button className="site-location" title="Masquer la position" onClick={() => setStationId(undefined)}>
+            <span />{station.id} · position en plan<X />
+          </button>}
           <div className="atlas-credit">
             <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
             <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a>
@@ -289,6 +310,24 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
                   </div>
                 </details>}
               </>}
+            </section>
+            <section>
+              <div className="atlas-row">
+                <h2>Campagnes en mer</h2>
+                {campaigns && <button aria-label="Retirer les campagnes" title="Retirer les campagnes" disabled={reading || saving}
+                  onClick={() => { setCampaigns(undefined); setInventory(null); setStationId(undefined); setError(""); }}><X /></button>}
+              </div>
+              <label className="site-file"><Upload size={15} />{campaigns ? "Remplacer l’inventaire" : "Importer les stations JSON"}
+                <input aria-label="Campagnes en mer" type="file" accept=".json" disabled={reading || saving || !site}
+                  onChange={e => {
+                    const f=e.target.files?.[0]; if (f) void load(f, "stations");
+                    e.target.value="";
+                  }} />
+              </label>
+              {campaigns && inventory ? <>
+                <div className="site-inspect">{campaigns.nom} · {inventory.stations.length} station(s)</div>
+                <SiteCampaigns inventory={inventory} selected={stationId} select={setStationId} />
+              </> : <div className="atlas-note">Houle · Niveaux · ADCP fixe</div>}
             </section>
           </div>
           <footer>

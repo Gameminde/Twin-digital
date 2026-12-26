@@ -12,6 +12,33 @@ export interface SiteStudy {
   terrain: SourceTerrainDto | null;
   declaration: boolean;
   controle_xy: Attachment | null;
+  campagnes?: Attachment;
+}
+
+export interface CampaignIndex {
+  debut_utc: string;
+  fin_utc: string;
+  stations: {
+    id: string;
+    type: "adcp" | "houle" | "niveau";
+    source: string;
+    repere: string;
+    horloge: string;
+    local: LocalPoint;
+    dans_emprise: boolean;
+    debut_utc: string;
+    fin_utc: string;
+    pas_s: number;
+    mesures: number;
+    dans_fenetre: number;
+    couverture: "complete" | "partielle" | "absente";
+    manquants: number;
+    lacunes: { avant: string; apres: string; manquants: number }[];
+    premier_profil: {
+      utc: string;
+      cellules: { profondeur_m: number; est_m_s: number; nord_m_s: number }[];
+    } | null;
+  }[];
 }
 
 export interface CheckXY {
@@ -27,6 +54,7 @@ export interface SiteRecord {
   revision: SpatialRevisionRef;
   dossier: { etude: SiteStudy; terrain: ReferenceTerrainDto | null };
   planimetrie: CheckXY | null;
+  inventaire: CampaignIndex | null;
 }
 
 export interface OpenSite extends SiteRecord {
@@ -44,6 +72,7 @@ export interface SiteIndex {
     sommets: number;
     declaration: boolean;
     controle_xy: boolean;
+    campagnes: string | null;
   }[];
 }
 

@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
+mod campaign;
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct GeographicStudy {
@@ -16,6 +18,8 @@ pub(crate) struct GeographicStudy {
     terrain: Option<SourceTerrain>,
     declaration: bool,
     controle_xy: Option<Attachment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    campagnes: Option<Attachment>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -129,7 +133,7 @@ impl Attachment {
     }
 }
 
-type Inspection = Result<(Option<ReferenceTerrain>, Option<Check>), String>;
+type Inspection = Result<(Option<ReferenceTerrain>, Option<Check>, Option<Value>), String>;
 
 #[cfg(test)]
 mod tests {
@@ -168,6 +172,7 @@ mod tests {
             axe: vec![],
             terrain: Some(source.clone()),
             declaration: true,
+            campagnes: None,
             controle_xy: Some(Attachment {
                 nom: "xy.json".into(),
                 texte: f.to_string(),
@@ -196,6 +201,11 @@ impl GeographicStudy {
                 "Édition du contexte ou de l’imagerie différente. Site non substitué.".into(),
             );
         }
+        let inventory = self
+            .campagnes
+            .as_ref()
+            .map(|file| file.inventory(self.frame))
+            .transpose()?;
         if !label(&self.titre)
             || self.axe.len() > 4096
             || self.axe.iter().any(|&p| !self.frame.contains(p))
@@ -209,7 +219,7 @@ impl GeographicStudy {
             if self.declaration || self.controle_xy.is_some() {
                 return Err("Levé requis pour confirmer le repère ou joindre des témoins.".into());
             }
-            return Ok((None, None));
+            return Ok((None, None, inventory));
         };
         let (reference, _) = source.lire()?;
         if (reference.largeur_m - self.frame.width).abs() > 1e-6
@@ -222,7 +232,7 @@ impl GeographicStudy {
             .as_ref()
             .map(|file| file.compare(self.frame, &reference))
             .transpose()?;
-        Ok((Some(reference), check))
+        Ok((Some(reference), check, inventory))
     }
 
     pub(crate) fn validate(&self) -> Inspection {
@@ -242,6 +252,7 @@ impl GeographicStudy {
             "titre": self.titre, "frame": self.frame, "sommets": self.axe.len(),
             "terrain": terrain, "declaration": self.declaration,
             "controle_xy": self.controle_xy.is_some(),
+            "campagnes":self.campagnes.as_ref().map(|c| &c.nom),
         })
     }
 }

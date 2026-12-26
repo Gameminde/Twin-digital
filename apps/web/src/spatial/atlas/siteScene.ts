@@ -140,6 +140,11 @@ export function siteScene(
     new T.PointsMaterial({color:0xffffff,size:11,sizeAttenuation:false,depthTest:false}));
   marker.visible = false;
   marker.renderOrder = 5;
+  const station = new T.Points(new T.BufferGeometry().setFromPoints([new T.Vector3()]),
+    new T.PointsMaterial({color:0xff5575,size:14,sizeAttenuation:false,depthTest:false}));
+  station.renderOrder = 6;
+  station.visible = false;
+  scene.add(station);
   outline.renderOrder = 2;
   axis.renderOrder = 3;
   handles.renderOrder = 4;
@@ -189,6 +194,11 @@ export function siteScene(
   resize();
   return {
     fit,
+    locate(p: LocalPoint | null) {
+      station.visible = p !== null;
+      if (p) station.position.set(p[0],elevation(p),p[1]);
+      draw();
+    },
     mark(p: SectionPoint | null) {
       marker.visible = p !== null;
       if (p) marker.position.set(p.point[0],p.level,p.point[1]);

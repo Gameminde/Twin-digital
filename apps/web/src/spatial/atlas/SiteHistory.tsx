@@ -61,7 +61,7 @@ export function SiteHistory({ frame, close, restore }: {
   const rows = index?.revisions.filter(r => {
     if (match && !sameFrame(frame, r.frame)) return false;
     const check = r.terrain?.controle;
-    return [r.titre, r.terrain?.nom, check?.source, check?.date_leve, r.revision.etude_id]
+    return [r.titre, r.terrain?.nom, r.campagnes, check?.source, check?.date_leve, r.revision.etude_id]
       .join(" ").toLowerCase().includes(filter.trim().toLowerCase());
   });
   return (
@@ -81,12 +81,13 @@ export function SiteHistory({ frame, close, restore }: {
       <div className="site-list">
         {(!rows || !rows.length || busy) && !error &&
           <p role="status">{!rows || busy ? "Lecture en cours…" : "Aucune révision trouvée."}</p>}
-        {rows?.map(({ revision, titre, frame: f, terrain: t, sommets, cree_ms, declaration, controle_xy }) =>
+        {rows?.map(({ revision, titre, frame: f, terrain: t, sommets, cree_ms, declaration, controle_xy, campagnes }) =>
           <button key={revision.sha256} disabled={busy} onClick={() => void open(revision)}
             className="site-entry" title={revision.etude_id}>
             <span><strong>{titre} · R{revision.numero}</strong>
               <small>{date.format(cree_ms)} · {revision.etude_id.slice(0,8)} · {sommets} sommet(s)</small>
               <small>{f.width} × {f.height} m · {f.bearing}° · {f.center.lat}° N, {f.center.lon}° E</small>
+              {campagnes && <small>Campagnes : {campagnes}</small>}
             </span>
             <span>{t ? <>
               <b>{t.nom} · {t.nx} × {t.nz}</b>

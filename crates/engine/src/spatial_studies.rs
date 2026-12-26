@@ -433,14 +433,17 @@ fn route(root: &Path, method: &str, url: &str, body: &[u8]) -> Answer<HttpReply>
 fn site_route(root: &Path, method: &str, action: &str, body: &[u8]) -> Answer<HttpReply> {
     match (method, action) {
         ("GET", "list") => list::<GeographicStudy>(root, |d| d.etude.summary(&d.terrain)),
-        ("POST", "check") => {
+        ("POST", "campaigns" | "check") => {
             let study: GeographicStudy = parse(body)?;
-            let (_, check) = study.inspect().map_err(HttpReply::bad_request)?;
+            let (_, check, inventory) = study.inspect().map_err(HttpReply::bad_request)?;
+            if action == "campaigns" {
+                return Ok(HttpReply::json(200, "OK", &inventory));
+            }
             Ok(HttpReply::json(200, "OK", &check))
         }
         ("POST", "save") => {
             let req: Save<GeographicStudy> = parse(body)?;
-            let (terrain, _) = req.etude.validate().map_err(HttpReply::bad_request)?;
+            let (terrain, _, _) = req.etude.validate().map_err(HttpReply::bad_request)?;
             persist(
                 root,
                 req,
@@ -450,7 +453,7 @@ fn site_route(root: &Path, method: &str, action: &str, body: &[u8]) -> Answer<Ht
         }
         ("POST", "open") => {
             let record = load::<GeographicStudy>(root, &parse(body)?, false)?;
-            let (terrain, check) = record
+            let (terrain, check, inventory) = record
                 .dossier
                 .etude
                 .validate()
@@ -465,10 +468,11 @@ fn site_route(root: &Path, method: &str, action: &str, body: &[u8]) -> Answer<Ht
                 "OK",
                 &json!({
                     "revision": record.revision, "dossier": record.dossier, "planimetrie": check,
+                    "inventaire": inventory,
                 }),
             ))
         }
-        (_, "list" | "check" | "save" | "open") => {
+        (_, "list" | "check" | "save" | "open" | "campaigns") => {
             Err(HttpReply::method_not_allowed(method, action))
         }
         _ => Err(HttpReply::not_found(action)),

@@ -26,6 +26,22 @@ Le moteur local conserve les sites dans le sous-dossier `sites` de [l'archive de
 
 La [recette de reprise](../tests/e2e/spatial-revisions.mjs) utilise un répertoire temporaire, deux révisions d'une grille synthétique de 252 × 252 m tournée de 35°, un arrêt du moteur, une restauration et une vérification du GeoJSON, des contrôles et du conflit d'écriture. Les données du laboratoire ne sont pas nécessaires à ce test.
 
+## Campagnes en mer
+
+Depuis le Studio, ouvrir **Campagnes en mer → Importer les stations JSON**. Le [jeu synthétique](../crates/engine/tests/fixtures/campagnes_pilote.json) fonctionne avec le cadrage initial de Djen Djen, même sans grille. Il ne décrit pas le port réel. Déplier A1 et localiser la station : le carré rose donne sa position en plan, pas sa profondeur. Pour la fenêtre de deux minutes du fichier, A1 contient deux profils ; le premier donne +0,4 puis −0,2 m/s vers l'est à 1 et 5 m. N1 a un instant manquant à 10:01 UTC. H1 est hors zone et hors période. Une station extérieure n'est pas déplacée sur la bordure.
+
+**Contrat initial, stations fixes traitées.** Un fichier JSON UTF-8 par révision, 2 Mio maximum. `schema: 1`, `debut_utc`, `fin_utc` et 1 à 128 entrées `stations`. Chaque station porte un identifiant distinct, la source, la justification d'horloge, le repère, la latitude et la longitude WGS84, le pas entier en secondes et sa série. Les instants doivent comporter le fuseau, être strictement croissants et espacés d'un multiple entier du pas. Exemple complet dans le fichier ci-dessus. Aucun temps implicite.
+
+| Type | Valeur par instant |
+|---|---|
+| `houle` | Hm0 en m, Tp en s et direction de provenance en degrés depuis le nord vrai dans [0, 360[. |
+| `niveau` | Cote en m ZH, positive vers le haut. |
+| `adcp` | 1 à 512 cellules distinctes par profil : profondeur en m croissante depuis la surface, vitesses est et nord en m/s signées. Aucune interpolation verticale. |
+
+Le [lecteur Rust](../crates/engine/src/site_context/study/campaign.rs) distingue position et temps. Une période complète signifie que la série encadre la fenêtre demandée, avec au moins un instant inclus et aucun trou de cadence intersectant la fenêtre. Aucun instant inclus : période absente. Les autres cas sont partiels. Le compteur de lacunes concerne toute la série (100 premiers intervalles affichés). Le pas ne garantit ni la qualité d'horloge ni la simultanéité entre stations.
+
+Le contrôle passe par POST `/api/spatial-studies/sites/campaigns`. Le fichier source entier est archivé lors de l'enregistrement puis réexaminé à la réouverture. Le panneau affiche le premier profil ADCP dans la fenêtre. Aucun tri automatique des dates, aucun comblement, aucune affectation au solveur. Cette première version ne transforme pas les exports natifs, ne traite pas les trajectoires mobiles, le sous-seconde, les drapeaux qualité ou les spectres et ne qualifie pas les mesures.
+
 ## Contrat du pilote
 
 `POST /api/site/context` reçoit `{center:{lat,lon},width,height,bearing}`. [Rust](../crates/engine/src/site_context.rs) utilise GeographicLib et un repère azimutal équidistant centré sur l'emprise. Pour une distance s et un azimut vrai α depuis le centre : X = s sin(α − azimut du haut), Z = −s cos(α − azimut du haut). X pointe à droite et Z vers le bas du plan de l'emprise, pas vers le bas de la verticale. Aucune convention de houle n'en découle.
@@ -76,4 +92,4 @@ Pour la [recette du Studio](../tests/e2e/site-studio.mjs), démarrer le moteur c
 
 La [recette navigateur](../tests/e2e/atlas.mjs) bloque le réseau externe, contrôle les images, les six sites, l'absence de scène au démarrage, les déplacements, les refus, le téléchargement et le retour depuis le lanceur. Le parcours avec moteur est décrit dans le [pilotage](PILOTAGE.md). Cela ne remplace pas un essai de la boîte de dialogue Windows ni une réception sur un second poste.
 
-**Prochaine décision A02 :** obtenir du LEM la référence exacte du port et du levé autorisé, son système de coordonnées et ses unités, le nord, l'origine, les axes, le zéro hydrographique et le lien altimétrique documenté. Fixer les tolérances avant essai. Contrôler transformation et retour sur des témoins indépendants, consigner les écarts et conserver les sources par révision. Refuser le rattachement si les données ou les preuves manquent. A03 traitera ensuite les correspondances entre campagnes, niveaux, houles et ADCP.
+**Réception A02 / A03 :** obtenir du LEM la référence exacte du port et du levé autorisé, son système de coordonnées et ses unités, le nord, l'origine, les axes, le zéro hydrographique et le lien altimétrique documenté. Fixer les tolérances avant essai. Contrôler transformation et retour sur des témoins indépendants. Comparer le premier profil ADCP et la série de niveaux aux sorties de l'outil de traitement. Refuser l'usage scientifique si les preuves manquent.

@@ -2,6 +2,46 @@ use super::*;
 use serde_json::Value;
 
 #[test]
+fn campaign_inventory_never_fills_gaps_or_merges_depths() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let frame = json!({"center":{"lat":36.82387,"lon":5.8898},"width":252.0,"height":252.0,"bearing":35.0});
+    let context = crate::site_context::prepare_site(&serde_json::to_vec(&frame).unwrap());
+    let context: Value = serde_json::from_str(&context.body).unwrap();
+    let original = include_str!("../../tests/fixtures/campagnes_pilote.json");
+    let mut study = json!({
+        "titre":"Inventaire", "frame":frame, "edition":context["edition"], "satellite":context["satellite"],
+        "axe":[], "declaration":false, "campagnes":{"nom":"inventaire.json","texte":original}
+    });
+    let report: Value = serde_json::from_str(&post(dir, "sites/campaigns", &study, 200).body).unwrap();
+    let rows = &report["stations"];
+    assert_eq!(rows[0]["couverture"],"complete");
+    assert_eq!(rows[0]["dans_emprise"],true);
+    assert_eq!(rows[0]["premier_profil"]["cellules"][1]["est_m_s"],-0.2);
+    assert_eq!(rows[1]["couverture"],"partielle");
+    assert_eq!(rows[1]["manquants"],1);
+    assert_eq!(rows[2]["dans_emprise"],false);
+    assert_eq!(rows[2]["couverture"],"absente");
+    let first: Value = serde_json::from_str(&post(dir, "sites/save", &json!({"etude":study}), 201).body).unwrap();
+    let opened: Value = serde_json::from_str(&post(dir, "sites/open", &first, 200).body).unwrap();
+    assert_eq!(opened["inventaire"],report);
+    assert_eq!(opened["dossier"]["etude"]["campagnes"]["texte"],original);
+    for (pointer, value) in [
+        ("/stations/0/serie/mesures/1/utc",json!("2026-01-02T10:00:00Z")),
+        ("/stations/0/serie/mesures/1/utc",json!("2026-01-02T10:01:00Z")),
+        ("/stations/0/serie/mesures/0/valeur/1/profondeur_m",json!(1)),
+        ("/stations/1/horloge",json!("")),
+        ("/stations/2/serie/mesures/0/valeur/provenance_deg_nord_vrai",json!(360)),
+        ("/debut_utc",json!("2026-01-02T10:00:00")),
+    ] {
+        let mut invalid: Value = serde_json::from_str(original).unwrap();
+        *invalid.pointer_mut(pointer).unwrap() = value;
+        study["campagnes"]["texte"] = json!(invalid.to_string());
+        post(dir, "sites/save", &json!({"etude":study}), 400);
+    }
+}
+
+#[test]
 fn geographic_revisions_keep_sources_and_do_not_enter_solver() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();

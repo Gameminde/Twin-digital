@@ -156,6 +156,21 @@
 .site-section strong { color: var(--active); }
 .site-section .atlas-row { margin-bottom: 3px; }
 .atlas .site-check { margin: 4px 0; }
+.site-campaigns .site-check { padding: 5px 0; border-top: 1px solid var(--line); }
+.site-campaigns .site-check summary div { margin-top: 3px; }
+.site-campaigns .atlas-note { margin: 6px 0; }
+.campaign-gap { color: #ffd47d; }
+.atlas .site-location {
+  position: absolute;
+  top: 65px;
+  left: 18px;
+  max-width: calc(100% - 36px);
+  overflow-wrap: anywhere;
+  height: auto;
+  padding: 6px 10px;
+  background: var(--tool);
+}
+.site-location span { width: 12px; height: 12px; flex: none; background: #ff5575; }
 .atlas .site-check th { overflow-wrap: anywhere; }
 .site-history {
   width: min(830px, 92%);

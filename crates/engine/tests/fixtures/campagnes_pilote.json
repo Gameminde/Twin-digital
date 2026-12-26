@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "debut_utc": "2026-01-02T10:00:00Z",
+  "fin_utc": "2026-01-02T10:02:00Z",
+  "stations": [
+    {
+      "id": "A1", "source": "Synthétique ADCP", "horloge": "UTC fictif",
+      "repere": "Est et nord vrais, profondeur sous la surface",
+      "lat": 36.82387, "lon": 5.8898, "pas_s": 120,
+      "serie": { "type": "adcp", "mesures": [
+        { "utc": "2026-01-02T10:00:00Z", "valeur": [
+          { "profondeur_m": 1, "est_m_s": 0.4, "nord_m_s": 0 },
+          { "profondeur_m": 5, "est_m_s": -0.2, "nord_m_s": 0 }
+        ] },
+        { "utc": "2026-01-02T10:02:00Z", "valeur": [
+          { "profondeur_m": 1, "est_m_s": 0.5, "nord_m_s": 0.2 }
+        ] }
+      ] }
+    },
+    {
+      "id": "N1", "source": "Synthétique niveau", "horloge": "UTC fictif",
+      "repere": "ZH fictif", "lat": 36.8239, "lon": 5.8899, "pas_s": 60,
+      "serie": { "type": "niveau", "mesures": [
+        { "utc": "2026-01-02T10:00:00Z", "valeur": { "cote_zh_m": 0.25 } },
+        { "utc": "2026-01-02T10:02:00Z", "valeur": { "cote_zh_m": 0.23 } }
+      ] }
+    },
+    {
+      "id": "H1", "source": "Synthétique large", "horloge": "UTC fictif",
+      "repere": "Provenance, nord vrai", "lat": 36.92, "lon": 5.88, "pas_s": 60,
+      "serie": { "type": "houle", "mesures": [
+        { "utc": "2026-01-01T09:00:00Z", "valeur": { "hm0_m": 1.2, "tp_s": 8, "provenance_deg_nord_vrai": 315 } }
+      ] }
+    }
+  ]
+}
