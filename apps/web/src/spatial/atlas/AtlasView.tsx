@@ -1,13 +1,15 @@
-import { lazy, Suspense, useCallback, useState } from "react";
-import { ArrowRight, Download, FolderOpen, MapPin, RotateCcw, Waves, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { Box, Download, FolderOpen, MapPin, RotateCcw, Waves, X } from "lucide-react";
 import { writeExportFile } from "../../lib/tauriBridge.js";
 import {
-  catalog, distanceKm, initialFrame, pilot, stations, toGeoJson, validateFrame,
+  catalog, distanceKm, footprint, initialFrame, pilot, stations, toGeoJson, validateFrame, withinSheet,
   type Frame, type Position, type Station,
 } from "./atlas.js";
 import "./atlas.css";
 
 const AtlasMap = lazy(() => import("./AtlasMap.js").then(module => ({ default: module.AtlasMap })));
+const SiteStudio = lazy(() => import("./SiteStudio.js").then(module => ({ default: module.SiteStudio })));
+const pilotSheet = catalog.sheets.find(s => s.id === "port")!;
 const number = (value: number, digits: number) => value.toLocaleString("fr-FR", {
   minimumFractionDigits: digits, maximumFractionDigits: digits,
 });
@@ -37,7 +39,9 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [mapKey, setMapKey] = useState(0);
-  const frame = frames[station.id] ?? initialFrame(station);
+  const [studio, setStudio] = useState(false);
+  const frame = useMemo(() => frames[station.id] ?? initialFrame(station), [frames, station]);
+  const covered = station.id === pilot.id && withinSheet(footprint(frame), pilotSheet);
   const error = validateFrame(parseDraft(draft));
   const update = useCallback((d: Draft) => {
     setDraft(d);
@@ -75,13 +79,19 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
     }
   };
 
+  if (studio) return (
+    <Suspense fallback={<div className="atlas"><div className="atlas-wait">Ouverture du site…</div></div>}>
+      <SiteStudio frame={frame} back={() => setStudio(false)} />
+    </Suspense>
+  );
   return (
     <div className="atlas" data-testid="coastal-atlas">
       <header className="atlas-head">
         <span className="atlas-brand"><Waves size={23} strokeWidth={2.4} />LEM Studio</span>
         <span className="atlas-title">Atlas du littoral <span>/</span> Algérie</span>
         <button onClick={openHistory} data-testid="atlas-revisions"><FolderOpen />Études et révisions</button>
-        <button onClick={openProject} data-testid="atlas-project" className="atlas-cta">Nouvelle étude<ArrowRight /></button>
+        <button onClick={openProject} data-testid="atlas-project">Scénarios locaux</button>
+        <button onClick={() => setStudio(true)} disabled={!covered || !!error} className="atlas-cta"><Box />Ouvrir le site 3D</button>
         {back && <button title="Retour au projet actuel" aria-label="Retour au projet actuel" onClick={back}><X /></button>}
       </header>
       <div className="atlas-stage">
@@ -101,7 +111,8 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
                   {stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </label>
-              <div className="atlas-note">Repérage WGS84 · Sans levé rattaché</div>
+              <div className="atlas-note">{covered ? "Site 3D · Sentinel-2 et géométries OSM" :
+                station.id === pilot.id ? "Hors couverture 3D · Réinitialiser l’emprise" : "Carte seule · 3D disponible à Djen Djen"}</div>
             </section>
             <section>
               <div className="atlas-row">

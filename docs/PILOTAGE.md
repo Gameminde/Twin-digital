@@ -6,19 +6,23 @@
 
 ## Feuille de route 1:1
 
+**[Trajectoire convenue et critères de réception par étape](TRAJECTOIRE_1_1.md).** Une carte seule ne valide pas le parcours géographique. Chaque passage doit conserver l'identité et le repère du site, sans substitution d'un scénario synthétique.
+
 | Lot | Tâche et preuve de sortie | État |
 | --- | --- | --- |
 | A01 · Atlas | Premier écran PC hors ligne, six sites, repères géographiques et maille Copernicus distincts, cadrage et export GeoJSON. Pilote Djen Djen. | [Livré pour repérage](ATLAS.md) |
-| A02 · Rattachement | Confirmer les repères avec le LEM. Mettre en correspondance projection, nord, origine, rotation et ZH du levé avec la zone. Vérifier points indépendants, retour aux coordonnées source et conservation dans chaque révision. | À faire, J1 |
+| A02 · Rattachement | Confirmer les repères avec le LEM. Mettre en correspondance projection, nord, origine, rotation et ZH du levé avec la zone. Vérifier points indépendants, retour aux coordonnées source et conservation dans chaque révision. | Partiel : WGS84 / local et grille déclarée, J1 |
 | A03 · Campagnes | Indexer emprises, dates, sources et lacunes des levés, houles, niveaux et ADCP. Refuser les associations spatiales ou temporelles non justifiées. | À faire, J1 |
-| S01 · Studio | Construire à 1:1 sur le levé, séparer fond mesuré, géométrie cotée et maillage hydraulique. Plan, coupe et 3D synchrones. Retirer les mouvements fictifs en mode scientifique. | À faire, J1/J3 |
+| S01 · Studio | Construire à 1:1 sur le levé, séparer fond mesuré, géométrie cotée et maillage hydraulique. Plan, coupe et 3D synchrones. Retirer les mouvements fictifs en mode scientifique. | Partiel : site 3D et tracé, J1/J3 |
 | H01 · Simulation | Vérifier V01 à V04, stations en mètres, conservation et convergence T16. Distinguer aperçu et calcul. Invalider les résultats d'une géométrie modifiée. | À qualifier, J2 |
 | H02 · Port pilote | Existant, A, B, mêmes conditions et fenêtres utiles ; cartes d'écart par poste et incertitudes P01 à P06. Maintenir R-04 jusqu'aux preuves requises. | À faire, J3 |
 | LAB · Bassin | Rediscuter le besoin de jumeau réduit. Conserver la validation expérimentale indépendante, sans automatiser le batteur. | Différé, J4 |
 
 ## Où reprendre
 
-**Prochaine tâche : A02.** Avant toute superposition dans le Studio, obtenir les repères LEM autorisés et vérifier le passage entre coordonnées terrain, carte et repère local. À Djen Djen, 10,70 km séparent le port indicatif du repère historique du catalogue. [Sources, calcul, limites et recette A01](ATLAS.md). Ne pas déplacer les données source, ni déduire une bathymétrie du fond de carte.
+**Pilote géographique du 26/12/2026.** Parcours [Djen Djen](../tests/e2e/site-studio.mjs) sur la version compilée : image Sentinel-2 locale, emprise transmise à Rust, comparaison des coins et contrôle des pixels de la scène, inspection, tracé, export, rejet d'une grille de taille différente, visualisation d'une grille synthétique déclarée et retour à l'Atlas. 921 tests Vitest, tests de `lem-engine`, Atlas hors ligne, intégrité et révisions réussis. L'essai de géométrie ne démontre ni la précision absolue des fonds, ni la présence d'un levé réel, ni la validité hydraulique. L'atelier géographique ne sauvegarde pas encore ses propres révisions.
+
+**Prochaine tâche : A02.** Persister puis rouvrir l'emprise, l'axe, le levé et ses repères. Contrôler les transformations avec les témoins LEM avant usage scientifique. À Djen Djen, 10,70 km séparent le port indicatif du repère historique du catalogue. [Sources et limites du pilote](ATLAS.md). Ne pas déplacer les données source, ni déduire une bathymétrie du fond de carte.
 
 **Recette A01 du 26/12/2026.** Sept fonds locaux (3 636 144 octets). Chromium 1366 × 768 et 1920 × 1080 : [Atlas](../tests/e2e/atlas.mjs) en développement et sur build web, trafic externe bloqué, contrôle des pixels, des six sélections, du déplacement et du fichier téléchargé. [Révisions avec moteur](../tests/e2e/spatial-revisions.mjs) et [intégrité](../tests/e2e/lem-integrity.mjs) réussies. Typage, 920 tests Vitest, 9 tests de bibliothèque Tauri et vérification du lanceur réussis. Deux paquets JS dépassent encore 500 ko. Dialogue natif Windows et deuxième poste non testés. Aucun nouveau résultat de validation hydraulique.
 

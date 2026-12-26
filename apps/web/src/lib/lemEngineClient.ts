@@ -1,3 +1,4 @@
+import type { Frame, SiteContext } from "../spatial/atlas/atlas.js";
 import type {
   ApercuTerrainDto,
   SourceTerrainDto,
@@ -189,6 +190,10 @@ export class LemEngineClient {
 
   inspectTerrain(source: SourceTerrainDto, signal?: AbortSignal): Promise<ApercuTerrainDto> {
     return this.request("POST", "/api/site/terrain", source, signal);
+  }
+
+  prepareSite(frame: Frame, signal?: AbortSignal): Promise<SiteContext> {
+    return this.request("POST", "/api/site/context", frame, signal);
   }
 
   catalog(signal?: AbortSignal): Promise<CatalogResponse> {

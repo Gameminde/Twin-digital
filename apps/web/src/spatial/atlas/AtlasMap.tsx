@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Crosshair, Focus, Minus, Plus, LocateFixed } from "lucide-react";
+import { Crosshair, Focus, Minus, Plus, LocateFixed, Satellite } from "lucide-react";
 import { catalog, footprint, limits, stations, type Frame, type Position, type Station } from "./atlas.js";
 
 export type Mode = "littoral" | "reperes" | "emprise";
@@ -29,6 +29,8 @@ export function AtlasMap({ station, frame, select, move }: Props) {
   const [placing, setPlacing] = useState(false);
   const [detail, setDetail] = useState("");
   const [missing, setMissing] = useState(false);
+  const [imagery, setImagery] = useState(true);
+  const satellite = useRef<L.ImageOverlay | null>(null);
   const latest = useRef(frame);
   latest.current = frame;
 
@@ -39,6 +41,9 @@ export function AtlasMap({ station, frame, select, move }: Props) {
       maxBounds: sheets[0].bounds, maxBoundsViscosity: 1, zoomSnap: 0.25, zoomAnimation: false, fadeAnimation: false,
     });
     mapRef.current = map;
+    satellite.current = L.imageOverlay("/atlas/djendjen-s2.png", sheets.find(s => s.id === "port")!.bounds, {
+      zIndex: 15, alt: "Sentinel-2 · Djen Djen · 26 juin 2025",
+    }).on("error", () => setMissing(true));
     const layers = sheets.map(s => L.imageOverlay("/atlas/" + s.id + ".webp", s.bounds, {
       zIndex: s.z, alt: "Repérage cartographique : " + s.id,
     }).on("error", () => setMissing(true)));
@@ -65,9 +70,17 @@ export function AtlasMap({ station, frame, select, move }: Props) {
     return () => {
       observer.disconnect();
       map.remove();
+      satellite.current = null;
       mapRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const image = satellite.current!;
+    if (imagery && detail === "Port" && mode === "emprise") image.addTo(mapRef.current!);
+    else image.remove();
+    return () => { image.remove(); };
+  }, [imagery, detail, mode]);
 
   useEffect(() => {
     const map = mapRef.current!;
@@ -157,6 +170,9 @@ export function AtlasMap({ station, frame, select, move }: Props) {
       <div className="atlas-switch">
         {(Object.keys(modes) as Mode[]).map(id =>
           <button type="button" key={id} aria-pressed={mode === id} onClick={() => frameView(id)}>{modes[id]}</button>)}
+        {detail === "Port" && mode === "emprise" && <button aria-pressed={imagery} title="Sentinel-2 · 26 juin 2025" onClick={() => setImagery(v => !v)}>
+          <Satellite />Satellite
+        </button>}
       </div>
       <div className="atlas-nav">
         <div className="atlas-north" aria-label="Nord géographique">N<span /></div>
@@ -167,7 +183,8 @@ export function AtlasMap({ station, frame, select, move }: Props) {
           onClick={() => setPlacing(p => !p)}><Crosshair /></button>
       </div>
       <div className="atlas-source">
-        {missing ? <strong role="alert">Fond indisponible</strong> : <><LocateFixed size={14} /> Fond {detail.toLowerCase()}</>}
+        {missing ? <strong role="alert">Fond indisponible</strong> : <><LocateFixed size={14} />
+          {imagery && detail === "Port" && mode === "emprise" ? "Copernicus Sentinel-2 modifié · 26/06/2025" : "Fond " + detail.toLowerCase()}</>}
         <span ref={cursor}>WGS84</span>
       </div>
       <div className="atlas-credit">

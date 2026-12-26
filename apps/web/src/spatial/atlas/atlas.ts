@@ -5,6 +5,21 @@ export { catalog };
 export type Position = { lat: number; lon: number };
 export type Sheet = typeof catalog.sheets[number];
 export type Frame = { center: Position; width: number; height: number; bearing: number };
+export type LocalPoint = [number, number];
+export type SiteFeature = {
+  kind: "building" | "coast" | "pier";
+  height: number | null;
+  rings: LocalPoint[][];
+};
+export type SiteContext = {
+  frame: Frame;
+  edition: string;
+  satellite: string;
+  grid: number;
+  surface: [number, number, number][];
+  objects: SiteFeature[];
+  hydraulic_ready: false;
+};
 const geo = Geodesic.WGS84;
 const names: Record<string, string> = {
   arzew: "Arzew", benihaoua: "Béni Haoua", larhat: "Larhat", bouismail: "Bou Ismaïl",
@@ -25,6 +40,12 @@ export function initialFrame(site: Station): Frame {
 
 export function distanceKm(a: Position, b: Position) {
   return geo.Inverse(a.lat, a.lon, b.lat, b.lon).s12! / 1000;
+}
+
+export function worldPoint(frame: Frame, [x,z]: LocalPoint): LocalPoint {
+  const {center, bearing} = frame;
+  const p = geo.Direct(center.lat, center.lon, bearing + Math.atan2(x,-z)*180/Math.PI, Math.hypot(x,z));
+  return [p.lon2!, p.lat2!];
 }
 
 // WGS84 direct geodesics from the origin. Clockwise rotation of the top edge's

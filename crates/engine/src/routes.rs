@@ -174,6 +174,7 @@ pub fn dispatch_http_with_runtime(
         ("POST", "/api/ingest/parse") => handle_ingest_parse(body, data_dir),
         ("POST", "/api/metocean/analyze") => crate::routes_v3::handle_metocean_analyze(body, data_dir),
         ("POST", "/api/site/terrain") => crate::terrain::inspecter(body),
+        ("POST", "/api/site/context") => crate::site_context::prepare_site(body),
         ("POST", "/api/bathymetry/propagate") => crate::routes_v3::handle_bathymetry_propagate(body),
         ("POST", "/api/structure/multilayer") => crate::routes_v3::handle_structure_multilayer(body, data_dir),
         ("POST", "/api/solver/nlsw1d") => crate::routes_v3::handle_solver_nlsw1d(body),
@@ -199,6 +200,7 @@ pub fn dispatch_http_with_runtime(
             | "/api/ingest/parse"
             | "/api/metocean/analyze"
             | "/api/site/terrain"
+            | "/api/site/context"
             | "/api/bathymetry/propagate"
             | "/api/structure/multilayer"
             | "/api/solver/nlsw1d"

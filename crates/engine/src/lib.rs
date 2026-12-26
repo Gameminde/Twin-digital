@@ -10,6 +10,7 @@ pub mod origin;
 pub mod routes;
 pub mod routes_v3;
 pub mod server;
+mod site_context;
 mod spatial_studies;
 mod terrain;
 pub mod ws;

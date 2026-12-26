@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import source from "../../../../../data/houle/sites_v2_joint.json";
 import {
-  catalog, distanceKm, footprint, initialFrame, limits, pilot, stations, toGeoJson, validateFrame, withinSheet,
+  catalog, distanceKm, footprint, initialFrame, limits, pilot, stations, toGeoJson, validateFrame, withinSheet, worldPoint,
 } from "./atlas.js";
 
 describe("Cadrage côtier 1:1", () => {
   const frame = { ...initialFrame(pilot), height: 2000 };
+  it("retrouve les quatre coins depuis X à droite, Z vers le bas du plan orienté", () => {
+    for (const bearing of [0, 33, 90, 278]) {
+      const f = { ...frame, bearing };
+      const corners = footprint(f);
+      for (const [i,[x,z]] of [[-1500,1000],[1500,1000],[1500,-1000],[-1500,-1000]].entries()) {
+        const [lon,lat] = worldPoint(f,[x,z]);
+        expect(distanceKm({lat,lon},corners[i])).toBeLessThan(1e-8);
+      }
+    }
+  });
   it("conserve les six points et cellules du catalogue, couverts au niveau local", () => {
     expect(stations).toHaveLength(6);
     expect(catalog.dataset).toBe(source.dataset_id);
