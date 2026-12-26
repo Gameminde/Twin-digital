@@ -9,6 +9,9 @@ const EPS: f64 = 1e-8;
 const SECTORS: usize = 32;
 const MAX_FACES: usize = 60_000;
 
+mod sampling;
+pub(super) use sampling::audit;
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Works {
@@ -45,6 +48,7 @@ pub(crate) struct Model {
     parois: Vec<[[f64; 3]; 3]>,
     // Index ranges per straight reach for unambiguous transverse sections.
     troncons: Vec<[usize; 2]>,
+    controles: Vec<sampling::Resolution>,
 }
 
 fn sub(a: Point, b: Point) -> Point {

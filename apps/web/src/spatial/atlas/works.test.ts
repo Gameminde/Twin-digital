@@ -7,6 +7,7 @@ it("coupe les faces et préserve les deux pieds, même à la jonction d'une mail
     debut_arrondi:false, fin_arrondie:false, materiau:"test", porosite:0.4, masse_volumique_kg_m3:2500,
   };
   const model:WorkModel = {
+    controles:[],
     longueur_m:100, emprise_m2:3600, volume_m3:21000, volume_solide_m3:12600,
     masse_t:31500, faces:[], parois:[], troncons:[[0,12]],
   };

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import geo from "geographiclib-geodesic";
+import { PNG } from "pngjs";
 
 const shot = async (page, name) => {
   if (process.env.LEM_ATLAS_SHOTS) {
@@ -80,9 +81,24 @@ export async function saveGeographicSite(page, csv, fiche) {
   await button("Perspective").click();
   await button("Cadrer l’ouvrage").click();
   await shot(page,"work-perspective");
-  const solid = await canvas.screenshot();
+  // Playwright also captures the controls overlaid on the canvas.
+  const centerPixels = async () => {
+    const {data,width,height}=PNG.sync.read(await canvas.screenshot());
+    return data.subarray(4*width*140,4*width*(height-60));
+  };
+  const solid = await centerPixels();
+  await button("64×64").click();
+  await page.getByText("Grille géométrique",{exact:false}).waitFor();
+  const coarse = await centerPixels();
+  assert.ok(!solid.equals(coarse));
+  await shot(page,"work-blocks");
+  await button("256×256").click();
+  assert.ok(!coarse.equals(await centerPixels()));
+  await button("Projet").click();
+  assert.ok(solid.equals(await centerPixels()));
+  assert.equal(await quantities.innerText(),initial);
   await button("Masquer les ouvrages").click();
-  assert.ok(!solid.equals(await canvas.screenshot()));
+  assert.ok(!solid.equals(await centerPixels()));
   await button("Afficher les ouvrages").click();
   await button("Vue du dessus").click();
   await button("Cadrer l’ouvrage").click();

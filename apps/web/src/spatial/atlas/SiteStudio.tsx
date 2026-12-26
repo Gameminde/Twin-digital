@@ -43,6 +43,7 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
   const [editing, setEditing] = useState(!!original?.projet);
   const [active, setActive] = useState(0);
   const [hidden, setHidden] = useState(false);
+  const [gridSize,setGridSize] = useState<number|null>(null);
   const [baseline, setBaseline] = useState({ title, points, file, survey, xy, campaigns, project });
   const dirty = title !== baseline.title || points !== baseline.points || file !== baseline.file ||
     survey !== baseline.survey || xy !== baseline.xy || campaigns !== baseline.campaigns || project !== baseline.project;
@@ -59,6 +60,8 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
   const [preview, setPreview] = useState<{ request:SiteStudy; models?:WorkModel[]; problem?:string }>();
   const current = preview && preview.request === design ? preview : undefined;
   const models = current?.models;
+  const resolutions = editing && !hidden ? models?.[active]?.controles : undefined;
+  const grid = resolutions?.find(r=>r.nx===gridSize);
   const plane = !terrain && preview?.models ? preview.request.projet?.plan_zh_m ?? null : null;
   const issue = current?.problem ?? "";
   useEffect(() => {
@@ -136,6 +139,10 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
   useEffect(() => {
     scene.current?.works.replace(project, hidden ? undefined : models, active);
   },[site, terrain, plane, models, project, hidden, active]);
+
+  useEffect(() => {
+    scene.current?.works.resolution(models,active,grid?.nx ?? null);
+  },[site, terrain, plane, models, active, hidden, grid]);
 
   useEffect(() => {
     scene.current?.update(tool, points, pick, coast, built, samples);
@@ -251,10 +258,11 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
     try {
       const ouvrages = project.ouvrages.map((work,i) => {
         const {longueur_m,emprise_m2,volume_m3,volume_solide_m3,masse_t}=models[i];
-        return {...work,longueur_m,emprise_m2,volume_m3,volume_solide_m3,masse_t};
+        return {...work,longueur_m,emprise_m2,volume_m3,volume_solide_m3,masse_t,
+          controle_geometrique_hors_solveur:models[i].controles?.map(({echantillons,...bilan})=>bilan)};
       });
       await writeExportFile("metre-ouvrages.json",JSON.stringify({
-        titre:title,revision:dirty ? null : revision,frame,edition:site.edition, hydraulique:false,
+        titre:title,revision:dirty ? null : revision ?? null,frame,edition:site.edition, hydraulique:false,
         statut:"Géométrie exploratoire 1:1, matériau homogène, sans avis de dimensionnement",
         plan_hypothetique_zh_m:project.plan_zh_m, leve_sha256:terrain?.reference.sha256, ouvrages,
         volume_brut_total_m3:models.reduce((s,m)=>s+m.volume_m3,0),
@@ -292,6 +300,16 @@ export function SiteStudio({ frame, opened, back }: { frame: Frame; opened?: Ope
               <button title="Annuler le dernier point" aria-label="Annuler le dernier point" disabled={!points.length}
                 onClick={() => setPoints(p => p.slice(0,-1))}><Undo2 /></button>
             </div>}
+          {resolutions?.length && resolutions.every(r=>r.echantillons) ? <div className="work-views">
+            <div role="group" aria-label="Représentation des ouvrages">
+              <button aria-pressed={!grid} onClick={()=>setGridSize(null)}>Projet</button>
+              {resolutions.map(r=><button key={r.nx} aria-pressed={grid===r}
+                title={"Grille "+r.nx+" × "+r.nz+" · pas "+fmt(r.dx_m)+" × "+fmt(r.dz_m)+" m"}
+                onClick={()=>setGridSize(r.nx)}>{r.nx}×{r.nz}</button>)}
+            </div>
+            {grid && <span>Grille géométrique · hors solveur{!grid.noeuds ? " · ouvrage actif absent" :
+              grid.contact ? " · passage à vérifier" : ""}</span>}
+          </div> : null}
           <div className="atlas-source">{terrain ? "Cotes déclarées · m ZH" :
             "Sentinel-2 · 26/06/2025 · 10 m"+(plane!==null ? " · Fond hypothétique · "+fmt(plane)+" m ZH" : "")}</div>
           {station && <button className="site-location" title="Masquer la position" onClick={() => setStationId(undefined)}>

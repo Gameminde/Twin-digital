@@ -23,6 +23,20 @@ Le [moteur Rust](../crates/engine/src/site_context/study/works.rs) est appelé p
 
 **Cas de contrôle.** Axe (−50, 0) à (50, 0), fond −8 m, crête +2 m, largeur 6 m, talus gauche 1 et droit 2, sans musoir, n = 0,40, ρ = 2 500 kg/m³. Hauteur 10 m, pied 36 m, aire de section (6 + 36) × 10 / 2 = 210 m². Attendus : **3 600 m², 21 000 m³ bruts, 12 600 m³ solides, 31 500 t sèches**. Le [test moteur](../crates/engine/src/spatial_studies/tests.rs) vérifie aussi un fond incliné, les parois verticales, deux musoirs, un coude, l'indépendance de deux ouvrages, les conflits géométriques et le rejeu. [Test des coupes](../apps/web/src/spatial/atlas/works.test.ts) et [recette navigateur](../tests/e2e/site-studio.mjs).
 
+## B04 | Que reste-t-il de l'ouvrage sur la grille ?
+
+Dans la scène, **Projet** affiche les faces cotées. Les trois autres boutons représentent le même remblai par blocs, à la résolution indiquée, avec les arêtes du projet en référence. Le turquoise distingue l'ouvrage actif. La coupe blanche et le métré restent ceux du projet. Changer de grille ne modifie ni la révision ni le levé. Ouvrir **Résolution du maillage** sous la coupe pour lire le pas, les nœuds occupés et les écarts. Les bilans par ouvrage sont exportés sous `controle_geometrique_hors_solveur`, sans la liste des blocs.
+
+Le [contrôle Rust](../crates/engine/src/site_context/study/works/sampling.rs) reprend les dimensions nodales du [solveur](../crates/physics/src/solveur_celeris.rs), pas ses lois physiques. Pour 64, 128 et 256 nœuds en X, le nombre en Z suit le rapport hauteur/largeur borné entre 0,5 et 2, arrondi puis limité à 64–256. Pas = longueur / (nombre de nœuds − 1) par axe. Chaque nœud reçoit l'épaisseur interpolée dans les faces du remblai. Sur une arête commune, on ne retient qu'une épaisseur, la plus grande. Au-delà de 10 millions de candidats nœud/triangle, le contrôle refuse la prévisualisation.
+
+- Une épaisseur supérieure à 10⁻⁸ m compte pour une surface Δx × Δz, divisée par deux par bord du domaine. Le volume est la somme des surfaces pondérées par l'épaisseur. Les blocs sont centrés sur ces nœuds, tronqués au domaine, à la cote de fond échantillonnée. Une marche peut donc traverser le relief entre nœuds.
+- Écart signé (%) = 100 × (valeur sur grille / valeur du projet − 1). Un chiffre négatif indique un manque. Un faible écart total peut masquer des erreurs locales opposées. Il ne valide ni la forme ni la convergence.
+- Aucun nœud : l'ouvrage disparaît à ce pas. Contact : deux ouvrages occupent le même nœud ou des nœuds voisins, diagonales comprises. Vérifier le passage en plan. Ce critère ne prouve ni fermeture ni continuité hydraulique.
+
+**Essai reproductible.** Sur le domaine de 252 m ci-dessus, passer les deux talus à 0. La section de 6 × 10 m sur 100 m donne 6 000 m³. Sur la grille 64 × 64, 26 × 2 nœuds à 4 m de pas donnent 832 m² et 8 320 m³, soit +38,67 %. Une largeur de 0,1 m centrée en Z = 0 échappe aux trois grilles. Avec deux quais de 6 m centrés en Z = 0 et 6,5 m, le passage réel de 0,5 m déclenche l'alerte à 64 mais pas à 256. Résultats propres à cet alignement et à cette emprise.
+
+**Limite :** ces blocs ne sont pas le fond effectif du solveur. Ni les effets de la porosité, ni la cote d'eau, ni les pertes, ni le franchissement ne sont calculés. Le solveur n'est pas appelé par cette vue.
+
 ## Domaine de la version
 
 1 à 12 ouvrages par projet, 2 à 128 points par axe, tronçons de 1 cm au minimum. Plage logicielle : cotes de −200 à +200 m, crête de 0,1 à 500 m de largeur, H/V de 0 à 10, porosité de 0 inclus à 1 exclu, masse volumique de 1 à 10 000 kg/m³. Ces limites de saisie ne démontrent aucune faisabilité physique. Les enveloppes sont vérifiées au niveau minimal de la grille entière : un contact, un croisement ou une sortie de zone à cette cote peut être refusé même si le pied réel est plus étroit. Le budget de découpage est borné à 750 000 cellules candidates et 60 000 faces par demande.

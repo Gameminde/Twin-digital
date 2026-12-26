@@ -207,6 +207,12 @@ mod tests {
 }
 
 impl GeographicStudy {
+    pub(crate) fn preview_works(&self) -> Result<Vec<Model>, String> {
+        let (_, _, _, mut models) = self.validate()?;
+        works::audit(self.frame, &mut models)?;
+        Ok(models)
+    }
+
     pub(crate) fn inspect(&self) -> Inspection {
         let context = build(self.frame)?;
         if context.edition != self.edition || context.satellite != self.satellite {

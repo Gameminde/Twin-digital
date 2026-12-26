@@ -42,6 +42,36 @@ fn coastal_works_rebuild_same_mesh_and_reject_invalid_revision() {
     pier["projet"]["ouvrages"][0]["droite_h_v"]=json!(0.);
     let pier_mesh=mesh(&pier);
     near(&pier_mesh[0]["volume_m3"],6000.);
+    let checks = pier_mesh[0]["controles"].as_array().unwrap();
+    assert_eq!(checks.len(), 3);
+    // With a 4 m pitch: 26 longitudinal nodes and two rows at +/-2 m.
+    assert_eq!(checks[0]["noeuds"], 52);
+    let cells = checks[0]["echantillons"].as_array().unwrap();
+    assert_eq!(cells.len(), 52);
+    assert_eq!(cells[0][0], 31*64+19);
+    near(&cells[0][1], -8.);
+    near(&cells[0][2], 10.);
+    near(&checks[0]["emprise_m2"], 832.);
+    near(&checks[0]["volume_m3"], 8320.);
+    near(&checks[0]["ecart_volume_pct"], 100. * 2320. / 6000.);
+    let mut thin = pier.clone();
+    thin["projet"]["ouvrages"][0]["largeur_m"] = json!(0.1);
+    let missed = mesh(&thin);
+    near(&missed[0]["volume_m3"], 100.);
+    for r in missed[0]["controles"].as_array().unwrap() {
+        assert_eq!(r["noeuds"], 0);
+        near(&r["ecart_emprise_pct"], -100.);
+        near(&r["ecart_volume_pct"], -100.);
+    }
+    let mut parallel = pier.clone();
+    let mut other = pier["projet"]["ouvrages"][0].clone();
+    other["nom"] = json!("Quai B");
+    other["axe"] = json!([[-50.,6.5],[50.,6.5]]);
+    parallel["projet"]["ouvrages"].as_array_mut().unwrap().push(other);
+    for m in mesh(&parallel).as_array().unwrap() {
+        assert_eq!(m["controles"][0]["contact"], true);
+        assert_eq!(m["controles"][2]["contact"], false);
+    }
     assert!(pier_mesh[0]["parois"].as_array().unwrap().len()>=8);
     let mut rounded=study.clone();
     let work=&mut rounded["projet"]["ouvrages"][0];

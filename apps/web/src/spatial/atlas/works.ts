@@ -19,6 +19,12 @@ export interface Work {
 }
 export type Vertex = [number,number,number,number]; // X, top ZH, Z, bed ZH
 export interface WorkModel {
+  controles: {
+    nx:number; nz:number; dx_m:number; dz_m:number; noeuds:number;
+    volume_m3:number; emprise_m2:number; ecart_volume_pct:number; ecart_emprise_pct:number;
+    contact:boolean;
+    echantillons:[number,number,number][];
+  }[];
   longueur_m: number;
   emprise_m2: number;
   volume_m3: number;

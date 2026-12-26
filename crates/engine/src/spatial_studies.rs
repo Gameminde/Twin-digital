@@ -443,7 +443,7 @@ fn site_route(root: &Path, method: &str, action: &str, body: &[u8]) -> Answer<Ht
         }
         ("POST", "works") => {
             let study: GeographicStudy = parse(body)?;
-            let (_, _, _, models) = study.validate().map_err(HttpReply::bad_request)?;
+            let models = study.preview_works().map_err(HttpReply::bad_request)?;
             Ok(HttpReply::json(200, "OK", &models))
         }
         ("POST", "save") => {

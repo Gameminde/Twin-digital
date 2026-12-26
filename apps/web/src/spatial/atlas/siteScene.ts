@@ -272,6 +272,7 @@ export function siteScene(
       canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("webglcontextlost",lost);
       scene.traverse(obj => {
+        if (obj instanceof T.InstancedMesh) obj.dispose();
         if (obj instanceof T.Mesh || obj instanceof T.Line || obj instanceof T.Points) {
           obj.geometry.dispose();
           obj.material.dispose();

@@ -61,6 +61,29 @@ function CrossSection({ model, work, mark }: { model: WorkModel; work: Work; mar
   </>;
 }
 
+const percentFormat = new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2,signDisplay:"exceptZero"});
+
+function GridChecks({rows}: {rows: WorkModel["controles"]}) {
+  if (!rows?.length) return <div className="atlas-note">Contrôle du maillage indisponible.</div>;
+  const missed=rows.filter(r=>!r.noeuds);
+  const contact=rows.filter(r=>r.contact);
+  const grids=(items:typeof rows)=>items.map(r=>r.nx+"×"+r.nz).join(", ");
+  return <details className="work-resolution">
+    <summary>Résolution du maillage{(missed.length>0 || contact.length>0) && <strong>À vérifier</strong>}</summary>
+    <table aria-label="Écarts géométriques par grille">
+      <thead><tr><th>Grille</th><th>Nœuds</th><th>Δ emprise</th><th>Δ volume</th></tr></thead>
+      <tbody>{rows.map(r=><tr key={r.nx}>
+        <th scope="row">{r.nx}×{r.nz}<small>{fmt(r.dx_m)} × {fmt(r.dz_m)} m</small></th>
+        <td>{r.noeuds}</td><td>{percentFormat.format(r.ecart_emprise_pct)} %</td>
+        <td>{percentFormat.format(r.ecart_volume_pct)} %</td>
+      </tr>)}</tbody>
+    </table>
+    {missed.length>0 && <div className="atlas-warning">Aucun nœud sur l’ouvrage : {grids(missed)}.</div>}
+    {contact.length>0 && <div className="atlas-warning">Passage à vérifier : nœuds voisins de deux ouvrages sur {grids(contact)}.</div>}
+    <div className="atlas-note">Écarts au métré 3D · échantillonnage géométrique hors solveur</div>
+  </details>;
+}
+
 export function WorkEditor({project,models,index,points,survey,unplaced,problem,hidden,
   toggle,change,select,create,focus,report,mark}: Props) {
   const work=project?.ouvrages[index];
@@ -181,6 +204,7 @@ export function WorkEditor({project,models,index,points,survey,unplaced,problem,
       </section>
       {model && <section>
         <CrossSection key={index} model={model} work={work} mark={mark}/>
+        <GridChecks rows={model.controles}/>
         <button className="work-create" onClick={report}><Download/>Métré du projet · JSON</button>
       </section>}
     </>}

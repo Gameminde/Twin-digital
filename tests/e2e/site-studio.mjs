@@ -143,7 +143,35 @@ try {
   assert.equal(report.ouvrages.length,2);
   assert.equal(report.plan_hypothetique_zh_m,-8);
   assert.equal(report.volume_brut_total_m3,report.ouvrages[0].volume_m3+report.ouvrages[1].volume_m3);
+  assert.equal(report.hydraulique,false);
+  for (const work of report.ouvrages) {
+    assert.deepEqual(work.controle_geometrique_hors_solveur.map(r=>r.nx),[64,128,256]);
+    for (const r of work.controle_geometrique_hors_solveur) {
+      assert.ok(!("echantillons" in r));
+      assert.ok(Math.abs(r.ecart_volume_pct-100*(r.volume_m3/work.volume_m3-1))<1e-8);
+    }
+  }
   await shot("work-pair");
+  await page.getByText("Résolution du maillage",{exact:false}).click();
+  const table=page.getByRole("table",{name:"Écarts géométriques par grille"});
+  await table.scrollIntoViewIfNeeded();
+  assert.equal(await table.locator("tbody tr").count(),3);
+  await shot("work-resolution");
+  let recalculs=0;
+  const countWorks=request=>{
+    if (request.url().endsWith("/api/spatial-studies/sites/works")) recalculs++;
+  };
+  page.on("request",countWorks);
+  const original=await quantities.innerText();
+  for (let i=0;i<5;i++) {
+    for (const name of ["64×64","128×128","256×256","Projet"]) {
+      await button(name).click();
+      assert.equal(await button(name).getAttribute("aria-pressed"),"true");
+    }
+  }
+  assert.equal(await quantities.innerText(),original);
+  page.off("request",countWorks);
+  assert.equal(recalculs,0);
   page.once("dialog",dialog=>dialog.accept());
   await button("Retirer l’ouvrage").click();
   await quantities.waitFor();

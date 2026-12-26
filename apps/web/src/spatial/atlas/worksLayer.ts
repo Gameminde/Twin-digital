@@ -35,12 +35,58 @@ function body(model: WorkModel, crest: number, selected:boolean) {
   return mesh;
 }
 
+function blocks(row:WorkModel["controles"][number], active:boolean) {
+  const {nx,nz,dx_m:dx,dz_m:dz,echantillons}=row;
+  const mesh=new T.InstancedMesh(
+    new T.BoxGeometry(1,1,1),
+    new T.MeshStandardMaterial({color:active ? 0x55dccd : 0x86adce,roughness:0.9}),
+    echantillons.length,
+  );
+  const transform=new T.Matrix4();
+  echantillons.forEach(([k,bed,h],index)=>{
+    const i=k%nx, j=Math.floor(k/nx);
+    // Border nodes represent half a cell along each exterior edge.
+    const x0=Math.max(0,i-0.5), x1=Math.min(nx-1,i+0.5);
+    const z0=Math.max(0,j-0.5), z1=Math.min(nz-1,j+0.5);
+    transform.makeScale((x1-x0)*dx,h,(z1-z0)*dz);
+    transform.setPosition((x0+x1-nx+1)*dx/2,bed+h/2,(z0+z1-nz+1)*dz/2);
+    mesh.setMatrixAt(index,transform);
+  });
+  return mesh;
+}
+
 export function worksLayer(scene:T.Scene, draw:()=>void) {
   const bodies = new T.Group();
+  const sampling = new T.Group();
   const cut = new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffffff,depthTest:false}));
   cut.renderOrder=8;
-  scene.add(bodies,cut);
+  scene.add(bodies,cut,sampling);
   return {
+    resolution(models: WorkModel[] | undefined, selected:number, nx:number | null) {
+      for (const obj of sampling.children) {
+        if (obj instanceof T.InstancedMesh) {
+          obj.dispose();
+          obj.geometry.dispose();
+          obj.material.dispose();
+        }
+      }
+      sampling.clear();
+      const rows=models?.map(m=>m.controles?.find(r=>r.nx===nx));
+      const show=!!rows?.length && rows.every(row=>row?.echantillons);
+      bodies.children.forEach((mesh,i)=>{
+        if (!(mesh instanceof T.Mesh)) return;
+        mesh.material.visible=!show;
+        const edges=mesh.children[0];
+        if (edges instanceof T.LineSegments) {
+          edges.material.depthTest=!show;
+          edges.material.opacity=show ? 1 : 0.7;
+          edges.renderOrder=show ? 7 : 0;
+        }
+        const row=rows?.[i];
+        if (show && row?.echantillons.length) sampling.add(blocks(row,i===selected));
+      });
+      draw();
+    },
     replace(project:Works | undefined, models:WorkModel[] | undefined, selected:number) {
       bodies.traverse(obj=>{
         if (obj instanceof T.Mesh || obj instanceof T.Line) {
