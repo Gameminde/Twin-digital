@@ -3,6 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { ApercuTerrainDto } from "@sbg-ops/types";
 import type { LocalPoint, SiteContext, SiteFeature } from "./atlas.js";
+import { meshLevel, type SectionPoint } from "./siteProfile.js";
 
 export type Tool = "select" | "draw";
 export type CameraView = "plan" | "perspective";
@@ -73,15 +74,9 @@ export function siteScene(
   const base = new T.Mesh(ground, terrain ? new T.MeshBasicMaterial({vertexColors:true, side:T.DoubleSide}) :
     new T.MeshBasicMaterial({map:texture, color:0xe0ebee, side:T.DoubleSide}));
   scene.add(base);
-  // Same split as PlaneGeometry: diagonal from bottom-left to top-right.
-  function elevation([x,z]: LocalPoint) {
-    const u = T.MathUtils.clamp((x/width+0.5)*(nx-1),0,nx-1);
-    const v = T.MathUtils.clamp((z/height+0.5)*(nz-1),0,nz-1);
-    const i = Math.min(nx-2, Math.floor(u)), j = Math.min(nz-2, Math.floor(v));
-    const k = j*nx+i, a = u-i, b = v-j;
-    const h = (n: number) => ground.attributes.position.getY(n);
-    return a+b <= 1 ? h(k)*(1-a-b)+h(k+1)*a+h(k+nx)*b :
-      h(k+nx+1)*(a+b-1)+h(k+1)*(1-b)+h(k+nx)*(1-a);
+  const grid = {width,height,nx,nz,level:(i: number) => ground.attributes.position.getY(i)};
+  function elevation(point: LocalPoint) {
+    return meshLevel(grid,point);
   }
   const coast = new T.BufferGeometry();
   const segments: T.Vector3[] = [];
@@ -140,11 +135,15 @@ export function siteScene(
   }
   const outline = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color:0xffdf58,depthTest:false}));
   const axis = new T.Line(new T.BufferGeometry(), new T.LineBasicMaterial({color:0xffc936,depthTest:false}));
-  const handles = new T.Points(axis.geometry,new T.PointsMaterial({color:0xffdf66,size:8,sizeAttenuation:false,depthTest:false}));
+  const handles = new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:0xffdf66,size:8,sizeAttenuation:false,depthTest:false}));
+  const marker = new T.Points(new T.BufferGeometry().setFromPoints([new T.Vector3()]),
+    new T.PointsMaterial({color:0xffffff,size:11,sizeAttenuation:false,depthTest:false}));
+  marker.visible = false;
+  marker.renderOrder = 5;
   outline.renderOrder = 2;
   axis.renderOrder = 3;
   handles.renderOrder = 4;
-  scene.add(outline, axis, handles);
+  scene.add(outline, axis, handles, marker);
   let tool: Tool = "select";
   const ray = new T.Raycaster();
   const start = new T.Vector2();
@@ -190,12 +189,20 @@ export function siteScene(
   resize();
   return {
     fit,
-    update(next: Tool, points: LocalPoint[], selectedPoint: Inspection | null, coastOn: boolean, builtOn: boolean) {
+    mark(p: SectionPoint | null) {
+      marker.visible = p !== null;
+      if (p) marker.position.set(p.point[0],p.level,p.point[1]);
+      draw();
+    },
+    update(next: Tool, points: LocalPoint[], selectedPoint: Inspection | null, coastOn: boolean, builtOn: boolean,
+      samples: SectionPoint[] | null) {
       tool = next;
       canvas.style.cursor = next === "draw" ? "crosshair" : "grab";
       for (const obj of objects) obj.visible = obj === line ? coastOn : builtOn;
       axis.geometry.dispose();
-      axis.geometry = handles.geometry = new T.BufferGeometry().setFromPoints(points.map(toVector));
+      handles.geometry.dispose();
+      axis.geometry = new T.BufferGeometry().setFromPoints((samples ?? []).map(p => new T.Vector3(p.point[0],p.level,p.point[1])));
+      handles.geometry = new T.BufferGeometry().setFromPoints(points.map(p => new T.Vector3(p[0],elevation(p),p[1])));
       const selected: T.Vector3[] = [];
       const id = selectedPoint?.id;
       if (selectedPoint) {

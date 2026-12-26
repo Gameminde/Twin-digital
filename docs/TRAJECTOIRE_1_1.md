@@ -9,10 +9,10 @@ Décisions de conception reprises des deux échanges fournis par le porteur du p
 | Étape | Preuve attendue pour la considérer acquise | État de la branche |
 |---|---|---|
 | Explorer | Chercher un port ou une wilaya, passer de Marsa Ben M'Hidi à El Kala, zoom progressif et datation des fonds. | Six secteurs de repérage ; satellite dans la fenêtre du pilote seulement. Pas de globe continu. |
-| Délimiter | Définir l'emprise, l'origine et le nord vrai. Garder les transformations et le polygone source. | Rectangle orientable, passage WGS84 / mètres, contrôle numérique des coins, export. Périmètre libre et persistance à faire. |
+| Délimiter | Définir l'emprise, l'origine et le nord vrai. Garder les transformations et le polygone source. | Rectangle orientable persistant, passage WGS84 / mètres, contrôle numérique des coins, export. Périmètre libre à faire. |
 | Inventorier | Croiser l'emprise avec les campagnes, montrer dates, résolutions, lacunes et provenance. | Couches de contexte du pilote. Le point historique et la maille de houle sont distincts. Pas de catalogue spatial de campagnes. |
-| Rattacher | Restituer les coordonnées source, documenter horizontal et vertical, vérifier sur points indépendants. | Import de grille déjà préparée, positionnement déclaré, refus de dimensions différentes. Pas de transformation certifiée ni de lien automatique ZH / NGA. |
-| Reconstruire | Masquer l'eau, lire le fond, les chenaux et pentes, examiner isobathes et coupes libres. | Relief terrestre, bâti indicatif, contrôle par point et grille colorée. Pas de sondes, plans ou fond réel fournis pour ce port. |
+| Rattacher | Restituer les coordonnées source, documenter horizontal et vertical, vérifier sur points indépendants. | Grille préparée, déclaration, retour aux coordonnées source et fiches XY / ZH versionnées. Pas de transformation certifiée ni de lien automatique ZH / NGA. |
+| Reconstruire | Masquer l'eau, lire le fond, les chenaux et pentes, examiner isobathes et coupes libres. | Relief terrestre, bâti indicatif, contrôle par point, grille colorée et coupe sur l'axe. Pas de sondes, plans ou fond réel fournis pour ce port. |
 | Concevoir | État existant et variantes : dessiner puis modifier un axe, ses sections, talus, musoirs, matériaux, porosité, emprise et volumes. | Axe à plusieurs sommets, longueur plane et export géographique. Ni digue paramétrique ni obstacle hydraulique. |
 | Calculer | Limites explicites, houle et niveaux justifiés, conservation et convergence, stations fixes, champs par instant, arrêt et invalidation après modification. | Calcul bloqué dans le pilote. Les scénarios locaux ont leurs propres entrées et ne constituent pas des résultats de Djen Djen. |
 | Comparer | Existant / A / B aux mêmes postes et conditions. Cartes des différences, Hm0, vitesses, périodes, résonances, seuils, incertitudes et rapport rejouable. | Non acquis. Aucune recommandation sur la passe ni avis de dimensionnement. |
@@ -31,6 +31,6 @@ Un seul cœur scientifique Rust. Three.js affiche ce que les données ou les cal
 
 Cible discutée : globe CesiumJS pour l'exploration, puis atelier Three.js local sans deux scènes actives ; GDAL / PROJ pour les référentiels et formats, GeoPackage / SQLite pour les campagnes, accélération GPU après comparaison au CPU. Ces composants sont des choix à instruire, pas une liste de composants déjà opérationnels. L'Atlas actuel reste un navigateur Leaflet local. Les sources de contexte sont remplaçables ; aucun service distant ne doit conditionner le calcul ou recevoir les campagnes LEM.
 
-Viser un seul dossier partagé par les vues plan, 3D, coupe, instrumentation, variantes et résultats. La prochaine preuve est la fermeture puis réouverture du **même site** avec l'emprise, l'axe, la source du levé, ses repères et ses contrôles. Elle n'est pas apportée par la sauvegarde des anciens scénarios.
+Viser un seul dossier partagé par les vues plan, 3D, coupe, instrumentation, variantes et résultats. La fermeture puis réouverture du **même site** avec l'emprise, l'axe, la source du levé, ses repères et ses contrôles est testée sur grille synthétique. Les anciens scénarios restent indépendants.
 
 La maquette réduite, le canal et le bassin instrumenté restent différés. La qualification sur des mesures indépendantes reste indispensable. Ni second solveur imposé ni IA requise.

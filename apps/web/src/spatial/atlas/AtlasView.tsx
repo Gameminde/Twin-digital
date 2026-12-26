@@ -6,6 +6,8 @@ import {
   type Frame, type Position, type Station,
 } from "./atlas.js";
 import "./atlas.css";
+import type { OpenSite } from "./siteArchive.js";
+import { SiteHistory } from "./SiteHistory.js";
 
 const AtlasMap = lazy(() => import("./AtlasMap.js").then(module => ({ default: module.AtlasMap })));
 const SiteStudio = lazy(() => import("./SiteStudio.js").then(module => ({ default: module.SiteStudio })));
@@ -40,6 +42,8 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
   const [notice, setNotice] = useState("");
   const [mapKey, setMapKey] = useState(0);
   const [studio, setStudio] = useState(false);
+  const [history, setHistory] = useState(false);
+  const [opened, setOpened] = useState<OpenSite>();
   const frame = useMemo(() => frames[station.id] ?? initialFrame(station), [frames, station]);
   const covered = station.id === pilot.id && withinSheet(footprint(frame), pilotSheet);
   const error = validateFrame(parseDraft(draft));
@@ -81,7 +85,7 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
 
   if (studio) return (
     <Suspense fallback={<div className="atlas"><div className="atlas-wait">Ouverture du site…</div></div>}>
-      <SiteStudio frame={frame} back={() => setStudio(false)} />
+      <SiteStudio frame={frame} opened={opened} back={() => { setStudio(false); setOpened(undefined); }} />
     </Suspense>
   );
   return (
@@ -89,11 +93,22 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
       <header className="atlas-head">
         <span className="atlas-brand"><Waves size={23} strokeWidth={2.4} />LEM Studio</span>
         <span className="atlas-title">Atlas du littoral <span>/</span> Algérie</span>
-        <button onClick={openHistory} data-testid="atlas-revisions"><FolderOpen />Études et révisions</button>
+        <button onClick={() => setHistory(true)}><FolderOpen />Sites enregistrés</button>
+        <button onClick={openHistory} data-testid="atlas-revisions">Études et révisions</button>
         <button onClick={openProject} data-testid="atlas-project">Scénarios locaux</button>
         <button onClick={() => setStudio(true)} disabled={!covered || !!error} className="atlas-cta"><Box />Ouvrir le site 3D</button>
         {back && <button title="Retour au projet actuel" aria-label="Retour au projet actuel" onClick={back}><X /></button>}
       </header>
+      {history && <SiteHistory frame={frame} close={() => setHistory(false)} restore={record => {
+        const saved = record.dossier.etude.frame;
+        setStation(pilot);
+        setFrames(prev => ({ ...prev, [pilot.id]: saved }));
+        setDraft(draftFrom(saved));
+        setNotice("");
+        setOpened(record);
+        setHistory(false);
+        setStudio(true);
+      }} />}
       <div className="atlas-stage">
         <Suspense fallback={<div className="atlas-wait" role="status">Lecture de la carte locale…</div>}>
           <AtlasMap key={mapKey} station={station} frame={frame} select={select} move={move} />

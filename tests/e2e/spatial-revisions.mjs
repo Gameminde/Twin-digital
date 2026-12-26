@@ -9,6 +9,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { createServer } from "vite";
 import { loadPlaywright, REPO_ROOT } from "./lib/e2e-helpers.mjs";
+import { restoreGeographicSite, saveGeographicSite } from "./lib/site-revisions.mjs";
 
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), "lem-revisions-"));
 const engineBin = path.join(process.env.CARGO_TARGET_DIR || "target", "debug",
@@ -67,15 +68,16 @@ try {
     return { key: h.revision, data: data.subarray(pos), session: h.celeris_session_id, check: h.terrain.controle };
   };
   await page.goto(server.resolvedUrls.local[0]);
-  await page.getByTestId("atlas-project").click();
   const csv = "crates/engine/tests/fixtures/port_pilote.csv";
+  const fiche = "crates/engine/tests/fixtures/port_pilote.controle.json";
+  const geoReference = await saveGeographicSite(page, csv, fiche);
+  await page.getByTestId("atlas-project").click();
   await page.getByTestId("site-file").setInputFiles(csv);
   await page.getByTestId("site-preview").waitFor();
   const href = await page.getByLabel("Modèle de contrôle JSON").getAttribute("href");
   const template = JSON.parse(decodeURIComponent(href.slice(href.indexOf(",") + 1)));
   assert.equal(template.leve_sha256, createHash("sha256").update(await fs.readFile(csv)).digest("hex"));
   assert.equal(template.tolerance_m, null);
-  const fiche = "crates/engine/tests/fixtures/port_pilote.controle.json";
   const control = JSON.parse(await fs.readFile(fiche, "utf8"));
   assert.equal(control.leve_sha256, template.leve_sha256);
   control.temoins[0].cote_zh_m = -7.8;
@@ -131,6 +133,7 @@ try {
   await fs.cp(path.join(dir, "original"), restored, { recursive: true, force: false, errorOnExist: true });
   assert.equal(await startEngine(new URL(base).port, restored), base);
   await page.reload();
+  await restoreGeographicSite(page, geoReference);
   await page.getByTestId("atlas-revisions").click();
   const entries = page.locator(".revision-entry");
   await entries.nth(1).waitFor();

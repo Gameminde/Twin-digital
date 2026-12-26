@@ -1,4 +1,5 @@
 import type { Frame, SiteContext } from "../spatial/atlas/atlas.js";
+import type { CheckXY, SiteIndex, SiteRecord, SiteStudy } from "../spatial/atlas/siteArchive.js";
 import type {
   ApercuTerrainDto,
   SourceTerrainDto,
@@ -194,6 +195,22 @@ export class LemEngineClient {
 
   prepareSite(frame: Frame, signal?: AbortSignal): Promise<SiteContext> {
     return this.request("POST", "/api/site/context", frame, signal);
+  }
+
+  listSites(signal?: AbortSignal): Promise<SiteIndex> {
+    return this.request("GET", "/api/spatial-studies/sites/list", undefined, signal);
+  }
+
+  saveSite(etude: SiteStudy, parent?: SpatialRevisionRef): Promise<SpatialRevisionRef> {
+    return this.request("POST", "/api/spatial-studies/sites/save", { etude, parent });
+  }
+
+  openSite(revision: SpatialRevisionRef, signal?: AbortSignal): Promise<SiteRecord> {
+    return this.request("POST", "/api/spatial-studies/sites/open", revision, signal);
+  }
+
+  checkSite(etude: SiteStudy, signal?: AbortSignal): Promise<CheckXY | null> {
+    return this.request("POST", "/api/spatial-studies/sites/check", etude, signal);
   }
 
   catalog(signal?: AbortSignal): Promise<CatalogResponse> {

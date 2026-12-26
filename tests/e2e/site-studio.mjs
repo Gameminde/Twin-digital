@@ -98,7 +98,14 @@ try {
   await button("Inspecter").click();
   await canvas.click();
   await page.getByText("Cote du maillage 3D", {exact:false}).waitFor();
-  await image();
+  const section = page.getByTestId("site-section");
+  const slider = section.getByRole("slider");
+  await slider.press("Home");
+  await page.waitForFunction(() => document.querySelector('[data-testid="site-section"]').textContent.includes("Distance 0 m"));
+  const left = await image();
+  await slider.press("End");
+  assert.notEqual(await slider.getAttribute("aria-valuetext"),"0 m");
+  assert.ok(!left.equals(await image()),"La position de la coupe doit changer dans la scène 3D");
   await shot("site-grid");
   page.once("dialog",dialog=>dialog.accept());
   await button("Atlas").click();

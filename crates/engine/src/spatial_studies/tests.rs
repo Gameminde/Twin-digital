@@ -1,6 +1,52 @@
 use super::*;
 use serde_json::Value;
 
+#[test]
+fn geographic_revisions_keep_sources_and_do_not_enter_solver() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let frame = json!({"center":{"lat":36.82387,"lon":5.8898},"width":252.0,"height":252.0,"bearing":27.5});
+    let context = crate::site_context::prepare_site(&serde_json::to_vec(&frame).unwrap());
+    let context: Value = serde_json::from_str(&context.body).unwrap();
+    let mut study = json!({
+        "titre":"Contrôle port", "frame":frame, "edition":context["edition"], "satellite":context["satellite"],
+        "axe":[[-56.5,-12.0],[8.2,80.0]], "declaration":true, "controle_xy":null,
+        "terrain":example()["domaine"]["terrain"]
+    });
+    study["terrain"]["controle"] = json!({"nom":"fiche.json",
+        "texte":include_str!("../../tests/fixtures/port_pilote.controle.json")});
+    let first: Value = serde_json::from_str(&post(dir, "sites/save", &json!({"etude":study}), 201).body).unwrap();
+    let opened: Value = serde_json::from_str(&post(dir, "sites/open", &first, 200).body).unwrap();
+    assert_eq!(opened["dossier"]["etude"], study);
+    assert_eq!(opened["dossier"]["terrain"]["centre_x_m"], 1126.);
+    assert_eq!(opened["dossier"]["terrain"]["controle"]["hors_tolerance"], 0);
+    post(dir, "replay", &first, 409);
+    let index = |action: &str| -> Value {
+        let r = route(dir, "GET", &format!("/api/spatial-studies/{action}"), b"").ok().unwrap();
+        serde_json::from_str(&r.body).unwrap()
+    };
+    assert_eq!(index("list")["revisions"], json!([]));
+    assert_eq!(index("sites/list")["revisions"][0]["revision"], first);
+    for (pointer, value) in [
+        ("/frame/width", json!(253)), ("/frame/bearing", json!(360)),
+        ("/axe/0/0", json!(127)), ("/edition", json!("autre")), ("/terrain", Value::Null),
+    ] {
+        let mut invalid = study.clone();
+        *invalid.pointer_mut(pointer).unwrap() = value;
+        post(dir, "sites/save", &json!({"parent":first,"etude":invalid}), 400);
+    }
+    study["titre"] = json!("Variante");
+    let request = json!({"parent":first,"etude":study});
+    let next: Value = serde_json::from_str(&post(dir, "sites/save", &request, 201).body).unwrap();
+    assert_eq!(next["numero"], 2);
+    post(dir, "sites/save", &request, 409);
+    let id = serde_json::from_value(first["etude_id"].clone()).unwrap();
+    fs::write(path(&dir.join("sites"), id, 2), b"{}").unwrap();
+    post(dir, "sites/open", &next, 500);
+    assert_eq!(index("sites/list")["illisibles"], 1);
+    post(dir, "sites/open", &first, 200);
+}
+
 fn example() -> Value {
     json!({
         "titre":"Mission pilote", "site_id":"T01", "variante":"A", "seuil_hm0_m":0.4,
@@ -63,7 +109,7 @@ fn ancienne_version_consultable_sans_rejeu() {
     let dir = tmp.path();
     let key = saved(dir, &example(), &Value::Null);
     let id = serde_json::from_value(key["etude_id"].clone()).unwrap();
-    let mut record = read(dir, id, 1).ok().unwrap();
+    let mut record = read::<Study>(dir, id, 1).ok().unwrap();
     record.dossier.moteur = "lem-engine/ancien".into();
     record.revision = fingerprint(&record.dossier).ok().unwrap();
     let bytes = serde_json::to_vec(&record).unwrap();
@@ -177,7 +223,7 @@ fn concurrent_saves_preserve_a_single_successor() {
     replies.sort_by_key(|r| r.0);
     assert_eq!([replies[0].0, replies[1].0], [201, 409]);
     let id = serde_json::from_value(first["etude_id"].clone()).unwrap();
-    let winner = read(dir, id, 2).ok().unwrap();
+    let winner = read::<Study>(dir, id, 2).ok().unwrap();
     assert_eq!(winner.dossier.etude.variante, replies[0].1);
     assert_eq!(fs::read_dir(dir).unwrap().count(), 2);
 }

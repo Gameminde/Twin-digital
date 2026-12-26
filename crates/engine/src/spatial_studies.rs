@@ -3,6 +3,7 @@ use crate::routes::HttpReply;
 use crate::routes_v3::{
     Domain2DSimulateRequestDto, current_spatial_result, handle_celeris_streaming_binary,
 };
+use crate::site_context::study::GeographicStudy;
 use crate::terrain::ReferenceTerrain;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::json;
@@ -43,14 +44,14 @@ struct Study {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Save {
+struct Save<T> {
     parent: Option<RevisionRef>,
-    etude: Study,
+    etude: T,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Snapshot {
+struct Snapshot<T> {
     schema: u32,
     moteur: String,
     etude_id: Uuid,
@@ -60,14 +61,14 @@ struct Snapshot {
     unites: String,
     repere: String,
     terrain: Option<ReferenceTerrain>,
-    etude: Study,
+    etude: T,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Record {
+struct Record<T> {
     revision: RevisionRef,
-    dossier: Snapshot,
+    dossier: Snapshot<T>,
 }
 
 #[derive(Deserialize)]
@@ -150,7 +151,7 @@ fn parse<T: DeserializeOwned>(body: &[u8]) -> Answer<T> {
         .map_err(|e| HttpReply::bad_request(format!("Dossier invalide : {e}")))
 }
 
-fn fingerprint(data: &Snapshot) -> Answer<RevisionRef> {
+fn fingerprint<T: Serialize>(data: &Snapshot<T>) -> Answer<RevisionRef> {
     let bytes = serde_json::to_vec(data).map_err(|_| storage_error("Dossier illisible."))?;
     Ok(RevisionRef {
         etude_id: data.etude_id,
@@ -236,13 +237,13 @@ fn path(root: &Path, id: Uuid, n: u32) -> PathBuf {
     root.join(format!("{id}.{n}.json"))
 }
 
-fn read(root: &Path, id: Uuid, n: u32) -> Answer<Record> {
+fn read<T: DeserializeOwned + Serialize>(root: &Path, id: Uuid, n: u32) -> Answer<Record<T>> {
     let bytes = fs::read(path(root, id, n)).map_err(|e| match e.kind() {
         io::ErrorKind::NotFound => conflict(),
         _ => io_error(e),
     })?;
     let broken = || storage_error("Révision altérée ou format incompatible. Original conservé.");
-    let record: Record = serde_json::from_slice(&bytes).map_err(|_| broken())?;
+    let record: Record<T> = serde_json::from_slice(&bytes).map_err(|_| broken())?;
     if record.dossier.schema != SCHEMA
         || record.revision.etude_id != id
         || record.revision.numero != n
@@ -253,7 +254,11 @@ fn read(root: &Path, id: Uuid, n: u32) -> Answer<Record> {
     Ok(record)
 }
 
-fn load(root: &Path, key: &RevisionRef, current: bool) -> Answer<Record> {
+fn load<T: DeserializeOwned + Serialize>(
+    root: &Path,
+    key: &RevisionRef,
+    current: bool,
+) -> Answer<Record<T>> {
     let record = read(root, key.etude_id, key.numero)?;
     if &record.revision != key
         || (current
@@ -266,11 +271,25 @@ fn load(root: &Path, key: &RevisionRef, current: bool) -> Answer<Record> {
     Ok(record)
 }
 
-fn save(root: &Path, req: Save) -> Answer<HttpReply> {
+fn save(root: &Path, req: Save<Study>) -> Answer<HttpReply> {
     let terrain = validate(&req.etude)?;
+    persist(
+        root,
+        req,
+        terrain,
+        "XZ horizontal local centré, +Z vers le rivage, cote ZH positive vers le haut",
+    )
+}
+
+fn persist<T: DeserializeOwned + Serialize>(
+    root: &Path,
+    req: Save<T>,
+    terrain: Option<ReferenceTerrain>,
+    repere: &str,
+) -> Answer<HttpReply> {
     let (etude_id, numero) = match &req.parent {
         Some(parent) => {
-            load(root, parent, true)?;
+            load::<T>(root, parent, true)?;
             (
                 parent.etude_id,
                 parent.numero.checked_add(1).ok_or_else(conflict)?,
@@ -289,8 +308,7 @@ fn save(root: &Path, req: Save) -> Answer<HttpReply> {
             .as_millis() as u64,
         parent: req.parent,
         unites: "SI, angles en degrés, échelle 1:1".into(),
-        repere: "XZ horizontal local centré, +Z vers le rivage, cote ZH positive vers le haut"
-            .into(),
+        repere: repere.into(),
         terrain,
         etude: req.etude,
     };
@@ -312,7 +330,10 @@ fn save(root: &Path, req: Save) -> Answer<HttpReply> {
     Ok(HttpReply::json(201, "Created", &record.revision))
 }
 
-fn list(root: &Path) -> Answer<HttpReply> {
+fn list<T: DeserializeOwned + Serialize>(
+    root: &Path,
+    summarize: fn(&Snapshot<T>) -> serde_json::Value,
+) -> Answer<HttpReply> {
     let mut rows = Vec::new();
     let mut unreadable = 0;
     if root.try_exists().map_err(io_error)? {
@@ -328,16 +349,14 @@ fn list(root: &Path) -> Answer<HttpReply> {
             let (Ok(id), Ok(n)) = (Uuid::parse_str(id), n.parse::<u32>()) else {
                 continue;
             };
-            let Ok(record) = read(root, id, n) else {
+            let Ok(record) = read::<T>(root, id, n) else {
                 unreadable += 1;
                 continue;
             };
-            let d = record.dossier;
-            rows.push(json!({
-                "revision":record.revision, "titre":d.etude.titre, "site_id":d.etude.site_id,
-                "variante":d.etude.variante, "cree_ms":d.cree_ms, "seuil_hm0_m":d.etude.seuil_hm0_m,
-                "hm0_large_m":d.etude.domaine.hm0_large_m,
-            }));
+            let mut row = summarize(&record.dossier);
+            row["revision"] = json!(record.revision);
+            row["cree_ms"] = json!(record.dossier.cree_ms);
+            rows.push(row);
         }
     }
     rows.sort_by_cached_key(|r| {
@@ -351,15 +370,24 @@ fn list(root: &Path) -> Answer<HttpReply> {
 }
 
 fn route(root: &Path, method: &str, url: &str, body: &[u8]) -> Answer<HttpReply> {
+    if let Some(action) = url.strip_prefix("/api/spatial-studies/sites/") {
+        return site_route(&root.join("sites"), method, action, body);
+    }
     match (method, url) {
-        ("GET", "/api/spatial-studies/list") => list(root),
+        ("GET", "/api/spatial-studies/list") => list::<Study>(root, |d| {
+            json!({
+                "titre":d.etude.titre, "site_id":d.etude.site_id,
+                "variante":d.etude.variante, "seuil_hm0_m":d.etude.seuil_hm0_m,
+                "hm0_large_m":d.etude.domaine.hm0_large_m,
+            })
+        }),
         ("POST", "/api/spatial-studies/save") => save(root, parse(body)?),
         ("POST", "/api/spatial-studies/open") => {
-            let record = load(root, &parse(body)?, false)?;
+            let record = load::<Study>(root, &parse(body)?, false)?;
             Ok(HttpReply::json(200, "OK", &record))
         }
         ("POST", "/api/spatial-studies/replay") => {
-            let record = load(root, &parse(body)?, false)?;
+            let record = load::<Study>(root, &parse(body)?, false)?;
             if record.dossier.moteur != ENGINE {
                 return Err(HttpReply::bad_request(
                     "Version du moteur différente. Créer une nouvelle révision.",
@@ -372,7 +400,7 @@ fn route(root: &Path, method: &str, url: &str, body: &[u8]) -> Answer<HttpReply>
         }
         ("POST", "/api/spatial-studies/export") => {
             let req: Report = parse(body)?;
-            load(root, &req.revision, true)?;
+            load::<Study>(root, &req.revision, true)?;
             if !current_spatial_result(
                 &req.revision,
                 &req.celeris_session_id,
@@ -399,6 +427,51 @@ fn route(root: &Path, method: &str, url: &str, body: &[u8]) -> Answer<HttpReply>
             | "/api/spatial-studies/export",
         ) => Err(HttpReply::method_not_allowed(method, url)),
         _ => Err(HttpReply::not_found(url)),
+    }
+}
+
+fn site_route(root: &Path, method: &str, action: &str, body: &[u8]) -> Answer<HttpReply> {
+    match (method, action) {
+        ("GET", "list") => list::<GeographicStudy>(root, |d| d.etude.summary(&d.terrain)),
+        ("POST", "check") => {
+            let study: GeographicStudy = parse(body)?;
+            let (_, check) = study.inspect().map_err(HttpReply::bad_request)?;
+            Ok(HttpReply::json(200, "OK", &check))
+        }
+        ("POST", "save") => {
+            let req: Save<GeographicStudy> = parse(body)?;
+            let (terrain, _) = req.etude.validate().map_err(HttpReply::bad_request)?;
+            persist(
+                root,
+                req,
+                terrain,
+                "WGS84, azimut du haut depuis le nord vrai, X droite, Z bas du plan, cote ZH positive vers le haut",
+            )
+        }
+        ("POST", "open") => {
+            let record = load::<GeographicStudy>(root, &parse(body)?, false)?;
+            let (terrain, check) = record
+                .dossier
+                .etude
+                .validate()
+                .map_err(HttpReply::bad_request)?;
+            if json!(terrain) != json!(record.dossier.terrain) {
+                return Err(storage_error(
+                    "Références du levé différentes à la relecture.",
+                ));
+            }
+            Ok(HttpReply::json(
+                200,
+                "OK",
+                &json!({
+                    "revision": record.revision, "dossier": record.dossier, "planimetrie": check,
+                }),
+            ))
+        }
+        (_, "list" | "check" | "save" | "open") => {
+            Err(HttpReply::method_not_allowed(method, action))
+        }
+        _ => Err(HttpReply::not_found(action)),
     }
 }
 
