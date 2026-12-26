@@ -97,13 +97,12 @@ describe("M3 SpatialStudio SSR render & M3->M4 seam", () => {
     expect(html).toContain('data-testid="vvuq-clash-sheet"');
     expect(html).toContain('data-testid="command-bar-dialog"');
 
-    // Render startup Window 1 Project Launcher when initialLauncherOpen is true
+    // Startup must not allocate a synthetic 3D viewport behind the atlas.
     const launcherHtml = renderToStaticMarkup(<SpatialStudio initialLauncherOpen />);
-    expect(launcherHtml).toContain('data-testid="project-launcher-modal"');
-    expect(launcherHtml).toContain('data-testid="launcher-family-port_maritime"');
-    expect(launcherHtml).toContain('data-testid="launcher-family-littoral_plage"');
-    expect(launcherHtml).toContain('data-testid="launcher-family-station_dessalement"');
-    expect(launcherHtml).toContain('data-testid="launcher-family-barrage_hydraulique"');
+    expect(launcherHtml).toContain('data-testid="coastal-atlas"');
+    expect(launcherHtml).toContain('data-testid="atlas-project"');
+    expect(launcherHtml).toContain('data-testid="atlas-revisions"');
+    expect(launcherHtml).not.toContain('data-testid="basin-viewport-3d"');
 
     // Zero hardcoded fps or Vantage / ValidationWorkbench residue
     expect(html).not.toContain("60 fps");

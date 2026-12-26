@@ -890,7 +890,9 @@ describe("M3 ParametricCut2D geometry & Polarity/Contrast invariants", () => {
 
     const forbidden = ["#080d14", "#a3e635", "0xa3e635", "ValidationWorkbench", "60 fps", ".v-topbar"];
     const numericFallbackRegex = /(\?\?|\|\|)\s*-?[0-9]+/;
-    for (const file of readdirSync(spatialDir)) {
+    for (const entry of readdirSync(spatialDir, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const file = path.relative(spatialDir, path.join(entry.parentPath, entry.name));
       if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) continue;
       const raw = readFileSync(path.join(spatialDir, file), "utf8");
       const content = raw.toLowerCase();

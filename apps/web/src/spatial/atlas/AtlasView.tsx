@@ -1,0 +1,141 @@
+import { lazy, Suspense, useCallback, useState } from "react";
+import { ArrowRight, Download, FolderOpen, MapPin, RotateCcw, Waves, X } from "lucide-react";
+import { writeExportFile } from "../../lib/tauriBridge.js";
+import {
+  catalog, distanceKm, initialFrame, pilot, stations, toGeoJson, validateFrame,
+  type Frame, type Position, type Station,
+} from "./atlas.js";
+import "./atlas.css";
+
+const AtlasMap = lazy(() => import("./AtlasMap.js").then(module => ({ default: module.AtlasMap })));
+const number = (value: number, digits: number) => value.toLocaleString("fr-FR", {
+  minimumFractionDigits: digits, maximumFractionDigits: digits,
+});
+const coords = ({ lat, lon }: Position) =>
+  number(lat,5) + "° N · " + number(Math.abs(lon),5) + (lon < 0 ? "° O" : "° E");
+
+const draftFrom = (f: Frame) => ({
+  lat: f.center.lat.toFixed(6), lon: f.center.lon.toFixed(6),
+  width: String(f.width), height: String(f.height), bearing: String(f.bearing),
+});
+type Draft = ReturnType<typeof draftFrom>;
+const parse = (s: string) => /^-?(?:\d+|\d*[.,]\d+)$/.test(s.trim()) ? Number(s.replace(",", ".")) : NaN;
+const parseDraft = (d: Draft): Frame => ({
+  center: { lat: parse(d.lat), lon: parse(d.lon) }, width: parse(d.width), height: parse(d.height), bearing: parse(d.bearing),
+});
+
+interface Props {
+  openProject: () => void;
+  openHistory: () => void;
+  back?: () => void;
+}
+
+export function AtlasView({ openProject, openHistory, back }: Props) {
+  const [station, setStation] = useState(pilot);
+  const [frames, setFrames] = useState<Record<string, Frame>>({});
+  const [draft, setDraft] = useState(() => draftFrom(initialFrame(pilot)));
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [mapKey, setMapKey] = useState(0);
+  const frame = frames[station.id] ?? initialFrame(station);
+  const error = validateFrame(parseDraft(draft));
+  const update = useCallback((d: Draft) => {
+    setDraft(d);
+    setNotice("");
+    const next = parseDraft(d);
+    if (!validateFrame(next)) setFrames(prev => ({ ...prev, [station.id]: next }));
+  }, [station]);
+  const move = useCallback((p: Position) => {
+    update({ ...draft, lat: p.lat.toFixed(6), lon: p.lon.toFixed(6) });
+  }, [draft, update]);
+  const select = useCallback((s: Station) => {
+    setStation(s);
+    setDraft(draftFrom(frames[s.id] ?? initialFrame(s)));
+    setNotice("");
+    setMapKey(k => k + 1);
+  }, [frames]);
+  const field = (id: keyof Draft, title: string) => (
+    <label>{title}
+      <input aria-label={title} value={draft[id]} inputMode="decimal" autoComplete="off"
+        onChange={e => update({ ...draft, [id]: e.target.value })} />
+    </label>
+  );
+  const save = async () => {
+    if (error || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const content = JSON.stringify(toGeoJson(station, frame), null, 2);
+      const result = await writeExportFile("emprise-" + station.id + ".geojson", content, "geojson");
+      if (result.saved) setNotice(result.path ? "GeoJSON enregistré." : "Export GeoJSON lancé.");
+    } catch {
+      setNotice("Échec de l’export GeoJSON.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="atlas" data-testid="coastal-atlas">
+      <header className="atlas-head">
+        <span className="atlas-brand"><Waves size={23} strokeWidth={2.4} />LEM Studio</span>
+        <span className="atlas-title">Atlas du littoral <span>/</span> Algérie</span>
+        <button onClick={openHistory} data-testid="atlas-revisions"><FolderOpen />Études et révisions</button>
+        <button onClick={openProject} data-testid="atlas-project" className="atlas-cta">Nouvelle étude<ArrowRight /></button>
+        {back && <button title="Retour au projet actuel" aria-label="Retour au projet actuel" onClick={back}><X /></button>}
+      </header>
+      <div className="atlas-stage">
+        <Suspense fallback={<div className="atlas-wait" role="status">Lecture de la carte locale…</div>}>
+          <AtlasMap key={mapKey} station={station} frame={frame} select={select} move={move} />
+        </Suspense>
+        <aside className="atlas-panel" aria-label="Préparation du site">
+          <div className="atlas-fields">
+            <section>
+              <div className="atlas-row"><h2>Secteur</h2><span>06 sites</span></div>
+              <label className="atlas-site">
+                <MapPin size={19} />
+                <select value={station.id} aria-label="Site du catalogue" onChange={e => {
+                  const s = stations.find(item => item.id === e.target.value);
+                  if (s) select(s);
+                }}>
+                  {stations.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+              <div className="atlas-note">Repérage WGS84 · Sans levé rattaché</div>
+            </section>
+            <section>
+              <div className="atlas-row">
+                <h2>Emprise de travail</h2>
+                <button title="Rétablir l’emprise initiale" aria-label="Rétablir l’emprise initiale" onClick={() => {
+                  update(draftFrom(initialFrame(station)));
+                  setMapKey(k => k + 1);
+                }}><RotateCcw /></button>
+              </div>
+              <div className="atlas-grid">
+                {field("lat", "Latitude (°)")}
+                {field("lon", "Longitude (°)")}
+                {field("width", "Largeur (m)")}
+                {field("height", "Hauteur (m)")}
+                {field("bearing", "Azimut du haut (°)")}
+                <div className="atlas-area">Surface nominale<strong>{error ? "—" : number(frame.width * frame.height / 1e6, 3) + " km²"}</strong></div>
+              </div>
+              {error && <div role="alert" className="atlas-warning">{error} Dernier tracé valide conservé.</div>}
+            </section>
+            <section>
+              <h2>Repères géographiques</h2>
+              {station.port && <div className="atlas-point port"><b>Port indicatif</b><span>{coords(station.port)}</span></div>}
+              <div className="atlas-point anchor"><b>Catalogue LEM</b><span>{coords(station.anchor)}</span></div>
+              <div className="atlas-point wave" title={catalog.dataset}><b>Maille Copernicus</b><span>{coords(station.wave)}</span></div>
+              <div className="atlas-row atlas-gap"><span>Centre → maille</span><b>{error ? "—" : number(distanceKm(frame.center,station.wave),2) + " km"}</b></div>
+              {station.port && <div className="atlas-warning">Port et catalogue distants de {number(distanceKm(station.port,station.anchor),1)} km. Rattachement à vérifier.</div>}
+            </section>
+          </div>
+          <footer>
+            <span role="status">{notice || "Contour et repères · Houle non affectée"}</span>
+            <button disabled={busy || !!error} onClick={() => void save()}><Download />Exporter en GeoJSON</button>
+          </footer>
+        </aside>
+      </div>
+    </div>
+  );
+}

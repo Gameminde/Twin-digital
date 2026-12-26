@@ -192,15 +192,10 @@ pub async fn write_export_file(
     content: String,
     filter_ext: String,
 ) -> Result<ExportFileResult, String> {
-    let normalized_ext = if filter_ext.eq_ignore_ascii_case("json") {
-        "json"
-    } else {
-        "txt"
-    };
-    let filter_label = if normalized_ext == "json" {
-        "Rapport JSON"
-    } else {
-        "Rapport texte"
+    let (normalized_ext, filter_label) = match filter_ext.to_ascii_lowercase().as_str() {
+        "geojson" => ("geojson", "Emprise GeoJSON"),
+        "json" => ("json", "Rapport JSON"),
+        _ => ("txt", "Rapport texte"),
     };
 
     let (tx, rx) = tokio::sync::oneshot::channel();

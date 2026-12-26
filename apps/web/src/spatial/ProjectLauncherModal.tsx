@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Anchor, Compass, Droplets, FileDown, FolderOpen, Layers, Play, Shield, Upload, Waves, X } from "lucide-react";
+import { Anchor, Compass, Droplets, FileDown, FolderOpen, Layers, Map, Play, Shield, Upload, Waves, X } from "lucide-react";
+import { AtlasView } from "./atlas/AtlasView.js";
 import { SpatialRevisions } from "./SpatialRevisions.js";
 import { ControleTerrain, modeleControle } from "./ControleTerrain.js";
 import type { TypeProjetHydrauliqueDto } from "@sbg-ops/types";
@@ -53,6 +54,7 @@ export function ProjectLauncherModal() {
   const [site, setSite] = useState<SiteTerrain>();
   const [loading, setLoading] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [atlasOpen, setAtlasOpen] = useState<boolean | undefined>(state.awaitingFirstProject || undefined);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const fiche = useRef<HTMLInputElement>(null);
@@ -110,7 +112,15 @@ export function ProjectLauncherModal() {
 
   const horsTolerance = Boolean(site?.reference.controle?.hors_tolerance);
   if (!state.projectLauncherOpen) return null;
-  if (historyOpen) return <SpatialRevisions back={() => setHistoryOpen(false)} />;
+  // Keep the geographic draft while visiting the study picker; it is not a terrain.
+  const atlas = atlasOpen !== undefined && (
+    <div hidden={!atlasOpen || historyOpen}>
+      <AtlasView openHistory={() => setHistoryOpen(true)} openProject={() => setAtlasOpen(false)}
+        back={state.awaitingFirstProject ? undefined : () => actions.setProjectLauncherOpen(false)} />
+    </div>
+  );
+  if (historyOpen) return <>{atlas}<SpatialRevisions back={() => setHistoryOpen(false)} /></>;
+  if (atlasOpen) return <>{atlas}</>;
 
   const handleSelectFamily = (nextType: TypeProjetHydrauliqueDto) => {
     if (nextType === "barrage_hydraulique" || site || loading || error) {
@@ -165,7 +175,7 @@ export function ProjectLauncherModal() {
 
   const shipApplicable = draftType === "port_maritime";
 
-  return (
+  const launcher = (
     <div
       data-testid="project-launcher-modal"
       className="port-launcher-backdrop"
@@ -176,19 +186,23 @@ export function ProjectLauncherModal() {
       <div className="port-launcher-card spatial-glass">
         <div className="port-launcher-head">
           <div>
-            <span className="port-launcher-kicker">LEM STUDIO · ÉTUDE AVANT CONSTRUCTION</span>
+            <span className="port-launcher-kicker">LEM STUDIO · REPÈRE LOCAL NON RATTACHÉ À L’ATLAS</span>
             <h1 className="port-launcher-title">Nouvelle étude maritime</h1>
           </div>
           <button type="button" className="port-secondary-btn revision-link" disabled={loading}
+            onClick={() => setAtlasOpen(true)}>
+            <Map size={15} />Atlas
+          </button>
+          <button type="button" className="port-secondary-btn" disabled={loading}
             onClick={() => setHistoryOpen(true)} data-testid="open-revisions">
             <FolderOpen size={15} />Études et révisions
           </button>
           <button
             type="button"
             data-testid="close-launcher-btn"
-            aria-label="Fermer et revenir au domaine actif"
+            aria-label={state.awaitingFirstProject ? "Retour à l’Atlas" : "Fermer et revenir au domaine actif"}
             className="port-icon-btn"
-            onClick={() => actions.setProjectLauncherOpen(false)}
+            onClick={() => state.awaitingFirstProject ? setAtlasOpen(true) : actions.setProjectLauncherOpen(false)}
           >
             <X size={15} aria-hidden />
           </button>
@@ -420,4 +434,5 @@ export function ProjectLauncherModal() {
       </div>
     </div>
   );
+  return <>{atlas}{launcher}</>;
 }

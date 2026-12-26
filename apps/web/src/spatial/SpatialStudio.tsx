@@ -22,6 +22,13 @@ function SpatialStudioView({
 }: Pick<SpatialStudioProps, "slots" | "bridge">) {
   const { state } = useSpatialStudio();
   const v4 = useSpatialStudioV4();
+  if (state.awaitingFirstProject) {
+    return (
+      <div data-testid="lem-studio-root" data-polarity={state.polarity} className="lem-studio-root">
+        <ProjectLauncherModal />
+      </div>
+    );
+  }
   const bench = v4.flatbedBenchmark;
   const benchRes = bench.result;
   const singularPairs = v4.singularSpatialGauges.pairs;

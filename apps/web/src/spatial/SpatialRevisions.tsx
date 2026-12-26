@@ -99,7 +99,7 @@ export function SpatialRevisions({ back }: { back: () => void }) {
             <span className="port-launcher-kicker">DOMAINE 3D · STOCKAGE LOCAL</span>
             <h1 className="port-launcher-title">Études et révisions</h1>
           </div>
-          <button className="port-icon-btn" disabled={busy} onClick={close} aria-label="Fermer"><X size={16} /></button>
+          <button className="port-icon-btn" disabled={busy} onClick={state.awaitingFirstProject ? back : close} aria-label="Fermer"><X size={16} /></button>
         </div>
         <div className="port-launcher-body">
           {replacement ? (

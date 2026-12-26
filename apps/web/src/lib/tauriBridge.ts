@@ -24,7 +24,7 @@ export interface ImportedFileResult {
   content: string;
 }
 
-export type ExportFileExt = "txt" | "json";
+export type ExportFileExt = "txt" | "json" | "geojson";
 
 export interface ExportFileResult {
   saved: boolean;
@@ -292,7 +292,8 @@ export async function writeExportFile(
   if (typeof document === "undefined" || typeof URL === "undefined") {
     return { saved: false, path: null };
   }
-  const mime = filterExt === "json" ? "application/json;charset=utf-8" : "text/plain;charset=utf-8";
+  const mime = filterExt === "geojson" ? "application/geo+json" :
+    filterExt === "json" ? "application/json;charset=utf-8" : "text/plain;charset=utf-8";
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

@@ -1,7 +1,9 @@
 # LEM Studio — Maritime Digital Twin
 
-**Start here:** [Cahier des charges v1.0](docs/CAHIER_DES_CHARGES.md) · [Current milestone and evidence](docs/PILOTAGE.md) · [Synthetic port test](crates/engine/tests/port_pilote.rs).
+**Start here:** [Cahier des charges v1.0](docs/CAHIER_DES_CHARGES.md) · [Current milestone and evidence](docs/PILOTAGE.md) · [Offline coastal atlas](docs/ATLAS.md) · [Synthetic port test](crates/engine/tests/port_pilote.rs).
 The roadmap below provides context; the live register supersedes older status snapshots.
+
+**Atlas → Studio → Simulation (1:1).** The PC entry screen now opens an offline map of six Algerian coastal sectors. The Djen Djen pilot separates the indicative port position from the historical search point and the Copernicus grid cell. Its GeoJSON footprint is for survey planning only. The local terrain and Rust solver are not automatically georeferenced to this map.
 
 [![CI](https://github.com/Gameminde/Twin-digital/actions/workflows/ci.yml/badge.svg)](https://github.com/Gameminde/Twin-digital/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)

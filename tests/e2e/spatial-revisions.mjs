@@ -67,6 +67,7 @@ try {
     return { key: h.revision, data: data.subarray(pos), session: h.celeris_session_id, check: h.terrain.controle };
   };
   await page.goto(server.resolvedUrls.local[0]);
+  await page.getByTestId("atlas-project").click();
   const csv = "crates/engine/tests/fixtures/port_pilote.csv";
   await page.getByTestId("site-file").setInputFiles(csv);
   await page.getByTestId("site-preview").waitFor();
@@ -103,7 +104,7 @@ try {
   other.on("pageerror", e => errors.push(e.message));
   await other.routeWebSocket("**/*", socket => socket.close());
   await other.goto(server.resolvedUrls.local[0]);
-  await other.getByTestId("open-revisions").click();
+  await other.getByTestId("atlas-revisions").click();
   const secondWindow = replay(other);
   await other.locator(".revision-entry").first().click();
   const concurrent = await read(await secondWindow);
@@ -130,7 +131,7 @@ try {
   await fs.cp(path.join(dir, "original"), restored, { recursive: true, force: false, errorOnExist: true });
   assert.equal(await startEngine(new URL(base).port, restored), base);
   await page.reload();
-  await history();
+  await page.getByTestId("atlas-revisions").click();
   const entries = page.locator(".revision-entry");
   await entries.nth(1).waitFor();
   assert.equal(await entries.count(), 2);
