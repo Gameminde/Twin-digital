@@ -1,6 +1,6 @@
 # LEM Studio | Pilotage
 
-**26 décembre 2026 · Version exploratoire.** [Cahier des charges v1.0](CAHIER_DES_CHARGES.md) : cible contractuelle. Cette page est le registre courant des jalons, preuves et blocages. Le [relevé du 26 novembre](archive/PILOTAGE_2026-11-26.md) et les audits décrivent leurs versions d'origine.
+**27 décembre 2026 · Version exploratoire.** [Cahier des charges v1.0](CAHIER_DES_CHARGES.md) : cible contractuelle. Cette page est le registre courant des jalons, preuves et blocages. Le [relevé du 26 novembre](archive/PILOTAGE_2026-11-26.md) et les audits décrivent leurs versions d'origine.
 
 **Priorité confirmée : Atlas → Studio → Simulation à l'échelle 1:1.** Sélectionner un site du littoral algérien, rattacher les levés et les observations, concevoir les variantes et comparer l'agitation aux mêmes postes. Un moteur scientifique Rust, sans IA requise. Le modèle réduit est reporté ; les preuves de validation du [cahier des charges](CAHIER_DES_CHARGES.md) restent nécessaires. Pas d'avis technique sur le domaine spatial.
 
@@ -10,7 +10,7 @@
 
 | Lot | Tâche et preuve de sortie | État |
 | --- | --- | --- |
-| A01 · Atlas | Premier écran PC hors ligne, six sites, repères géographiques et maille Copernicus distincts, cadrage et export GeoJSON. Pilote Djen Djen. | [Livré pour repérage](ATLAS.md) |
+| A01 · Atlas | Carte hors ligne accessible depuis le Studio, six sites, repères géographiques et maille Copernicus distincts, cadrage et export GeoJSON. Pilote Djen Djen. | [Livré pour repérage](ATLAS.md) |
 | A02 · Rattachement | Confirmer les repères avec le LEM. Mettre en correspondance projection, nord, origine, rotation et ZH du levé avec la zone. Vérifier points indépendants, retour aux coordonnées source et conservation dans chaque révision. | Révisions, retour source, contrôles XY et ZH testés sur cas synthétique. Réception LEM à faire, J1 |
 | A03 · Campagnes | Indexer emprises, dates, sources et lacunes des levés, houles, niveaux et ADCP. Refuser les associations spatiales ou temporelles non justifiées. | Partiel : inventaire par site, stations fixes JSON, lacunes et profil ADCP. Pas de catalogue transversal ni de forçage, J1 |
 | S01 · Studio | Construire à 1:1 sur le levé, séparer fond mesuré, géométrie cotée et maillage hydraulique. Plan, coupe et 3D synchrones. Retirer les mouvements fictifs en mode scientifique. | [Ouvrages homogènes, plan, coupe et métré](OUVRAGES_1_1.md). Maillage hydraulique distinct non raccordé, J1/J3 |
@@ -19,6 +19,10 @@
 | LAB · Bassin | Rediscuter le besoin de jumeau réduit. Conserver la validation expérimentale indépendante, sans automatiser le batteur. | Différé, J4 |
 
 ## Où reprendre
+
+**27/12/2026 · Atelier PC S01.** L'ouverture présente un exemple 1:1 isolé des études du laboratoire. **Nouvelle étude** ouvre l'Atlas. Sur le pilote de Djen Djen : **Site et levé → Conception → Vérification → Métré**. [Mode opératoire](OUVRAGES_1_1.md). Le repère d'eau visuel ne modifie ni le métré ni un forçage. Prochaine étape scientifique : raccorder le modèle de terrain effectif au calcul après contrôle du maillage ; ne pas interpréter les blocs de vérification comme un résultat hydraulique.
+
+**Preuves de la refonte.** [Recette du Studio](../tests/e2e/site-studio.mjs) sur build web avec moteur local : panne simulée et reprise, comparaison de pixels en plan et perspective, quatre poignées de coupe, déplacement d'un sommet et annulation, trois profils, refus d'une crête sous le fond, égalité des métrés avant et après confirmation, vingt changements de grille sans recalcul Rust, totaux JSON et remplacement du fond par un levé synthétique. [Atlas sans moteur](../tests/e2e/atlas.mjs), [reprise après redémarrage et conflits](../tests/e2e/spatial-revisions.mjs), [intégrité](../tests/e2e/lem-integrity.mjs), typage, compilation web et 925 tests Vitest réussis. Deux paquets JS dépassent toujours 500 ko. Pas de qualification du solveur, ni de mesure de performances sur un second poste.
 
 **A02 / S01 · Pilote géographique.** Le [Studio de Djen Djen](ATLAS.md) sauvegarde ses propres révisions, séparées des scénarios locaux. [Recette de reprise](../tests/e2e/lib/site-revisions.mjs) : réouverture après restauration du dossier, égalité du GeoJSON, contrôle des fiches, conflit et copie. [Recette 3D](../tests/e2e/site-studio.mjs) : comparaison des coins, contrôle des pixels, inspection et curseur de coupe sur grille synthétique. Les tests logiciels ne démontrent ni la précision absolue des fonds, ni la présence d'un levé réel, ni la validité hydraulique.
 

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
-import { Box, Download, FolderOpen, MapPin, RotateCcw, Waves, X } from "lucide-react";
+import { ArrowRight, Box, Download, FolderOpen, MapPin, RotateCcw, Waves, X } from "lucide-react";
+import { exampleFrame } from "./workshop.js";
 import { writeExportFile } from "../../lib/tauriBridge.js";
 import {
   catalog, distanceKm, footprint, initialFrame, pilot, stations, toGeoJson, validateFrame, withinSheet,
@@ -42,6 +43,7 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
   const [notice, setNotice] = useState("");
   const [mapKey, setMapKey] = useState(0);
   const [studio, setStudio] = useState(false);
+  const [example,setExample]=useState(!back);
   const [history, setHistory] = useState(false);
   const [opened, setOpened] = useState<OpenSite>();
   const frame = useMemo(() => frames[station.id] ?? initialFrame(station), [frames, station]);
@@ -83,20 +85,21 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
     }
   };
 
-  if (studio) return (
+  if (studio || example) return (
     <Suspense fallback={<div className="atlas"><div className="atlas-wait">Ouverture du site…</div></div>}>
-      <SiteStudio frame={frame} opened={opened} back={() => { setStudio(false); setOpened(undefined); }} />
+      <SiteStudio frame={example ? exampleFrame : frame} example={example} opened={opened}
+        back={(history=false) => { setStudio(false); setExample(false); setOpened(undefined); setHistory(history); }} />
     </Suspense>
   );
   return (
-    <div className="atlas" data-testid="coastal-atlas">
+    <div className="atlas atlas-browse" data-testid="coastal-atlas">
       <header className="atlas-head">
         <span className="atlas-brand"><Waves size={23} strokeWidth={2.4} />LEM Studio</span>
-        <span className="atlas-title">Atlas du littoral <span>/</span> Algérie</span>
+        <span className="atlas-title">Littoral algérien</span>
+        <button onClick={()=>setExample(true)}><Box/>Atelier exemple</button>
         <button onClick={() => setHistory(true)}><FolderOpen />Sites enregistrés</button>
         <button onClick={openHistory} data-testid="atlas-revisions">Études et révisions</button>
         <button onClick={openProject} data-testid="atlas-project">Scénarios locaux</button>
-        <button onClick={() => setStudio(true)} disabled={!covered || !!error} className="atlas-cta"><Box />Ouvrir le site 3D</button>
         {back && <button title="Retour au projet actuel" aria-label="Retour au projet actuel" onClick={back}><X /></button>}
       </header>
       {history && <SiteHistory frame={frame} close={() => setHistory(false)} restore={record => {
@@ -116,7 +119,7 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
         <aside className="atlas-panel" aria-label="Préparation du site">
           <div className="atlas-fields">
             <section>
-              <div className="atlas-row"><h2>Secteur</h2><span>06 sites</span></div>
+              <div className="atlas-row"><h2>Site d’étude</h2></div>
               <label className="atlas-site">
                 <MapPin size={19} />
                 <select value={station.id} aria-label="Site du catalogue" onChange={e => {
@@ -148,17 +151,19 @@ export function AtlasView({ openProject, openHistory, back }: Props) {
               {error && <div role="alert" className="atlas-warning">{error} Dernier tracé valide conservé.</div>}
             </section>
             <section>
-              <h2>Repères géographiques</h2>
+              <details><summary>Repères géographiques</summary>
               {station.port && <div className="atlas-point port"><b>Port indicatif</b><span>{coords(station.port)}</span></div>}
               <div className="atlas-point anchor"><b>Catalogue LEM</b><span>{coords(station.anchor)}</span></div>
               <div className="atlas-point wave" title={catalog.dataset}><b>Maille Copernicus</b><span>{coords(station.wave)}</span></div>
               <div className="atlas-row atlas-gap"><span>Centre → maille</span><b>{error ? "—" : number(distanceKm(frame.center,station.wave),2) + " km"}</b></div>
               {station.port && <div className="atlas-warning">Port et catalogue distants de {number(distanceKm(station.port,station.anchor),1)} km. Rattachement à vérifier.</div>}
+              </details>
             </section>
           </div>
           <footer>
-            <span role="status">{notice || "Contour et repères · Houle non affectée"}</span>
+            {notice && <span role="status">{notice}</span>}
             <button disabled={busy || !!error} onClick={() => void save()}><Download />Exporter en GeoJSON</button>
+            <button onClick={() => setStudio(true)} disabled={!covered || !!error} className="atlas-cta" aria-label="Ouvrir le site 3D">Ouvrir le site 3D <ArrowRight/></button>
           </footer>
         </aside>
       </div>

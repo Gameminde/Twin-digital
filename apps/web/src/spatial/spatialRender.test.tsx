@@ -9,6 +9,7 @@ import type {
 } from "@sbg-ops/types";
 import { LemEngineError, type LemEngineClient } from "../lib/lemEngineClient.js";
 import { computeLocalScaleGuardrails } from "../twin/twinCatalog.js";
+import { AtlasView } from "./atlas/AtlasView.js";
 import {
   CommandBarPanel,
   ContextualInspector,
@@ -97,12 +98,16 @@ describe("M3 SpatialStudio SSR render & M3->M4 seam", () => {
     expect(html).toContain('data-testid="vvuq-clash-sheet"');
     expect(html).toContain('data-testid="command-bar-dialog"');
 
-    // Startup must not allocate a synthetic 3D viewport behind the atlas.
+    // Only the workshop loads on first launch; the hydraulic viewport stays unmounted.
     const launcherHtml = renderToStaticMarkup(<SpatialStudio initialLauncherOpen />);
-    expect(launcherHtml).toContain('data-testid="coastal-atlas"');
-    expect(launcherHtml).toContain('data-testid="atlas-project"');
-    expect(launcherHtml).toContain('data-testid="atlas-revisions"');
+    expect(launcherHtml).toContain("Ouverture du site");
+    expect(launcherHtml).not.toContain('data-testid="coastal-atlas"');
     expect(launcherHtml).not.toContain('data-testid="basin-viewport-3d"');
+    const atlasHtml = renderToStaticMarkup(<AtlasView back={vi.fn()} openProject={vi.fn()} openHistory={vi.fn()}/>);
+    expect(atlasHtml).toContain('data-testid="coastal-atlas"');
+    expect(atlasHtml).toContain('data-testid="atlas-project"');
+    expect(atlasHtml).toContain('data-testid="atlas-revisions"');
+    expect(atlasHtml).not.toContain('data-testid="site-studio"');
 
     // Zero hardcoded fps or Vantage / ValidationWorkbench residue
     expect(html).not.toContain("60 fps");

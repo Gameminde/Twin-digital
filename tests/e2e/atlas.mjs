@@ -49,6 +49,9 @@ try {
     }
   };
   await page.goto(server.resolvedUrls.local[0], { timeout: 90000 });
+  await button("Réessayer").waitFor();
+  assert.equal(await page.getByText("Calcul géométrique…").count(),0);
+  await button("Atlas").click();
   await loaded("port");
   const sites = field("Site du catalogue");
   assert.equal(await sites.inputValue(), "djendjen");

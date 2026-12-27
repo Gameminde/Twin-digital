@@ -68,6 +68,7 @@ try {
     return { key: h.revision, data: data.subarray(pos), session: h.celeris_session_id, check: h.terrain.controle };
   };
   await page.goto(server.resolvedUrls.local[0]);
+  await page.getByRole("button",{name:"Atlas",exact:true}).click();
   const csv = "crates/engine/tests/fixtures/port_pilote.csv";
   const fiche = "crates/engine/tests/fixtures/port_pilote.controle.json";
   const geoReference = await saveGeographicSite(page, csv, fiche);
@@ -106,6 +107,7 @@ try {
   other.on("pageerror", e => errors.push(e.message));
   await other.routeWebSocket("**/*", socket => socket.close());
   await other.goto(server.resolvedUrls.local[0]);
+  await other.getByRole("button",{name:"Atlas",exact:true}).click();
   await other.getByTestId("atlas-revisions").click();
   const secondWindow = replay(other);
   await other.locator(".revision-entry").first().click();
@@ -133,6 +135,7 @@ try {
   await fs.cp(path.join(dir, "original"), restored, { recursive: true, force: false, errorOnExist: true });
   assert.equal(await startEngine(new URL(base).port, restored), base);
   await page.reload();
+  await button("Atlas").click();
   await restoreGeographicSite(page, geoReference);
   await page.getByTestId("atlas-revisions").click();
   const entries = page.locator(".revision-entry");

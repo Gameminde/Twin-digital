@@ -56,6 +56,7 @@ export async function saveGeographicSite(page, csv, fiche) {
   const box = await canvas.boundingBox();
   for (const x of [0.44,0.6]) await canvas.click({ position: { x:box.width*x, y:box.height*0.5 } });
   const result = await axis(page);
+  await button("Site et levé").click();
   await page.getByLabel("Campagnes en mer").setInputFiles("crates/engine/tests/fixtures/campagnes_pilote.json");
   await page.getByText("ADCP · A1").click();
   assert.match(await page.getByRole("table",{name:"Profil ADCP"}).innerText(), /-0,2/);
@@ -74,7 +75,7 @@ export async function saveGeographicSite(page, csv, fiche) {
   await page.getByText("R1 · enregistré").waitFor();
   await shot(page, "site-record");
   await button("Configurer un ouvrage").click();
-  await page.getByRole("button",{name:/Créer depuis l’axe/}).click();
+  await button("Confirmer l’ouvrage 3D").click();
   const quantities = page.getByTestId("work-quantities");
   await quantities.waitFor();
   const initial = await quantities.innerText();
@@ -87,6 +88,7 @@ export async function saveGeographicSite(page, csv, fiche) {
     return data.subarray(4*width*140,4*width*(height-60));
   };
   const solid = await centerPixels();
+  await button("Vérifier la géométrie").click();
   await button("64×64").click();
   await page.getByText("Grille géométrique",{exact:false}).waitFor();
   const coarse = await centerPixels();
@@ -95,6 +97,7 @@ export async function saveGeographicSite(page, csv, fiche) {
   await button("256×256").click();
   assert.ok(!coarse.equals(await centerPixels()));
   await button("Projet").click();
+  await button("Conception").click();
   assert.ok(solid.equals(await centerPixels()));
   assert.equal(await quantities.innerText(),initial);
   await button("Masquer les ouvrages").click();
@@ -111,6 +114,7 @@ export async function saveGeographicSite(page, csv, fiche) {
   await page.getByLabel("Crête (m ZH)",{exact:true}).fill("4");
   await quantities.waitFor();
   assert.notEqual(await quantities.innerText(),initial);
+  await button("Métré").click();
   const download = page.waitForEvent("download");
   await button("Métré du projet · JSON").click();
   const report = JSON.parse(await readFile(await (await download).path(),"utf8"));

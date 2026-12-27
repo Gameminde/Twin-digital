@@ -1,12 +1,13 @@
 import * as T from "three";
+import { workSurface } from "./studioMaterials.js";
 import type { Slice, Works, WorkModel } from "./works.js";
 
 function body(model: WorkModel, crest: number, selected:boolean) {
   const surface = new T.BufferGeometry();
   const positions:number[] = [], colors:number[] = [];
-  const ridge = new T.Color(selected ? 0xffce73 : 0xe2dad0);
-  const slope = new T.Color(selected ? 0xb48c5d : 0x889a9e);
-  const wall = new T.Color(selected ? 0xd8ad80 : 0x9caaaa);
+  const ridge = new T.Color(selected ? 0xffdf9d : 0xd4dadc);
+  const slope = new T.Color(selected ? 0xafa89e : 0x92a6ab);
+  const wall = new T.Color(selected ? 0xe2daca : 0xd0dbde);
   for (const face of model.faces) {
     const color = face.every(p => Math.abs(p[1]-crest)<1e-7) ? ridge : slope;
     // Keep normals facing up even on reversed axes.
@@ -26,11 +27,9 @@ function body(model: WorkModel, crest: number, selected:boolean) {
   surface.setAttribute("position", new T.Float32BufferAttribute(positions,3));
   surface.setAttribute("color", new T.Float32BufferAttribute(colors,3));
   surface.computeVertexNormals();
-  const mesh = new T.Mesh(surface, new T.MeshStandardMaterial({
-    side:T.DoubleSide, vertexColors:true, roughness:0.94, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1,
-  }));
+  const mesh = new T.Mesh(surface, workSurface());
   mesh.add(new T.LineSegments(new T.EdgesGeometry(surface,12),new T.LineBasicMaterial({
-    color:selected ? 0x492f1a : 0x243235,transparent:true,opacity:0.7,
+    color:selected ? 0xffcb63 : 0xa5b6bd,transparent:true,opacity:0.7,
   })));
   return mesh;
 }
@@ -62,6 +61,10 @@ export function worksLayer(scene:T.Scene, draw:()=>void) {
   cut.renderOrder=8;
   scene.add(bodies,cut,sampling);
   return {
+    hit(ray:T.Raycaster) {
+      const first=ray.intersectObjects(bodies.children,false)[0];
+      return first ? bodies.children.indexOf(first.object) : -1;
+    },
     resolution(models: WorkModel[] | undefined, selected:number, nx:number | null) {
       for (const obj of sampling.children) {
         if (obj instanceof T.InstancedMesh) {

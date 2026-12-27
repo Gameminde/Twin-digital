@@ -3,7 +3,7 @@
 **Start here:** [Cahier des charges v1.0](docs/CAHIER_DES_CHARGES.md) · [Current milestone and evidence](docs/PILOTAGE.md) · [Offline coastal atlas](docs/ATLAS.md) · [Synthetic port test](crates/engine/tests/port_pilote.rs).
 The roadmap below provides context; the live register supersedes older status snapshots.
 
-**[Atlas → Studio → Simulation (1:1)](docs/TRAJECTOIRE_1_1.md).** The PC entry screen opens an offline map of six Algerian coastal sectors. In the Djen Djen pilot, select **Ouvrir le site 3D** to send the footprint to Rust and explore the site, inspect features and sketch an alignment. Only the pilot has this coverage. The survey overlay is declarative and hydraulic calculations are blocked in this geographic workspace. Local simulations are separate.
+**[Atlas → Studio → Simulation (1:1)](docs/TRAJECTOIRE_1_1.md).** The PC workspace opens on an editable synthetic breakwater, not a field survey. For a real site, select **Nouvelle étude → Djen Djen → Ouvrir le site 3D**. The offline Atlas covers six Algerian coastal sectors; only Djen Djen has 3D coverage. [Trace, preview, confirm and measure structures](docs/OUVRAGES_1_1.md) using the local Rust engine. Survey placement is declarative. The water plane is a static reference; hydraulic simulations remain separate.
 
 [![CI](https://github.com/Gameminde/Twin-digital/actions/workflows/ci.yml/badge.svg)](https://github.com/Gameminde/Twin-digital/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
