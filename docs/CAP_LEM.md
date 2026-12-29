@@ -28,7 +28,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | Jalon | Critère de sortie | État |
 | --- | --- | --- |
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
-| P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | En cours |
+| P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
 | P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | À qualifier |
 | P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
@@ -46,7 +46,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**P01.1a livré : atelier de terrain local.** Entrée autonome
+**P01.1a/b : terrain, rattachement et bilan à niveau fixe.** Entrée autonome
 [`apps/web/atelier`](../apps/web/atelier/main.tsx), moteur
 [`atelier.rs`](../crates/engine/src/atelier.rs). Ne pas utiliser le lanceur du prototype.
 Depuis la racine du dépôt, après installation des dépendances du workspace, dans
@@ -60,7 +60,7 @@ cargo run --locked -p lem-engine --bin lem-engine -- --port 48736
 node node_modules/vite/bin/vite.js apps/web/atelier --host 127.0.0.1 --port 5186 --strictPort
 ```
 
-Le moteur reçoit `POST /api/atelier/site` : `exemple`, `importer`, `ouvrir`.
+Le moteur reçoit `POST /api/atelier/site` : `exemple`, `importer`, `ouvrir`, `rattacher`, `geojson`.
 Le fichier portable `*.lem.json` comprend le texte source, le repère, le statut
 synthétique, une empreinte de cohérence du site et jusqu'à 32 sondes. Les identifiants
 sont distincts, les indices sont à base zéro, est croissant puis nord croissant.
@@ -69,10 +69,11 @@ il n'y a ni serveur distant ni sauvegarde automatique. Une sonde désigne ici un
 nœud du relief, pas un capteur actif ni une série temporelle.
 
 **Données admises.** Grille rectangulaire complète UTF-8 jusqu'à 4 Mio, 2 à 256
-nœuds par axe, côtés de 40 à 5 000 m. X est, Z horizontal nord, altitude en mètres
-ZH positive en montant. Zéro et orientation sont déclarés, non déduits des
-chiffres. Le lecteur historique impose encore le bord sud au large et une
-profondeur minimale de 0,50 m sur ce bord. Exemple minimal :
+nœuds par axe, côtés de 40 à 5 000 m. X et Z horizontaux, initialement vers
+l'est et le nord, altitude en mètres ZH positive en montant. Zéro et orientation
+sont déclarés, non déduits des chiffres. L'atelier accepte les levés secs.
+Les clients hydrauliques historiques imposent toujours au bord −Z une profondeur
+de 0,50 à 200 m à niveau nul. Exemple minimal :
 
 ```csv
 x_m;z_m;cote_zh_m
@@ -89,23 +90,64 @@ d'une rangée, avec axes indépendants. Le facteur vertical ne modifie aucune co
 Le socle est graphique. Three.js est le premier banc de rendu ; le moteur final
 n'est pas choisi. Pas de vagues, de sol géologique ou de port réel déduits du dessin.
 
-**Preuves du premier lot** : 53 tests du moteur, compilation TypeScript, build
-Vite et parcours Playwright 1366 × 768 et 390 × 844, y compris contrôle des pixels,
-du changement de vue et de la reprise. Le build signale un bloc JS de 707 ko
+**Rattachement P01.1b** : la baie synthétique accepte la
+[fiche témoin](exemples/baie-temoin.repere.json) via **Repère local**, **Charger une fiche**,
+puis **Appliquer au site**. Jeu artificiel, azimut +Z de 30°, coordonnées de test
+calculées avec proj4js. Les cotes de ces cinq témoins ne sont pas des mesures
+indépendantes. Ce cas contrôle le logiciel et non la justesse d'un terrain réel.
+
+Pour un autre levé, déclarer campagne, source, date, ZH local, centre de la
+grille en WGS84 et azimut horaire de +Z depuis le nord vrai au centre. +X est
+à droite de +Z. La projection [azimutale équidistante](https://proj.org/en/stable/operations/projections/aeqd.html)
+utilise le problème direct sur l'ellipsoïde WGS84, azimut = azimut Z + atan2(X−Xc, Z−Zc).
+Ne pas utiliser directement des coordonnées UTM ou un autre datum avec ce contrat.
+Le nord affiché est celui du centre du levé. Aucun géoïde ni changement de zéro
+vertical n'est appliqué.
+
+Exporter **Fiche JSON** après déclaration. Le champ `leve_sha256` correspond
+au texte UTF-8 décodé chargé par le moteur. Ajouter le bloc `controle` suivant
+la fiche exemple avec l'origine des contrôles, les deux tolérances décidées par
+le LEM et 3 à 256 témoins, dont trois non alignés. Les X et Z sont ceux du CSV,
+pas des coordonnées centrées. La distance horizontale est géodésique ; l'écart
+vertical signé vaut cote interpolée bilinéairement moins cote témoin.
+Le moteur ne cale pas le levé. Les états déclaré, conforme aux seuils fournis et
+hors tolérance sont distincts. Seul le deuxième permet l'export GeoJSON du
+contour et des sondes. La cote ZH reste un attribut, pas la hauteur ellipsoïdale
+de la [RFC 7946](https://www.rfc-editor.org/rfc/rfc7946#section-4).
+
+**Exécution R, niveau fixe.** Pour chaque triangle du rendu, le moteur intègre
+la partie strictement positive de niveau moins cote sur la même diagonale.
+Les témoins hors nœud utilisent Q1 ; ce bilan utilise des facettes planes.
+Les deux approximations diffèrent sur un quadrilatère non coplanaire. Résultats :
+aire projetée, volume et hauteurs nodales. Toutes les dépressions sont comptées,
+même isolées : pas de prédiction d'inondation ni de courant. L'identifiant de
+calcul dépend du modèle versionné, du moteur, de la précision, du site, de la
+grille, des sondes triées, de la variante R et du niveau, jamais de la caméra.
+Le projet conserve le niveau ; le moteur recalcule le résultat à l'ouverture.
+Le bilan JSON est un justificatif séparé. Pour rejouer, ouvrir le projet
+`*.lem.json`, non le bilan. Les identifiants contrôlent la cohérence sans
+garantir l'authenticité des données.
+
+**Preuves P01.1b** : 58 tests moteur, 4 contrôles terrain du noyau physique,
+compilation TypeScript, build Vite et parcours Playwright 1366 × 768 et 390 × 844.
+Le parcours PC vérifie aussi une fiche hors seuil, les coordonnées exportées,
+l'orientation du nord, le calcul et son rejeu. Le build signale un bloc JS de 742 ko
 avant compression. Rejouer avec les deux services ouverts pour la dernière commande
 (Playwright et Chromium disponibles, sinon renseigner `PLAYWRIGHT_MODULE_PATH`
 et `PLAYWRIGHT_EXECUTABLE_PATH`) :
 
 ```sh
 cargo test --locked -p lem-engine
+cargo test --locked -p lem-physics --lib terrain::
 node node_modules/typescript/bin/tsc -p apps/web/atelier/tsconfig.json
 node node_modules/vite/bin/vite.js build apps/web/atelier
 node tests/e2e/atelier-p01.mjs
 ```
 
-**Prochain lot P01.1b** : rattachement géographique vérifiable (CRS, origine,
-rotation, référence verticale, témoins), traçabilité des campagnes et identité
-d'exécution indépendante de la caméra. Distinguer import et exigences des
-frontières du solveur avant d'étendre les formats. Vérifier sur fixtures puis sur
-une campagne LEM autorisée. Ne pas classer une variante sur la baie fictive.
+**Prochain lot P01.2** : instrumenter les flux et les termes sources du solveur,
+vérifier repos, masse et énergie, puis séparer génération, réflexion et absorption.
+Étendre le contrat d'exécution aux scénarios hydrauliques et aux campagnes
+de mesures synchronisées. Pour qualifier le rattachement sur le terrain,
+un levé LEM autorisé et des témoins indépendants restent nécessaires.
+Ne pas classer une variante sur la baie fictive.
 Mettre à jour ce point de reprise et Git à chaque jalon.

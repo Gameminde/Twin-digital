@@ -1,0 +1,53 @@
+.geoEntree {
+  color:var(--accent);
+  font-size:13px;
+  padding:0 5px;
+  margin:-8px 0 13px -5px;
+}
+[data-etat=hors_tolerance], .fiche tr[data-echec=true] {color:#af3d1b}
+[data-etat=declare] {color:#915119}
+[data-etat=conforme] {color:#00685b}
+.fiche {
+  width:min(580px,96vw);
+  max-height:92dvh;
+  padding:20px 25px;
+  overflow:auto;
+}
+.fiche h3{font-size:14px;margin:18px 0 10px}
+.geoSource {
+  border-block:1px solid var(--bord);
+  margin-top:14px;
+  padding:13px 0;
+  display:flex;align-items:baseline;
+  gap:6px 12px;justify-content:space-between;flex-wrap:wrap;
+  overflow-wrap:anywhere;
+}
+.geoSource span{font-size:13px;color:#4b6471}
+.geoSource code{background:none;color:#456671;font:12px var(--mono);padding:0;user-select:all}
+.fiche .reserve{font-size:13px;padding-left:10px;border-left:3px solid #d3782a;color:#8a4216}
+.champs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:15px}
+.angles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.champs label{display:grid;gap:5px;font-size:13px;font-weight:550}
+.champs input{
+  border:1px solid #99afb2;
+  border-radius:3px;
+  padding:6px 8px;min-width:0;
+  font:14px "IBM Plex Sans Variable",sans-serif;
+  color:var(--encre);background:white;
+}
+.fiche .metadata{margin:12px 0 18px;grid-template-columns:auto minmax(0,1fr)}
+.metadata dd{overflow-wrap:anywhere}
+.residus{max-height:210px;overflow:auto;margin-bottom:12px}
+.residus table{border-collapse:collapse;font:12px var(--mono);width:100%}
+.residus th{position:sticky;top:0;background:#e7f2f0;font:600 13px "IBM Plex Sans Variable",sans-serif}
+.residus th,.residus td{padding:7px;text-align:right;border-bottom:1px solid var(--bord)}
+.residus th:first-child,.residus td:first-child{text-align:left;overflow-wrap:anywhere}
+.geoActions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px}
+.geoActions.bas{justify-content:space-between;border-top:1px solid var(--bord);padding-top:15px;margin-top:16px}
+@media(max-width:560px) {
+  .fiche{padding:14px}
+  .champs,.angles{grid-template-columns:minmax(0,1fr)}
+  .geoEntree{font-size:11px;white-space:normal;margin-bottom:4px}
+  .fiche .metadata{grid-template-columns:minmax(0,1fr)}
+  .metadata dd{text-align:left}
+}

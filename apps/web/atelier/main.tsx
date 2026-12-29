@@ -8,7 +8,8 @@ import {
 import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource/ibm-plex-mono/400.css";
 import { creerScene } from "./relief";
-import { enregistrer, fmt, idSonde, lireSite, point, type Leve, type Projet } from "./site";
+import { directionNord, positionWgs, Rattachement } from "./Rattachement";
+import { enregistrer, fmt, idSonde, lireSite, point, telecharger, type Leve, type Projet } from "./site";
 import "./atelier.css";
 
 function Outil({ icon:Icon, nom, actif, clic }: {
@@ -23,20 +24,22 @@ function Profil({s,i,choisir}:{s:Leve;i:number;choisir:(i:number)=>void}) {
   const r=s.reference;
   const debut=Math.floor(i/r.nx)*r.nx;
   const ligne=s.cotes.slice(debut,debut+r.nx);
-  const min=Math.min(0,...ligne), max=Math.max(0,...ligne);
+  const niveau=s.bilan?.entree.niveau_zh_m??0;
+  const min=Math.min(niveau,...ligne), max=Math.max(niveau,...ligne);
   const x=(j:number)=>j/(r.nx-1)*1000;
   const y=(h:number)=>8+(max-h)/Math.max(max-min,.001)*82;
   const xy=ligne.map((h,j)=>x(j)+","+y(h)).join(" ");
   const curseur=x(i-debut);
   return <div className="profil">
-    <div className="profilTitre"><ScanLine size={16}/><b>Coupe Ouest / Est</b><span>N {fmt(point(s,i).nord_m)} m</span>
+    <div className="profilTitre"><ScanLine size={16}/><b>{s.rattachement?"Coupe suivant X":"Coupe Ouest / Est"}</b><span>{s.rattachement?"Z":"N"} {fmt(point(s,i).nord_m)} m</span>
       <small>Altitude · m ZH</small></div>
     <div className="graph">
       <div className="bornes"><span>{fmt(max,1)}</span><span>{fmt(min,1)}</span></div>
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-label="Coupe du fond, échelles indépendantes">
         <polygon points={"0,100 "+xy+" 1000,100"} fill="#cbe3e1"/>
-        <line x1={0} x2={1000} y1={y(0)} y2={y(0)} stroke="#85a7b5" strokeDasharray="5 5"/>
+        {s.bilan&&<rect x={0} y={y(niveau)} width={1000} height={100-y(niveau)} fill="#70cde4" opacity=".32"/>}
         <polyline points={xy} fill="none" stroke="#007776" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+        <line x1={0} x2={1000} y1={y(niveau)} y2={y(niveau)} stroke="#2b7195" strokeDasharray="5 5"/>
         <line x1={curseur} x2={curseur} y1={0} y2={100} stroke="#e47619" strokeWidth="1.5"/>
       </svg>
       <i style={{left:curseur/10+"%",top:y(s.cotes[i])+"%"}}/>
@@ -47,7 +50,7 @@ function Profil({s,i,choisir}:{s:Leve;i:number;choisir:(i:number)=>void}) {
   </div>;
 }
 
-function Atelier({s,modifier,erreur}:{s:Leve;modifier:(a:Projet["sondes"])=>void;erreur:(msg:string)=>void}) {
+function Atelier({s,modifier,erreur,rattacher}:{s:Leve;modifier:(p:Projet)=>void;erreur:(msg:string)=>void;rattacher:(v:Leve)=>void}) {
   const r=s.reference, points=s.projet.sondes;
   const sondes=useMemo(()=>points.map(p=>p.noeud),[points]);
   const nom=(j:number)=>idSonde(points[j].id);
@@ -58,17 +61,24 @@ function Atelier({s,modifier,erreur}:{s:Leve;modifier:(a:Projet["sondes"])=>void
   const [plan,setPlan]=useState(false);
   const [isolignes,lignes]=useState(true);
   const [facteur,echelle]=useState(s.projet.site.synthetique?3:1);
-  const [overlay,setOverlay]=useState({points:[] as {left:number;top:number;i:number}[],deg:0,px:1});
+  const [overlay,setOverlay]=useState({points:[] as {left:number;top:number;i:number}[],angle:0,px:1,inclinaison:0});
   const [panne,stop]=useState(false);
-  const state={sondes,selection,isolignes,facteur,coupe};
+  const niveau=s.bilan?.entree.niveau_zh_m;
+  const state={sondes,selection,isolignes,facteur,coupe,niveau};
   const p=point(s,selection), ordre=sondes.indexOf(selection);
+  const fiche=s.projet.site.rattachement;
+  const geo=useMemo(()=>fiche?positionWgs(fiche,p.x,p.nord):null,[fiche,p.x,p.nord]);
+  const nord=directionNord(fiche?.azimut_z_deg??0,overlay.angle,overlay.inclinaison);
+  const sec=r.min_zh_m>=0;
+  const mini=sec?0:Math.min(r.min_zh_m,-1);
+  const maxi=r.max_zh_m<=0&&!sec?0:Math.max(1,r.max_zh_m);
   const barre=[.1,.2,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000,10000].filter(m=>m*overlay.px<=130).pop();
   useLayoutEffect(()=>{
     const el=canvas.current!;
     function perte(e: Event){e.preventDefault(); stop(true);}
     el.addEventListener("webglcontextlost",perte);
     try {
-      vue.current=creerScene(el,s,state,choisir,(points,deg,px)=>setOverlay({points,deg,px}));
+      vue.current=creerScene(el,s,state,choisir,(points,angle,px,inclinaison)=>setOverlay({points,angle,px,inclinaison}));
     } catch(e) {
       console.error(e);
       stop(true);
@@ -76,7 +86,7 @@ function Atelier({s,modifier,erreur}:{s:Leve;modifier:(a:Projet["sondes"])=>void
     return ()=>{ el.removeEventListener("webglcontextlost",perte); vue.current?.dispose(); vue.current=null; };
     // Une instance par levé. Les changements de sondes ne recréent jamais la caméra.
   },[]);
-  useLayoutEffect(()=>vue.current?.appliquer(state),[selection,sondes,isolignes,facteur,coupe]);
+  useLayoutEffect(()=>vue.current?.appliquer(state),[selection,sondes,isolignes,facteur,coupe,niveau]);
   function cadrer(nouveau:boolean) {
     vue.current?.cadrer(nouveau);
     setPlan(nouveau);
@@ -85,7 +95,7 @@ function Atelier({s,modifier,erreur}:{s:Leve;modifier:(a:Projet["sondes"])=>void
     if(sondes.length>=32) return erreur("Limite de 32 sondes par site.");
     let id=1;
     while(points.some(pt=>pt.id===id)) id++;
-    if (ordre<0) modifier([...points,{id,noeud:selection}]);
+    if (ordre<0) modifier({...s.projet,sondes:[...points,{id,noeud:selection}]});
   }
   const dx=r.largeur_m/(r.nx-1),dy=r.longueur_m/(r.nz-1);
   return <div className="travail">
@@ -101,7 +111,7 @@ function Atelier({s,modifier,erreur}:{s:Leve;modifier:(a:Projet["sondes"])=>void
           <button aria-pressed={!plan} onClick={()=>cadrer(false)}><Box size={15}/>Relief</button>
           <button aria-pressed={plan} onClick={()=>cadrer(true)}><Layers size={15}/>Plan</button>
         </div>
-        <div className="boussole" style={{transform:"rotate("+overlay.deg+"deg)"}}>
+        <div className="boussole" style={{transform:"rotate("+nord+"rad)"}}>
           <span>N</span>
           <svg viewBox="0 0 40 56"><path d="M20 3L31 38L20 31L9 38Z" fill="#153747"/><path d="M20 3L20 31L9 38Z" fill="#049487"/></svg>
         </div>
@@ -111,14 +121,15 @@ function Atelier({s,modifier,erreur}:{s:Leve;modifier:(a:Projet["sondes"])=>void
           <Outil icon={Focus} nom="Recadrer le site" clic={()=>cadrer(plan)}/>
           <hr/>
           <Outil icon={MountainSnow} nom="Courbes de niveau" actif={isolignes} clic={()=>lignes(!isolignes)}/>
-          <Outil icon={ScanLine} nom="Coupe Ouest / Est" actif={coupe} clic={()=>setCoupe(!coupe)}/>
+          <Outil icon={ScanLine} nom={fiche?"Coupe suivant X":"Coupe Ouest / Est"} actif={coupe} clic={()=>setCoupe(!coupe)}/>
         </div>
         {panne && <div className="panne">Rendu 3D indisponible. Les cotes et la coupe restent accessibles.</div>}
-        <div className="legende">
-          <div className="rampe" style={r.max_zh_m<=0?{background:"linear-gradient(to right,#09254b,#075484,#0aa5af,#a5e3d0)"}:
-            {"--rivage":(-r.min_zh_m/(r.max_zh_m-r.min_zh_m))*100+"%"} as React.CSSProperties}/>
-          <div><span>{fmt(Math.min(r.min_zh_m,-1),1)}</span><span>{fmt(Math.max(r.max_zh_m,0),1)} m ZH</span></div>
-        </div>
+        {niveau!==undefined?<div className="legende seuil"><span>Sous le niveau</span><b>{fmt(niveau,3)} m ZH</b></div>:<div className="legende">
+          <div className="rampe" style={sec?{background:"linear-gradient(to right,#fae5b8,#a9b996,#6c836a,#bdbbb0)"}:
+            maxi===0?{background:"linear-gradient(to right,#09254b,#075484,#0aa5af,#a5e3d0)"}:
+            {"--rivage":(-mini/(maxi-mini))*100+"%"} as React.CSSProperties}/>
+          <div><span>{fmt(mini,1)}</span><span>{fmt(maxi,1)} m ZH</span></div>
+        </div>}
         {plan&&barre&&<div className="regle" style={{width:barre*overlay.px}}>{fmt(barre,barre<1?1:0)} m</div>}
         <label className="facteur">Relief vertical
           <select value={facteur} onChange={e=>echelle(Number(e.target.value))}>
@@ -132,30 +143,61 @@ function Atelier({s,modifier,erreur}:{s:Leve;modifier:(a:Projet["sondes"])=>void
       <section className="resume">
         <h2><MountainSnow/>Terrain</h2>
         <dl><dt>Emprise</dt><dd>{fmt(r.largeur_m,2).replace(/,00$/,"")} × {fmt(r.longueur_m,2).replace(/,00$/,"")} m</dd>
-          <dt>Maille E / N</dt><dd>{fmt(dx)} / {fmt(dy)} m</dd>
-          <dt>Repère</dt><dd>Est · Nord / ZH</dd>
+          <dt>Maille {fiche?"X / Z":"E / N"}</dt><dd>{fmt(dx)} / {fmt(dy)} m</dd>
+          <dt>Repère</dt><dd>{fiche?"WGS84 · ZH":"Est · Nord / ZH"}</dd>
           <dt>Nœuds</dt><dd>{fmt(s.cotes.length,0)}</dd></dl>
       </section>
       <section className="inspect">
+        <Rattachement s={s} appliquer={rattacher}/>
         <h2><Crosshair/>{ordre<0?"Point sélectionné":"Sonde "+nom(ordre)}</h2>
         <div className="mesure">{fmt(p.h,3)} <small>m ZH</small></div>
         <dl>
-          <dt>Est</dt><dd>{fmt(p.est_m)} m</dd>
-          <dt>Nord</dt><dd>{fmt(p.nord_m)} m</dd>
+          <dt>{fiche?"X local":"Est"}</dt><dd>{fmt(p.est_m)} m</dd>
+          <dt>{fiche?"Z local":"Nord"}</dt><dd>{fmt(p.nord_m)} m</dd>
+          {geo&&<><dt>Latitude</dt><dd>{fmt(geo.lat,7)}°</dd>
+            <dt>Longitude</dt><dd>{fmt(geo.lon,7)}°</dd></>}
+          {niveau!==undefined&&<><dt>Hauteur locale</dt><dd>{fmt(Math.max(0,niveau-p.h),3)} m</dd></>}
         </dl>
-        <label className="rangee">Ligne N
+        <label className="rangee">Ligne {fiche?"Z":"N"}
           <input type="range" min={0} max={r.nz-1} value={Math.floor(selection/r.nx)}
             onChange={e=>choisir(Number(e.target.value)*r.nx+selection%r.nx)}/>
         </label>
         {ordre<0?<button className="ajouter" onClick={ajouter}><MapPinPlus/>Fixer une sonde</button>:
           <div className="fixe"><Check/>Sonde fixée au nœud</div>}
       </section>
+      <section className="immersion">
+        <h2><Layers/>Bilan géométrique</h2>
+        <form onSubmit={e=>{
+          e.preventDefault();
+          modifier({...s.projet,niveau_zh_m:Number(new FormData(e.currentTarget).get("niveau"))});
+        }}>
+          <label>Niveau fixe · m ZH
+            <input type="number" name="niveau" min={-200} max={200} step="0.001" required defaultValue={niveau??0}/>
+          </label>
+          <button type="submit" className="principal">Calculer</button>
+        </form>
+        {s.bilan&&<>
+          <dl>
+            <dt>Niveau calculé</dt><dd>{fmt(s.bilan.entree.niveau_zh_m,3)} m</dd>
+            <dt>Surface en plan</dt><dd>{fmt(s.bilan.aire_m2,1)} m²</dd>
+            <dt>Volume</dt><dd>{fmt(s.bilan.volume_m3,1)} m³</dd>
+          </dl>
+          <p>Dépressions isolées incluses. Sans écoulement.</p>
+          <div className="execution">
+            <code title={s.bilan.id}>{s.bilan.id.slice(0,10)}</code>
+            <Outil icon={Download} nom="Exporter le bilan JSON" clic={()=>telecharger({
+              projet:s.projet, bilan:s.bilan, rattachement:s.rattachement,
+            },"bilan-"+s.bilan!.id.slice(0,10)+".json")}/>
+            <Outil icon={X} nom="Retirer le niveau" clic={()=>modifier({...s.projet,niveau_zh_m:undefined})}/>
+          </div>
+        </>}
+      </section>
       <section>
         <h2><MapPin/>Sondes <small>{sondes.length} / 32</small></h2>
         {!sondes.length&&<p>Aucune sonde sur ce levé.</p>}
         {sondes.map((i,j)=><div key={i} className="ligne" data-selected={selection===i}>
           <button onClick={()=>choisir(i)}><b>{nom(j)}</b><span>{fmt(s.cotes[i],3)} m</span></button>
-          <Outil icon={Trash2} nom={"Retirer "+nom(j)} clic={()=>modifier(points.filter(p=>p.noeud!==i))}/>
+          <Outil icon={Trash2} nom={"Retirer "+nom(j)} clic={()=>modifier({...s.projet,sondes:points.filter(p=>p.noeud!==i)})}/>
         </div>)}
       </section>
     </aside>
@@ -171,6 +213,20 @@ function App(){
   const ouvrir=useRef<HTMLInputElement>(null);
   const csv=useRef<HTMLInputElement>(null);
   const dialogue=useRef<HTMLDialogElement>(null);
+  function appliquer(v:Leve) {
+    setSite(v);salir(true);erreur("");
+  }
+  async function reviser(projet:Projet) {
+    if(!s || charge) return;
+    if(!s.bilan && projet.niveau_zh_m===undefined) {
+      appliquer({...s,projet});
+      return;
+    }
+    attendre(true);
+    try { appliquer(await lireSite({action:"ouvrir",projet})); }
+    catch(e) { erreur(e instanceof Error?e.message:"Calcul impossible."); }
+    finally { attendre(false); }
+  }
   useEffect(()=>{void charger();},[]);
   useEffect(()=>{
     if (!sale) return;
@@ -212,10 +268,10 @@ function App(){
       <input hidden type="file" ref={ouvrir} accept=".json" onChange={e=>{ const f=e.target.files?.[0];if(f) void charger(f);e.target.value=""; }}/>
       <input hidden type="file" ref={csv} accept=".csv" onChange={e=>{const f=e.target.files?.[0];if(f){dialogue.current?.close();void charger(f,true);}e.target.value="";}}/>
     </header>
-    {s?<Atelier key={version} s={s} erreur={erreur} modifier={sondes=>{
-      setSite({...s,projet:{...s.projet,sondes}});salir(true);
-    }}/>:<main className="attente">{charge?"Préparation du terrain…":<button onClick={()=>charger()}><RotateCcw/>Recharger la baie témoin</button>}</main>}
-    <footer><span>{charge?"Lecture en cours":s?"Site local · "+s.projet.schema:"Site indisponible"}</span>
+    {s?<div className="session" inert={charge}>
+      <Atelier key={version} s={s} erreur={erreur} rattacher={appliquer} modifier={reviser}/>
+    </div>:<main className="attente">{charge?"Préparation du terrain…":<button onClick={()=>charger()}><RotateCcw/>Recharger la baie témoin</button>}</main>}
+    <footer><span>{charge?"Lecture en cours":s?(s.rattachement?"WGS84":"Site local")+" · "+s.projet.schema:"Site indisponible"}</span>
       <span>{s?"Grille "+s.reference.nx+" × "+s.reference.nz:""}</span>
       <span>{sale?"Modifications non exportées":"Terrain statique · Sans simulation"}</span>
       {s&&!s.projet.site.synthetique&&<button onClick={()=>charger()} disabled={charge}>Baie témoin</button>}
@@ -225,7 +281,7 @@ function App(){
       <h2>Importer un levé<Outil icon={X} nom="Annuler" clic={()=>dialogue.current?.close()}/></h2>
       <p>Grille CSV régulière et complète, 2 à 256 nœuds par axe. Chaque côté mesure 40 à 5 000 m. Taille maximale : 4 Mio.</p>
       <code>x_m;z_m;cote_zh_m</code>
-      <p>X vers l’est, Z horizontal vers le nord, en mètres. Le bord sud est au large, au moins 0,50 m sous le zéro hydrographique.</p>
+      <p>Axes horizontaux X et Z en mètres. Orientation initiale : X vers l’est, Z vers le nord. Pour une grille tournée, renseigner l’azimut dans la fiche de repère.</p>
       <p>Les cotes sont positives vers le haut. Aucune conversion de repère ou de zéro.</p>
       <button className="principal" onClick={()=>csv.current?.click()}><ArrowDownToLine/>Confirmer ce repère et choisir le CSV</button>
     </dialog>

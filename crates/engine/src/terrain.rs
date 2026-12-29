@@ -31,7 +31,7 @@ pub struct ReferenceTerrain {
     pub longueur_m: f64,
     pub min_zh_m: f64,
     pub max_zh_m: f64,
-    pub profondeur_large_zh_m: f64,
+    pub profondeur_large_zh_m: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub controle: Option<Bilan>,
 }
@@ -61,6 +61,13 @@ fn axe(mut valeurs: Vec<f64>, nom: &str) -> Result<Vec<f64>, String> {
 
 impl SourceTerrain {
     pub fn lire(&self) -> Result<(ReferenceTerrain, Terrain), String> {
+        let (reference, terrain) = self.lire_leve()?;
+        terrain.profondeur_large(0.)?;
+        Ok((reference, terrain))
+    }
+
+    /// Le bord -Z au large est une hypothèse du solveur et non du levé.
+    pub(crate) fn lire_leve(&self) -> Result<(ReferenceTerrain, Terrain), String> {
         let (reference, terrain, _) = self.examiner()?;
         if let Some(bilan) = &reference.controle
             && bilan.hors_tolerance != 0
@@ -137,7 +144,7 @@ impl SourceTerrain {
             centre_z_m: zs[0] + longueur_m * 0.5,
             min_zh_m: t.cotes().iter().copied().fold(f64::INFINITY, f64::min),
             max_zh_m: t.cotes().iter().copied().fold(f64::NEG_INFINITY, f64::max),
-            profondeur_large_zh_m: t.profondeur_large(0.)?,
+            profondeur_large_zh_m: t.profondeur_large(0.).ok(),
             controle: None,
         };
         let mut ecarts = Vec::new();
@@ -156,7 +163,10 @@ pub fn inspecter(body: &[u8]) -> HttpReply {
         Err(e) => return HttpReply::bad_request(format!("Fichier de terrain invalide : {e}")),
     };
     match source.examiner() {
-        Ok((reference, terrain, ecarts)) => HttpReply::json(200, "OK", &Apercu { reference, cotes_zh_m: terrain.cotes(), ecarts }),
+        Ok((reference, terrain, ecarts)) => match terrain.profondeur_large(0.) {
+            Ok(_) => HttpReply::json(200, "OK", &Apercu { reference, cotes_zh_m: terrain.cotes(), ecarts }),
+            Err(e) => HttpReply::bad_request(e),
+        },
         Err(e) => HttpReply::bad_request(e),
     }
 }
@@ -175,7 +185,19 @@ mod tests {
         assert_eq!((r.centre_x_m, r.centre_z_m), (70., 50.));
         assert_eq!((r.largeur_m, r.longueur_m), (100., 80.));
         assert_eq!(t.cotes(), &[-6., -8., 0., 2.5]);
-        assert_eq!(r.profondeur_large_zh_m, 7.);
+        assert_eq!(r.profondeur_large_zh_m, Some(7.));
+    }
+
+    #[test]
+    fn leve_sec_reste_interdit_aux_clients_hydrauliques() {
+        let s = SourceTerrain {
+            nom: "sec.csv".into(),
+            texte: "x_m;z_m;cote_zh_m\n0;0;6\n100;0;6\n0;80;0\n100;80;0".into(),
+            controle: None,
+        };
+        assert!(s.lire_leve().unwrap().0.profondeur_large_zh_m.is_none());
+        assert!(s.lire().is_err());
+        assert_eq!(inspecter(&serde_json::to_vec(&s).unwrap()).status, 400);
     }
 
     #[test]

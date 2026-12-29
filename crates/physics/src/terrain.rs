@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+pub mod immersion;
+
 #[derive(Clone, Debug)]
 pub struct Terrain {
     nx: usize,

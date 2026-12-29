@@ -1,0 +1,59 @@
+{
+  "schema": "lem.rattachement.1",
+  "leve_sha256": "a641b65b2d29da0a120b480de8faa413deb7d47cb538527f5d7bf8cdbe01b5a7",
+  "campagne": "Exercice P01 · baie fictive",
+  "date_leve": "2026-12-29",
+  "source": "Surface synthétique du banc P01.1",
+  "crs": "EPSG:4326",
+  "centre_lat_deg": 36.8,
+  "centre_lon_deg": 5.9,
+  "azimut_z_deg": 30,
+  "reference_zh": "Zéro fictif du banc numérique",
+  "controle": {
+    "origine": "Comparaison proj4js (XY), cotes du jeu synthétique (non indépendantes)",
+    "tolerance_xy_m": 0.01,
+    "tolerance_zh_m": 0.01,
+    "temoins": [
+      {
+        "id": "T01",
+        "x_m": 0,
+        "z_m": 0,
+        "lat_deg": 36.79944319195073,
+        "lon_deg": 5.893131118407406,
+        "cote_zh_m": -21.757
+      },
+      {
+        "id": "T02",
+        "x_m": 1000,
+        "z_m": 0,
+        "lat_deg": 36.794937790367136,
+        "lon_deg": 5.902834871937494,
+        "cote_zh_m": -22.123
+      },
+      {
+        "id": "T03",
+        "x_m": 1000,
+        "z_m": 720,
+        "lat_deg": 36.80055641129988,
+        "lon_deg": 5.90686898100298,
+        "cote_zh_m": 23.059
+      },
+      {
+        "id": "T04",
+        "x_m": 0,
+        "z_m": 720,
+        "lat_deg": 36.80506213773618,
+        "lon_deg": 5.897164754906097,
+        "cote_zh_m": 23.194
+      },
+      {
+        "id": "T05",
+        "x_m": 500,
+        "z_m": 360,
+        "lat_deg": 36.800000000000004,
+        "lon_deg": 5.9,
+        "cote_zh_m": -18.197
+      }
+    ]
+  }
+}

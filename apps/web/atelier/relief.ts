@@ -8,6 +8,7 @@ export type Reglages = {
   coupe: boolean;
   selection: number;
   sondes: number[];
+  niveau?: number;
 };
 type Repere = { left: number; top: number; i: number };
 
@@ -29,6 +30,8 @@ function maquette(s: Leve) {
   const material = new T.ShaderMaterial({
     uniforms: {
       lignes: { value: true },
+      bilan: { value: false },
+      niveau: { value: 0 },
       minH: { value: Math.min(-1, min_zh_m) },
       maxH: { value: Math.max(1, max_zh_m) },
       pas: { value: Math.max(1, Math.ceil((max_zh_m - min_zh_m) / 32)) },
@@ -46,6 +49,8 @@ function maquette(s: Leve) {
       varying vec3 N;
       varying float h;
       uniform bool lignes;
+      uniform bool bilan;
+      uniform float niveau;
       uniform float minH, maxH, pas;
       float iso(float v) {
         float w = max(0.00001, fwidth(v));
@@ -67,7 +72,12 @@ function maquette(s: Leve) {
           float lines = iso(h/pas)*.27 + iso(h/(5.*pas))*.33;
           color = mix(color, h>0. ? vec3(.16,.21,.15) : vec3(.8,1.,1.), lines);
         }
-        float shore = 1. - smoothstep(0.,1.4,abs(h)/max(.0001,fwidth(h)));
+        float pente = fwidth(h);
+        float shore = pente>0. ? 1. - smoothstep(0.,1.4,abs(h-niveau)/pente) : 0.;
+        if (bilan) {
+          color = (h<niveau ? mix(vec3(.02,.25,.42),vec3(.29,.81,.84),.48+.52*color.g)
+                            : mix(vec3(.41,.42,.39),vec3(.95,.90,.75),color.g)) * shade;
+        }
         gl_FragColor = vec4(mix(color, vec3(1.,.99,.88),shore),1.);
       }`,
   });
@@ -102,7 +112,7 @@ function maquette(s: Leve) {
 
 export function creerScene(
   canvas: HTMLCanvasElement, s: Leve, initial: Reglages,
-  select: (i: number) => void, labels: (points: Repere[], deg: number, pixels: number) => void,
+  select: (i: number) => void, labels: (points: Repere[], deg: number, pixels: number, inclinaison: number) => void,
 ) {
   const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true});
   const scene = new T.Scene();
@@ -141,7 +151,7 @@ export function creerScene(
       const v = groupe.localToWorld(position(i)).project(camera);
       return {i,left:(1+v.x)*px/2,top:(1-v.y)*py/2};
     });
-    labels(nodes,controls.getAzimuthalAngle()*180/Math.PI,ratio);
+    labels(nodes,controls.getAzimuthalAngle(),ratio,controls.getPolarAngle());
   }
   function invalidate() {
     if (!frame) frame = requestAnimationFrame(dessiner);
@@ -177,6 +187,8 @@ export function creerScene(
     groupe.scale.y = r.facteur;
     groupe.position.y = -(haut+base)*.5*r.facteur;
     surface.material.uniforms.lignes.value = r.isolignes;
+    surface.material.uniforms.bilan.value = r.niveau !== undefined;
+    surface.material.uniforms.niveau.value = r.niveau ?? 0;
     const start = Math.floor(r.selection/nx)*nx;
     coupe.geometry.dispose();
     coupe.geometry = new T.BufferGeometry().setFromPoints(Array.from({length:nx},(_,i)=>position(start+i)));

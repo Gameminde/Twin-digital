@@ -1,4 +1,4 @@
-//! Atelier P01.1. Grille locale : X est, second axe horizontal nord, cote positive
+//! Atelier P01.1. Grille locale : X et Z horizontaux, cote positive
 //! vers le haut en m ZH. L'archive embarque la source, jamais un maillage de rendu.
 use crate::routes::HttpReply;
 use crate::terrain::{ReferenceTerrain, SourceTerrain};
@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fmt::Write;
+
+mod rattachement;
+use rattachement::{Fiche, Rapport};
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
@@ -19,6 +22,13 @@ enum Requete {
     Ouvrir {
         projet: Projet,
     },
+    Rattacher {
+        projet: Projet,
+        fiche: Fiche,
+    },
+    Geojson {
+        projet: Projet,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -28,6 +38,8 @@ struct Projet {
     site: Site,
     empreinte_site: String,
     sondes: Vec<Sonde>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    niveau_zh_m: Option<f64>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -44,6 +56,8 @@ struct Site {
     repere: String,
     zero: String,
     synthetique: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rattachement: Option<Fiche>,
 }
 
 #[derive(Serialize)]
@@ -51,6 +65,35 @@ struct Vue {
     projet: Projet,
     reference: ReferenceTerrain,
     cotes: Vec<f64>,
+    rattachement: Option<Rapport>,
+    bilan: Option<serde_json::Value>,
+}
+
+fn bilan_geometrique(
+    projet: &Projet,
+    r: &ReferenceTerrain,
+    terrain: &lem_physics::terrain::Terrain,
+    niveau: f64,
+) -> Result<serde_json::Value, String> {
+    use lem_physics::terrain::immersion::{MODELE, PROVENANCE};
+    use serde_json::json;
+    let v = terrain.immersion(niveau).map_err(|e| e.to_string())?;
+    let mut sondes: Vec<_> = projet.sondes.iter().collect();
+    sondes.sort_by_key(|s| s.id);
+    let entree = json!({
+        "modele":MODELE, "version_moteur":env!("CARGO_PKG_VERSION"), "precision":"f64",
+        "empreinte_site":projet.empreinte_site, "variante":"R", "maillage":[r.nx,r.nz],
+        "niveau_zh_m":niveau, "sondes":sondes
+    });
+    let digest = Sha256::digest(serde_json::to_vec(&entree).map_err(|e| e.to_string())?);
+    let id: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    Ok(json!({
+        "id":id, "entree":entree, "provenance":PROVENANCE.marqueur(),
+        "aire_m2":v.aire_m2, "volume_m3":v.volume_m3,
+        "sondes":sondes.iter().map(|s|json!({
+            "id":s.id, "hauteur_m":(niveau-terrain.cotes()[s.noeud]).max(0.)
+        })).collect::<Vec<_>>()
+    }))
 }
 
 fn empreinte(site: &Site) -> String {
@@ -97,6 +140,7 @@ fn baie_temoin() -> Site {
         repere: "Local EN · m".into(),
         zero: "ZH".into(),
         synthetique: true,
+        rattachement: None,
     }
 }
 
@@ -107,9 +151,17 @@ fn preparer(req: Requete) -> Result<Vue, String> {
         empreinte_site: empreinte(&site),
         site,
         sondes,
+        niveau_zh_m: None,
     };
-    let projet = match req {
-        Requete::Ouvrir { projet } => projet,
+    let mut projet = match req {
+        Requete::Ouvrir { projet } | Requete::Geojson { projet } => projet,
+        Requete::Rattacher { projet, fiche } => {
+            let mut p = preparer(Requete::Ouvrir { projet })?.projet;
+            p.site.rattachement = Some(fiche);
+            p.site.repere = "Local XZ · m".into();
+            p.empreinte_site = empreinte(&p.site);
+            p
+        }
         Requete::Exemple {} => nouveau(
             baie_temoin(),
             vec![
@@ -133,6 +185,7 @@ fn preparer(req: Requete) -> Result<Vue, String> {
                 repere,
                 zero,
                 synthetique: false,
+                rattachement: None,
             },
             vec![],
         ),
@@ -140,8 +193,17 @@ fn preparer(req: Requete) -> Result<Vue, String> {
     if projet.schema != SCHEMA {
         return Err("Format de projet inconnu. Version lem.site.1 requise.".into());
     }
+    // Les niveaux +0 et -0 doivent rejouer la même exécution, y compris après JSON JS.
+    if projet.niveau_zh_m == Some(0.) {
+        projet.niveau_zh_m = Some(0.);
+    }
     let site = &projet.site;
-    if site.repere != "Local EN · m" || site.zero != "ZH" {
+    let attendu = if site.rattachement.is_some() {
+        "Local XZ · m"
+    } else {
+        "Local EN · m"
+    };
+    if site.repere != attendu || site.zero != "ZH" {
         return Err(
             "Repère local est/nord en mètres et cotes positives vers le haut en m ZH requis."
                 .into(),
@@ -150,7 +212,12 @@ fn preparer(req: Requete) -> Result<Vue, String> {
     if projet.empreinte_site != empreinte(site) {
         return Err("Le levé ou son repère a changé. Réimporter le fichier source.".into());
     }
-    let (reference, terrain) = site.source.lire()?;
+    let (reference, terrain) = site.source.lire_leve()?;
+    let rattachement = site
+        .rattachement
+        .as_ref()
+        .map(|f| f.controler(&reference, &terrain))
+        .transpose()?;
     let mut indices = HashSet::new();
     let mut ids = HashSet::new();
     if projet.sondes.len() > 32
@@ -163,19 +230,34 @@ fn preparer(req: Requete) -> Result<Vue, String> {
     {
         return Err("Sondes invalides : 32 nœuds distincts du levé au maximum.".into());
     }
+    let bilan = projet
+        .niveau_zh_m
+        .map(|niveau| bilan_geometrique(&projet, &reference, &terrain, niveau))
+        .transpose()?;
     Ok(Vue {
         projet,
         reference,
         cotes: terrain.cotes().to_vec(),
+        rattachement,
+        bilan,
     })
 }
 
 pub(crate) fn prepare_atelier_site(body: &[u8]) -> HttpReply {
     let req = match serde_json::from_slice(body) {
         Ok(req) => req,
-        Err(_) => return HttpReply::bad_request("Fichier ou requête de site invalide."),
+        Err(_) => {
+            return HttpReply::bad_request(
+                "Fichier, fiche de rattachement ou requête de site invalide.",
+            );
+        }
     };
+    let geojson = matches!(req, Requete::Geojson { .. });
     match preparer(req) {
+        Ok(vue) if geojson => match rattachement::geojson(&vue) {
+            Ok(doc) => HttpReply::json(200, "OK", &doc),
+            Err(e) => HttpReply::bad_request(e),
+        },
         Ok(vue) => HttpReply::json(200, "OK", &vue),
         Err(message) => HttpReply::bad_request(message),
     }
@@ -241,6 +323,30 @@ mod tests {
         }
         let mut p = projet;
         p["site"]["source"]["texte"] = json!("x_m;z_m;cote_zh_m\n0;0;-4\n40;0;-5\n0;40;1\n40;40;1");
+        post(json!({"action":"ouvrir","projet":p}), 400);
+    }
+
+    #[test]
+    fn execution_geometrique_rejouable_sans_camera() {
+        let vue = post(leve(), 200);
+        assert!(vue["bilan"].is_null());
+        let mut p = vue["projet"].clone();
+        let ouvrir = |p: &Value| post(json!({"action":"ouvrir","projet":p}), 200);
+        p["niveau_zh_m"] = json!(5.);
+        let v = ouvrir(&p);
+        assert_eq!(v["bilan"]["aire_m2"], 10000.);
+        assert_eq!(ouvrir(&v["projet"]), v);
+        p["niveau_zh_m"] = json!(0.);
+        let bas = ouvrir(&p);
+        assert_ne!(v["bilan"]["id"], bas["bilan"]["id"]);
+        p["sondes"] = json!([{"id":7,"noeud":0},{"id":8,"noeud":2}]);
+        let sondes = ouvrir(&p);
+        assert_eq!(sondes["bilan"]["sondes"][0]["hauteur_m"], 10.);
+        assert_eq!(sondes["bilan"]["sondes"][1]["hauteur_m"], 0.);
+        assert_ne!(bas["bilan"]["id"], sondes["bilan"]["id"]);
+        p["sondes"].as_array_mut().unwrap().reverse();
+        assert_eq!(ouvrir(&p)["bilan"], sondes["bilan"]);
+        p["niveau_zh_m"] = json!(201);
         post(json!({"action":"ouvrir","projet":p}), 400);
     }
 
