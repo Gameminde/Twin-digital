@@ -33,6 +33,7 @@ pub mod immersed_sdf;
 pub mod morison;
 pub mod port_agitation;
 pub mod propagation;
+pub mod qualification_p01;
 pub mod solveur_2d;
 pub mod solveur_celeris;
 pub mod solveur_nlsw;
