@@ -29,7 +29,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | --- | --- | --- |
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
 | P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
-| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | À qualifier |
+| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a : continuité suivie sur 5 cas en eau libre ; énergie partielle, réflexion et convergence à qualifier |
 | P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
 | P01.5 | Manœuvre, amarrage, franchissement, morphologie et stabilité | Qualification distincte par métier |
@@ -45,6 +45,11 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | `apps/web/src/spatial` | Garder comme historique, hors du nouveau parcours | Ni modèle visuel ni dépendance du nouvel atelier |
 
 ## Reprise
+
+**Travail actuel : P01.2a**, [bilan dynamique 2DH](BILAN_CELERIS.md).
+Reprendre au lot P01.2b en fin de fichier. Le banc Rust est indépendant de la
+scène de terrain. L'atelier reste au niveau fixe : ne pas afficher ces essais
+synthétiques comme s'ils concernaient le site ouvert.
 
 **P01.1a/b : terrain, rattachement et bilan à niveau fixe.** Entrée autonome
 [`apps/web/atelier`](../apps/web/atelier/main.tsx), moteur
@@ -144,8 +149,16 @@ node node_modules/vite/bin/vite.js build apps/web/atelier
 node tests/e2e/atelier-p01.mjs
 ```
 
-**Prochain lot P01.2** : instrumenter les flux et les termes sources du solveur,
-vérifier repos, masse et énergie, puis séparer génération, réflexion et absorption.
+**P01.2a** : départ au repos, stock hors cellules fantômes, flux aux deux
+bords et source intégrés avec le pas réel, corrections numériques suivies,
+énergie hydrostatique et pertes partielles. Les essais couvrent repos,
+impulsion ouverte et fermée, génération et jet de rive. Voir le
+[protocole, les CSV et les limites](BILAN_CELERIS.md).
+
+**Prochain lot P01.2b** : caractériser le générateur après la rampe (spectre,
+Hm0, niveau moyen), puis isoler réflexion et absorption par réseaux de sondes.
+Contrôler les emprises de calcul avant de raccorder la grille au site ; poursuivre
+la fermeture énergétique, la convergence et la diffraction.
 Étendre le contrat d'exécution aux scénarios hydrauliques et aux campagnes
 de mesures synchronisées. Pour qualifier le rattachement sur le terrain,
 un levé LEM autorisé et des témoins indépendants restent nécessaires.

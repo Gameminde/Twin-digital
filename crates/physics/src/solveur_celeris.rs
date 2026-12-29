@@ -26,6 +26,8 @@ use crate::solveur_2d::{
 };
 use crate::G;
 
+pub mod bilan;
+
 /// Coefficient dispersif de Padé $[2/2]$ de Madsen & Sørensen (1992) : $B = 1/15$.
 const B_MS92_F32: f32 = 1.0 / 15.0;
 /// Coefficient implicite tridiagonal $B + 1/3 = 2/5 = 0,40$ de Madsen & Sørensen (1992).
@@ -382,7 +384,11 @@ pub fn polyligne_ouvrage(ouv: &OuvrageSpatial2D) -> PolyligneOuvrage2D {
 
 impl SessionCelerisTempsReel {
     /// Initialise une nouvelle session complète du solveur *Celeris* sur la configuration spatiale 1:1.
-    pub fn nouvelle(mut cfg: ConfigDomaineSpatial2D) -> Result<Self, ErreurDomaine> {
+    pub fn nouvelle(cfg: ConfigDomaineSpatial2D) -> Result<Self, ErreurDomaine> {
+        Self::initialiser(cfg, true)
+    }
+
+    fn initialiser(mut cfg: ConfigDomaineSpatial2D, amorcer_houle: bool) -> Result<Self, ErreurDomaine> {
         const MODELE: &str = "solveur_celeris.nouvelle";
         if let Some(t) = &cfg.terrain {
             let invalide = |raison| ErreurDomaine::new(MODELE, "terrain", 1., (0., 0.), raison);
@@ -871,7 +877,7 @@ impl SessionCelerisTempsReel {
                     }
                 }
             }
-        } else if hm0_eff > 1e-3 && !composantes_wks.is_empty() {
+        } else if amorcer_houle && hm0_eff > 1e-3 && !composantes_wks.is_empty() {
             let polys_abris: Vec<(PolyligneOuvrage2D, FamilleOuvrage2D, f64)> = cfg
                 .ouvrages
                 .iter()
@@ -1043,14 +1049,20 @@ impl SessionCelerisTempsReel {
     /// Active ou désactive le mode cuve fermée imperméable (zéro flux aux 4 parois extérieures,
     /// zéro éponge ouverte ni radiation de Sommerfeld) pour les essais de conservation de masse avec *run-up*.
     pub fn configurer_cuve_fermee(&mut self, fermee: bool) {
+        if self.parois_fermees == fermee {
+            return;
+        }
         self.parois_fermees = fermee;
+        // Aucun terme de l'ancienne condition de bord ne doit survivre dans AB3.
+        self.ab_streak = 0;
+        self.eta_prev_dt.fill(0.0);
         if fermee {
-            self.sponge_lin.fill(0.0);
-            self.sponge_visc.fill(0.0);
             for ix in 0..self.nx {
+                self.eta_rel[ix] = 0.0;
                 self.px[ix] = 0.0;
                 self.pz[ix] = 0.0;
                 let top = (self.nz - 1) * self.nx + ix;
+                self.eta_rel[top] = 0.0;
                 self.px[top] = 0.0;
                 self.pz[top] = 0.0;
             }
@@ -1065,18 +1077,20 @@ impl SessionCelerisTempsReel {
         }
     }
 
-    /// Calcule le volume total d'eau libre et interstitielle contenu dans le domaine 2D (`m³`, précision `f64`).
+    /// Stock des cellules de continuité, hors fantômes et solides (`m³`).
+    /// Ce domaine discret n'est pas l'emprise géométrique complète du levé.
     #[must_use]
     pub fn volume_eau_total_m3(&self) -> f64 {
         let aire_cell = self.dx_m * self.dz_m;
         let mut vol = 0.0_f64;
-        for i in 0..(self.nx * self.nz) {
-            if self.solid_cut[i] >= 0.98 {
-                continue;
+        for iz in 1..self.nz - 1 {
+            for ix in 1..self.nx - 1 {
+                let i = iz * self.nx + ix;
+                if self.solid_cut[i] < 0.98 {
+                    let h = f64::from(self.h0_repos[i]) + f64::from(self.eta_rel[i]);
+                    vol += f64::from(self.poreux[i].porosite_n.max(0.20)) * h.max(0.0) * aire_cell;
+                }
             }
-            let h = ((self.h0_repos[i] + self.eta_rel[i]).max(0.0)) as f64;
-            let por = (self.poreux[i].porosite_n.max(0.20)) as f64;
-            vol += por * h * aire_cell;
         }
         vol
     }
@@ -1102,6 +1116,11 @@ impl SessionCelerisTempsReel {
     /// subdivisant automatiquement `dt` si $\max(|\mathbf{u}| + \sqrt{gh})$ excède `CFL_SAFE_2D`) et retourne la trame.
     pub fn avancer(&mut self, nb_sous_pas: usize) -> TrameTempsReelCeleris {
         let steps = nb_sous_pas.clamp(1, 400);
+        self.integrer_pas(steps, None);
+        self.extraire_trame()
+    }
+
+    fn integrer_pas(&mut self, steps: usize, mut suivi: Option<&mut bilan::Suivi>) {
         let ds_min = (self.dx_m.min(self.dz_m) as f32).max(1e-3);
         let g = G as f32;
         let k_pic_cfl = resoudre_k(self.cfg.tp_s, self.cfg.profondeur_large_m).unwrap_or(0.08);
@@ -1137,13 +1156,12 @@ impl SessionCelerisTempsReel {
             }
             let dt_sub = self.dt_s / (n_sub as f32);
             for _ in 0..n_sub {
-                self.un_pas_celeris_dt(dt_sub);
+                self.un_pas_celeris_dt(dt_sub, suivi.as_deref_mut());
             }
         }
-        self.extraire_trame()
     }
 
-    fn un_pas_celeris_dt(&mut self, dt: f32) {
+    fn un_pas_celeris_dt(&mut self, dt: f32, mut suivi: Option<&mut bilan::Suivi>) {
         let nx = self.nx;
         let nz = self.nz;
         let n_tot = nx * nz;
@@ -1181,7 +1199,7 @@ impl SessionCelerisTempsReel {
             let hd_r = &self.h_disp_eff;
             let por_r = &self.poreux;
             let cut_r = &self.solid_cut;
-            let spv_r = &self.sponge_visc;
+            let viscosite = |i: usize| if closed_tank { 0.0 } else { self.sponge_visc[i] };
             let rol_prev = &self.roller_b;
             let eta_dt_r = &self.eta_prev_dt;
             let wks_g = &self.source_gauss_z;
@@ -1195,6 +1213,7 @@ impl SessionCelerisTempsReel {
             let mut rem_px_w = self.px_work.as_mut_slice();
             let mut rem_pz_w = self.pz_work.as_mut_slice();
             let mut rem_rol_next = self.foam_work.as_mut_slice();
+            let mut lignes = suivi.as_deref_mut().map(|s| s.lignes_mut());
             let mut start_iz = 0usize;
 
             std::thread::scope(|scope| {
@@ -1209,6 +1228,11 @@ impl SessionCelerisTempsReel {
                     rem_px_w = n_pxw;
                     rem_pz_w = n_pzw;
                     rem_rol_next = n_rol_out;
+                    let mut lot = lignes.take().map(|reste| {
+                        let (lot, suite) = reste.split_at_mut(take);
+                        lignes = Some(suite);
+                        lot
+                    });
                     let z0 = start_iz;
                     start_iz += take;
 
@@ -1248,9 +1272,9 @@ impl SessionCelerisTempsReel {
                                 } else {
                                     flux_face_conservatif_kp07(
                                         h0_r[idx], eta_r[idx], zb_r[idx], px_r[idx],
-                                        por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], spv_r[idx],
+                                        por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], viscosite(idx),
                                         h0_r[idx + 1], eta_r[idx + 1], zb_r[idx + 1], px_r[idx + 1],
-                                        por_r[idx + 1].porosite_n, cut_r[idx + 1], rol_prev[idx + 1], spv_r[idx + 1],
+                                        por_r[idx + 1].porosite_n, cut_r[idx + 1], rol_prev[idx + 1], viscosite(idx + 1),
                                         swl, g, dx_f, dt,
                                     )
                                 };
@@ -1259,9 +1283,9 @@ impl SessionCelerisTempsReel {
                                 } else {
                                     flux_face_conservatif_kp07(
                                         h0_r[idx - 1], eta_r[idx - 1], zb_r[idx - 1], px_r[idx - 1],
-                                        por_r[idx - 1].porosite_n, cut_r[idx - 1], rol_prev[idx - 1], spv_r[idx - 1],
+                                        por_r[idx - 1].porosite_n, cut_r[idx - 1], rol_prev[idx - 1], viscosite(idx - 1),
                                         h0_r[idx], eta_r[idx], zb_r[idx], px_r[idx],
-                                        por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], spv_r[idx],
+                                        por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], viscosite(idx),
                                         swl, g, dx_f, dt,
                                     )
                                 };
@@ -1271,18 +1295,18 @@ impl SessionCelerisTempsReel {
                                     } else {
                                         flux_face_conservatif_kp07(
                                             h0_r[idx], eta_r[idx], zb_r[idx], pz_r[idx],
-                                            por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], spv_r[idx],
+                                            por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], viscosite(idx),
                                             h0_r[idx + nx], eta_r[idx + nx], zb_r[idx + nx], pz_r[idx + nx],
-                                            por_r[idx + nx].porosite_n, cut_r[idx + nx], rol_prev[idx + nx], spv_r[idx + nx],
+                                            por_r[idx + nx].porosite_n, cut_r[idx + nx], rol_prev[idx + nx], viscosite(idx + nx),
                                             swl, g, dz_f, dt,
                                         )
                                     }
                                 } else {
                                     flux_face_conservatif_kp07(
                                         h0_r[idx], eta_r[idx], zb_r[idx], pz_r[idx],
-                                        por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], spv_r[idx],
+                                        por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], viscosite(idx),
                                         h0_r[idx + nx], eta_r[idx + nx], zb_r[idx + nx], pz_r[idx + nx],
-                                        por_r[idx + nx].porosite_n, cut_r[idx + nx], rol_prev[idx + nx], spv_r[idx + nx],
+                                        por_r[idx + nx].porosite_n, cut_r[idx + nx], rol_prev[idx + nx], viscosite(idx + nx),
                                         swl, g, dz_f, dt,
                                     )
                                 };
@@ -1292,18 +1316,18 @@ impl SessionCelerisTempsReel {
                                     } else {
                                         flux_face_conservatif_kp07(
                                             h0_r[idx - nx], eta_r[idx - nx], zb_r[idx - nx], pz_r[idx - nx],
-                                            por_r[idx - nx].porosite_n, cut_r[idx - nx], rol_prev[idx - nx], spv_r[idx - nx],
+                                            por_r[idx - nx].porosite_n, cut_r[idx - nx], rol_prev[idx - nx], viscosite(idx - nx),
                                             h0_r[idx], eta_r[idx], zb_r[idx], pz_r[idx],
-                                            por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], spv_r[idx],
+                                            por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], viscosite(idx),
                                             swl, g, dz_f, dt,
                                         )
                                     }
                                 } else {
                                     flux_face_conservatif_kp07(
                                         h0_r[idx - nx], eta_r[idx - nx], zb_r[idx - nx], pz_r[idx - nx],
-                                        por_r[idx - nx].porosite_n, cut_r[idx - nx], rol_prev[idx - nx], spv_r[idx - nx],
+                                        por_r[idx - nx].porosite_n, cut_r[idx - nx], rol_prev[idx - nx], viscosite(idx - nx),
                                         h0_r[idx], eta_r[idx], zb_r[idx], pz_r[idx],
-                                        por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], spv_r[idx],
+                                        por_r[idx].porosite_n, cut_r[idx], rol_prev[idx], viscosite(idx),
                                         swl, g, dz_f, dt,
                                     )
                                 };
@@ -1328,6 +1352,16 @@ impl SessionCelerisTempsReel {
                                 let div_flux = (f_east - f_west) * inv_dx + (f_north - f_south) * inv_dz;
                                 let inv_por = 1.0 / por_r[idx].porosite_n.max(0.20);
                                 c_ew[loc] = inv_por * (-div_flux + src_mass);
+                                if let Some(ref mut mesures) = lot {
+                                    let ligne = &mut mesures[lz];
+                                    ligne.source += f64::from(src_mass);
+                                    if iz == 1 {
+                                        ligne.sud -= f64::from(f_south);
+                                    }
+                                    if iz + 2 == nz {
+                                        ligne.nord += f64::from(f_north);
+                                    }
+                                }
 
                                 if h_c <= 0.008 {
                                     c_pxw[loc] = 0.0;
@@ -1413,7 +1447,7 @@ impl SessionCelerisTempsReel {
                                 };
                                 c_rol_out[loc] = target_b;
 
-                                let nu_tot = (target_b * 1.15 * dx_f * c_gh + spv_r[idx]).min(0.22 * dx_f * dx_f / dt);
+                                let nu_tot = (target_b * 1.15 * dx_f * c_gh + viscosite(idx)).min(0.22 * dx_f * dx_f / dt);
                                 let lap_px = (px_r[idx + 1] - 2.0 * px_r[idx] + px_r[idx - 1]) * (inv_dx * inv_dx)
                                     + (px_r[idx + nx] - 2.0 * px_r[idx] + px_r[idx - nx]) * (inv_dz * inv_dz);
                                 let lap_pz = (pz_r[idx + 1] - 2.0 * pz_r[idx] + pz_r[idx - 1]) * (inv_dx * inv_dx)
@@ -1497,6 +1531,9 @@ impl SessionCelerisTempsReel {
             _ => (23.0_f32 / 12.0_f32, -16.0_f32 / 12.0_f32, 5.0_f32 / 12.0_f32),
         };
 
+        if let Some(s) = &mut suivi {
+            s.integrer_flux(self, dt, [ab_w0, ab_w1, ab_w2]);
+        }
         for i in 0..n_tot {
             let rhs_e = self.eta_work[i];
             let d_eta = ab_w0 * rhs_e + ab_w1 * self.rhs_eta_nm1[i] + ab_w2 * self.rhs_eta_nm2[i];
@@ -1508,7 +1545,11 @@ impl SessionCelerisTempsReel {
             if !closed_tank {
                 let sp = self.sponge_lin[i];
                 if sp > 0.0 {
+                    let avant = e_next;
                     e_next /= 1.0 + dt * sp * 0.65;
+                    if let Some(s) = &mut suivi {
+                        s.amortir_surface(i, avant, e_next);
+                    }
                 }
             }
             self.eta_rel[i] = e_next;
@@ -1526,23 +1567,30 @@ impl SessionCelerisTempsReel {
             self.pz_work[i] = dt * d_pz;
         }
 
-        // Redistribution conservative stricte si l'extrapolation AB3 produit un léger sous-dépassement `h < 0`
-        // sur le front de jet de rive : zéro création d'eau artificielle (Q04) !
+        // Positivité sur le front de rive : compensation locale limitée à l'eau
+        // disponible dans une cellule physique. Le solde est compté, pas présumé nul.
         for iz in 1..(nz - 1) {
             for ix in 1..(nx - 1) {
                 let idx = iz * nx + ix;
                 let h_raw = self.h0_repos[idx] + self.eta_rel[idx];
                 if h_raw < 0.0 {
+                    if let Some(s) = &mut suivi {
+                        s.annuler_historique(self.rhs_eta_nm1[idx], self.rhs_eta_nm2[idx]);
+                        s.redistribuer(self.eta_rel[idx], -self.h0_repos[idx]);
+                    }
                     let deficit_vol_unit = (-h_raw) * self.poreux[idx].porosite_n.max(0.20);
                     self.eta_rel[idx] = -self.h0_repos[idx];
                     self.rhs_eta_nm1[idx] = 0.0;
                     self.rhs_eta_nm2[idx] = 0.0;
 
-                    let neighbors = [idx - 1, idx + 1, idx - nx, idx + nx];
+                    let neighbors = [
+                        (idx - 1, ix > 1), (idx + 1, ix + 2 < nx),
+                        (idx - nx, iz > 1), (idx + nx, iz + 2 < nz),
+                    ];
                     let mut best_nb = None;
                     let mut best_h = 0.0_f32;
-                    for &nb in &neighbors {
-                        if self.solid_cut[nb] < 0.98 {
+                    for &(nb, interieur) in &neighbors {
+                        if interieur && self.solid_cut[nb] < 0.98 {
                             let h_nb = self.h0_repos[nb] + self.eta_rel[nb];
                             if h_nb > best_h {
                                 best_h = h_nb;
@@ -1553,10 +1601,18 @@ impl SessionCelerisTempsReel {
                     if let Some(nb) = best_nb {
                         let por_nb = self.poreux[nb].porosite_n.max(0.20);
                         let dh_nb = (deficit_vol_unit / por_nb).min(best_h);
+                        let avant = self.eta_rel[nb];
                         self.eta_rel[nb] -= dh_nb;
+                        if let Some(s) = &mut suivi {
+                            s.redistribuer(avant, self.eta_rel[nb]);
+                        }
                     }
                 }
-                self.eta_rel[idx] = self.eta_rel[idx].clamp(-16.0, 18.0);
+                let avant = self.eta_rel[idx];
+                self.eta_rel[idx] = avant.clamp(-16.0, 18.0);
+                if let Some(s) = &mut suivi {
+                    s.ecreter(avant, self.eta_rel[idx]);
+                }
             }
         }
 
@@ -1622,14 +1678,21 @@ impl SessionCelerisTempsReel {
 
             // 1. Formule fermée point-implicite exacte de Darcy-Forchheimer
             let (mut vx, mut vz) = self.poreux[i].appliquer_point_implicite(px_star, pz_star, h_c, dt);
+            if let Some(s) = &mut suivi {
+                s.frottement(i, h_c, [px_star, pz_star], [vx, vz]);
+            }
 
             // 2. Amortissement linéaire semi-implicite d'éponge (hors mode cuve fermée)
             if !closed_tank {
                 let sp = self.sponge_lin[i];
                 if sp > 0.0 {
                     let inv_sp = 1.0 / (1.0 + dt * sp);
+                    let avant = [vx, vz];
                     vx *= inv_sp;
                     vz *= inv_sp;
+                    if let Some(s) = &mut suivi {
+                        s.amortir_debit(i, h_c, avant, [vx, vz]);
+                    }
                 }
             }
 
@@ -1766,6 +1829,9 @@ impl SessionCelerisTempsReel {
         self.temps_s += dt as f64;
         self.pas_effectues += 1;
         self.ab_streak += 1;
+        if let Some(s) = suivi {
+            s.observer(self);
+        }
     }
 
     /// Extrait l'instantané complet (champs `f32`, jauges $\eta(t)$, énergie spectrale locale, seiche et pose 6-DOF).
