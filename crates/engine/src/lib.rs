@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+mod atelier;
 pub mod datasets;
 pub mod dto;
 pub mod ingest;

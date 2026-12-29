@@ -1,0 +1,233 @@
+import * as T from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { point, type Leve } from "./site";
+
+export type Reglages = {
+  facteur: number;
+  isolignes: boolean;
+  coupe: boolean;
+  selection: number;
+  sondes: number[];
+};
+type Repere = { left: number; top: number; i: number };
+
+function maquette(s: Leve) {
+  const { nx, nz, min_zh_m, max_zh_m } = s.reference;
+  const vertices: number[] = [], faces: number[] = [];
+  for (let i = 0; i < s.cotes.length; i++) {
+    const { x, h, nord } = point(s, i);
+    vertices.push(x, h, -nord);
+    if (i % nx && i >= nx) {
+      const a = i - nx - 1;
+      faces.push(a, a+1, i, a, i, i-1);
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(faces);
+  geometry.computeVertexNormals();
+  const material = new T.ShaderMaterial({
+    uniforms: {
+      lignes: { value: true },
+      minH: { value: Math.min(-1, min_zh_m) },
+      maxH: { value: Math.max(1, max_zh_m) },
+      pas: { value: Math.max(1, Math.ceil((max_zh_m - min_zh_m) / 32)) },
+    },
+    vertexShader: `
+      varying vec3 N;
+      varying float h;
+      void main() {
+        h = position.y;
+        N = normal;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 N;
+      varying float h;
+      uniform bool lignes;
+      uniform float minH, maxH, pas;
+      float iso(float v) {
+        float w = max(0.00001, fwidth(v));
+        return (1. - smoothstep(.08, 1.02, abs(fract(v + .5)-.5)/w)) * (1. - smoothstep(.2,.7,w));
+      }
+      void main() {
+        float d = clamp(h / minH, 0., 1.);
+        float r = clamp(h / maxH, 0., 1.);
+        vec3 sea = mix(vec3(.64,.895,.82), vec3(.034,.64,.67), smoothstep(.0,.31,d));
+        sea = mix(sea, vec3(.02,.34,.53), smoothstep(.24,.74,d));
+        sea = mix(sea, vec3(.034,.145,.295),smoothstep(.62,1.,d));
+        vec3 land = mix(vec3(.98,.901,.727), vec3(.698,.736,.57),smoothstep(.04,.34,r));
+        land = mix(land, vec3(.41,.52,.415),smoothstep(.23,.8,r));
+        land = mix(land, vec3(.76,.75,.673),smoothstep(.68,1.,r));
+        vec3 n = normalize(vec3(N.x*3.,N.y,N.z*3.));
+        float shade = .74 + .42*dot(n,normalize(vec3(-.56,.79,-.36)));
+        vec3 color = (h >= 0. ? land : sea) * shade;
+        if (lignes) {
+          float lines = iso(h/pas)*.27 + iso(h/(5.*pas))*.33;
+          color = mix(color, h>0. ? vec3(.16,.21,.15) : vec3(.8,1.,1.), lines);
+        }
+        float shore = 1. - smoothstep(0.,1.4,abs(h)/max(.0001,fwidth(h)));
+        gl_FragColor = vec4(mix(color, vec3(1.,.99,.88),shore),1.);
+      }`,
+  });
+
+  // Les flancs sous le terrain sont le socle de la maquette, pas une coupe géologique.
+  const bords = [];
+  for (let i = 0; i < nx; i++) bords.push(i);
+  for (let j = 1; j < nz; j++) bords.push((j+1)*nx-1);
+  for (let i = nx-2; i >= 0; i--) bords.push((nz-1)*nx+i);
+  for (let j = nz-2; j >= 0; j--) bords.push(j*nx);
+  const base = min_zh_m - Math.max((max_zh_m - min_zh_m)*.08, .5);
+  const sides = new T.BufferGeometry(), coords = [], idx = [];
+  for (const [j, i] of bords.entries()) {
+    const { x, h, nord } = point(s, i);
+    coords.push(x, h, -nord, x, base, -nord);
+    if (j) idx.push(j*2-2,j*2-1,j*2, j*2,j*2-1,j*2+1);
+  }
+  sides.setAttribute("position",new T.Float32BufferAttribute(coords,3));
+  sides.setIndex(idx);
+  const flanc = new T.Mesh(sides,new T.ShaderMaterial({
+    side: T.DoubleSide,
+    vertexShader: `varying float h;
+      void main(){h=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying float h;
+      void main(){
+        vec3 col=h>0.?vec3(.52,.50,.395):vec3(.043,.216,.292);
+        gl_FragColor=vec4(col+.035*fract(h/2.),1.);
+      }`,
+  }));
+  return { surface:new T.Mesh(geometry,material), flanc, base };
+}
+
+export function creerScene(
+  canvas: HTMLCanvasElement, s: Leve, initial: Reglages,
+  select: (i: number) => void, labels: (points: Repere[], deg: number, pixels: number) => void,
+) {
+  const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true});
+  const scene = new T.Scene();
+  const { surface, flanc, base } = maquette(s);
+  const { largeur_m: l, longueur_m: w, nx, nz, max_zh_m: haut } = s.reference;
+  const taille = Math.max(l,w);
+  const camera = new T.OrthographicCamera(-1,1,1,-1,.1, 50*taille);
+  const controls = new OrbitControls(camera,canvas);
+  controls.maxPolarAngle = Math.PI*.476;
+  controls.minZoom = .18;
+  controls.maxZoom = 15;
+  controls.zoomToCursor = true;
+  const coupe = new T.Line(new T.BufferGeometry(), new T.LineBasicMaterial({
+    color: 0xff922e, depthTest:false, transparent:true,
+  }));
+  coupe.renderOrder = 5;
+  const plot = new T.Mesh(new T.SphereGeometry(1,16,12), new T.MeshBasicMaterial({color:0xff922e,depthTest:false,transparent:true}));
+  plot.renderOrder = 6;
+  const groupe = new T.Group();
+  groupe.add(surface,flanc,coupe);
+  scene.add(groupe,plot);
+  let state = initial, frame = 0, plan = false;
+  const ray = new T.Raycaster();
+  const position = (i: number) => {
+    const p = point(s,i);
+    return new T.Vector3(p.x, p.h, -p.nord);
+  };
+
+  function dessiner() {
+    frame = 0;
+    const px = canvas.clientWidth, py = canvas.clientHeight;
+    const ratio = px * camera.zoom / (camera.right-camera.left);
+    plot.scale.setScalar(4.7/ratio);
+    renderer.render(scene,camera);
+    const nodes = state.sondes.map(i => {
+      const v = groupe.localToWorld(position(i)).project(camera);
+      return {i,left:(1+v.x)*px/2,top:(1-v.y)*py/2};
+    });
+    labels(nodes,controls.getAzimuthalAngle()*180/Math.PI,ratio);
+  }
+  function invalidate() {
+    if (!frame) frame = requestAnimationFrame(dessiner);
+  }
+  function projection() {
+    const px = canvas.clientWidth, py = canvas.clientHeight;
+    if (!px || !py) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(px,py,false);
+    const height = (haut-base) * state.facteur;
+    const az = plan ? 0 : .49;
+    const width = Math.cos(az)*l+Math.sin(az)*w;
+    const depth = Math.sin(az)*l+Math.cos(az)*w;
+    const half = .5*Math.max(width/(px/py), plan ? depth : depth*.63+height*.78)*1.15;
+    camera.top=half; camera.bottom=-half;
+    camera.right=half*px/py; camera.left=-camera.right;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }
+  function cadrer(vuePlan: boolean) {
+    plan = vuePlan;
+    camera.zoom = 1;
+    camera.position.set(...(plan ? [0, 3*taille, .0001] : [1.11*taille, 1.87*taille, 2.08*taille]) as [number,number,number]);
+    controls.target.set(0,0,0);
+    controls.enableRotate = !plan;
+    controls.mouseButtons.LEFT = plan ? T.MOUSE.PAN : T.MOUSE.ROTATE;
+    controls.update();
+    projection();
+  }
+  function appliquer(r: Reglages) {
+    const rescale = r.facteur !== state.facteur;
+    state = r;
+    groupe.scale.y = r.facteur;
+    groupe.position.y = -(haut+base)*.5*r.facteur;
+    surface.material.uniforms.lignes.value = r.isolignes;
+    const start = Math.floor(r.selection/nx)*nx;
+    coupe.geometry.dispose();
+    coupe.geometry = new T.BufferGeometry().setFromPoints(Array.from({length:nx},(_,i)=>position(start+i)));
+    coupe.visible=r.coupe;
+    plot.position.copy(groupe.localToWorld(position(r.selection)));
+    if (rescale) projection();
+    invalidate();
+  }
+  let down: {x:number;y:number}|null=null;
+  function begin(e: PointerEvent) {
+    down = e.button === 0 && e.isPrimary ? {x:e.clientX,y:e.clientY} : null;
+  }
+  function pick(e: PointerEvent) {
+    const d = down;
+    down = null;
+    if (!d || Math.hypot(d.x-e.clientX,d.y-e.clientY)>4) return;
+    const a = canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2(2*(e.clientX-a.left)/a.width-1,1-2*(e.clientY-a.top)/a.height),camera);
+    const hit = ray.intersectObject(surface,false)[0];
+    if (!hit) return;
+    const v = groupe.worldToLocal(hit.point);
+    const col = Math.round((v.x/l+.5)*(nx-1));
+    const row = Math.round((.5-v.z/w)*(nz-1));
+    if (col>=0 && col<nx && row>=0 && row<nz) select(row*nx+col);
+  }
+  const watch = new ResizeObserver(projection);
+  watch.observe(canvas);
+  controls.addEventListener("change",invalidate);
+  canvas.addEventListener("pointerdown",begin);
+  canvas.addEventListener("pointerup",pick);
+  appliquer(state);
+  cadrer(false);
+  return {
+    appliquer, cadrer,
+    zoom(ratio: number) {
+      camera.zoom = T.MathUtils.clamp(camera.zoom*ratio, controls.minZoom, controls.maxZoom);
+      camera.updateProjectionMatrix();
+      invalidate();
+    },
+    dispose() {
+      watch.disconnect();
+      canvas.removeEventListener("pointerdown",begin);
+      canvas.removeEventListener("pointerup",pick);
+      controls.removeEventListener("change",invalidate);
+      controls.dispose();
+      cancelAnimationFrame(frame);
+      for (const obj of [surface,flanc,coupe,plot]) {
+        obj.geometry.dispose();
+        obj.material.dispose();
+      }
+      renderer.dispose();
+    },
+  };
+}
