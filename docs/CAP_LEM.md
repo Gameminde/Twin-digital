@@ -29,7 +29,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | --- | --- | --- |
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
 | P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
-| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a : continuité suivie sur 5 cas en eau libre ; énergie partielle, réflexion et convergence à qualifier |
+| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a/b : continuité sur 5 cas, écart de houle locale constaté ; énergie partielle, réflexion et convergence à qualifier |
 | P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
 | P01.5 | Manœuvre, amarrage, franchissement, morphologie et stabilité | Qualification distincte par métier |
@@ -46,8 +46,8 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**Travail actuel : P01.2a**, [bilan dynamique 2DH](BILAN_CELERIS.md).
-Reprendre au lot P01.2b en fin de fichier. Le banc Rust est indépendant de la
+**Travail actuel : P01.2a/b**, [bilan dynamique 2DH et houle locale](BILAN_CELERIS.md).
+Reprendre au lot P01.2c en fin de fichier. Le banc Rust est indépendant de la
 scène de terrain. L'atelier reste au niveau fixe : ne pas afficher ces essais
 synthétiques comme s'ils concernaient le site ouvert.
 
@@ -155,8 +155,13 @@ bords et source intégrés avec le pas réel, corrections numériques suivies,
 impulsion ouverte et fermée, génération et jet de rive. Voir le
 [protocole, les CSV et les limites](BILAN_CELERIS.md).
 
-**Prochain lot P01.2b** : caractériser le générateur après la rampe (spectre,
-Hm0, niveau moyen), puis isoler réflexion et absorption par réseaux de sondes.
+**P01.2b** : cinq sondes hors éponge, deux cycles de 128 s après démarrage.
+Hm0 en bande de 21,54 à 25,94 cm pour 20 cm demandés. Ne pas corriger par un
+facteur global, ni confondre houle locale totale et houle incidente.
+
+**Prochain lot P01.2c** : isoler la génération normale monochromatique puis
+la réflexion et l'absorption par réseaux de sondes. Mesurer la sensibilité aux
+frontières et au pas. Expliquer le biais avant de comparer deux digues.
 Contrôler les emprises de calcul avant de raccorder la grille au site ; poursuivre
 la fermeture énergétique, la convergence et la diffraction.
 Étendre le contrat d'exécution aux scénarios hydrauliques et aux campagnes

@@ -110,9 +110,61 @@ Ne pas appeler ce reste « dissipation physique », ni déduire un coefficient
 de réflexion du rapport des énergies finales. Les gains éventuels, la
 convergence spatio-temporelle et la précision mixte restent à instruire.
 
+## P01.2b | Houle locale après la rampe [C]
+
+**Constat : la consigne de 20 cm ne représente pas la hauteur locale.**
+Rejouer le [contrôle de génération](../crates/physics/examples/generation_p01.rs)
+avec un nouveau dossier :
+
+```sh
+cargo test --locked --release -p lem-physics --example generation_p01
+cargo run --locked --release -p lem-physics --example generation_p01 -- generation-p012b
+```
+
+Cas ouvert sur fond horizontal à 10 m, sans ouvrage, 320 × 320 m. Le passage à
+73 × 73 nœuds met le centre sur une maille ; ne pas confondre cette grille avec
+celle du bilan court. Les deux axes sont centrés sur le site. La ligne source
+est à z ≈ −102,22 m ; les sondes sont hors source et hors éponge. La session
+part du repos. Les 15 fréquences cibles sont les harmoniques 10 à 24 du cycle
+nominal de 16 Tp = 128 s. Les directions diffèrent par fréquence. Les termes
+liés de basse fréquence ne font pas partie de cette bande.
+
+On écarte le premier cycle, rampe de 12 s comprise. Les deux cycles suivants
+sont interpolés linéairement sur 1 024 points chacun (8 Hz). Pas de doublon
+aux extrémités. Pour chaque signal de surface libre, on retire la moyenne et
+on projette sur les 15 raies. La variance d'une raie positive vaut 2 |DFT/N|²,
+la densité associée est cette variance divisée par Δf = 1/128 Hz.
+Hm0 = 4 √m₀, avec m₀ la somme des variances dans la bande
+([convention spectrale NOAA NDBC](https://www.ndbc.noaa.gov/faq/algorithm.shtml)).
+La variance temporelle totale, y compris hors bande, est publiée séparément.
+La période de pic correspond au maximum de la bande discrète, pas à un
+ajustement continu. Le pas régulier et les fenêtres sont propres à cet essai.
+
+| Sonde (x ; z) en m | Hm0 bande 128 à 256 s (cm) | 256 à 384 s (cm) | Écart à la consigne, dernier cycle | Pic (Hz) |
+| --- | ---: | ---: | ---: | ---: |
+| Amont (0 ; −44,44) | 25,941 | 25,944 | +29,72 % | 0,125 |
+| Centre (0 ; 0) | 21,548 | 21,544 | +7,72 % | 0,1328125 |
+| Aval (0 ; 44,44) | 24,955 | 24,949 | +24,74 % | 0,125 |
+| Gauche (−44,44 ; 0) | 23,184 | 23,223 | +16,12 % | 0,125 |
+| Droite (44,44 ; 0) | 23,866 | 23,864 | +19,32 % | 0,1328125 |
+
+Les différences entre cycles restent sous 0,4 mm de Hm0 en bande.
+Sur le dernier cycle, les niveaux moyens s'étendent de −0,245 à −0,155 mm.
+La répétabilité n'est pas une preuve de justesse. Sont mélangées houle
+incidente, réflexion, propagation oblique et réponse du schéma numérique.
+Ne pas corriger la consigne par un multiplicateur ajusté sur le centre.
+
+**Pièces** : `sondes_brutes.csv` aux 3 567 instants du solveur (état initial
+compris), `sondes_8hz.csv` aux 2 048 instants analysés, `spectre.csv` avec
+150 lignes et `synthese.csv` avec dix résultats. La variation intercycle
+est vide pour le premier cycle. Les tests utilisent un signal analytique
+à deux raies, une onde hors bande et un décalage constant, puis vérifient
+le silence, les données invalides et les bornes d'interpolation.
+
 ## Suite
 
-1. Mesurer hors rampe niveau moyen, Hm0 et spectre sur des sondes fixes.
+1. Expliquer l'écart à la consigne par des essais séparés, à commencer par
+   une seule composante normale et une référence de propagation indépendante.
 2. Isoler en propagation normale les contributions de la frontière et de
    l'éponge ; contrôler l'identifiabilité par bande avant de publier un Kr.
 3. Tester plusieurs grilles et pas, comparer à une référence indépendante,
