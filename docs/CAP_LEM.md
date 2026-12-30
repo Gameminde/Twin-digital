@@ -29,7 +29,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | --- | --- | --- |
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
 | P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
-| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a/b/c : 5 bilans, 11 essais à 8 s, défaut de paroi corrigé. Énergie partielle ; convergence, autres périodes et diffraction à qualifier |
+| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a à d : 5 bilans, paroi corrigée, 11 essais à 8 s puis 33 essais à 6/8/10 s. Énergie partielle ; spectre incident, convergence et diffraction à qualifier |
 | P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
 | P01.5 | Manœuvre, amarrage, franchissement, morphologie et stabilité | Qualification distincte par métier |
@@ -46,11 +46,11 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**Reprise : P01.2d**, après le [bilan dynamique 2DH](BILAN_CELERIS.md) et le
-[contrôle de l'onde normale](ONDE_NORMALE_P01.md). Voir le protocole à la fin
-de cette page. Le banc Rust est indépendant de la
-scène de terrain. L'atelier reste au niveau fixe : ne pas afficher ces essais
-synthétiques comme s'ils concernaient le site ouvert.
+**Reprise : P01.2e**, après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
+[contrôle de l'onde normale](ONDE_NORMALE_P01.md) et la
+[matrice d'absorption](ABSORPTION_P01.md). Voir la suite à la fin de cette page.
+Le site reste à niveau fixe. Ouvrir **Canal d’essai** pour relire les trois
+calculs synthétiques de référence. Retour au site conserve l'étude en mémoire.
 
 **P01.1a/b : terrain, rattachement et bilan à niveau fixe.** Entrée autonome
 [`apps/web/atelier`](../apps/web/atelier/main.tsx), moteur
@@ -166,14 +166,20 @@ tombe de 36,41 % sans éponge à 12,11 % puis 1,35 % quand sa largeur passe à
 35,56 puis 71,11 m. Aucun changement du réglage de production. Les 73 nœuds
 échouent, le raffinement suivant n'améliore pas tous les indicateurs.
 
-**Prochain lot P01.2d** : figer une matrice à 6, 8 et 10 s, profondeur 10 m.
-Comparer des largeurs d'éponge nulles, d'une demi et d'une longueur d'onde
-sur trois grilles. Maintenir les faces de contrôle, la source et les points de
-mesure aux mêmes distances physiques ; élargir le domaine pour préserver la
-zone sans source ni absorption. Contrôler l'alignement à la maille et à la
-demi-maille, la raie courte et l'effet du pas. Exiger la publication des refus
-et conserver un témoin à 8 s de P01.2c. Revenir ensuite au spectre de P01.2b.
-Ne pas extrapoler à une digue l'atténuation du bord numérique.
+**P01.2d** : 33 essais à emprise physique fixe, 59 réseaux interprétables
+sur 66. À 8 s, pas spatial 8/3 m : retour apparent aval de 43,02 à 10,32
+puis 1,39 %, mais écart incident de +7,04 % dans le dernier cas. Relecture
+3D, sonde, courbe et CSV issus des mêmes champs. Aucun réglage du site déduit
+de ce canal. Les [résultats et refus](ABSORPTION_P01.md) sont reproductibles.
+
+**Prochain lot P01.2e** : revenir aux 15 raies de P01.2b. Rejouer le témoin
+avant toute modification. Consigner les fréquences, directions, phases,
+amplitudes et positions physiques, puis tester la séparation sur signaux
+connus (y compris obliques et composantes indiscernables). Comparer ensuite
+composantes isolées et superposition à sondes et fenêtres identiques.
+Distinguer spectre total, part incidente identifiable et résidu. Refuser
+une décomposition indéterminée. Ne pas appliquer aux directions obliques le
+Kr du canal normal ni déduire de la frontière numérique l'effet d'une digue.
 
 **Puis** : témoin à paroi réfléchissante et essai de diffraction.
 Contrôler les emprises de calcul avant de raccorder la grille au site ; poursuivre

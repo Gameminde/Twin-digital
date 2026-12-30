@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowDownToLine, Box, Check, ChevronRight, Crosshair, Download, FileUp,
   Focus, FolderOpen, Layers, MapPin, MapPinPlus, Minus, MountainSnow, Plus,
-  RotateCcw, ScanLine, Trash2, X, type LucideIcon,
+  RotateCcw, ScanLine, Trash2, Waves, X, type LucideIcon,
 } from "lucide-react";
 import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource/ibm-plex-mono/400.css";
@@ -11,6 +11,7 @@ import { creerScene } from "./relief";
 import { directionNord, positionWgs, Rattachement } from "./Rattachement";
 import { enregistrer, fmt, idSonde, lireSite, point, telecharger, type Leve, type Projet } from "./site";
 import "./atelier.css";
+import { CanalEssai } from "./CanalEssai";
 
 function Outil({ icon:Icon, nom, actif, clic }: {
   icon:LucideIcon; nom:string; actif?:boolean; clic:()=>void;
@@ -205,6 +206,13 @@ function Atelier({s,modifier,erreur,rattacher}:{s:Leve;modifier:(p:Projet)=>void
 }
 
 function App(){
+  const [canal,ouvrirCanal]=useState(false);
+  const boutonCanal=useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{
+    const racine=document.getElementById("atelier")!;
+    racine.classList.toggle("enCanal",canal);
+    return ()=>racine.classList.remove("enCanal");
+  },[canal]);
   const [s,setSite]=useState<Leve>();
   const [version,tour]=useState(0);
   const [charge,attendre]=useState(true);
@@ -261,6 +269,7 @@ function App(){
         {sale&&<i title="Changements non exportés"/>}</div>
       {s&&<span className="preuve">{s.projet.site.synthetique?"Synthétique":"Import non validé"}</span>}
       <nav>
+        <button ref={boutonCanal} disabled={charge} title="Canal d’essai" aria-label="Canal d’essai" onClick={()=>ouvrirCanal(true)}><Waves/><span>Canal d’essai</span></button>
         <button disabled={charge} title="Ouvrir une étude" onClick={()=>ouvrir.current?.click()}><FolderOpen/><span>Ouvrir</span></button>
         <button disabled={charge} title="Importer un levé" onClick={()=>dialogue.current?.showModal()}><FileUp/><span>Importer un levé</span></button>
         <button className="principal" disabled={!s||charge} title="Exporter l’étude" onClick={()=>{if(s){enregistrer(s.projet);salir(false);}}}><Download/><span>Exporter</span></button>
@@ -285,6 +294,10 @@ function App(){
       <p>Les cotes sont positives vers le haut. Aucune conversion de repère ou de zéro.</p>
       <button className="principal" onClick={()=>csv.current?.click()}><ArrowDownToLine/>Confirmer ce repère et choisir le CSV</button>
     </dialog>
+    {canal&&<CanalEssai fermer={()=>{
+      ouvrirCanal(false);
+      requestAnimationFrame(()=>boutonCanal.current?.focus());
+    }}/>}
   </>;
 }
 createRoot(document.getElementById("atelier")!).render(<App/>);

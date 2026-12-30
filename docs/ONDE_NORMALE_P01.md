@@ -22,8 +22,9 @@ Sans argument, seule la synthèse est imprimée. Le [contre-calcul](../scripts/a
 utilise Node.js seul. Il recalcule k par dichotomie puis estime directement quatre
 coefficients réels sur les séries temporelles du dernier bloc. Il vérifie aussi
 les coordonnées, les temps, l'interpolation des profils, le déterminant, les
-trois écarts et la publication conditionnelle de Kr et de la phase. Il ne
-reconstruit ni le bilan volumique ni la raie courte à partir des sondes.
+trois écarts et la publication conditionnelle de Kr et de la phase. Depuis
+P01.2d, il recalcule aussi la raie courte depuis le profil complexe exporté.
+Il ne reconstruit pas le bilan volumique depuis les sondes.
 Ce contrôle des exports n'est pas un modèle hydraulique indépendant.
 
 | Fichier | Ce qu'il contient |
@@ -186,6 +187,6 @@ le bilan énergétique dynamique soit fermé.
 
 **Décision.** Le biais de houle locale par rapport à 20 cm subsiste. La
 réponse à une composante normale n'explique pas à elle seule les 15 raies
-directionnelles. [P01.2d](CAP_LEM.md#reprise) doit tester l'absorption à
-plusieurs périodes avant de revenir à la houle irrégulière. Pas de facteur
+directionnelles. [P01.2d](ABSORPTION_P01.md) étend le test d'absorption à
+plusieurs périodes avant le retour à la houle irrégulière. Pas de facteur
 correctif global, pas de classement d'ouvrages et pas de validation terrain.

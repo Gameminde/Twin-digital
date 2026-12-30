@@ -1,7 +1,7 @@
-//! P01.2c : comparaisons sur fond plat. Un dossier neuf conserve les sondes.
+//! P01.2c/d : comparaisons sur fond plat. Un dossier neuf conserve les sondes.
 use lem_physics::solveur_celeris::bilan::onde_normale::{
-    AMPLITUDE_M, CasNormal, EssaiNormal, LIGNES_X_M, PERIODE_S, PROFONDEUR_M, SONDES_M, SOURCE_M,
-    qualifier_onde_normale,
+    AMPLITUDE_M, CasNormal, EssaiNormal, LIGNES_X_M, PROFONDEUR_M, SONDES_M, absorption,
+    qualifier_onde_normale, relecture_absorption,
 };
 use std::error::Error;
 use std::fs::{self, File};
@@ -17,6 +17,7 @@ const ENTETE: &str = concat!(
 );
 
 fn synthese(out: &mut impl Write, e: &EssaiNormal) -> io::Result<()> {
+    let matrice = matches!(e.cas, CasNormal::Absorption(_));
     for (nom, r) in ["amont", "aval"].into_iter().zip(&e.reseaux) {
         let kr = r
             .kr_apparent
@@ -26,22 +27,23 @@ fn synthese(out: &mut impl Write, e: &EssaiNormal) -> io::Result<()> {
             .avance_phase_deg
             .map(|v| v.to_string())
             .unwrap_or_default();
-        writeln!(
+        write!(
             out,
             concat!(
-                "P01.2c;[C];{};{};{};{};{};{};{};{};{};{};{};{};",
+                "{};[C];{};{};{};{};{};{};{};{};{};{};{};{};",
                 "{};{};{};{};{};{};{};{};{};{};{};{};{}"
             ),
-            e.cas.nom(),
+            if matrice { "P01.2d" } else { "P01.2c" },
+            e.cas.identifiant(),
             nom,
-            PERIODE_S,
+            e.periode_s,
             PROFONDEUR_M,
             AMPLITUDE_M,
             e.longueur_m,
             e.dx_m,
             e.dz_m,
             e.pas_s,
-            SOURCE_M,
+            e.source_m,
             e.source_amplitude_m_s,
             e.k_airy_rad_m,
             r.amplitude_incidente_m,
@@ -58,6 +60,20 @@ fn synthese(out: &mut impl Write, e: &EssaiNormal) -> io::Result<()> {
             e.profil.pic_court_mailles,
             1000. * e.profil.amplitude_courte_m
         )?;
+        if matrice {
+            write!(
+                out,
+                ";{};{};{};{};{};{};{}",
+                e.eponge_aval_m,
+                e.origine_m,
+                e.bilan.volume_initial_m3,
+                e.signaux[0].temps_s,
+                e.signaux[e.signaux.len() / 2].temps_s,
+                e.bilan.temps_s,
+                e.bilan.sous_pas
+            )?;
+        }
+        writeln!(out)?;
     }
     out.flush()
 }
@@ -82,36 +98,84 @@ fn signaux(out: &mut impl Write, e: &EssaiNormal) -> io::Result<()> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1);
-    let dossier = args.next().map(PathBuf::from);
-    if args.next().is_some() {
-        return Err("usage : onde_normale [nouveau_repertoire]".into());
+    let premier = args.next();
+    let relecture = premier.as_deref() == Some(std::ffi::OsStr::new("--relecture"));
+    let matrice = relecture || premier.as_deref() == Some(std::ffi::OsStr::new("--absorption"));
+    let dossier = (if matrice { args.next() } else { premier }).map(PathBuf::from);
+    if args.next().is_some() || (relecture && dossier.is_none()) {
+        return Err("usage : onde_normale [--absorption] [nouveau_repertoire] ou --relecture nouveau_repertoire".into());
     }
+    let (liste, lignes, distances, repere) = if matrice {
+        (
+            absorption::matrice_absorption()
+                .into_iter()
+                .filter(|c| {
+                    !relecture
+                        || ["t8_x96_e0", "t8_x96_e1", "t8_x96_e2"]
+                            .contains(&c.identifiant().as_str())
+                })
+                .map(CasNormal::Absorption)
+                .collect::<Vec<_>>(),
+            absorption::TRANSECTS_M,
+            absorption::DISTANCES_M,
+            "distance_depuis_face_amont_m",
+        )
+    } else {
+        (
+            CasNormal::TOUS.to_vec(),
+            LIGNES_X_M,
+            SONDES_M,
+            "distance_depuis_moins_z_m",
+        )
+    };
     if let Some(dir) = &dossier {
         fs::create_dir(dir)?;
         let mut geo = BufWriter::new(File::create_new(dir.join("sondes.csv"))?);
-        writeln!(geo, "colonne;x_centre_m;distance_depuis_moins_z_m")?;
-        for (i, x) in LIGNES_X_M.iter().enumerate() {
-            for (j, z) in SONDES_M.iter().enumerate() {
+        writeln!(geo, "colonne;x_centre_m;{repere}")?;
+        for (i, x) in lignes.iter().enumerate() {
+            for (j, z) in distances.iter().enumerate() {
                 writeln!(geo, "eta_L{}_S{}_m;{x};{z}", i + 1, j + 1)?;
             }
         }
         geo.flush()?;
     }
     let mut resume = Vec::new();
-    writeln!(resume, "{ENTETE}")?;
+    write!(resume, "{ENTETE}")?;
+    if matrice {
+        write!(
+            resume,
+            ";largeur_aval_m;origine_m;volume_initial_m3;debut_s;separation_s;fin_exclue_s;sous_pas"
+        )?;
+    }
+    writeln!(resume)?;
     let mut profils = Vec::new();
-    writeln!(profils, "cas;distance_depuis_moins_z_m;eta_re_m;eta_im_m")?;
-    for cas in CasNormal::TOUS {
-        let e = qualifier_onde_normale(cas)?;
+    writeln!(profils, "cas;{repere};eta_re_m;eta_im_m")?;
+    for (numero, &cas) in liste.iter().enumerate() {
+        if matrice {
+            eprintln!("{}/{} : {}", numero + 1, liste.len(), cas.identifiant());
+        }
+        let e = if let (true, Some(dir), CasNormal::Absorption(a)) = (relecture, &dossier, cas) {
+            let (essai, profils) = relecture_absorption(a)?;
+            let mut sortie = BufWriter::new(File::create_new(
+                dir.join(format!("{}.f32", cas.identifiant())),
+            )?);
+            for eta in profils {
+                sortie.write_all(&eta.to_le_bytes())?;
+            }
+            sortie.flush()?;
+            essai
+        } else {
+            qualifier_onde_normale(cas)?
+        };
         if let Some(dir) = &dossier {
-            let path = dir.join(format!("{}.csv", cas.nom()));
+            let path = dir.join(format!("{}.csv", cas.identifiant()));
             signaux(&mut BufWriter::new(File::create_new(path)?), &e)?;
             for (i, v) in e.profil.eta_m.iter().enumerate() {
                 writeln!(
                     profils,
                     "{};{};{};{}",
-                    cas.nom(),
-                    (i + 1) as f64 * e.dz_m,
+                    cas.identifiant(),
+                    (i + 1) as f64 * e.dz_m - e.origine_m,
                     v.re,
                     v.im
                 )?;
