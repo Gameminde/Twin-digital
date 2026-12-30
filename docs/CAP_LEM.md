@@ -29,7 +29,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | --- | --- | --- |
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
 | P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
-| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a/b : continuité sur 5 cas, écart de houle locale constaté ; énergie partielle, réflexion et convergence à qualifier |
+| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a/b/c : 5 bilans, 11 essais à 8 s, défaut de paroi corrigé. Énergie partielle ; convergence, autres périodes et diffraction à qualifier |
 | P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
 | P01.5 | Manœuvre, amarrage, franchissement, morphologie et stabilité | Qualification distincte par métier |
@@ -46,8 +46,9 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**Travail actuel : P01.2a/b**, [bilan dynamique 2DH et houle locale](BILAN_CELERIS.md).
-Reprendre au lot P01.2c en fin de fichier. Le banc Rust est indépendant de la
+**Reprise : P01.2d**, après le [bilan dynamique 2DH](BILAN_CELERIS.md) et le
+[contrôle de l'onde normale](ONDE_NORMALE_P01.md). Voir le protocole à la fin
+de cette page. Le banc Rust est indépendant de la
 scène de terrain. L'atelier reste au niveau fixe : ne pas afficher ces essais
 synthétiques comme s'ils concernaient le site ouvert.
 
@@ -156,14 +157,27 @@ impulsion ouverte et fermée, génération et jet de rive. Voir le
 [protocole, les CSV et les limites](BILAN_CELERIS.md).
 
 **P01.2b** : cinq sondes hors éponge, deux cycles de 128 s après démarrage.
-Hm0 en bande de 21,54 à 25,94 cm pour 20 cm demandés. Ne pas corriger par un
+Hm0 en bande de 21,52 à 25,99 cm pour 20 cm demandés après P01.2c. Ne pas corriger par un
 facteur global, ni confondre houle locale totale et houle incidente.
 
-**Prochain lot P01.2c** : isoler la génération normale monochromatique puis
-la réflexion et l'absorption par réseaux de sondes. Mesurer la sensibilité aux
-frontières et au pas. Expliquer le biais avant de comparer deux digues.
+**P01.2c** : paroi latérale corrigée et testée sur onde plane. À 8 s et 10 m
+de fond, 10 réseaux interprétables sur 22. Le retour apparent aval à 109 nœuds
+tombe de 36,41 % sans éponge à 12,11 % puis 1,35 % quand sa largeur passe à
+35,56 puis 71,11 m. Aucun changement du réglage de production. Les 73 nœuds
+échouent, le raffinement suivant n'améliore pas tous les indicateurs.
+
+**Prochain lot P01.2d** : figer une matrice à 6, 8 et 10 s, profondeur 10 m.
+Comparer des largeurs d'éponge nulles, d'une demi et d'une longueur d'onde
+sur trois grilles. Maintenir les faces de contrôle, la source et les points de
+mesure aux mêmes distances physiques ; élargir le domaine pour préserver la
+zone sans source ni absorption. Contrôler l'alignement à la maille et à la
+demi-maille, la raie courte et l'effet du pas. Exiger la publication des refus
+et conserver un témoin à 8 s de P01.2c. Revenir ensuite au spectre de P01.2b.
+Ne pas extrapoler à une digue l'atténuation du bord numérique.
+
+**Puis** : témoin à paroi réfléchissante et essai de diffraction.
 Contrôler les emprises de calcul avant de raccorder la grille au site ; poursuivre
-la fermeture énergétique, la convergence et la diffraction.
+la fermeture énergétique et la convergence.
 Étendre le contrat d'exécution aux scénarios hydrauliques et aux campagnes
 de mesures synchronisées. Pour qualifier le rattachement sur le terrain,
 un levé LEM autorisé et des témoins indépendants restent nécessaires.

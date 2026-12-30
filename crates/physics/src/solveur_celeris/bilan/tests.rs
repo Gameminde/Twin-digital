@@ -33,10 +33,31 @@ fn seuil_du_generateur_apres_correction_de_profondeur() {
 }
 
 #[test]
+fn niveau_decale_uniforme_sans_courant_de_paroi() {
+    for e in [0.5, -9.8] {
+        let mut banc = BancCeleris::preparer(fond_plat(0.), true, |_, _, _| [e, 0., 0.]).unwrap();
+        for _ in 0..4 {
+            let b = banc.avancer_banc(1).unwrap();
+            assert_eq!(b.energie_max_j, b.energie_initiale_j);
+            assert_eq!(b.max_defaut_brut_m3, 0.);
+            let s = banc.session();
+            for (axe, debit) in [("X", &s.px), ("Z", &s.pz)] {
+                let max = debit.iter().map(|v| v.abs()).fold(0_f32, f32::max);
+                assert!(max < 1e-8, "{axe} : débit maximal {max:e} pour eta = {e}");
+            }
+        }
+    }
+}
+
+#[test]
 fn correction_en_bord_de_cuve_sans_prelevement_fantome() {
     // Cas construit pour isoler le limiteur. Les termes précédents s'annulent
     // globalement, mais AB2 force une colonne du coin à passer sous zéro.
-    for (niveau, e, rhs) in [(-9.5, -0.3, 2.), (0., -9.8, 5.)] {
+    for (niveau, e, rhs, pic) in [
+        (-9.5, -0.3, 2., false),
+        (0., -9.8, 5., false),
+        (0., -9.8, 5., true),
+    ] {
         let mut cfg = fond_plat(0.);
         cfg.niveau_eau_zh_m = niveau;
         let mut banc = BancCeleris::preparer(cfg, true, |_, _, _| [e, 0., 0.]).unwrap();
@@ -50,10 +71,20 @@ fn correction_en_bord_de_cuve_sans_prelevement_fantome() {
         assert!(b.redistribution_m3.abs() < 0.0001, "{b:?}");
         assert_eq!(banc.session.eta_rel[coin - 1], 0.);
         assert_eq!(banc.session.eta_rel[1], 0.);
+        assert_eq!(b.sous_pas, 1);
+        if pic {
+            // Déclencher la garde CFL loin du coin, sans changer le stock.
+            // Une surface uniforme ne doit pas créer ce pic à la paroi.
+            let s = &mut banc.session;
+            let i = (s.nz / 2) * s.nx + s.nx / 2;
+            let h = s.h0_repos[i] + s.eta_rel[i];
+            s.pz[i] = h * 1.25 * super::super::CFL_SAFE_2D * s.dx_m.min(s.dz_m) as f32 / s.dt_s;
+        }
         let b = banc.avancer_banc(1).unwrap();
-        if niveau == 0. {
+        if pic {
             // La subdivision CFL relance AB1 : aucun terme d'historique.
-            assert!(b.sous_pas > 2);
+            assert_eq!(banc.session.dernier_facteur_subdivision_cfl(), 2);
+            assert_eq!(b.sous_pas, 3);
             assert_eq!(b.historique_efface_m3, 0.);
         } else {
             assert_eq!(b.sous_pas, 2);

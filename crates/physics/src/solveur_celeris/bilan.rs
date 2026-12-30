@@ -9,6 +9,8 @@ use super::{
 
 const RHO: f64 = RHO_EAU_MER_F32 as f64;
 
+pub mod onde_normale;
+
 /// Cumuls depuis t=0. Sorties positives aux frontières, apports positifs ailleurs.
 /// Les termes d'énergie sont des diagnostics d'opérateurs, pas un bilan fermé.
 #[derive(Debug, Clone, Copy, Default)]

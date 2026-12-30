@@ -1,5 +1,10 @@
 # P01.2a | Où passe l'eau ?
 
+**Historique des chiffres.** Les tableaux et les exemples chiffrés de cette
+page décrivent la version `3883e77`, avant correction des parois latérales.
+Les commandes exécutent le code de la révision courante. Voir le
+[rejeu après correction et les mesures de retour apparent](ONDE_NORMALE_P01.md#rejeu-des-cas-précédents).
+
 **Décision : contrôle numérique en eau libre, pas de qualification d'un port.**
 La même impulsion laisse 5 604 J dans la cuve fermée et 153 J dans le cas ouvert
 après environ 35 s. Le fond est identique et il n'y a aucune digue. On ne peut

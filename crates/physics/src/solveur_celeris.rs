@@ -1448,36 +1448,66 @@ impl SessionCelerisTempsReel {
                                 c_rol_out[loc] = target_b;
 
                                 let nu_tot = (target_b * 1.15 * dx_f * c_gh + viscosite(idx)).min(0.22 * dx_f * dx_f / dt);
+                                // Décalages vers les premiers voisins. Aux faces fermées, prolonger
+                                // par symétrie la surface et le débit tangent (glissement libre).
+                                let ouest = usize::from(ix > 1);
+                                let est = usize::from(ix + 2 < nx);
+                                let sud = if closed_tank && iz == 1 { 0 } else { nx };
+                                let nord = if closed_tank && iz + 2 == nz { 0 } else { nx };
                                 let lap_px = (px_r[idx + 1] - 2.0 * px_r[idx] + px_r[idx - 1]) * (inv_dx * inv_dx)
-                                    + (px_r[idx + nx] - 2.0 * px_r[idx] + px_r[idx - nx]) * (inv_dz * inv_dz);
-                                let lap_pz = (pz_r[idx + 1] - 2.0 * pz_r[idx] + pz_r[idx - 1]) * (inv_dx * inv_dx)
+                                    + (px_r[idx + nord] - 2.0 * px_r[idx] + px_r[idx - sud]) * (inv_dz * inv_dz);
+                                let lap_pz = (pz_r[idx + est] - 2.0 * pz_r[idx] + pz_r[idx - ouest]) * (inv_dx * inv_dx)
                                     + (pz_r[idx + nx] - 2.0 * pz_r[idx] + pz_r[idx - nx]) * (inv_dz * inv_dz);
 
                                 // Terme dispersif d'ordre 3 explicite de Madsen & Sørensen (1992, B = 1/15) avec h_disp plafonné (Q07)
                                 let mut disp_ms_x = 0.0_f32;
                                 let mut disp_ms_z = 0.0_f32;
                                 let h_d = hd_r[idx];
+                                // Le second voisin est aussi réfléchi autour de la face.
+                                let ouest2 = match ix {
+                                    1 => idx + 1,
+                                    2 => idx - 1,
+                                    _ => idx - 2,
+                                };
+                                let est2 = match nx - 1 - ix {
+                                    1 => idx - 1,
+                                    2 => idx + 1,
+                                    _ => idx + 2,
+                                };
+                                // En Z ouvert les premières rangées restent non dispersives ;
+                                // le second voisin des suivantes porte l'état de radiation.
+                                let sud2 = match iz {
+                                    1 => idx + nx,
+                                    2 if closed_tank => idx - nx,
+                                    _ => idx - 2 * nx,
+                                };
+                                let nord2 = match nz - 1 - iz {
+                                    1 => idx - nx,
+                                    2 if closed_tank => idx + nx,
+                                    _ => idx + 2 * nx,
+                                };
                                 if h_d > 0.25
                                     && target_b < 0.08
-                                    && ix >= 2
-                                    && ix + 2 < nx
-                                    && iz >= 2
-                                    && iz + 2 < nz
-                                    && h0_r[idx - 2] > 0.2
-                                    && h0_r[idx + 2] > 0.2
-                                    && h0_r[idx - 2 * nx] > 0.2
-                                    && h0_r[idx + 2 * nx] > 0.2
+                                    && (closed_tank || (iz >= 2 && iz + 2 < nz))
+                                    && h0_r[ouest2] > 0.2
+                                    && h0_r[est2] > 0.2
+                                    && h0_r[sud2] > 0.2
+                                    && h0_r[nord2] > 0.2
                                 {
                                     let inv_dx2 = inv_dx * inv_dx;
                                     let inv_dz2 = inv_dz * inv_dz;
-                                    let lap_e = (eta_r[idx + 2] - 2.0 * eta_r[idx + 1] + eta_r[idx]) * inv_dx2
-                                        + (eta_r[idx + 1 + nx] - 2.0 * eta_r[idx + 1] + eta_r[idx + 1 - nx]) * inv_dz2;
-                                    let lap_w = (eta_r[idx] - 2.0 * eta_r[idx - 1] + eta_r[idx - 2]) * inv_dx2
-                                        + (eta_r[idx - 1 + nx] - 2.0 * eta_r[idx - 1] + eta_r[idx - 1 - nx]) * inv_dz2;
-                                    let lap_n = (eta_r[idx + nx + 1] - 2.0 * eta_r[idx + nx] + eta_r[idx + nx - 1]) * inv_dx2
-                                        + (eta_r[idx + 2 * nx] - 2.0 * eta_r[idx + nx] + eta_r[idx]) * inv_dz2;
-                                    let lap_s = (eta_r[idx - nx + 1] - 2.0 * eta_r[idx - nx] + eta_r[idx - nx - 1]) * inv_dx2
-                                        + (eta_r[idx] - 2.0 * eta_r[idx - nx] + eta_r[idx - 2 * nx]) * inv_dz2;
+                                    let e = idx + est;
+                                    let w = idx - ouest;
+                                    let n = idx + nord;
+                                    let s = idx - sud;
+                                    let lap_e = (eta_r[est2] - 2.0 * eta_r[e] + eta_r[idx]) * inv_dx2
+                                        + (eta_r[e + nord] - 2.0 * eta_r[e] + eta_r[e - sud]) * inv_dz2;
+                                    let lap_w = (eta_r[idx] - 2.0 * eta_r[w] + eta_r[ouest2]) * inv_dx2
+                                        + (eta_r[w + nord] - 2.0 * eta_r[w] + eta_r[w - sud]) * inv_dz2;
+                                    let lap_n = (eta_r[n + est] - 2.0 * eta_r[n] + eta_r[n - ouest]) * inv_dx2
+                                        + (eta_r[nord2] - 2.0 * eta_r[n] + eta_r[idx]) * inv_dz2;
+                                    let lap_s = (eta_r[s + est] - 2.0 * eta_r[s] + eta_r[s - ouest]) * inv_dx2
+                                        + (eta_r[idx] - 2.0 * eta_r[s] + eta_r[sud2]) * inv_dz2;
                                     let c_b = B_MS92_F32 * g * h_d * h_d * h_d;
                                     disp_ms_x = c_b * (lap_e - lap_w) * 0.5 * inv_dx;
                                     disp_ms_z = c_b * (lap_n - lap_s) * 0.5 * inv_dz;
