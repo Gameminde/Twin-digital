@@ -111,6 +111,7 @@ dialog code{display:block;padding:12px;background:#e7f2f0;font:14px var(--mono)}
 @media(max-height:770px){section{padding:15px 17px}dl{gap:7px;margin-top:11px}.mesure{margin-top:7px}.fixe,.ajouter{margin-top:9px}}
 @media(max-width:990px){.nom{font-size:0;gap:0}.nom strong{font-size:14px}.nom svg,nav span{display:none}header{gap:10px;padding:0 10px}.travail{grid-template-columns:minmax(0,1fr) 244px}section{padding:14px}dd{font-size:11px}}
 @media(max-width:680px){
+  #atelier>header{gap:6px;padding-inline:7px}
   .immersion{grid-column:1/-1;grid-row:2}
   .legende.seuil{display:grid;width:135px}
   #atelier{grid-template-rows:48px minmax(0,1fr) 25px}

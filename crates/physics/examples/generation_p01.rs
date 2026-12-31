@@ -1,4 +1,4 @@
-//! [C] P01.2b : houle totale locale après démarrage, sans séparation directionnelle.
+//! [C] P01.2b : houle totale locale ; --direction : banc séparé P01.2e.
 //! Une fenêtre de répétition est exclue, puis deux fenêtres disjointes sont mesurées.
 use lem_physics::solveur_2d::{ConfigDomaineSpatial2D, TypeProjetHydraulique};
 use lem_physics::solveur_celeris::bilan::BancCeleris;
@@ -8,6 +8,9 @@ use std::f64::consts::TAU;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::PathBuf;
+
+#[path = "generation_p01/direction.rs"]
+mod direction;
 
 const TP: f64 = 8.;
 const CYCLE: f64 = 16. * TP;
@@ -116,6 +119,13 @@ fn ligne_sondes(out: &mut impl Write, t: f64, y: [f64; 5]) -> io::Result<()> {
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1);
     let dossier = args.next().map(PathBuf::from);
+    if dossier.as_deref() == Some(std::path::Path::new("--direction")) {
+        let destination = args.next().ok_or("dossier de sortie requis")?;
+        if args.next().is_some() {
+            return Err("usage : generation_p01 --direction nouveau_repertoire".into());
+        }
+        return direction::protocole_direction(PathBuf::from(destination));
+    }
     if args.next().is_some() {
         return Err("usage : generation_p01 [nouveau_repertoire]".into());
     }

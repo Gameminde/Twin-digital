@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowDownToLine, Box, Check, ChevronRight, Crosshair, Download, FileUp,
   Focus, FolderOpen, Layers, MapPin, MapPinPlus, Minus, MountainSnow, Plus,
-  RotateCcw, ScanLine, Trash2, Waves, X, type LucideIcon,
+  RotateCcw, ScanLine, Trash2, Waves, WavesArrowUp, X, type LucideIcon,
 } from "lucide-react";
 import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource/ibm-plex-mono/400.css";
@@ -12,6 +12,7 @@ import { directionNord, positionWgs, Rattachement } from "./Rattachement";
 import { enregistrer, fmt, idSonde, lireSite, point, telecharger, type Leve, type Projet } from "./site";
 import "./atelier.css";
 import { CanalEssai } from "./CanalEssai";
+import { HouleBassin } from "./HouleBassin";
 
 function Outil({ icon:Icon, nom, actif, clic }: {
   icon:LucideIcon; nom:string; actif?:boolean; clic:()=>void;
@@ -60,12 +61,14 @@ function Atelier({s,modifier,erreur,rattacher}:{s:Leve;modifier:(p:Projet)=>void
   const [selection,choisir]=useState(sondes[0]??Math.floor(r.nz/2)*r.nx+Math.floor(r.nx/2));
   const [coupe,setCoupe]=useState(true);
   const [plan,setPlan]=useState(false);
+  const [aspect,voirLittoral]=useState(s.projet.site.synthetique);
   const [isolignes,lignes]=useState(true);
   const [facteur,echelle]=useState(s.projet.site.synthetique?3:1);
   const [overlay,setOverlay]=useState({points:[] as {left:number;top:number;i:number}[],angle:0,px:1,inclinaison:0});
   const [panne,stop]=useState(false);
   const niveau=s.bilan?.entree.niveau_zh_m;
-  const state={sondes,selection,isolignes,facteur,coupe,niveau};
+  const littoral=aspect&&!plan;
+  const state={sondes,selection,isolignes,facteur,coupe,niveau,littoral};
   const p=point(s,selection), ordre=sondes.indexOf(selection);
   const fiche=s.projet.site.rattachement;
   const geo=useMemo(()=>fiche?positionWgs(fiche,p.x,p.nord):null,[fiche,p.x,p.nord]);
@@ -87,7 +90,7 @@ function Atelier({s,modifier,erreur,rattacher}:{s:Leve;modifier:(p:Projet)=>void
     return ()=>{ el.removeEventListener("webglcontextlost",perte); vue.current?.dispose(); vue.current=null; };
     // Une instance par levé. Les changements de sondes ne recréent jamais la caméra.
   },[]);
-  useLayoutEffect(()=>vue.current?.appliquer(state),[selection,sondes,isolignes,facteur,coupe,niveau]);
+  useLayoutEffect(()=>vue.current?.appliquer(state),[selection,sondes,isolignes,facteur,coupe,niveau,littoral]);
   function cadrer(nouveau:boolean) {
     vue.current?.cadrer(nouveau);
     setPlan(nouveau);
@@ -109,7 +112,8 @@ function Atelier({s,modifier,erreur,rattacher}:{s:Leve;modifier:(p:Projet)=>void
             onClick={()=>choisir(i)} style={{left,top}} title={"Sonde "+nom(j)}>{nom(j)}</button>;
         })}
         <div className="modes">
-          <button aria-pressed={!plan} onClick={()=>cadrer(false)}><Box size={15}/>Relief</button>
+          <button aria-pressed={littoral} onClick={()=>{voirLittoral(true);cadrer(false);}}><Waves/>Littoral</button>
+          <button aria-pressed={!plan&&!aspect} onClick={()=>{voirLittoral(false);cadrer(false);}}><Box size={15}/>Relief</button>
           <button aria-pressed={plan} onClick={()=>cadrer(true)}><Layers size={15}/>Plan</button>
         </div>
         <div className="boussole" style={{transform:"rotate("+nord+"rad)"}}>
@@ -121,11 +125,12 @@ function Atelier({s,modifier,erreur,rattacher}:{s:Leve;modifier:(p:Projet)=>void
           <Outil icon={Minus} nom="Zoom arrière" clic={()=>vue.current?.zoom(1/1.3)}/>
           <Outil icon={Focus} nom="Recadrer le site" clic={()=>cadrer(plan)}/>
           <hr/>
-          <Outil icon={MountainSnow} nom="Courbes de niveau" actif={isolignes} clic={()=>lignes(!isolignes)}/>
+          <Outil icon={MountainSnow} nom="Courbes de niveau" actif={!littoral&&isolignes} clic={()=>{if(littoral){voirLittoral(false);lignes(true);}else lignes(!isolignes);}}/>
           <Outil icon={ScanLine} nom={fiche?"Coupe suivant X":"Coupe Ouest / Est"} actif={coupe} clic={()=>setCoupe(!coupe)}/>
         </div>
         {panne && <div className="panne">Rendu 3D indisponible. Les cotes et la coupe restent accessibles.</div>}
-        {niveau!==undefined?<div className="legende seuil"><span>Sous le niveau</span><b>{fmt(niveau,3)} m ZH</b></div>:<div className="legende">
+        {littoral?<div className="legende">Plan d’eau · {fmt(niveau??0,2)} m ZH<br/>Textures illustratives</div>:
+        niveau!==undefined?<div className="legende seuil"><span>Sous le niveau</span><b>{fmt(niveau,3)} m ZH</b></div>:<div className="legende">
           <div className="rampe" style={sec?{background:"linear-gradient(to right,#fae5b8,#a9b996,#6c836a,#bdbbb0)"}:
             maxi===0?{background:"linear-gradient(to right,#09254b,#075484,#0aa5af,#a5e3d0)"}:
             {"--rivage":(-mini/(maxi-mini))*100+"%"} as React.CSSProperties}/>
@@ -207,12 +212,14 @@ function Atelier({s,modifier,erreur,rattacher}:{s:Leve;modifier:(p:Projet)=>void
 
 function App(){
   const [canal,ouvrirCanal]=useState(false);
+  const [bassin,ouvrirBassin]=useState(false);
+  const boutonBassin=useRef<HTMLButtonElement>(null);
   const boutonCanal=useRef<HTMLButtonElement>(null);
   useLayoutEffect(()=>{
     const racine=document.getElementById("atelier")!;
-    racine.classList.toggle("enCanal",canal);
+    racine.classList.toggle("enCanal",canal||bassin);
     return ()=>racine.classList.remove("enCanal");
-  },[canal]);
+  },[canal,bassin]);
   const [s,setSite]=useState<Leve>();
   const [version,tour]=useState(0);
   const [charge,attendre]=useState(true);
@@ -269,6 +276,7 @@ function App(){
         {sale&&<i title="Changements non exportés"/>}</div>
       {s&&<span className="preuve">{s.projet.site.synthetique?"Synthétique":"Import non validé"}</span>}
       <nav>
+        <button ref={boutonBassin} disabled={charge} title="Bassin de houle" aria-label="Bassin de houle" onClick={()=>ouvrirBassin(true)}><WavesArrowUp/><span>Bassin de houle</span></button>
         <button ref={boutonCanal} disabled={charge} title="Canal d’essai" aria-label="Canal d’essai" onClick={()=>ouvrirCanal(true)}><Waves/><span>Canal d’essai</span></button>
         <button disabled={charge} title="Ouvrir une étude" onClick={()=>ouvrir.current?.click()}><FolderOpen/><span>Ouvrir</span></button>
         <button disabled={charge} title="Importer un levé" onClick={()=>dialogue.current?.showModal()}><FileUp/><span>Importer un levé</span></button>
@@ -294,6 +302,10 @@ function App(){
       <p>Les cotes sont positives vers le haut. Aucune conversion de repère ou de zéro.</p>
       <button className="principal" onClick={()=>csv.current?.click()}><ArrowDownToLine/>Confirmer ce repère et choisir le CSV</button>
     </dialog>
+    {bassin&&<HouleBassin fermer={()=>{
+      ouvrirBassin(false);
+      requestAnimationFrame(()=>boutonBassin.current?.focus());
+    }}/>}
     {canal&&<CanalEssai fermer={()=>{
       ouvrirCanal(false);
       requestAnimationFrame(()=>boutonCanal.current?.focus());

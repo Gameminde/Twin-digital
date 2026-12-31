@@ -9,6 +9,7 @@ use super::{
 
 const RHO: f64 = RHO_EAU_MER_F32 as f64;
 
+pub mod direction;
 pub mod onde_normale;
 
 /// Cumuls depuis t=0. Sorties positives aux frontières, apports positifs ailleurs.

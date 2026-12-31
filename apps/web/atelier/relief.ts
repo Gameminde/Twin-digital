@@ -1,6 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { point, type Leve } from "./site";
+import { matiereMer, matiereTerre, textureMarine } from "./matieres";
 
 export type Reglages = {
   facteur: number;
@@ -9,6 +10,7 @@ export type Reglages = {
   selection: number;
   sondes: number[];
   niveau?: number;
+  littoral: boolean;
 };
 type Repere = { left: number; top: number; i: number };
 
@@ -27,11 +29,13 @@ function maquette(s: Leve) {
   geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
   geometry.setIndex(faces);
   geometry.computeVertexNormals();
+  const grain=textureMarine();
+  const optique={grain:{value:grain},littoral:{value:false},niveau:{value:0}};
   const material = new T.ShaderMaterial({
     uniforms: {
+      ...optique,
       lignes: { value: true },
       bilan: { value: false },
-      niveau: { value: 0 },
       minH: { value: Math.min(-1, min_zh_m) },
       maxH: { value: Math.max(1, max_zh_m) },
       pas: { value: Math.max(1, Math.ceil((max_zh_m - min_zh_m) / 32)) },
@@ -39,7 +43,9 @@ function maquette(s: Leve) {
     vertexShader: `
       varying vec3 N;
       varying float h;
+      varying vec2 q;
       void main() {
+        q=position.xz;
         h = position.y;
         N = normal;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
@@ -48,6 +54,10 @@ function maquette(s: Leve) {
     fragmentShader: `
       varying vec3 N;
       varying float h;
+      varying vec2 q;
+      uniform bool littoral;
+      uniform sampler2D grain;
+      ${matiereTerre}
       uniform bool lignes;
       uniform bool bilan;
       uniform float niveau;
@@ -57,6 +67,11 @@ function maquette(s: Leve) {
         return (1. - smoothstep(.08, 1.02, abs(fract(v + .5)-.5)/w)) * (1. - smoothstep(.2,.7,w));
       }
       void main() {
+        if(littoral){
+          if(h<niveau) discard;
+          gl_FragColor=vec4(terrain(q,h-niveau,normalize(N)),1.);
+          return;
+        }
         float d = clamp(h / minH, 0., 1.);
         float r = clamp(h / maxH, 0., 1.);
         vec3 sea = mix(vec3(.64,.895,.82), vec3(.034,.64,.67), smoothstep(.0,.31,d));
@@ -81,6 +96,30 @@ function maquette(s: Leve) {
         gl_FragColor = vec4(mix(color, vec3(1.,.99,.88),shore),1.);
       }`,
   });
+  // Même triangulation que le bilan Rust. Les fragments secs sont éliminés
+  // par la profondeur interpolée du triangle, sans déplacer les sommets du fond.
+  const eau=new T.Mesh(geometry,new T.ShaderMaterial({
+    uniforms:optique,
+    vertexShader:`
+      varying vec2 q;
+      varying float profondeur;
+      uniform float niveau;
+      void main(){
+        q=position.xz;
+        profondeur=niveau-position.y;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x,niveau,position.z,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 q;
+      varying float profondeur;
+      ${matiereMer}
+      void main(){
+        if(profondeur<=0.) discard;
+        vec3 oeil=normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
+        gl_FragColor=vec4(mer(q,vec3(0.,1.,0.),oeil,profondeur),1.);
+      }`
+  }));
+  eau.frustumCulled=false;
 
   // Les flancs sous le terrain sont le socle de la maquette, pas une coupe géologique.
   const bords = [];
@@ -96,18 +135,33 @@ function maquette(s: Leve) {
     if (j) idx.push(j*2-2,j*2-1,j*2, j*2,j*2-1,j*2+1);
   }
   sides.setAttribute("position",new T.Float32BufferAttribute(coords,3));
+  sides.setAttribute("sol",new T.Float32BufferAttribute(bords.flatMap(i=>[s.cotes[i],s.cotes[i]]),1));
   sides.setIndex(idx);
   const flanc = new T.Mesh(sides,new T.ShaderMaterial({
+    uniforms:optique,
     side: T.DoubleSide,
     vertexShader: `varying float h;
-      void main(){h=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      varying float d;
+      attribute float sol;
+      uniform float niveau;
+      uniform bool littoral;
+      void main(){
+        vec3 v=position;
+        if(littoral && gl_VertexID%2==0) v.y=max(niveau,v.y);
+        h=v.y;
+        d=sol-v.y;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
+      }`,
     fragmentShader: `varying float h;
+      varying float d;
+      uniform bool littoral;
       void main(){
         vec3 col=h>0.?vec3(.52,.50,.395):vec3(.043,.216,.292);
-        gl_FragColor=vec4(col+.035*fract(h/2.),1.);
+        if(littoral) col=mix(vec3(.21,.245,.227),vec3(.025,.26,.32),smoothstep(0.,.6,-d));
+        gl_FragColor=vec4(littoral?col:col+.035*fract(h/2.),1.);
       }`,
   }));
-  return { surface:new T.Mesh(geometry,material), flanc, base };
+  return { surface:new T.Mesh(geometry,material), flanc, base, eau, grain };
 }
 
 export function creerScene(
@@ -116,7 +170,7 @@ export function creerScene(
 ) {
   const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true});
   const scene = new T.Scene();
-  const { surface, flanc, base } = maquette(s);
+  const { surface, flanc, base, eau, grain } = maquette(s);
   const { largeur_m: l, longueur_m: w, nx, nz, max_zh_m: haut } = s.reference;
   const taille = Math.max(l,w);
   const camera = new T.OrthographicCamera(-1,1,1,-1,.1, 50*taille);
@@ -132,13 +186,14 @@ export function creerScene(
   const plot = new T.Mesh(new T.SphereGeometry(1,16,12), new T.MeshBasicMaterial({color:0xff922e,depthTest:false,transparent:true}));
   plot.renderOrder = 6;
   const groupe = new T.Group();
-  groupe.add(surface,flanc,coupe);
+  groupe.add(surface,flanc,eau,coupe);
   scene.add(groupe,plot);
   let state = initial, frame = 0, plan = false;
   const ray = new T.Raycaster();
   const position = (i: number) => {
     const p = point(s,i);
-    return new T.Vector3(p.x, p.h, -p.nord);
+    const y = state.littoral ? Math.max(state.niveau??0,p.h) : p.h;
+    return new T.Vector3(p.x, y, -p.nord);
   };
 
   function dessiner() {
@@ -161,7 +216,7 @@ export function creerScene(
     if (!px || !py) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(px,py,false);
-    const height = (haut-base) * state.facteur;
+    const height = (Math.max(haut,state.littoral?state.niveau??0:haut)-base) * state.facteur;
     const az = plan ? 0 : .49;
     const width = Math.cos(az)*l+Math.sin(az)*w;
     const depth = Math.sin(az)*l+Math.cos(az)*w;
@@ -182,13 +237,15 @@ export function creerScene(
     projection();
   }
   function appliquer(r: Reglages) {
-    const rescale = r.facteur !== state.facteur;
+    const rescale = r.facteur !== state.facteur || r.littoral!==state.littoral || r.niveau!==state.niveau;
     state = r;
     groupe.scale.y = r.facteur;
-    groupe.position.y = -(haut+base)*.5*r.facteur;
+    groupe.position.y = -(Math.max(haut,r.littoral?r.niveau??0:haut)+base)*.5*r.facteur;
     surface.material.uniforms.lignes.value = r.isolignes;
     surface.material.uniforms.bilan.value = r.niveau !== undefined;
     surface.material.uniforms.niveau.value = r.niveau ?? 0;
+    surface.material.uniforms.littoral.value=r.littoral;
+    eau.visible=r.littoral;
     const start = Math.floor(r.selection/nx)*nx;
     coupe.geometry.dispose();
     coupe.geometry = new T.BufferGeometry().setFromPoints(Array.from({length:nx},(_,i)=>position(start+i)));
@@ -208,8 +265,14 @@ export function creerScene(
     const a = canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2(2*(e.clientX-a.left)/a.width-1,1-2*(e.clientY-a.top)/a.height),camera);
     const hit = ray.intersectObject(surface,false)[0];
-    if (!hit) return;
-    const v = groupe.worldToLocal(hit.point);
+    const v = hit ? groupe.worldToLocal(hit.point) : new T.Vector3();
+    if (state.littoral && (!hit || v.y<(state.niveau??0))) {
+      // La nappe est déplacée dans le shader : tester son plan dans le même
+      // repère que le relief, puis rejeter les clics hors de l'emprise.
+      const rayon = ray.ray.clone().applyMatrix4(groupe.matrixWorld.clone().invert());
+      if (!rayon.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-(state.niveau??0)),v)
+          || Math.abs(v.x)>l/2 || Math.abs(v.z)>w/2) return;
+    } else if (!hit) return;
     const col = Math.round((v.x/l+.5)*(nx-1));
     const row = Math.round((.5-v.z/w)*(nz-1));
     if (col>=0 && col<nx && row>=0 && row<nz) select(row*nx+col);
@@ -235,6 +298,8 @@ export function creerScene(
       controls.removeEventListener("change",invalidate);
       controls.dispose();
       cancelAnimationFrame(frame);
+      eau.material.dispose();
+      grain.dispose();
       for (const obj of [surface,flanc,coupe,plot]) {
         obj.geometry.dispose();
         obj.material.dispose();

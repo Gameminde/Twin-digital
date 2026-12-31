@@ -1,0 +1,27 @@
+.implantation{
+  display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,46px);gap:7px;
+  background:linear-gradient(var(--bord),var(--bord)) center/1px 88% no-repeat,
+    linear-gradient(var(--bord),var(--bord)) center/85% 1px no-repeat;
+}
+.bassin .positionBassin{
+  display:flex;flex-direction:column;gap:1px;padding:0;border:1px solid var(--bord);
+  background:white;font-size:12px
+}
+.positionBassin span::first-letter{text-transform:uppercase}
+.positionBassin b{font:13px var(--mono)}
+.bassin .positionBassin[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.bassin .scene .rampe{background:linear-gradient(to right,#064273,#ebf5f0,#db4a12)}
+.bassin .matiere,.bassin .axeZ{position:absolute;font-size:12px;bottom:16px;padding:5px 8px;background:#f9fcfcf2;color:#234853;pointer-events:none}
+.bassin .matiere{left:16px}
+.bassin .axeZ{right:16px;font:13px var(--mono)}
+.bassin .repereCanal{white-space:nowrap;font-weight:500}
+.bassin .repereCanal::before{content:"";position:absolute;top:calc(100% + 26px);left:50%;width:8px;height:8px;transform:translate(-50%,-50%);background:#ff983d;outline:2px solid white;border-radius:50%}
+.bassin p.refusBassin{border-left:2px solid #c0752c;padding-left:8px;color:#8e450c}
+.bassin .barreCanal output{margin-left:4px}
+.bassin .scene{background-color:#d9e6ea}
+.bassin .barreCanal button:last-child{margin-left:12px}
+@media(max-width:760px){
+  .bassin .matiere{left:5px;bottom:6px;font-size:10px}
+  .bassin .axeZ{bottom:6px}
+  .bassin .barreCanal button:last-child{margin-left:auto}
+}
