@@ -29,7 +29,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | --- | --- | --- |
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
 | P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
-| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a à e : 5 bilans, paroi corrigée, 11 + 33 cas normaux puis 17 calculs directionnels. Séparation refusée, énergie partielle ; convergence et diffraction à qualifier |
+| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a à f : 5 bilans, paroi corrigée, 11 + 33 cas normaux, 17 calculs directionnels, 6 contrôles latéraux. Séparation refusée, énergie partielle ; convergence et diffraction à qualifier |
 | P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
 | P01.5 | Manœuvre, amarrage, franchissement, morphologie et stabilité | Qualification distincte par métier |
@@ -46,9 +46,10 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**Reprise : P01.2f**, après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
+**Reprise : P01.2g**, après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
 [contrôle de l'onde normale](ONDE_NORMALE_P01.md), la
-[matrice d'absorption](ABSORPTION_P01.md) et le [banc directionnel](DIRECTION_P01.md).
+[matrice d'absorption](ABSORPTION_P01.md), le [banc directionnel](DIRECTION_P01.md)
+et les [contrôles latéraux](LATERALES_P01.md).
 Le site reste à niveau fixe. Ouvrir **Canal d’essai** pour les trois calculs
 normaux, **Bassin de houle** pour le champ directionnel. Retour au site
 conserve l'étude en mémoire. Voir [la grammaire 3D](ATELIER_3D_LEM.md).
@@ -180,13 +181,16 @@ aucun des 60 diagnostics (15 raies, 4 séries) n'autorise un Kr directionnel.
 de 5 041 cotes chacun. Les deux vues du bassin et le CSV conservent la même
 sélection ; le site dispose d'une vue Littoral à matière illustrative.
 
-**Prochain lot P01.2f** : reproduire la raie 16 isolée de P01.2e à gain,
-phase, éponges longitudinales, grille, pas et fenêtres identiques. Comparer
-avec et sans amortissement latéral, puis distinguer paroi et profil de la
-source sur les raies obliques. Conserver les 5 points hors ajustement.
-Vérifier l'uniformité en X en incidence normale, suivre phase et résidu,
-et ne pas abaisser les seuils après observation. Ne pas transférer le Kr
-du canal à une digue. Conserver le suivi énergie et les tests de diffraction.
+**P01.2f** : [trois paires d'essais](LATERALES_P01.md). Sur la raie 16 isolée
+sans amortissement latéral, uniformité en X retrouvée mais erreur de prédiction
+encore à 65,00 % et défaut axial de 15,21 mm. Six refus conservés.
+
+**Prochain lot P01.2g** : suivre le profil axial complexe de cette même raie,
+isoler les raies de grille et le retard de phase. Comparer d'abord le pas
+temporel seul, puis raffiner à faces, sondes, gain et source fixés en mètres.
+Préserver un témoin strictement identique et les cinq points réservés.
+En oblique, étudier séparément les parois et le profil de source. Conserver
+les seuils, la fermeture énergétique et la diffraction dans la recette.
 
 **Puis** : témoin à paroi réfléchissante et essai de diffraction.
 Contrôler les emprises de calcul avant de raccorder la grille au site ; poursuivre

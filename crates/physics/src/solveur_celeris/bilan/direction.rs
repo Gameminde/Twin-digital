@@ -54,6 +54,33 @@ pub fn filtrer_sources(
     Ok(banc)
 }
 
+/// P01.2f : garder le profil longitudinal exact, y compris dans les coins.
+/// Réservé à la géométrie de référence avant tout pas de calcul.
+pub fn retirer_amortissement_x(mut banc: BancCeleris) -> Result<BancCeleris, ErreurDomaine> {
+    let s = &mut banc.session;
+    if s.temps_s != 0.
+        || (s.nx, s.nz) != (73, 73)
+        || s.composantes_wks.len() != 1
+        || !s.composantes_wks_ig.is_empty()
+        || s.h0_repos.iter().any(|&h| h != 10.)
+        || (s.dx_m - 320. / 72.).abs() > 1e-12
+        || (s.dz_m - s.dx_m).abs() > 1e-12
+    {
+        return Err(erreur(
+            "banc",
+            s.temps_s,
+            "raie isolée du témoin P01.2e au repos requise",
+        ));
+    }
+    for champ in [&mut s.sponge_lin, &mut s.sponge_visc] {
+        for ligne in champ.chunks_exact_mut(s.nx) {
+            let axe = ligne[s.nx / 2];
+            ligne.fill(axe);
+        }
+    }
+    Ok(banc)
+}
+
 #[derive(Debug)]
 pub struct OndeSeparee {
     pub determinant: f64,

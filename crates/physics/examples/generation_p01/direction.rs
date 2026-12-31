@@ -298,6 +298,31 @@ pub(super) fn protocole_direction(dir: PathBuf) -> Sortie<()> {
     comparer_signaux(&dir, &somme, &libres, &complet)
 }
 
+pub(super) fn protocole_lateral(dir: PathBuf) -> Sortie<()> {
+    use lem_physics::solveur_celeris::bilan::direction::retirer_amortissement_x;
+    fs::create_dir(&dir)?;
+    let reference = preparer_essai()?;
+    let (_, pos) = sondes_banc(&reference);
+    let sources = parametres_source(&reference);
+    inscrire_fiche(&dir, &sources, &pos)?;
+    let mut f = File::create_new(dir.join("diagnostic.csv"))?;
+    writeln!(
+        f,
+        "cas;harmonique;frequence_hz;amplitude_centre_m;det_normalise;residu_pct;prediction_pct;intercycles_pct;incident_m;retour_m;kr_pct;refus"
+    )?;
+    for h in [16, 15, 17] {
+        for avec in [true, false] {
+            let nom = format!("{}_{}", if avec { "avec" } else { "sans" }, h);
+            eprintln!("{nom}");
+            let b = filtrer_sources(preparer_essai()?, Some(h - 10))?;
+            let banc = if avec { b } else { retirer_amortissement_x(b)? };
+            let serie = enregistrer_essai(&dir, banc, &nom)?;
+            analyser_raies(&mut f, &nom, &serie, &sources, &pos, Some(h - 10))?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,6 +383,29 @@ mod tests {
         );
         y[3].re = f64::NAN;
         assert!(diagnostic_oblique(&p, 3, &y, &y, 0., 1.).is_err());
+    }
+
+    #[test]
+    fn uniformite_apres_retrait() {
+        use lem_physics::solveur_celeris::bilan::direction::retirer_amortissement_x;
+        let mut temoin = filtrer_sources(preparer_essai().unwrap(), Some(6)).unwrap();
+        let mut modifie =
+            retirer_amortissement_x(filtrer_sources(preparer_essai().unwrap(), Some(6)).unwrap())
+                .unwrap();
+        assert_eq!(temoin.session().dt_s, modifie.session().dt_s);
+        assert_eq!(
+            parametres_source(&temoin)[0].debit_m_s,
+            parametres_source(&modifie)[0].debit_m_s
+        );
+        temoin.avancer_banc(100).unwrap();
+        modifie.avancer_banc(100).unwrap();
+        assert_ne!(temoin.session().eta_rel, modifie.session().eta_rel);
+        assert!(modifie.session().eta_rel.iter().any(|x| x.abs() > 0.001));
+        for ligne in modifie.session().eta_rel.chunks_exact(73).skip(1).take(71) {
+            assert!(ligne[1..72].iter().all(|&v| v == ligne[36]));
+        }
+        assert!(retirer_amortissement_x(temoin).is_err());
+        assert!(retirer_amortissement_x(preparer_essai().unwrap()).is_err());
     }
 
     #[test]

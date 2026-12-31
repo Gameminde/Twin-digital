@@ -5,7 +5,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const [dir,temoin,out,...extra]=process.argv.slice(2);
-assert(dir&&temoin&&!extra.length,"Usage : node check-direction.mjs direction temoin [nouveau_dossier]");
+const lateral=out==="--laterales"?extra[0]:undefined;
+assert(dir&&temoin&&(out==="--laterales"?lateral&&extra.length===1:!extra.length),
+  "Usage : node check-direction.mjs direction temoin [nouveau_dossier | --laterales repertoire]");
 const tau=2*Math.PI, N=1024, n=17;
 function lignesCSV(f,base=dir){
   const [h,...data]=fs.readFileSync(path.join(base,f+".csv"),"utf8").trimEnd().split(/\r?\n/);
@@ -64,8 +66,8 @@ function controleSource(){
 }
 controleSource();
 
-const serie=nom=>{
-  const rows=lignesCSV(nom);
+const serie=(nom,base=dir)=>{
+  const rows=lignesCSV(nom,base);
   assert.equal(rows.length,2*N);
   return rows.map((r,i)=>{
     pres(r.temps_s,128+i/8);
@@ -93,9 +95,9 @@ function confronterProjection(y,h){
   }));
 }
 
-function verifierDirection(cas,h,y){
+function verifierDirection(cas,h,y,table=diagnostic){
   const [avant,signal]=confronterProjection(y,h);
-  const rows=diagnostic.filter(r=>r.cas===cas&&+r.harmonique===h);
+  const rows=table.filter(r=>r.cas===cas&&+r.harmonique===h);
   assert.equal(rows.length,1);
   const d=rows[0];
   const kz=+sources[h-10].kz_rad_m;
@@ -161,7 +163,7 @@ function extraireBassin(){
   const valides=diagnostic.filter(r=>r.cas==="complet"&&!r.refus).map(v=>+v.harmonique);
   console.log("60 diagnostics dont",diagnostic.filter(r=>!r.refus).length,"interprétables. Complet :",valides);
   console.log("2 176 lectures de surface vérifiées ; maximum absolu (m)",max);
-  if(!out)return;
+  if(!out||lateral)return;
   const fiche={schema:"lem.direction.1",nx:71,nz:71,pas:320/72,hz:8,debut:368,images:128,
     sha256:createHash("sha256").update(data).digest("hex"),valides,
     points:points.slice(12).map((p,i)=>({...p,nom:noms[i],hm0:+comp[n+12+i].hm0_complet_m}))};
@@ -170,3 +172,45 @@ function extraireBassin(){
   fs.writeFileSync(path.join(out,"bassin.json"),JSON.stringify(fiche,null,2)+"\n",{flag:"wx"});
 }
 extraireBassin();
+
+// À pas spatial constant, la somme aux deux voisins vaut 2 cos(kz Δz)
+// fois le point central pour toute combinaison des deux ondes attendues.
+function controleAxial([amont,centre,aval],angle){
+  const g=2*Math.cos(angle);
+  return 1000*Math.hypot(...centre.map((x,j)=>amont[j]+aval[j]-g*x));
+}
+function separationLaterale(base){
+  const exact=[-1,0,1].map(i=>[.03*Math.cos(.77*i),.02*Math.sin(.77*i)]);
+  pres(controleAxial(exact,.77),0,1e-12);
+  exact[0][0]+=.001;
+  pres(controleAxial(exact,.77),1,1e-12);
+  const table=lignesCSV("diagnostic",base);
+  assert.equal(table.length,6);
+  assert.deepEqual(lignesCSV("sources",base),sources);
+  assert.deepEqual(lignesCSV("positions",base),poses);
+  for(const h of [16,15,17]){
+    for(const profil of ["avec","sans"]){
+      const id=profil+"_"+h;
+      const y=serie(id,base);
+      if(profil==="avec")assert.deepEqual(y,serie("raie_"+h));
+      const [,z]=verifierDirection(id,h,y,table);
+      const d=table.find(v=>v.cas===id);
+      // Une fois la phase kx retirée, les points d'un même Z doivent coïncider
+      // si le modèle à deux ondes est exact. À incidence normale, contrôler
+      // aussi les 2 048 signaux temporels, sans retirer de phase.
+      const lignes=[[0,1,2],[3,4,5],[6,7,8],[9,10,11],[15,13,16]];
+      let max=0;
+      for(const [a,b,c] of lignes){
+        for(const j of [a,c]){
+          max=Math.max(max,Math.hypot(z[j][0]-z[b][0],z[j][1]-z[b][1]));
+          if(h===16&&profil==="sans")for(const ligne of y)pres(ligne[j],ligne[b],1e-12);
+        }
+      }
+      const section=[15,13,16].map(i=>[1000*Math.hypot(...z[i]),Math.atan2(z[i][1],z[i][0])*360/tau]);
+      const axial_mm=controleAxial(z.slice(12,15),sources[h-10].kz_rad_m*points[14].z);
+      console.log(JSON.stringify({id,max_mm:max*1000,axial_mm,section,residu:+d.residu_pct,
+        prediction:+d.prediction_pct,derive:+d.intercycles_pct,refus:d.refus,kr:d.kr_pct}));
+    }
+  }
+}
+if(lateral)separationLaterale(lateral);

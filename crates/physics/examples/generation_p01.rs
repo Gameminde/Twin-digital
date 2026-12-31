@@ -119,6 +119,13 @@ fn ligne_sondes(out: &mut impl Write, t: f64, y: [f64; 5]) -> io::Result<()> {
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1);
     let dossier = args.next().map(PathBuf::from);
+    if dossier.as_deref() == Some(std::path::Path::new("--laterales")) {
+        let destination = args.next().ok_or("dossier de sortie requis")?;
+        if args.next().is_some() {
+            return Err("usage : generation_p01 --laterales nouveau_repertoire".into());
+        }
+        return direction::protocole_lateral(PathBuf::from(destination));
+    }
     if dossier.as_deref() == Some(std::path::Path::new("--direction")) {
         let destination = args.next().ok_or("dossier de sortie requis")?;
         if args.next().is_some() {
