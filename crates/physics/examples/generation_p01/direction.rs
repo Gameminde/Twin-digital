@@ -11,6 +11,9 @@ use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
+#[path = "axial.rs"]
+pub(super) mod axial;
+
 const FIT: usize = 12;
 const P: usize = FIT + SONDES.len();
 const IMAGES: usize = 128;

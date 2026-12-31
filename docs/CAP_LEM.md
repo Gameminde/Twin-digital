@@ -29,7 +29,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | --- | --- | --- |
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
 | P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
-| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a à f : 5 bilans, paroi corrigée, 11 + 33 cas normaux, 17 calculs directionnels, 6 contrôles latéraux. Séparation refusée, énergie partielle ; convergence et diffraction à qualifier |
+| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a à g : 5 bilans, paroi corrigée, 11 + 33 cas normaux, 17 calculs directionnels, 6 contrôles latéraux, 8 axiaux. Séparation directionnelle refusée, énergie partielle ; convergence et diffraction à qualifier |
 | P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
 | P01.5 | Manœuvre, amarrage, franchissement, morphologie et stabilité | Qualification distincte par métier |
@@ -46,10 +46,10 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**Reprise : P01.2g**, après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
+**Reprise : P01.2h**, après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
 [contrôle de l'onde normale](ONDE_NORMALE_P01.md), la
 [matrice d'absorption](ABSORPTION_P01.md), le [banc directionnel](DIRECTION_P01.md)
-et les [contrôles latéraux](LATERALES_P01.md).
+et les contrôles [latéraux](LATERALES_P01.md) puis [axiaux](AXIAL_P01.md).
 Le site reste à niveau fixe. Ouvrir **Canal d’essai** pour les trois calculs
 normaux, **Bassin de houle** pour le champ directionnel. Retour au site
 conserve l'étude en mémoire. Voir [la grammaire 3D](ATELIER_3D_LEM.md).
@@ -185,14 +185,19 @@ sélection ; le site dispose d'une vue Littoral à matière illustrative.
 sans amortissement latéral, uniformité en X retrouvée mais erreur de prédiction
 encore à 65,00 % et défaut axial de 15,21 mm. Six refus conservés.
 
-**Prochain lot P01.2g** : suivre le profil axial complexe de cette même raie,
-isoler les raies de grille et le retard de phase. Comparer d'abord le pas
-temporel seul, puis raffiner à faces, sondes, gain et source fixés en mètres.
-Préserver un témoin strictement identique et les cinq points réservés.
+**P01.2g** : [huit essais axiaux](AXIAL_P01.md). Témoin reproduit. Sur la
+raie normale à 8 s, erreur de prédiction de 65,00 à 1,91 % après raffinement.
+Sur le domaine étendu intermédiaire, élargir les éponges ramène le retour
+apparent de 13,10 à 1,73 %, avec un écart incident restant de +4,69 %.
+Ne pas généraliser au site ou aux quinze raies.
+
+**Prochain lot P01.2h** : contrôler chaque frontière ouverte séparément.
+Comparer plusieurs grilles et périodes, puis une paroi réfléchissante connue.
+Absorber la re-réflexion artificielle sans supprimer la réflexion de l'ouvrage.
 En oblique, étudier séparément les parois et le profil de source. Conserver
 les seuils, la fermeture énergétique et la diffraction dans la recette.
 
-**Puis** : témoin à paroi réfléchissante et essai de diffraction.
+**Puis** : essai de diffraction.
 Contrôler les emprises de calcul avant de raccorder la grille au site ; poursuivre
 la fermeture énergétique et la convergence.
 Étendre le contrat d'exécution aux scénarios hydrauliques et aux campagnes

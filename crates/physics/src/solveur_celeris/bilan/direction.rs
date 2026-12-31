@@ -2,6 +2,8 @@
 use super::{BancCeleris, ErreurDomaine, erreur};
 use crate::bassin::{Complexe, decomposition_multi_sondes};
 
+pub mod axial;
+
 #[derive(Clone, Copy)]
 pub struct SourceBanc {
     pub liee: bool,
