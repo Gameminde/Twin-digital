@@ -2,8 +2,8 @@
 use lem_physics::solveur_celeris::bilan::onde_normale::{
     AMPLITUDE_M,
     frontieres::{
-        EssaiFrontiere, POSITIONS_M, calculer_frontiere, matrice_fine_six_secondes,
-        matrice_frontieres,
+        EssaiFrontiere, MesureFrontiere, POSITIONS_M, calculer_frontiere, calculer_trajet,
+        matrice_attente, matrice_fine_six_secondes, matrice_frontieres, matrice_trajet,
     },
 };
 use std::{
@@ -14,11 +14,23 @@ use std::{
 };
 
 fn ecrire_frontiere(dir: &Path, essai: EssaiFrontiere) -> Result<String, Box<dyn Error>> {
-    let nom = essai.identifiant_frontiere();
-    let m = calculer_frontiere(essai)?;
+    enregistrer_frontiere(
+        dir,
+        &essai.identifiant_frontiere(),
+        POSITIONS_M,
+        calculer_frontiere(essai)?,
+    )
+}
+
+fn enregistrer_frontiere(
+    dir: &Path,
+    nom: &str,
+    positions: [f64; 9],
+    m: MesureFrontiere,
+) -> Result<String, Box<dyn Error>> {
     let mut f = BufWriter::new(fs::File::create_new(dir.join(format!("{nom}.csv")))?);
     write!(f, "temps_s")?;
-    for d in POSITIONS_M {
+    for d in positions {
         write!(f, ";eta_{d}_m;q_{d}_m2_s")?;
     }
     writeln!(f)?;
@@ -90,13 +102,15 @@ fn ecrire_frontiere(dir: &Path, essai: EssaiFrontiere) -> Result<String, Box<dyn
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1);
     // La grille fine active déjà le parallélisme interne du solveur.
-    let (essais, simultanes, dir) = match args.next() {
-        Some(option) if option == "--fin-6s" => (matrice_fine_six_secondes(), 1, args.next()),
-        chemin => (matrice_frontieres(), 3, chemin),
+    let (essais, simultanes, attente, dir) = match args.next() {
+        Some(option) if option == "--attente" => (matrice_attente(), 1, Some(240), args.next()),
+        Some(option) if option == "--trajet" => (matrice_trajet(), 1, Some(120), args.next()),
+        Some(option) if option == "--fin-6s" => (matrice_fine_six_secondes(), 1, None, args.next()),
+        chemin => (matrice_frontieres(), 3, None, chemin),
     };
     let dir = dir.ok_or("répertoire de sortie requis")?;
     if args.next().is_some() {
-        return Err("usage : frontieres_p01 [--fin-6s] sortie".into());
+        return Err("usage : frontieres_p01 [--fin-6s | --trajet | --attente] sortie".into());
     }
     let dir = Path::new(&dir);
     fs::create_dir(dir)?;
@@ -105,6 +119,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     // Calculs indépendants, trois au plus, sans modifier le parallélisme du solveur.
     for lot in essais.chunks(simultanes) {
+        if let Some(secondes) = attente {
+            for &essai in lot {
+                let phases = [("mobile", false), ("fixe", true)];
+                for &(phase, fixe) in &phases[..if secondes == 120 { 2 } else { 1 }] {
+                    let reseaux = calculer_trajet(essai, fixe, secondes)?;
+                    for (suffixe, (positions, m)) in
+                        ["amont", "historique", "proche"].into_iter().zip(reseaux)
+                    {
+                        let nom = format!("{}_{phase}_{suffixe}", essai.identifiant_frontiere());
+                        lignes.push_str(&enregistrer_frontiere(dir, &nom, positions, m)?);
+                        lignes.push('\n');
+                    }
+                    println!("{} {phase}", essai.identifiant_frontiere());
+                }
+            }
+            continue;
+        }
         std::thread::scope(|scope| -> Result<(), Box<dyn Error>> {
             let jobs: Vec<_> = lot
                 .iter()

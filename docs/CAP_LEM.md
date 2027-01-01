@@ -30,7 +30,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
 | P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
 | P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a à h : 5 bilans, paroi corrigée, 11 + 33 cas normaux, 17 calculs directionnels, 6 contrôles latéraux, 8 axiaux et 36 essais de frontières. Séparation directionnelle refusée, énergie partielle ; convergence et diffraction à qualifier |
-| P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
+| P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | [Épreuve de conception PC](ATELIER_3D_LEM.md) définie, refonte et comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
 | P01.5 | Manœuvre, amarrage, franchissement, morphologie et stabilité | Qualification distincte par métier |
 
@@ -200,11 +200,25 @@ trop fort à vide, prédiction refusée à 6 s sur les deux mailles.
 **P01.2i en cours** : [première série sur grille de 2 m](FRONTIERES_P01.md).
 À 6 s, les six séparations passent ; le canal ouvert est conforme aux deux
 positions mais le retour au mur (94,18 et 94,53 %) reste inférieur à 95 %.
-Suite : isoler les pertes de trajet par des réseaux à plusieurs distances
-du mur, comparer phase fixe et mobile de la source à géométrie identique,
-puis contrôler le traitement amont. Conserver les deux positions du miroir,
-les sondes de contrôle et les seuils avant toute absorption active dispersive.
-En oblique, étudier séparément les parois et le profil de source.
+
+**P01.2i · [Trajet, phase et attente](TRAJET_P01.md)** : 12 simulations,
+dont 5 témoins reproduits à l'identique, puis 4 prolongements. Séparation
+contre-calculée avec Deltares. Après 240 s, les deux miroirs donnent
+98,55 et 98,54 % au réseau proche mais échouent en amont. La correction
+exponentielle n'est pas retenue. Deux essais distincts en cuve fermée
+comparés à Airy et aux sorties A11 publiées de SWASH ; Limassol n'est
+pas simulé. Ni validation en mer ni recalage du moteur du site.
+
+**P01.2i · Prédiction sur les deux miroirs** : à 6 s, Δ = 2 m et après
+240 s, le transfert du canal ouvert de 384 m (k, atténuation et amplitude)
+prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
+numérique seulement. Ne pas appliquer ces coefficients au site.
+
+**Suite** : isoler les effets de maille et de pas de temps sur cette
+prédiction. Garder les sondes de contrôle, les deux attentes et les
+seuils. Contrôler ensuite la réémission amont
+avant toute absorption active dispersive. En oblique, étudier séparément
+les parois et le profil de source.
 
 **À la reprise de l'import terrain** : ouvrir localement des levés LEM en
 points irréguliers, sans ajouter les fichiers de terrain au dépôt. Accepter

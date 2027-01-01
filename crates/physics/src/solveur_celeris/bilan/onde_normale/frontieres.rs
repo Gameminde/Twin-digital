@@ -20,6 +20,7 @@ enum LimiteAval {
     OuvertDecale,
     Mur,
     MurDecale,
+    MurAmontCourt,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -37,6 +38,7 @@ impl EssaiFrontiere {
             LimiteAval::OuvertDecale => "ouvert_376",
             LimiteAval::Mur => "mur",
             LimiteAval::MurDecale => "mur_376",
+            LimiteAval::MurAmontCourt => "mur_amont_court",
         };
         format!("{}_{suffixe}", self.base.identifiant())
     }
@@ -108,11 +110,14 @@ fn ajouter_paroi_aval(banc: &mut BancCeleris) {
     }
 }
 
-fn echantillon_frontiere(banc: &BancCeleris) -> Result<EchantillonFrontiere, ErreurDomaine> {
+fn echantillon_frontiere(
+    banc: &BancCeleris,
+    positions: [f64; N],
+) -> Result<EchantillonFrontiere, ErreurDomaine> {
     let s = banc.session();
     let mut eta_m = [0.; N];
     let mut q_m2_s = [0.; N];
-    for (j, d) in POSITIONS_M.into_iter().enumerate() {
+    for (j, d) in positions.into_iter().enumerate() {
         let z = (d + s.dz_m / 2.) / s.dz_m;
         let i = z.floor() as usize;
         for (champ, cible) in [(&s.eta_rel, &mut eta_m), (&s.pz, &mut q_m2_s)] {
@@ -171,13 +176,78 @@ fn controle_aval(
 }
 
 pub fn calculer_frontiere(essai: EssaiFrontiere) -> Result<MesureFrontiere, ErreurDomaine> {
+    let [mesure] = integrer_frontiere(essai, false, [POSITIONS_M], 0)?;
+    Ok(mesure)
+}
+
+/// Deux réseaux fixes, plus un réseau suivant la face dans les seuls cas mur.
+/// Ne jamais utiliser le troisième réseau dans une éponge.
+pub fn matrice_trajet() -> Vec<EssaiFrontiere> {
+    let mut essais = matrice_fine_six_secondes();
+    for cas in &mut essais {
+        if cas.variante == LimiteAval::AvalCourt {
+            cas.variante = LimiteAval::MurAmontCourt;
+        }
+    }
+    essais
+}
+
+/// Les mêmes deux longueurs, à vide et avec miroir, sans raccourcir l'amont.
+pub fn matrice_attente() -> Vec<EssaiFrontiere> {
+    use LimiteAval::*;
+    matrice_trajet()
+        .into_iter()
+        .filter(|e| matches!(e.variante, Ouvert | OuvertDecale | Mur | MurDecale))
+        .collect()
+}
+
+pub fn calculer_trajet(
+    essai: EssaiFrontiere,
+    phase_fixe: bool,
+    attente_s: usize,
+) -> Result<Vec<([f64; N], MesureFrontiere)>, ErreurDomaine> {
+    use LimiteAval::*;
+    if essai.base.identifiant() != "t6_x128_e2" || essai.variante == AvalCourt {
+        return Err(erreur("trajet", 1., "essai hors protocole à 6 s"));
+    }
+    let supplement = match attente_s {
+        120 => 0,
+        240 if !phase_fixe && !matches!(essai.variante, AmontCourt | MurAmontCourt) => 20,
+        _ => return Err(erreur("trajet", attente_s as f64, "attente hors protocole")),
+    };
+    let amont = POSITIONS_M.map(|d| d - 80.);
+    let limite = if essai.variante == MurDecale {
+        376.
+    } else {
+        384.
+    };
+    let proche = POSITIONS_M.map(|d| d + limite - 280.);
+    if matches!(essai.variante, Mur | MurDecale | MurAmontCourt) {
+        let pos = [amont, POSITIONS_M, proche];
+        let mesures = integrer_frontiere(essai, phase_fixe, pos, supplement)?;
+        Ok(pos.into_iter().zip(mesures).collect())
+    } else {
+        let pos = [amont, POSITIONS_M];
+        let mesures = integrer_frontiere(essai, phase_fixe, pos, supplement)?;
+        Ok(pos.into_iter().zip(mesures).collect())
+    }
+}
+
+fn integrer_frontiere<const R: usize>(
+    essai: EssaiFrontiere,
+    phase_fixe: bool,
+    positions: [[f64; N]; R],
+    periodes_supplementaires: usize,
+) -> Result<[MesureFrontiere; R], ErreurDomaine> {
     use LimiteAval::*;
     let periode = essai.base.periode as f64;
     let k = resoudre_k(periode, PROFONDEUR_M)?;
     let mut plan = essai.base.plan_canal(k);
-    let miroir = matches!(essai.variante, Mur | MurDecale);
+    plan.periodes_avant += periodes_supplementaires;
+    plan.phase_fixe = phase_fixe;
+    let miroir = matches!(essai.variante, Mur | MurDecale | MurAmontCourt);
     match essai.variante {
-        AmontCourt => plan.amont /= 2.,
+        AmontCourt | MurAmontCourt => plan.amont /= 2.,
         AvalCourt => plan.aval /= 2.,
         OuvertDecale | MurDecale => plan.longueur += DECALAGE_M,
         _ => {}
@@ -193,10 +263,12 @@ pub fn calculer_frontiere(essai: EssaiFrontiere) -> Result<MesureFrontiere, Erre
     let dz_m = banc.session.dz_m;
     let avant = plan.periodes_avant * plan.pas_par_periode;
     let bloc = PERIODES_BLOC * plan.pas_par_periode;
-    let mut signaux = Vec::with_capacity(2 * bloc);
+    let mut series: [_; R] = std::array::from_fn(|_| Vec::with_capacity(2 * bloc));
     for pas in 0..avant + 2 * bloc {
         if pas >= avant {
-            signaux.push(echantillon_frontiere(&banc)?);
+            for (serie, &reseau) in series.iter_mut().zip(&positions) {
+                serie.push(echantillon_frontiere(&banc, reseau)?);
+            }
         }
         let b = banc.avancer_banc(1)?;
         if b.sous_pas != (pas + 1) as u64
@@ -213,31 +285,82 @@ pub fn calculer_frontiere(essai: EssaiFrontiere) -> Result<MesureFrontiere, Erre
             ));
         }
     }
-    let [precedent, _] = projeter_frontiere(&signaux[..bloc], periode);
-    let [eta, debit] = projeter_frontiere(&signaux[bloc..], periode);
-    let points = POSITIONS_M.map(|d| [0., d - longueur_m]);
-    let onde = diagnostic_oblique(&points, 4, &precedent, &eta, 0., k)?;
-    let ecart_debit = onde
-        .amplitudes
-        .map(|ab| controle_aval(&points, k, periode, ab, &debit));
-    Ok(MesureFrontiere {
-        periode_s: periode,
-        dz_m,
-        k_rad_m: k,
-        longueur_m,
-        amont_m: plan.amont,
-        aval_m: plan.aval,
-        miroir,
-        signaux,
-        onde,
-        ecart_debit,
-        bilan: banc.bilan()?,
-    })
+    let bilan = banc.bilan()?;
+    let mut mesures = Vec::with_capacity(R);
+    for (signaux, reseau) in series.into_iter().zip(positions) {
+        let [precedent, _] = projeter_frontiere(&signaux[..bloc], periode);
+        let [eta, debit] = projeter_frontiere(&signaux[bloc..], periode);
+        let points = reseau.map(|d| [0., d - longueur_m]);
+        let onde = diagnostic_oblique(&points, 4, &precedent, &eta, 0., k)?;
+        let ecart_debit = onde
+            .amplitudes
+            .map(|ab| controle_aval(&points, k, periode, ab, &debit));
+        mesures.push(MesureFrontiere {
+            periode_s: periode,
+            dz_m,
+            k_rad_m: k,
+            longueur_m,
+            amont_m: plan.amont,
+            aval_m: plan.aval,
+            miroir,
+            signaux,
+            onde,
+            ecart_debit,
+            bilan,
+        });
+    }
+    Ok(mesures
+        .try_into()
+        .unwrap_or_else(|_| unreachable!("une mesure par réseau")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_matrice_trajet() {
+        let cas = matrice_trajet();
+        assert_eq!(cas.len(), 6);
+        assert_eq!(
+            cas.iter()
+                .filter(|c| c.variante == LimiteAval::MurAmontCourt)
+                .count(),
+            1
+        );
+        let temoin = matrice_fine_six_secondes()[2];
+        assert!(calculer_trajet(temoin, true, 120).is_err());
+        assert!(calculer_trajet(matrice_frontieres()[0], false, 120).is_err());
+        assert_eq!(matrice_attente().len(), 4);
+        assert!(calculer_trajet(cas[0], true, 240).is_err());
+        assert!(calculer_trajet(cas[0], false, 180).is_err());
+        assert!(calculer_trajet(cas[1], false, 240).is_err());
+    }
+
+    #[test]
+    fn reseaux_restent_hors_source_et_eponge() {
+        let k = resoudre_k(6., PROFONDEUR_M).unwrap();
+        let mut plan = matrice_trajet()[0].base.plan_canal(k);
+        plan.longueur += DECALAGE_M;
+        let mut banc = monter_banc(&plan, k).unwrap();
+        let s = &mut banc.session;
+        for i in 0..s.nz {
+            let d = (i as f64 - 0.5) * s.dz_m;
+            let ligne = i * s.nx..(i + 1) * s.nx;
+            if (127.0..=273.).contains(&d) {
+                assert_eq!(s.source_gauss_z[i], 0.);
+                assert_eq!(s.sponge_lin[i * s.nx + 1], 0.);
+            }
+            s.eta_rel[ligne.clone()].fill(d as f32);
+            s.pz[ligne].fill((-2. * d) as f32);
+        }
+        for offset in [-80., 0., 96.] {
+            let z = POSITIONS_M.map(|d| d + offset);
+            let e = echantillon_frontiere(&banc, z).unwrap();
+            assert_eq!(e.eta_m, z);
+            assert_eq!(e.q_m2_s, z.map(|d| -2. * d));
+        }
+    }
 
     #[test]
     fn controle_de_l_emprise_decalee() {

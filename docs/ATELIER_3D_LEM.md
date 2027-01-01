@@ -55,3 +55,34 @@ Mesurer temps d'image, mémoire, latence de sélection, précision, lisibilité
 et pertes de contexte. N'ajouter de texture géographique précise qu'avec
 une orthophoto autorisée, son emprise, sa projection et une vérification de
 l'alignement. Les outils de design restent facultatifs et hors du runtime.
+
+## P01.3 · Direction retenue pour la refonte
+
+L'atelier actuel est un banc, **pas le modèle graphique à reproduire**.
+La scène continue est le plan de travail. L'identité LEM doit rester
+reconnaissable sans logo par le dessin des coupes, du curseur de mesure,
+des repères de profondeur et des poignées d'ouvrage. Pas de fond décoratif,
+de grille de cartes, ni de panneau permanent par variable. La forme de la
+côte, le projet et les données restent lisibles, même en vue lointaine.
+
+**Épreuve de conception PC.** Un ingénieur choisit un point dans le nuage,
+trace une coupe, avance d'un pas, modifie le profil d'une digue, puis compare
+R et A à caméra et forçage constants. La sélection conserve le site, la
+position métrique, la variable et l'instant ; le résultat reste attaché à
+sa variante et à sa version. Après édition, marquer le calcul précédent
+comme antérieur, ne jamais le déformer pour suggérer une prévision en direct.
+
+| Référence à étudier | Essai à réaliser dans LEM |
+| --- | --- |
+| [Rerun](https://github.com/rerun-io/rerun), [Kluster](https://github.com/noaa-ocs-hydrography/kluster), [MB-System](https://github.com/dwcaress/MB-System) | Même sélection dans la scène, la coupe, le graphe et l'export ; retrouver le point brut, sa campagne et son statut. |
+| [Webviz Subsurface](https://github.com/equinor/webviz-subsurface-components), [ParaView](https://github.com/Kitware/ParaView), [cmocean](https://github.com/matplotlib/cmocean) | Coupe dans le repère du projet, variable et unité explicites. Palette séquentielle pour la profondeur, divergente pour un écart signé. Échelle commune aux variantes, masque hors données distinct du zéro. |
+| [Zoo](https://github.com/KittyCAD/modeling-app), [Chili3D](https://github.com/xiangechen/chili3d), [Manifold](https://github.com/elalish/manifold) | Construire en plan et en coupe avec accrochage métrique et cotes modifiables. Vérifier intersections, orientation, volume, annulation et conservation des axes. |
+| [Potree](https://github.com/potree/potree), [NASA 3D Tiles](https://github.com/NASA-AMMOS/3DTilesRendererJS), [BVH](https://github.com/gkjohnson/three-mesh-bvh) | Naviguer du littoral au sondage. Chronométrer le chargement, la sélection et les changements de niveau de détail. Interroger le nuage source, jamais un triangle simplifié comme s'il s'agissait d'une mesure. |
+
+Comparer un plan orthographique, une coupe et une perspective maritime à
+identifiants constants. Couper matières, reflets et exagération doit laisser
+les valeurs et les exports inchangés. Examiner les captures à la résolution
+PC cible, les occlusions et les gestes sur une vraie tâche. Utiliser Impeccable
+pour la critique d'usage et Hallmark pour explorer une direction neuve.
+Les références et outils proposés guident les prototypes ; ils ne sont ni
+un thème prêt à appliquer ni un choix de moteur ou de licence.
