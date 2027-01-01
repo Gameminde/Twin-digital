@@ -55,14 +55,103 @@ fn frequence(l: f64) -> f64 {
 }
 
 #[test]
+fn vitesse_du_paquet_par_difference_de_deux_frequences_voisines() {
+    let (x, z) = 33_f64.to_radians().sin_cos();
+    for loi in [LoiDispersion::Ms92, LoiDispersion::Pade22] {
+        let p = loi.propagation(PAS, 5., 33., 300.).unwrap();
+        for (etape, onde) in [p.airy, p.continu, p.espace, p.complet]
+            .into_iter()
+            .enumerate()
+        {
+            let omega = |kx: f64, kz: f64| {
+                if etape == 0 {
+                    let k = kx.hypot(kz);
+                    return (9.80665 * k * (10. * k).tanh()).sqrt();
+                }
+                let l = if etape == 1 {
+                    kx * kx + kz * kz
+                } else {
+                    derivee(kx, 2.).powi(2) + derivee(kz, 1.5).powi(2)
+                };
+                let y = 100. * l;
+                let rapport = match loi {
+                    LoiDispersion::Ms92 => (15. + y) / (15. + 6. * y),
+                    LoiDispersion::Pade22 => {
+                        (945. + 105. * y + y * y) / (945. + 420. * y + 15. * y * y)
+                    }
+                };
+                let w = (98.0665 * l * rapport).sqrt();
+                if etape == 3 {
+                    64. * (w / 64.).atan()
+                } else {
+                    w
+                }
+            };
+            let (kx, kz) = (x * onde.k_rad_m, z * onde.k_rad_m);
+            assert!((omega(kx, kz) - TAU / 5.).abs() < 1e-11);
+            let h = 1e-6;
+            let gx = (omega(kx + h, kz) - omega(kx - h, kz)) / (2. * h);
+            let gz = (omega(kx, kz + h) - omega(kx, kz - h)) / (2. * h);
+            assert!((onde.groupe_xz_m_s[0] - gx).abs() < 1e-8);
+            assert!((onde.groupe_xz_m_s[1] - gz).abs() < 1e-8);
+            assert!((onde.temps_groupe_s - 300. / (x * gx + z * gz)).abs() < 1e-7);
+            assert!(
+                (onde.derive_transverse_m - onde.temps_groupe_s * (z * gx - x * gz)).abs() < 1e-7
+            );
+        }
+    }
+}
+
+#[test]
+fn cinq_secondes_distinguer_erreur_physique_et_grille() {
+    let grille = Discretisation { dz_m: 2., ..PAS };
+    let ref_ms = LoiDispersion::Ms92
+        .propagation(grille, 5., 0., 300.)
+        .unwrap();
+    let p = LoiDispersion::Pade22
+        .propagation(grille, 5., 0., 300.)
+        .unwrap();
+    let ecart = |onde: OndeP01| ((onde.k_rad_m - p.airy.k_rad_m) * 300.).to_degrees();
+    assert!((p.airy.groupe_axial_m_s - 4.46905).abs() < 1e-5);
+    assert!(ecart(ref_ms.continu) < -13.);
+    assert!((ref_ms.continu.temps_groupe_s - p.airy.temps_groupe_s) < -1.7);
+    assert!(ecart(p.continu).abs() < 0.02);
+    assert!((p.continu.temps_groupe_s - p.airy.temps_groupe_s).abs() < 0.004);
+    assert!(ecart(p.complet).abs() < 1.);
+    assert!((p.complet.temps_groupe_s - p.airy.temps_groupe_s).abs() < 0.06);
+    let refus = LoiDispersion::Pade22
+        .propagation(grille, 3., 0., 300.)
+        .unwrap_err();
+    assert_eq!(refus.modele, LoiDispersion::Pade22.identifiant());
+    assert_eq!(refus.grandeur, "kd_airy");
+}
+
+#[test]
 fn mode_oblique_un_pas_cotes_debits_energie_et_parois() {
+    verifier_pas_oblique(LoiDispersion::Ms92);
+}
+
+#[test]
+fn mode_oblique_pade22_un_pas_cotes_debits_energie_et_parois() {
+    verifier_pas_oblique(LoiDispersion::Pade22);
+}
+
+fn verifier_pas_oblique(loi: LoiDispersion) {
     let (nx, nz) = (24, 32);
     let kx = 2. * PI / 48.;
     let kz = 3. * PI / 48.;
     let sx = derivee(kx, 2.);
     let sz = derivee(kz, 1.5);
     let l = sx * sx + sz * sz;
-    let angle = frequence(l) * PAS.dt_s;
+    let y = 100. * l;
+    let (n, den) = match loi {
+        LoiDispersion::Ms92 => (1. + y / 15., 1. + 0.4 * y),
+        LoiDispersion::Pade22 => (
+            (945. + 105. * y + y * y) / 945.,
+            (63. + 28. * y + y * y) / 63.,
+        ),
+    };
+    let angle = 2. * ((98.0665 * l * n / den).sqrt() * PAS.dt_s / 2.).atan();
     let eta: Vec<_> = (0..nx * nz)
         .map(|i| {
             let x = (i % nx) as f64 + 0.5;
@@ -70,8 +159,10 @@ fn mode_oblique_un_pas_cotes_debits_energie_et_parois() {
             0.01 * (kx * 2. * x).cos() * (kz * 1.5 * z).cos()
         })
         .collect();
-    let mut c = CuveDispersiveP01::sans_debit_initial(PAS, nx, nz, &eta, 1025.).unwrap();
+    let mut c = CuveDispersiveP01::selon_loi(loi, PAS, nx, nz, &eta, None, 1025.).unwrap();
     let e0 = c.bilan().energie_j;
+    let attendu = 1025. * 9.80665 * 48. * 48. * 0.01_f64.powi(2) * n / 8.;
+    assert!((e0 / attendu - 1.).abs() < 1e-12);
     let b = c.avancer_un_pas().unwrap();
     assert!(b.residu_relatif <= 1e-11 && b.iterations > 0);
     assert!(b.anomalie_volume_m3.abs() < 1e-11);

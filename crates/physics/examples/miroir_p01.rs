@@ -1,7 +1,7 @@
 //! Cuve P01 fermée : paquet longitudinal, mode oblique et retour temporel.
 //! Le calcul de Kr est externe au solveur. Voir docs/CUVE_P01.md.
 use lem_physics::G;
-use lem_physics::dispersion_p01::{CuveDispersiveP01, Discretisation, MODELE, PROVENANCE};
+use lem_physics::dispersion_p01::{CuveDispersiveP01, Discretisation, LoiDispersion, PROVENANCE};
 use std::error::Error;
 use std::f64::consts::PI;
 use std::fs::{self, File};
@@ -22,7 +22,7 @@ const LIGNES: [usize; 14] = [
     30, 53, 74, 96, 110, 128, 139, 153, 171, 184, 43, 88, 120, 191,
 ];
 
-fn etat_initial() -> (Vec<f64>, Vec<[f64; 2]>) {
+fn etat_initial(loi: LoiDispersion) -> (Vec<f64>, Vec<[f64; 2]>) {
     let mut eta = vec![0.001; NX * NZ];
     let mut q = vec![[0.; 2]; NX * NZ];
     let d = GRILLE.profondeur_m;
@@ -36,7 +36,12 @@ fn etat_initial() -> (Vec<f64>, Vec<[f64; 2]>) {
         let sx = symbole(kx, GRILLE.dx_m);
         let sz = symbole(kz, GRILLE.dz_m);
         let l = sx * sx + sz * sz;
-        let omega = (G * d * l * (1. + d * d * l / 15.) / (1. + 0.4 * d * d * l)).sqrt();
+        let y = d * d * l;
+        let rapport = match loi {
+            LoiDispersion::Ms92 => (1. + y / 15.) / (1. + 0.4 * y),
+            LoiDispersion::Pade22 => (945. + 105. * y + y * y) / (945. + 420. * y + 15. * y * y),
+        };
+        let omega = (G * d * l * rapport).sqrt();
         let debit = amplitude * phase.sin() * omega / l;
         for i in 0..NX * NZ {
             let x = (i % NX) as f64;
@@ -68,9 +73,18 @@ fn sortie(dir: &Path, nom: &str) -> std::io::Result<BufWriter<File>> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let chemin = std::env::args_os()
-        .nth(1)
-        .ok_or("miroir_p01 dossier_neuf")?;
+    let mut args = std::env::args_os().skip(1);
+    let usage = "miroir_p01 dossier_neuf [ms92|pade22]";
+    let chemin = args.next().ok_or(usage)?;
+    let loi = match args.next() {
+        None => LoiDispersion::Ms92,
+        Some(v) if v == "ms92" => LoiDispersion::Ms92,
+        Some(v) if v == "pade22" => LoiDispersion::Pade22,
+        _ => return Err(usage.into()),
+    };
+    if args.next().is_some() {
+        return Err(usage.into());
+    }
     let dir = Path::new(&chemin);
     fs::create_dir(dir)?;
     let mut bilans = sortie(dir, "bilans.csv")?;
@@ -80,17 +94,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         "sens;temps_s;volume_m3;energie_j;iterations;residu_relatif"
     )?;
     writeln!(sondes, "temps_s;x_m;z_m;eta_m;p_face_x_m2_s;q_face_z_m2_s")?;
-    let (eta, q) = etat_initial();
-    let mut cuve = CuveDispersiveP01::avec_debits_initiaux(GRILLE, NX, NZ, &eta, &q, RHO)?;
+    let (eta, q) = etat_initial(loi);
+    let mut cuve = CuveDispersiveP01::selon_loi(loi, GRILLE, NX, NZ, &eta, Some(&q), RHO)?;
+    let modele = cuve.loi().identifiant();
     for sens in ["aller", "inverse"] {
         if sens == "inverse" {
             let retour: Vec<_> = cuve.debits_m2_s().iter().map(|[p, q]| [-p, -q]).collect();
-            cuve = CuveDispersiveP01::avec_debits_initiaux(
+            cuve = CuveDispersiveP01::selon_loi(
+                loi,
                 GRILLE,
                 NX,
                 NZ,
                 cuve.eta_m(),
-                &retour,
+                Some(&retour),
                 RHO,
             )?;
         }
@@ -129,13 +145,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             dq = dq.max((cuve.debits_m2_s()[i][axe] + q[i][axe]).abs());
         }
     }
-    println!("{MODELE} {PROVENANCE} | inversion : {dh:e} m, {dq:e} m²/s");
+    println!("{modele} {PROVENANCE} | inversion : {dh:e} m, {dq:e} m²/s");
     if dh > 1e-9 || dq > 1e-8 {
         return Err("retour temporel hors tolérance".into());
     }
     let mut inversion = sortie(dir, "inversion.csv")?;
     writeln!(inversion, "modele;provenance;ecart_eta_m;ecart_debit_m2_s")?;
-    writeln!(inversion, "{MODELE};{PROVENANCE};{dh};{dq}")?;
+    writeln!(inversion, "{modele};{PROVENANCE};{dh};{dq}")?;
     inversion.flush()?;
     Ok(())
 }

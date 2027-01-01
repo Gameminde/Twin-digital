@@ -6,9 +6,11 @@ use crate::{ErreurDomaine, G, Provenance, houle::resoudre_k};
 use std::f64::consts::{PI, TAU};
 
 mod cuve;
+mod propagation;
 #[cfg(test)]
 mod tests;
 pub use cuve::{BilanCuve, CuveDispersiveP01};
+pub use propagation::{LoiDispersion, OndeP01, PropagationP01};
 
 pub const MODELE: &str = "lem.p01.ms92.lineaire.faces4.milieu.v1";
 pub const PROVENANCE: Provenance = Provenance::NonVerifie;
@@ -92,6 +94,27 @@ pub fn preparer_mode_p01(
     direction_deg: f64,
     trajet_m: f64,
 ) -> Result<PhaseP01, ErreurDomaine> {
+    let p = LoiDispersion::Ms92.propagation(grille, periode_s, direction_deg, trajet_m)?;
+    let ecart = |a: OndeP01, b: OndeP01| ((a.k_rad_m - b.k_rad_m) * trajet_m).to_degrees();
+    Ok(PhaseP01 {
+        k_airy_rad_m: p.airy.k_rad_m,
+        k_ms92_rad_m: p.continu.k_rad_m,
+        k_espace_rad_m: p.espace.k_rad_m,
+        k_complet_rad_m: p.complet.k_rad_m,
+        ecart_modele_deg: ecart(p.continu, p.airy),
+        ecart_espace_deg: ecart(p.espace, p.continu),
+        ecart_temps_deg: ecart(p.complet, p.espace),
+        ecart_total_deg: ecart(p.complet, p.airy),
+    })
+}
+
+fn calculer_propagation(
+    loi: LoiDispersion,
+    grille: Discretisation,
+    periode_s: f64,
+    direction_deg: f64,
+    trajet_m: f64,
+) -> Result<PropagationP01, ErreurDomaine> {
     grille.verifier()?;
     positif("periode_s", periode_s)?;
     positif("trajet_m", trajet_m)?;
@@ -166,20 +189,19 @@ pub fn preparer_mode_p01(
         }
         Ok(hi)
     };
-    let k_ms = k_modele(omega, d)?;
-    let k_xz = inverser(k_ms)?;
+    let k = loi.nombre_onde(omega, d)?;
+    let k_xz = inverser(k)?;
     let omega_mid = 2. * (theta * 0.5).tan() / grille.dt_s;
-    let k_num = inverser(k_modele(omega_mid, d)?)?;
+    let k_num = inverser(loi.nombre_onde(omega_mid, d)?)?;
     positif("phase_deg", (k_num.max(k_air) * trajet_m).to_degrees())?;
-    let ecart = |a: f64, b: f64| ((a - b) * trajet_m).to_degrees();
-    Ok(PhaseP01 {
-        k_airy_rad_m: k_air,
-        k_ms92_rad_m: k_ms,
-        k_espace_rad_m: k_xz,
-        k_complet_rad_m: k_num,
-        ecart_modele_deg: ecart(k_ms, k_air),
-        ecart_espace_deg: ecart(k_xz, k_ms),
-        ecart_temps_deg: ecart(k_num, k_xz),
-        ecart_total_deg: ecart(k_num, k_air),
+    let cg = crate::houle::celerite_groupe(omega / k_air, k_air, d);
+    let rayon = [x, z];
+    let onde = |k, groupe| OndeP01::nouvelle(k, omega, rayon, groupe, trajet_m);
+    let vitesse = |k, espace, temps| loi.groupe(grille, rayon, k, espace, temps);
+    Ok(PropagationP01 {
+        airy: onde(k_air, [x * cg, z * cg])?,
+        continu: onde(k, vitesse(k, false, false))?,
+        espace: onde(k_xz, vitesse(k_xz, true, false))?,
+        complet: onde(k_num, vitesse(k_num, true, true))?,
     })
 }

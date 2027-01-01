@@ -147,8 +147,15 @@ avec cotes, débits, parois, énergie et volume. Ce premier lot ne mesure pas Kr
 Deux contrôles unitaires supplémentaires vérifient l'adjonction aux bords,
 la pente intérieure et le démarrage en mouvement. Le [paquet en cuve](CUVE_P01.md)
 contrôle les deux débits, les cotes, les invariants, le retour temporel
-et la séparation sur 17 raies normales. Cas fermé uniquement. Prochaine
-preuve : phase et vitesse de groupe face à Airy avant toute source ouverte.
+et la séparation sur 17 raies normales. Cas fermé uniquement.
+
+### Lot 1c · Dispersion et arrivée des groupes
+
+[Diagnostic, équations et résultats](PROPAGATION_P01.md) : le même noyau
+peut utiliser Padé [2/2] en (kd)². Le cas à 5 s montre pourquoi raffiner
+la maille seule ne corrige pas le biais de MS92. La nouvelle formulation
+est plus coûteuse ; son bilan a été contrôlé en cuve, pas en domaine ouvert.
+Étape suivante : travail de la source et flux aux frontières.
 
 ## Choix physiques et références
 

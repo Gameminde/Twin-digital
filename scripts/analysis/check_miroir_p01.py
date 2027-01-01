@@ -40,12 +40,21 @@ def symbole(k, h):
     return s * (1 + s**2 / 24) / h
 
 
-def pulsation(l):
-    omega = np.sqrt(G * D * l * (1 + D**2 * l / 15) / (1 + 0.4 * D**2 * l))
+def polynomes(y, loi):
+    if loi == "ms92":
+        return 1 + y / 15, 1 + 0.4 * y
+    if loi == "pade22":
+        return 1 + y / 9 + y**2 / 945, 1 + 4 * y / 9 + y**2 / 63
+    raise ValueError("loi inconnue")
+
+
+def pulsation(l, loi):
+    n, den = polynomes(D**2 * l, loi)
+    omega = np.sqrt(G * D * l * n / den)
     return omega, 2 * np.arctan(omega * DT / 2) / DT
 
 
-def reference():
+def reference(loi):
     # Solution modale aux instants exacts de sortie, aucun pas de temps réintégré.
     forme = (len(T), len(Z), len(X))
     eta = np.full(forme, MOYENNE)
@@ -56,7 +65,7 @@ def reference():
     for kx, kz, amplitude, phase in modes:
         sx, sz = symbole(kx, DX), symbole(kz, DZ)
         l = sx**2 + sz**2
-        omega, w = pulsation(l)
+        omega, w = pulsation(l, loi)
         angle = (w * T + phase)[:, None, None]
         cx = np.cos(kx * X)
         cz = np.cos(kz * Z[:, None])
@@ -65,13 +74,13 @@ def reference():
         p += debit * sx * np.sin(kx * (X + DX / 2)) * cz
         q += debit * sz * cx * np.sin(kz * (Z[:, None] + DZ / 2))
         # Orthogonalité des cosinus dans la cuve, y compris la composante constante.
-        energie += amplitude**2 * (1 + D**2 * l / 15) / (4 if kx else 2)
+        energie += amplitude**2 * polynomes(D**2 * l, loi)[0] / (4 if kx else 2)
     return (eta, p, q), RHO * G * LX * LZ * energie / 2
 
 
-def verifier_bilans(dossier, e0):
+def verifier_bilans(dossier, e0, loi):
     inv = lire(dossier, "inversion.csv")
-    verifier(len(inv) == 1 and inv[0]["modele"] == "lem.p01.ms92.lineaire.faces4.milieu.v1"
+    verifier(len(inv) == 1 and inv[0]["modele"] == f"lem.p01.{loi}.lineaire.faces4.milieu.v1"
              and inv[0]["provenance"] == "[NV]", "mauvais modèle ou export incomplet")
     for cle, seuil in [("ecart_eta_m", 1e-9), ("ecart_debit_m2_s", 1e-8)]:
         valeur = colonne(inv, cle)[0]
@@ -134,8 +143,8 @@ def separer(eta, w):
     return incident, retour / incident, erreur, s[0] / s[-1]
 
 
-def verifier_miroir(eta):
-    _, w = pulsation(symbole(K, DZ)**2)
+def verifier_miroir(eta, loi):
+    _, w = pulsation(symbole(K, DZ)**2, loi)
     # Témoin non symétrique : ne pas confondre une convention inversée avec un miroir.
     u = w * T[:, None, None] + 0.35
     v = (Z[:, None] - LZ) * K
@@ -157,7 +166,8 @@ def verifier_miroir(eta):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dossier", type=Path)
-    dossier = parser.parse_args().dossier
-    champs, energie = reference()
-    verifier_bilans(dossier, energie)
-    verifier_miroir(verifier_champ(dossier, champs))
+    parser.add_argument("loi", nargs="?", choices=["ms92", "pade22"], default="ms92")
+    args = parser.parse_args()
+    champs, energie = reference(args.loi)
+    verifier_bilans(args.dossier, energie, args.loi)
+    verifier_miroir(verifier_champ(args.dossier, champs), args.loi)

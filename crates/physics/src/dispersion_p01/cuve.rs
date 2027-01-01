@@ -1,13 +1,14 @@
 //! Cuve rectangulaire fermée, homogène. L'inconnue du système implicite
 //! est un potentiel au centre, pas deux débits résolus indépendamment.
 
-use super::{B, C, CORRECTION, Discretisation, ErreurDomaine, G, MODELE, positif};
+use super::{CORRECTION, Discretisation, ErreurDomaine, G, LoiDispersion, MODELE, positif};
 
 #[derive(Clone, Copy)]
 struct Grille {
     nx: usize,
     nz: usize,
     pas: Discretisation,
+    loi: LoiDispersion,
 }
 
 // Pour chaque cellule, flux sur sa face droite et sa face supérieure.
@@ -63,14 +64,33 @@ impl Grille {
         self.transpose(tmp, sortie);
     }
 
-    // L=GᵀG. A=I+(C d²+a² gd)L+a² gd B d² L², a=Δt/2.
+    // L=GᵀG. A=D(d² L)+r L N(d² L). Horner, sans matrice ou tampon supplémentaire.
     fn appliquer(self, x: &[f64], sortie: &mut [f64], lx: &mut [f64], tmp: &mut Faces) {
         let d = self.pas.profondeur_m;
         let r = (0.5 * self.pas.dt_s).powi(2) * G * d;
+        let c = self.loi.coefficients();
+        let a1 = c.d1 * d * d + r;
+        let a2 = r * c.n1 * d * d;
         self.laplacien_positif(x, lx, tmp);
+        if self.loi == LoiDispersion::Pade22 {
+            let a2 = a2 + c.d2 * d.powi(4);
+            let a3 = r * c.n2 * d.powi(4);
+            for i in 0..x.len() {
+                sortie[i] = a2 * x[i] + a3 * lx[i];
+            }
+            self.laplacien_positif(sortie, lx, tmp);
+            for i in 0..x.len() {
+                lx[i] += a1 * x[i];
+            }
+            self.laplacien_positif(lx, sortie, tmp);
+            for i in 0..x.len() {
+                sortie[i] += x[i];
+            }
+            return;
+        }
         self.laplacien_positif(lx, sortie, tmp);
         for i in 0..x.len() {
-            sortie[i] = x[i] + (C * d * d + r) * lx[i] + r * B * d * d * sortie[i];
+            sortie[i] = x[i] + a1 * lx[i] + a2 * sortie[i];
         }
     }
 }
@@ -212,7 +232,15 @@ impl CuveDispersiveP01 {
         eta_initiale_m: &[f64],
         masse_volumique_kg_m3: f64,
     ) -> Result<Self, ErreurDomaine> {
-        Self::initialiser(pas, nx, nz, eta_initiale_m, None, masse_volumique_kg_m3)
+        Self::initialiser(
+            LoiDispersion::Ms92,
+            pas,
+            nx,
+            nz,
+            eta_initiale_m,
+            None,
+            masse_volumique_kg_m3,
+        )
     }
 
     /// Départ à t = 0 avec surface et débits synchrones, dans la bande linéaire.
@@ -227,6 +255,7 @@ impl CuveDispersiveP01 {
         masse_volumique_kg_m3: f64,
     ) -> Result<Self, ErreurDomaine> {
         Self::initialiser(
+            LoiDispersion::Ms92,
             pas,
             nx,
             nz,
@@ -236,7 +265,31 @@ impl CuveDispersiveP01 {
         )
     }
 
+    /// Ordre explicite. Même convention que [Self::avec_debits_initiaux] ;
+    /// sans faces fournies, l'intégralité du débit est nulle au départ.
+    pub fn selon_loi(
+        loi: LoiDispersion,
+        pas: Discretisation,
+        nx: usize,
+        nz: usize,
+        eta_initiale_m: &[f64],
+        faces: Option<&[[f64; 2]]>,
+        masse_volumique_kg_m3: f64,
+    ) -> Result<Self, ErreurDomaine> {
+        Self::initialiser(
+            loi,
+            pas,
+            nx,
+            nz,
+            eta_initiale_m,
+            faces,
+            masse_volumique_kg_m3,
+        )
+        .map_err(|e| loi.attribuer(e))
+    }
+
     fn initialiser(
+        loi: LoiDispersion,
         pas: Discretisation,
         nx: usize,
         nz: usize,
@@ -285,7 +338,7 @@ impl CuveDispersiveP01 {
         } else {
             vec![[0.; 2]; n]
         };
-        let g = Grille { nx, nz, pas };
+        let g = Grille { nx, nz, pas, loi };
         let mut travail = Travail::nouveau(n);
         let bilan = g.mesurer(eta_initiale_m, &debit, &mut travail, masse_volumique_kg_m3)?;
         Ok(Self {
@@ -313,8 +366,17 @@ impl CuveDispersiveP01 {
         self.bilan
     }
 
+    pub fn loi(&self) -> LoiDispersion {
+        self.grille.loi
+    }
+
     /// Un point milieu implicite. Aucune mise à jour partielle en cas de refus.
     pub fn avancer_un_pas(&mut self) -> Result<BilanCuve, ErreurDomaine> {
+        self.pas_implicite()
+            .map_err(|e| self.grille.loi.attribuer(e))
+    }
+
+    fn pas_implicite(&mut self) -> Result<BilanCuve, ErreurDomaine> {
         let g = self.grille;
         let w = &mut self.travail;
         let d = g.pas.profondeur_m;
@@ -323,14 +385,21 @@ impl CuveDispersiveP01 {
         if !t.is_finite() || t <= self.bilan.temps_s {
             return Err(erreur("temps_s", t, "pas non représentable à cet instant"));
         }
-        // η libre au demi-pas ; b=(I+B d² L)(η + Δt/2 Gᵀq).
+        // η libre au demi-pas ; b=N(d² L)(η + Δt/2 Gᵀq).
+        let c = g.loi.coefficients();
         g.transpose(&self.debit, &mut w.second);
         for (s, &eta) in w.second.iter_mut().zip(&self.eta) {
             *s = eta + 0.5 * dt * *s;
         }
         g.laplacien_positif(&w.second, &mut w.lap, &mut w.gradient);
         for (s, &l) in w.second.iter_mut().zip(&w.lap) {
-            *s += B * d * d * l;
+            *s += c.n1 * d * d * l;
+        }
+        if c.n2 != 0. {
+            g.laplacien_positif(&w.lap, &mut w.image, &mut w.gradient);
+            for (s, &l2) in w.second.iter_mut().zip(&w.image) {
+                *s += c.n2 * d.powi(4) * l2;
+            }
         }
         let (iterations, residu) = w.resoudre(g)?;
         g.gradient(&w.potentiel, &mut w.gradient);
@@ -372,6 +441,7 @@ impl Grille {
         let d = self.pas.profondeur_m;
         let aire = self.pas.dx_m * self.pas.dz_m;
         positif("aire_m2", aire)?;
+        let c = self.loi.coefficients();
         self.gradient(eta, &mut w.gradient);
         self.transpose(q, &mut w.lap);
         let mut somme = 0.;
@@ -387,8 +457,16 @@ impl Grille {
             }
             somme += e;
             energie += carre(q[i]) / d
-                + C * d * w.lap[i].powi(2)
-                + G * (e * e + B * d * d * carre(w.gradient[i]));
+                + c.d1 * d * w.lap[i].powi(2)
+                + G * (e * e + c.n1 * d * d * carre(w.gradient[i]));
+        }
+        if self.loi == LoiDispersion::Pade22 {
+            // <η,L²η> = ||Lη||² ; <q,(GGᵀ)²q> = ||GGᵀq||².
+            self.transpose(&w.gradient, &mut w.second);
+            self.gradient(&w.lap, &mut w.gradient);
+            for (&l, &ggt) in w.second.iter().zip(&w.gradient) {
+                energie += G * c.n2 * d.powi(4) * l * l + c.d2 * d.powi(3) * carre(ggt);
+            }
         }
         let energie_j = 0.5 * rho * aire * energie;
         let volume = somme * aire;
@@ -447,7 +525,12 @@ mod controles {
     #[test]
     fn adjoint_aux_bords_et_pente_affine_interieure() {
         let (nx, nz) = (7, 5);
-        let g = Grille { nx, nz, pas: PAS };
+        let g = Grille {
+            nx,
+            nz,
+            pas: PAS,
+            loi: LoiDispersion::Ms92,
+        };
         let pente: Vec<_> = (0..nx * nz)
             .map(|i| 3. * (i % nx) as f64 - 2.25 * (i / nx) as f64)
             .collect();
