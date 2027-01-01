@@ -46,11 +46,12 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**Reprise : P01.2, correction physique, lot 1a.** Lire d'abord le
+**Reprise : P01.2, correction physique, après le lot 1b.** Lire d'abord le
 [registre des défauts, les équations et les limites](OPERATEUR_P01.md).
 Un opérateur linéaire en cuve fermée et un calcul de phase par raie sont
-disponibles dans `lem_physics::dispersion_p01`. Quatre contrôles unitaires,
-aucune qualification du site ni du miroir sur une série. Ne pas reprendre
+disponibles dans `lem_physics::dispersion_p01`. Six contrôles unitaires,
+un [paquet réfléchi en cuve fermée](CUVE_P01.md) avec retour temporel et
+contre-calcul des sondes. Ni site ni canal ouvert qualifiés. Ne pas reprendre
 automatiquement les campagnes de raffinement de l'ancien opérateur.
 
 **Historique P01.2i** : après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
@@ -221,9 +222,10 @@ pas simulé. Ni validation en mer ni recalage du moteur du site.
 prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
 numérique seulement. Ne pas appliquer ces coefficients au site.
 
-**Suite** : isoler les erreurs du modèle, de maille et de temps, vérifier
-les opérateurs adjoints, l'énergie et le couplage oblique en cuve avant de
-rouvrir le domaine. Garder les sondes de contrôle, les deux attentes et les
+**Suite** : chiffrer l'écart de phase et de vitesse de groupe à Airy
+sur les bandes utiles, séparément pour le modèle, la maille et le temps.
+Puis rouvrir le domaine, avec bilan des apports et sorties. Garder les
+sondes de contrôle, les deux longueurs, les deux attentes et les
 seuils. Contrôler la réémission amont avant toute absorption active dispersive.
 
 **À la reprise de l'import terrain** : ouvrir localement des levés LEM en

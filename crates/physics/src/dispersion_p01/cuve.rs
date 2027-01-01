@@ -212,6 +212,38 @@ impl CuveDispersiveP01 {
         eta_initiale_m: &[f64],
         masse_volumique_kg_m3: f64,
     ) -> Result<Self, ErreurDomaine> {
+        Self::initialiser(pas, nx, nz, eta_initiale_m, None, masse_volumique_kg_m3)
+    }
+
+    /// Départ à t = 0 avec surface et débits synchrones, dans la bande linéaire.
+    /// Un couple [P, Q] par cellule, aux faces +X et +Z comme dans
+    /// [Self::debits_m2_s]. Les normales aux murs doivent être exactement nulles.
+    pub fn avec_debits_initiaux(
+        pas: Discretisation,
+        nx: usize,
+        nz: usize,
+        eta_initiale_m: &[f64],
+        debits_initiaux_m2_s: &[[f64; 2]],
+        masse_volumique_kg_m3: f64,
+    ) -> Result<Self, ErreurDomaine> {
+        Self::initialiser(
+            pas,
+            nx,
+            nz,
+            eta_initiale_m,
+            Some(debits_initiaux_m2_s),
+            masse_volumique_kg_m3,
+        )
+    }
+
+    fn initialiser(
+        pas: Discretisation,
+        nx: usize,
+        nz: usize,
+        eta_initiale_m: &[f64],
+        faces: Option<&[[f64; 2]]>,
+        masse_volumique_kg_m3: f64,
+    ) -> Result<Self, ErreurDomaine> {
         pas.verifier()?;
         positif("masse_volumique_kg_m3", masse_volumique_kg_m3)?;
         let n = eta_initiale_m.len();
@@ -222,9 +254,39 @@ impl CuveDispersiveP01 {
                 "prévoir nx × nz cotes et au moins quatre cellules par axe",
             ));
         }
+        let debit = if let Some(q) = faces {
+            if q.len() != n {
+                return Err(erreur(
+                    "taille_debits",
+                    q.len() as f64,
+                    "prévoir nx × nz couples de débits",
+                ));
+            }
+            for (i, &[p, r]) in q.iter().enumerate() {
+                for (nom, valeur, mur) in [
+                    ("debit_x_m2_s", p, i % nx == nx - 1),
+                    ("debit_z_m2_s", r, i / nx == nz - 1),
+                ] {
+                    if !valeur.is_finite() {
+                        return Err(erreur(nom, valeur, "débit de face non fini"));
+                    }
+                    if mur && valeur != 0. {
+                        return Err(ErreurDomaine::new(
+                            MODELE,
+                            nom,
+                            valeur,
+                            (0., 0.),
+                            "débit normal non nul sur un mur fermé",
+                        ));
+                    }
+                }
+            }
+            q.to_vec()
+        } else {
+            vec![[0.; 2]; n]
+        };
         let g = Grille { nx, nz, pas };
         let mut travail = Travail::nouveau(n);
-        let debit = vec![[0.; 2]; n];
         let bilan = g.mesurer(eta_initiale_m, &debit, &mut travail, masse_volumique_kg_m3)?;
         Ok(Self {
             grille: g,
@@ -344,5 +406,70 @@ impl Grille {
             iterations: 0,
             residu_relatif: 0.,
         })
+    }
+}
+
+#[cfg(test)]
+mod controles {
+    use super::*;
+
+    const PAS: Discretisation = Discretisation {
+        profondeur_m: 10.,
+        dx_m: 2.,
+        dz_m: 1.5,
+        dt_s: 1. / 32.,
+    };
+
+    #[test]
+    fn depart_en_mouvement_refuse_les_normales_pas_les_tangentes() {
+        let creer = |q: &[[f64; 2]]| {
+            CuveDispersiveP01::avec_debits_initiaux(PAS, 7, 5, &[0.; 35], q, 1025.)
+        };
+        let mut q = [[0.; 2]; 35];
+        q[6][1] = 0.02;
+        q[28][0] = -0.03;
+        let cuve = creer(&q).unwrap();
+        assert_eq!(cuve.debits_m2_s(), &q);
+        assert!(cuve.bilan().energie_j > 0.);
+        assert!(creer(&q[..34]).is_err());
+        for (i, axe, valeur) in [
+            (6, 0, 1e-15),
+            (28, 1, -1e-15),
+            (10, 1, f64::INFINITY),
+            (0, 0, f64::NAN),
+        ] {
+            let mut autre = q;
+            autre[i][axe] = valeur;
+            assert!(creer(&autre).is_err());
+        }
+    }
+
+    #[test]
+    fn adjoint_aux_bords_et_pente_affine_interieure() {
+        let (nx, nz) = (7, 5);
+        let g = Grille { nx, nz, pas: PAS };
+        let pente: Vec<_> = (0..nx * nz)
+            .map(|i| 3. * (i % nx) as f64 - 2.25 * (i / nx) as f64)
+            .collect();
+        let mut grad = vec![[0.; 2]; nx * nz];
+        g.gradient(&pente, &mut grad);
+        assert_eq!(grad[2 * nx + 3], [1.5, -1.5]);
+
+        // Champ non modal et impulsion sur chaque face : contrôle aussi les coins.
+        let eta: Vec<_> = (0..nx * nz)
+            .map(|i| ((17 * i + i * i) % 23) as f64 - 11.)
+            .collect();
+        g.gradient(&eta, &mut grad);
+        let mut q = vec![[0.; 2]; nx * nz];
+        let mut transpose = vec![0.; nx * nz];
+        for (i, face) in grad.iter().enumerate() {
+            for (axe, &attendu) in face.iter().enumerate() {
+                q[i][axe] = 1.;
+                g.transpose(&q, &mut transpose);
+                q[i][axe] = 0.;
+                assert!((produit(&eta, &transpose) - attendu).abs() < 1e-14);
+                assert!(transpose.iter().sum::<f64>().abs() < 1e-15);
+            }
+        }
     }
 }

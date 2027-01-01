@@ -53,7 +53,8 @@ pas une mesure sur le terrain. Ce défaut n'explique pas le canal axial.
 
 [Module Rust](../crates/physics/src/dispersion_p01.rs) et [pas de calcul](../crates/physics/src/dispersion_p01/cuve.rs).
 Linéaire, petite perturbation, profondeur d constante strictement positive,
-eau au repos initialement sans débit, pas de source, de courant, de viscosité,
+départ au repos ou avec débits de perturbation synchrones aux faces,
+pas de source, de courant de fond, de viscosité,
 de déferlement, de bathymétrie variable ni d'ouvrage. Pas de raccordement au site.
 Les valeurs de la cuve ne sont pas les champs du prototype. Le code refuse
 l'assèchement ; il ne sait pas démontrer que chaque mode d'une surface fournie
@@ -139,10 +140,15 @@ Ordre des arguments : période (s), profondeur (m), direction (°), Δx (m),
 Δz (m), Δt (s), trajet (m). Sortie CSV sur stdout. Compilation et quatre
 contrôles unitaires réussis : inversion de phase et permutation des axes,
 refus d'entrées, repos et refus sans publication, mode oblique sur **un pas**
-avec cotes, débits, parois, énergie et volume. Pas de campagne ni mesure de Kr.
-Suite : vérifier l'adjonction et plusieurs modes indépendants, puis à la
-reprise des campagnes mesurer la dérive cumulée, la réversibilité et la
-phase du miroir avant introduction de la source ouverte.
+avec cotes, débits, parois, énergie et volume. Ce premier lot ne mesure pas Kr.
+
+### Lot 1b · Propagation en cuve et miroir
+
+Deux contrôles unitaires supplémentaires vérifient l'adjonction aux bords,
+la pente intérieure et le démarrage en mouvement. Le [paquet en cuve](CUVE_P01.md)
+contrôle les deux débits, les cotes, les invariants, le retour temporel
+et la séparation sur 17 raies normales. Cas fermé uniquement. Prochaine
+preuve : phase et vitesse de groupe face à Airy avant toute source ouverte.
 
 ## Choix physiques et références
 
