@@ -25,6 +25,7 @@ pub mod caisson;
 pub mod cinematique;
 pub mod cummins_6dof;
 pub mod dean;
+pub mod dispersion_p01;
 pub mod erreur;
 pub mod eurotop;
 pub mod extremes;

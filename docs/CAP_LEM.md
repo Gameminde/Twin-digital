@@ -46,7 +46,14 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**Reprise : P01.2i**, après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
+**Reprise : P01.2, correction physique, lot 1a.** Lire d'abord le
+[registre des défauts, les équations et les limites](OPERATEUR_P01.md).
+Un opérateur linéaire en cuve fermée et un calcul de phase par raie sont
+disponibles dans `lem_physics::dispersion_p01`. Quatre contrôles unitaires,
+aucune qualification du site ni du miroir sur une série. Ne pas reprendre
+automatiquement les campagnes de raffinement de l'ancien opérateur.
+
+**Historique P01.2i** : après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
 [contrôle de l'onde normale](ONDE_NORMALE_P01.md), la
 [matrice d'absorption](ABSORPTION_P01.md), le [banc directionnel](DIRECTION_P01.md)
 et les contrôles [latéraux](LATERALES_P01.md), [axiaux](AXIAL_P01.md)
@@ -214,11 +221,10 @@ pas simulé. Ni validation en mer ni recalage du moteur du site.
 prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
 numérique seulement. Ne pas appliquer ces coefficients au site.
 
-**Suite** : isoler les effets de maille et de pas de temps sur cette
-prédiction. Garder les sondes de contrôle, les deux attentes et les
-seuils. Contrôler ensuite la réémission amont
-avant toute absorption active dispersive. En oblique, étudier séparément
-les parois et le profil de source.
+**Suite** : isoler les erreurs du modèle, de maille et de temps, vérifier
+les opérateurs adjoints, l'énergie et le couplage oblique en cuve avant de
+rouvrir le domaine. Garder les sondes de contrôle, les deux attentes et les
+seuils. Contrôler la réémission amont avant toute absorption active dispersive.
 
 **À la reprise de l'import terrain** : ouvrir localement des levés LEM en
 points irréguliers, sans ajouter les fichiers de terrain au dépôt. Accepter
