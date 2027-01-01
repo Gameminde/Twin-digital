@@ -29,7 +29,7 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 | --- | --- | --- |
 | P01.0 | Canal 1D, 3 grilles, 8 sondes, amplitudes et phases vérifiées | Cas réalisé, pas validation de site |
 | P01.1 | Contrat portable, données locales, cotes et sondes reproductibles, contrat d'exécution | a/b sur cas synthétiques ; campagne réelle et exécution hydraulique en attente |
-| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a à g : 5 bilans, paroi corrigée, 11 + 33 cas normaux, 17 calculs directionnels, 6 contrôles latéraux, 8 axiaux. Séparation directionnelle refusée, énergie partielle ; convergence et diffraction à qualifier |
+| P01.2 | Repos, génération, absorption, masse, énergie, convergence et diffraction 2D | a à h : 5 bilans, paroi corrigée, 11 + 33 cas normaux, 17 calculs directionnels, 6 contrôles latéraux, 8 axiaux et 36 essais de frontières. Séparation directionnelle refusée, énergie partielle ; convergence et diffraction à qualifier |
 | P01.3 | Même parcours 3D instrumenté, cohérence sonde / champ / rapport, station dédiée | Comparatif à faire |
 | P01.4 | Variantes paramétriques R/A/B, événements indépendants, incertitudes et rapport rejouable | À construire |
 | P01.5 | Manœuvre, amarrage, franchissement, morphologie et stabilité | Qualification distincte par métier |
@@ -46,10 +46,11 @@ cas est l'agitation portuaire, pas une prétention à valider tous les usages.
 
 ## Reprise
 
-**Reprise : P01.2h**, après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
+**Reprise : P01.2i**, après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
 [contrôle de l'onde normale](ONDE_NORMALE_P01.md), la
 [matrice d'absorption](ABSORPTION_P01.md), le [banc directionnel](DIRECTION_P01.md)
-et les contrôles [latéraux](LATERALES_P01.md) puis [axiaux](AXIAL_P01.md).
+et les contrôles [latéraux](LATERALES_P01.md), [axiaux](AXIAL_P01.md)
+puis des [frontières ouvertes et du miroir](FRONTIERES_P01.md).
 Le site reste à niveau fixe. Ouvrir **Canal d’essai** pour les trois calculs
 normaux, **Bassin de houle** pour le champ directionnel. Retour au site
 conserve l'étude en mémoire. Voir [la grammaire 3D](ATELIER_3D_LEM.md).
@@ -191,11 +192,16 @@ Sur le domaine étendu intermédiaire, élargir les éponges ramène le retour
 apparent de 13,10 à 1,73 %, avec un écart incident restant de +4,69 %.
 Ne pas généraliser au site ou aux quinze raies.
 
-**Prochain lot P01.2h** : contrôler chaque frontière ouverte séparément.
-Comparer plusieurs grilles et périodes, puis une paroi réfléchissante connue.
-Absorber la re-réflexion artificielle sans supprimer la réflexion de l'ouvrage.
-En oblique, étudier séparément les parois et le profil de source. Conserver
-les seuils, la fermeture énergétique et la diffraction dans la recette.
+**P01.2h** : [36 essais de frontières](FRONTIERES_P01.md), 24 séparations
+exploitables, 7 essais conformes à tous les critères internes. À 8 s et
+Δ = 8/3 m, retour de 1,39 % à vide et 98,00 % au mur à 384 m. Incident
+trop fort à vide, prédiction refusée à 6 s sur les deux mailles.
+
+**Prochain lot P01.2i** : vérifier le cas 6 s sur grille plus fine, isoler
+les erreurs de propagation et la sensibilité de l'incident à la source et
+au traitement amont. Conserver les deux positions du miroir, les sondes de
+contrôle et les seuils avant de tester une absorption active dispersive.
+En oblique, étudier séparément les parois et le profil de source.
 
 **Puis** : essai de diffraction.
 Contrôler les emprises de calcul avant de raccorder la grille au site ; poursuivre

@@ -209,6 +209,8 @@ pub struct SessionCelerisTempsReel {
 
     /// Mode cuve fermée imperméable (désactive éponges ouvertes, radiation de Sommerfeld et source externe pour bilans de masse stricts).
     parois_fermees: bool,
+    /// Banc plan uniquement : miroir en +Z, sans couper le générateur ni l'amont ouvert.
+    miroir_aval: bool,
     /// Compteur de pas consécutifs à $\Delta t$ constant pour l'ordre d'Adams-Bashforth (`AB1 -> AB2 -> AB3`).
     ab_streak: u64,
     /// Dernier facteur de subdivision dynamique CFL appliqué dans `avancer` (`>= 1`).
@@ -1037,6 +1039,7 @@ impl SessionCelerisTempsReel {
             composantes_wks,
             composantes_wks_ig,
             parois_fermees: false,
+            miroir_aval: false,
             ab_streak: 0,
             dernier_n_sub_cfl: 1,
             chambres_jarlan,
@@ -1173,6 +1176,7 @@ impl SessionCelerisTempsReel {
         let dx_f = self.dx_m as f32;
         let dz_f = self.dz_m as f32;
         let closed_tank = self.parois_fermees;
+        let miroir_aval = self.miroir_aval;
 
         // Rampe temporelle douce sur 1,5 période de pic
         let ramp_arg = (t / (self.cfg.tp_s as f32 * 1.5)).clamp(0.0, 1.0);
@@ -1290,7 +1294,7 @@ impl SessionCelerisTempsReel {
                                     )
                                 };
                                 let f_north = if iz + 2 >= nz {
-                                    if closed_tank {
+                                    if closed_tank || miroir_aval {
                                         0.0
                                     } else {
                                         flux_face_conservatif_kp07(
@@ -1488,7 +1492,7 @@ impl SessionCelerisTempsReel {
                                 };
                                 if h_d > 0.25
                                     && target_b < 0.08
-                                    && (closed_tank || (iz >= 2 && iz + 2 < nz))
+                                    && (closed_tank || (iz >= 2 && (miroir_aval || iz + 2 < nz)))
                                     && h0_r[ouest2] > 0.2
                                     && h0_r[est2] > 0.2
                                     && h0_r[sud2] > 0.2
@@ -1771,7 +1775,12 @@ impl SessionCelerisTempsReel {
                 }
                 let top_idx = (nz - 1) * nx + ix;
                 let h0_top = self.h0_repos[top_idx];
-                if h0_top > 0.25 {
+                if miroir_aval {
+                    // Symétrie autour de la face, à mi-distance des deux centres.
+                    self.eta_rel[top_idx] = self.eta_rel[top_idx - nx];
+                    self.px[top_idx] = self.px[top_idx - nx];
+                    self.pz[top_idx] = -self.pz[top_idx - nx];
+                } else if h0_top > 0.25 {
                     let c_top = (g * h0_top).sqrt();
                     let cour_top = (c_top * dt * inv_dz).clamp(0.0, 0.95);
                     self.eta_rel[top_idx] =

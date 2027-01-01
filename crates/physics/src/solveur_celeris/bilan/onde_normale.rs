@@ -11,6 +11,7 @@ use crate::terrain::Terrain;
 use std::f64::consts::{PI, TAU};
 
 pub mod absorption;
+pub mod frontieres;
 
 pub const PERIODE_S: f64 = 8.;
 pub const PROFONDEUR_M: f64 = 10.;
@@ -294,7 +295,7 @@ fn monter_banc(plan: &PlanCanal, k: f64) -> Result<BancCeleris, ErreurDomaine> {
         let x = (s.nx - 2) as f64 * s.dx_m;
         let z = (s.nz - 2) as f64 * s.dz_m;
         if (x - absorption::LARGEUR_M).abs() > 1e-9
-            || (z - absorption::LONGUEUR_M).abs() > 1e-9
+            || (z - (l - 2. * plan.origine)).abs() > 1e-9
             || (s.dz_m - 2. * plan.origine).abs() > 1e-9
         {
             return Err(erreur("emprise", z, "faces physiques du canal déplacées"));
