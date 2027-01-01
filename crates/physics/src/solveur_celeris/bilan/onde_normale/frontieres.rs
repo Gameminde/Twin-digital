@@ -61,6 +61,19 @@ pub fn matrice_frontieres() -> Vec<EssaiFrontiere> {
     essais
 }
 
+/// Même protocole que P01.2h, mais sur la troisième grille P01.2d à 6 s.
+pub fn matrice_fine_six_secondes() -> Vec<EssaiFrontiere> {
+    use LimiteAval::*;
+    let base = matrice_absorption()
+        .into_iter()
+        .find(|cas| cas.identifiant() == "t6_x128_e2")
+        .expect("référence fine P01.2d");
+    [Ouvert, AmontCourt, AvalCourt, OuvertDecale, Mur, MurDecale]
+        .into_iter()
+        .map(|variante| EssaiFrontiere { base, variante })
+        .collect()
+}
+
 pub struct EchantillonFrontiere {
     pub temps_s: f64,
     pub eta_m: [f64; N],
@@ -228,7 +241,10 @@ mod tests {
 
     #[test]
     fn controle_de_l_emprise_decalee() {
-        for essai in matrice_frontieres() {
+        for essai in matrice_frontieres()
+            .into_iter()
+            .chain(matrice_fine_six_secondes())
+        {
             if essai.variante != LimiteAval::OuvertDecale {
                 continue;
             }

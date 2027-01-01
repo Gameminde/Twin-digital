@@ -197,11 +197,23 @@ exploitables, 7 essais conformes à tous les critères internes. À 8 s et
 Δ = 8/3 m, retour de 1,39 % à vide et 98,00 % au mur à 384 m. Incident
 trop fort à vide, prédiction refusée à 6 s sur les deux mailles.
 
-**Prochain lot P01.2i** : vérifier le cas 6 s sur grille plus fine, isoler
-les erreurs de propagation et la sensibilité de l'incident à la source et
-au traitement amont. Conserver les deux positions du miroir, les sondes de
-contrôle et les seuils avant de tester une absorption active dispersive.
+**P01.2i en cours** : [première série sur grille de 2 m](FRONTIERES_P01.md).
+À 6 s, les six séparations passent ; le canal ouvert est conforme aux deux
+positions mais le retour au mur (94,18 et 94,53 %) reste inférieur à 95 %.
+Suite : isoler les pertes de trajet par des réseaux à plusieurs distances
+du mur, comparer phase fixe et mobile de la source à géométrie identique,
+puis contrôler le traitement amont. Conserver les deux positions du miroir,
+les sondes de contrôle et les seuils avant toute absorption active dispersive.
 En oblique, étudier séparément les parois et le profil de source.
+
+**À la reprise de l'import terrain** : ouvrir localement des levés LEM en
+points irréguliers, sans ajouter les fichiers de terrain au dépôt. Accepter
+les triplets séparés par espaces et les cinq colonnes identifiant, deux
+coordonnées, cote et code, avec aperçu et affectation explicite des colonnes.
+Vérifier projection, unités, signe et zéro vertical avant rattachement.
+Préserver les points bruts, les lacunes et les ruptures ; contrôler la
+surface interpolée sur points réservés avant toute grille hydraulique.
+Ne pas transformer silencieusement les vides en fond mesuré.
 
 **Puis** : essai de diffraction.
 Contrôler les emprises de calcul avant de raccorder la grille au site ; poursuivre

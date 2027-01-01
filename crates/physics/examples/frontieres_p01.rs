@@ -1,7 +1,10 @@
 //! Export P01.2h. Un répertoire neuf, une série par calcul et une synthèse ordonnée.
 use lem_physics::solveur_celeris::bilan::onde_normale::{
     AMPLITUDE_M,
-    frontieres::{EssaiFrontiere, POSITIONS_M, calculer_frontiere, matrice_frontieres},
+    frontieres::{
+        EssaiFrontiere, POSITIONS_M, calculer_frontiere, matrice_fine_six_secondes,
+        matrice_frontieres,
+    },
 };
 use std::{
     error::Error,
@@ -85,16 +88,23 @@ fn ecrire_frontiere(dir: &Path, essai: EssaiFrontiere) -> Result<String, Box<dyn
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let dir = std::env::args_os()
-        .nth(1)
-        .ok_or("répertoire de sortie requis")?;
+    let mut args = std::env::args_os().skip(1);
+    // La grille fine active déjà le parallélisme interne du solveur.
+    let (essais, simultanes, dir) = match args.next() {
+        Some(option) if option == "--fin-6s" => (matrice_fine_six_secondes(), 1, args.next()),
+        chemin => (matrice_frontieres(), 3, chemin),
+    };
+    let dir = dir.ok_or("répertoire de sortie requis")?;
+    if args.next().is_some() {
+        return Err("usage : frontieres_p01 [--fin-6s] sortie".into());
+    }
     let dir = Path::new(&dir);
     fs::create_dir(dir)?;
     let mut lignes = String::from(
         "cas;periode_s;dz_m;k_rad_m;longueur_m;amont_m;aval_m;miroir;determinant;residu;prediction;derive;incident_re_m;incident_im_m;retour_re_m;retour_im_m;kr;phase_deg;ecart_debit;pas;initial_m3;final_m3;sud_m3;nord_m3;source_m3;eponge_m3;defaut_max_m3;non_attribue_j;controle\n",
     );
     // Calculs indépendants, trois au plus, sans modifier le parallélisme du solveur.
-    for lot in matrice_frontieres().chunks(3) {
+    for lot in essais.chunks(simultanes) {
         std::thread::scope(|scope| -> Result<(), Box<dyn Error>> {
             let jobs: Vec<_> = lot
                 .iter()

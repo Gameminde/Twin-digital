@@ -5,7 +5,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const [dir, ref, ...extra] = process.argv.slice(2);
-assert(dir && ref && !extra.length, "node check-frontieres.mjs frontieres absorption");
+assert(dir && ref && (!extra.length || (extra.length<=2 && extra[0]==="--profils-6s")),
+  "node check-frontieres.mjs frontieres absorption [--profils-6s [grille-fine]]");
+const fin = extra[1];
 const tau = 2*Math.PI;
 const positions = [208,224,240,264,212,232,248,256,272];
 const variantes = ["ouvert","amont_court","aval_court","ouvert_376","mur","mur_376"];
@@ -176,10 +178,13 @@ function comparerPaires(ouvert, mur, court, murCourt, k) {
 }
 
 const synth = lireFrontiere(path.join(dir,"synthese.csv"),36);
+if (fin) synth.push(...lireFrontiere(path.join(fin,"synthese.csv"),6));
 let index=0, mesures=0, temoins=0, admissibles=0, conformes=0;
 const opt = ["incident_re_m","incident_im_m","retour_re_m","retour_im_m","kr","phase_deg","ecart_debit"];
 const historique = ["temps_s",...[1,2,3].flatMap(i=>Array.from({length:8},(_,j)=>"eta_L"+i+"_S"+(j+1)+"_m"))];
-for(const t of [6,8,10]) for (const x of [64,96]) {
+const plans = [6,8,10].flatMap(t=>[[t,64],[t,96]]);
+if (fin) plans.push([6,128]);
+for(const [t,x] of plans) {
   const base = "t"+t+"_x"+x;
   const controles = [];
   for (const v of variantes) {
@@ -203,7 +208,7 @@ for(const t of [6,8,10]) for (const x of [64,96]) {
       -number(s.source_m3)-number(s.eponge_m3);
     assert(Math.abs(delta)<=number(s.defaut_max_m3)+1e-9 && +s.defaut_max_m3<=.01);
     number(s.non_attribue_j);
-    const rows = lireFrontiere(path.join(dir,id+".csv"),12*t*32,colonnes);
+    const rows = lireFrontiere(path.join(x===128?fin:dir,id+".csv"),12*t*32,colonnes);
     rows.forEach(([time],i)=>assert.equal(time,120+i/32));
     mesures += rows.length*2*positions.length;
     if (v==="ouvert" || v==="aval_court") {
@@ -239,3 +244,88 @@ for(const t of [6,8,10]) for (const x of [64,96]) {
     "sensibilité : dk (%) / phase mur (°)", prop ? [prop.ecartK,prop.phaseMur].map(x=>x.toFixed(2)).join(" ") : "refus");
 }
 console.log({mesures,temoins,admissibles,conformes});
+
+// P01.2i : les profils P01.2d ne contiennent que la cote du dernier bloc.
+// Ne jamais en déduire le débit, la stabilité du réseau entier ou un verdict Kr.
+function controlerProfilSixSecondes() {
+  const profils = lireFrontiere(path.join(ref,"profils.csv"),4752);
+  const k = number(synth[0].k_rad_m);
+  for (const x of [64,96,128]) for (const e of [0,1,2]) {
+    const id = "t6_x"+x+"_e"+e, dz = 256/x;
+    const profil = profils.filter(p=>p.cas===id).map((p,i)=>{
+      const z = number(p.distance_depuis_face_amont_m);
+      near(z,(i+.5)*dz);
+      return {z,eta:[number(p.eta_re_m),number(p.eta_im_m)]};
+    });
+    assert.equal(profil.length,384/dz,id);
+    const interpoler = z=>{
+      const u = z/dz-.5, j = Math.floor(u), w = u-j;
+      return profil[j].eta.map((a,h)=>(1-w)*a+w*profil[j+1].eta[h]);
+    };
+    const serie = lireFrontiere(path.join(ref,id+".csv"),2304,historique);
+    serie.forEach((row,i)=>near(row[0],120+i/32));
+    for (const [j,z] of [128,144,160,184,...positions.slice(0,4)].entries()) {
+      const mesure = projectionFrontiere(serie,1,6,j+1);
+      near(norm(diff(mesure,interpoler(z))),0,1e-12);
+    }
+    const eta = positions.map(interpoler);
+    const fit = ajustementFrontiere(positions.map(z=>z-384),eta,k);
+    const controle = err(eta.slice(4),fit.pred.slice(4));
+    // Exclure tous les centres qui alimentent les quatre interpolations de calage.
+    const reserve = profil.filter(p=>p.z>=208 && p.z<=272 &&
+      positions.slice(0,4).every(z=>Math.abs(z-p.z)>=dz-1e-9));
+    assert(reserve.length>0);
+    const pred = reserve.map(({z})=>{
+      const a = rotate(fit.a,-k*(z-384)), b = rotate(fit.b,k*(z-384));
+      return a.map((v,i)=>v+b[i]);
+    });
+    const centres = err(reserve.map(p=>p.eta),pred);
+    if ((x!==128 || fin) && e!==0) {
+      const suffixe = e===1 ? "aval_court" : "ouvert";
+      const h = synth.find(s=>s.cas==="t6_x"+x+"_e2_"+suffixe);
+      near(controle,number(h.prediction));
+    }
+    console.log(id,"erreur de surface (%) : 5 sondes",(100*controle).toFixed(3),
+      "/",reserve.length,"centres",(100*centres).toFixed(3));
+  }
+}
+
+// Projection de la source prescrite seule, avant résolution. Ce rapport
+// n'est ni un coefficient de réflexion ni une correction des amplitudes.
+function projectionSourceP01() {
+  for (const t of [6,8,10]) {
+    const k = number(synth.find(s=>+s.periode_s===t).k_rad_m);
+    const beta = 80/(.55*tau/k)**2;
+    const reference = Math.sqrt(Math.PI/beta)*Math.exp(-k*k/(4*beta));
+    for (const x of [64,96,128]) {
+      const dz = 256/x;
+      const integrale = q=>{
+        let re=0, im=0;
+        for(let j=0;j<384/dz;j++){
+          const z = (j+.5)*dz-80, g = Math.exp(-beta*z*z);
+          if (g<=1e-4) continue;
+          re += dz*g*Math.cos(q*z);
+          im += dz*g*Math.sin(q*z);
+        }
+        near(im,0,1e-12);
+        return re/reference;
+      };
+      // Phase normale mobile : q = 0 vers +Z, 2k vers -Z. Fixe : ±k.
+      near(integrale(k),integrale(-k));
+      const ratios = [0,2*k,k].map(integrale);
+      if (x===128) {
+        const alpha = k*k/(4*beta);
+        near(ratios[0],Math.exp(alpha),1e-4);
+        near(ratios[1],Math.exp(-3*alpha),1e-4);
+        near(ratios[2],1,1e-4);
+      }
+      console.log("Source",t,"s, X",x,"mobile +Z / -Z / fixe :",
+        ratios.map(v=>v.toFixed(5)).join(" "));
+    }
+  }
+}
+
+if (extra.length) {
+  controlerProfilSixSecondes();
+  projectionSourceP01();
+}

@@ -169,7 +169,86 @@ clapotis exact, un débit inversé, une sonde réservée altérée, un mur mal
 localisé et une réponse amont synthétique connue. Il ne réintègre pas le
 solveur et ne reconstitue pas le bilan d'énergie à partir des neuf sondes.
 
-**Suite P01.2i :** lever les refus à 6 s et isoler l'effet du maillage, de la
-dispersion, de la source et de l'amortissement amont. Réutiliser le mur aux deux
-positions comme témoin de non-régression avant tout essai d'absorption active.
-Garder les cas obliques, la fermeture énergétique et la diffraction distincts.
+## P01.2i · Premier contrôle de raffinement à 6 s
+
+**Comparaison spatiale.** Relire les profils complexes du dernier bloc de
+[P01.2d](ABSORPTION_P01.md) pour les trois grilles et trois amortissements.
+Recalculer les huit sondes originales à partir des profils et les comparer
+à la projection des séries brutes (tolérance 10⁻¹² m). Appliquer aux mêmes
+profils les quatre points d'ajustement et les cinq sondes réservées de P01.2h.
+Puis comparer aux centres physiques du tronçon [208 ; 272] m non utilisés
+par les quatre interpolations d'ajustement. Chaque cellule du tableau donne
+les deux erreurs relatives en %, sondes / centres.
+
+| Δ (m) | Centres | Sans amortissement aval | λ/2 | λ |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 9 | 29,648 / 27,815 | 23,222 / 20,242 | 21,820 / 19,277 |
+| 8/3 | 17 | 10,284 / 10,599 | 6,996 / 5,755 | 6,691 / 5,495 |
+| 2 | 25 | 1,528 / 4,079 | 0,800 / 0,978 | 0,794 / 0,917 |
+
+Ces contrôles portent sur le **même** champ, pas sur des mesures indépendantes.
+Les centres retenus changent avec Δ. Aucune extrapolation à pas nul.
+La qualité d'ajustement ne dit pas si la frontière absorbe : même un retour
+important peut être bien représenté par deux ondes.
+
+**Six simulations supplémentaires.** Grille de 128 × 192 centres utiles à
+384 m, 128 × 188 à 376 m. Pas de 1/32 s, 6 144 pas, dont 2 304 instants de
+mesure. Sondes et critères inchangés. Le programme recalcule aussi les débits
+et les deux blocs, absents du profil historique. Les quatre contrôles de
+prédiction e1/e2 à Δ = 4 et 8/3 m et les deux à 2 m sont recoupés avec les
+profils archivés. Les deux expériences à 6 s à vide avec zone aval complète
+ou réduite retrouvent les séries aval de P01.2d à 10⁻¹² m près.
+
+| Essai | A (mm) | Kr (%) | Phase mur (°) | Prédiction (%) | Débit (%) | Contrôle |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Ouvert | 10,336 | 2,09 | s.o. | 0,79 | 1,05 | conforme |
+| Amont court | 10,972 | 2,09 | s.o. | 0,77 | 1,05 | incident |
+| Aval court | 10,334 | 11,24 | s.o. | 0,80 | 1,12 | retour |
+| Ouvert 376 | 10,336 | 1,92 | s.o. | 0,81 | 1,06 | conforme |
+| Mur | 10,316 | 94,18 | −2,85 | 1,17 | 1,32 | amplitude mur |
+| Mur 376 | 10,358 | 94,53 | −2,48 | 0,56 | 1,25 | amplitude mur |
+
+Six séparations exploitables, deux essais conformes. Le mur bloque le flux
+de masse mais le retour apparent reste sous 95 %. L'ajustement extrapole
+jusqu'au mur **sans amortissement** : il inclut donc les pertes de trajet.
+Ne pas conclure que le mur seul dissipe cet écart. Le résidu de déplacement
+vaut +0,37°. Gain amont exploratoire 0,236 %, écart de prédiction de
+l'incident à 376 m : 0,006 % à vide et 0,352 % avec mur.
+Au total h + première série i : 42 calculs, 30 séparations exploitables,
+9 conformités, 2 239 488 valeurs contrôlées et 165 888 comparaisons historiques.
+
+### Normalisation de la source
+
+Le [manuel FUNWAVE, § 1.3 et équations 34–35](https://www1.udel.edu/kirby/programs/nearcom/documents/funwave2d.pdf#page=14)
+sépare l'enveloppe gaussienne normale du signal variant tangentiellement à
+la source. En incidence normale la phase y est constante sur l'épaisseur.
+Le [banc LEM](../crates/physics/src/solveur_celeris/bilan/onde_normale.rs)
+conserve une phase variable en z et un gain proportionnel à 1/I(k), avec
+I(q) = √(π/β) exp(−q²/(4β)), β = 80/(0,55λ)².
+
+La modulation de phase déplace la transformée spatiale de la source vers k.
+Vers +Z elle échantillonne I(0), vers −Z I(2k), au lieu de I(±k) pour
+une phase normale fixe. Rapports à I(k) : exp(α) et exp(−3α), où
+α = k²/(4β). Pour Δ = 2 m, T = 6 s, la somme aux centres physiques,
+avec le seuil de troncature 10⁻⁴, donne **1,03802** et **0,89408**,
+contre **1,00000** à phase fixe. Le script confronte les trois intégrales
+discrètes aux limites continues sur la maille fine, pour les trois périodes.
+
+C'est une sensibilité du **forçage seul**, pas une correction de la vague.
+Les opérateurs de propagation, l'émission des deux côtés et le retour
+amont interviennent aussi. Ne pas diviser les résultats par 1,03802.
+Les essais à phase fixe de [P01.2c](ONDE_NORMALE_P01.md) ne constituent
+pas un étalonnage du présent domaine.
+
+### Reproduction du complément
+
+Après les deux commandes Rust de P01.2h, ajouter :
+
+```sh
+cargo run --locked --release -p lem-physics --example frontieres_p01 -- --fin-6s fin
+node scripts/analysis/check-frontieres.mjs frontieres matrice --profils-6s fin
+```
+
+Les calculs fins sont séquentiels entre essais car la grille mobilise déjà
+le parallélisme interne du solveur. Omettre le dernier argument `fin` pour
+ne comparer que les profils historiques aux 36 cas de P01.2h.
