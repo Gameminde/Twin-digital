@@ -54,14 +54,16 @@ sur un cas discriminant, le comparer à une référence indépendante, corriger
 la cause puis conserver ce cas comme non-régression. Ne pas ajuster les
 seuils, la maille ou un gain pour compenser une erreur de modèle.
 
-**Reprise : P01.2, correction physique, après le lot 1c.** Lire d'abord le
+**Reprise : P01.2, correction physique, après le lot 2a.** Lire d'abord le
 [registre des défauts, les équations et les limites](OPERATEUR_P01.md).
 Un opérateur linéaire en cuve fermée et un calcul de phase par raie sont
-disponibles dans `lem_physics::dispersion_p01`. Neuf contrôles unitaires,
+disponibles dans `lem_physics::dispersion_p01`. Dix-sept contrôles unitaires,
 un [paquet réfléchi en cuve fermée](CUVE_P01.md) avec retour temporel et
 contre-calcul des sondes. [Phase, vitesse de groupe et ordre supérieur](PROPAGATION_P01.md) :
 Padé réduit le biais des ondes courtes mais accroît le coût du système
-implicite. Ni site ni canal ouvert qualifiés. Ne pas reprendre
+implicite. [Canal normal et travail des frontières](ECHANGES_P01.md) :
+à 6 s, contrôles sur 384 et 376 m avec deux attentes et un témoin
+désaccordé. Ni qualification générale du canal ni validation de site. Ne pas reprendre
 automatiquement les campagnes de raffinement de l'ancien opérateur.
 
 **Historique P01.2i** : après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
@@ -232,12 +234,13 @@ pas simulé. Ni validation en mer ni recalage du moteur du site.
 prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
 numérique seulement. Ne pas appliquer ces coefficients au site.
 
-**Suite, lot 2** : établir le bilan discret du travail de la source et des
-flux de sortie, vérifier chaque terme isolément avant de combiner la
-génération et l'absorption. Surveiller le conditionnement avant changement
+**Suite, lot 2b** : prédire le retour hors accord et la réémission amont,
+vérifier la sensibilité aux pas et aux autres réseaux. Préparer l'extension
+à la bande utile et aux modes transversaux ; l'accord 2a concerne seulement
+le mode uniforme et une période. Surveiller le conditionnement avant changement
 d'échelle ; ne pas adopter Padé par défaut sans budget d'erreur. Garder les
 sondes de contrôle, les deux longueurs, les deux attentes et les
-seuils. Contrôler la réémission amont avant toute absorption active dispersive.
+seuils.
 
 **À la reprise de l'import terrain** : ouvrir localement des levés LEM en
 points irréguliers, sans ajouter les fichiers de terrain au dépôt. Accepter

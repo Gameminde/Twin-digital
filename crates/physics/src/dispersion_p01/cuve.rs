@@ -3,6 +3,9 @@
 
 use super::{CORRECTION, Discretisation, ErreurDomaine, G, LoiDispersion, MODELE, positif};
 
+mod canal;
+pub use canal::{AccordP01, BordP01, CanalP01, EchangeBordP01, PasCanalP01};
+
 #[derive(Clone, Copy)]
 struct Grille {
     nx: usize,
@@ -372,11 +375,15 @@ impl CuveDispersiveP01 {
 
     /// Un point milieu implicite. Aucune mise à jour partielle en cas de refus.
     pub fn avancer_un_pas(&mut self) -> Result<BilanCuve, ErreurDomaine> {
-        self.pas_implicite()
+        self.pas_implicite(None)
+            .map(|(bilan, _)| bilan)
             .map_err(|e| self.grille.loi.attribuer(e))
     }
 
-    fn pas_implicite(&mut self) -> Result<BilanCuve, ErreurDomaine> {
+    fn pas_implicite(
+        &mut self,
+        entree: Option<canal::Entree<'_>>,
+    ) -> Result<(BilanCuve, Option<PasCanalP01>), ErreurDomaine> {
         let g = self.grille;
         let w = &mut self.travail;
         let d = g.pas.profondeur_m;
@@ -391,6 +398,11 @@ impl CuveDispersiveP01 {
         for (s, &eta) in w.second.iter_mut().zip(&self.eta) {
             *s = eta + 0.5 * dt * *s;
         }
+        let flux = if let Some(e) = &entree {
+            e.demi_pas(g, &mut w.second)?
+        } else {
+            [0.; 2]
+        };
         g.laplacien_positif(&w.second, &mut w.lap, &mut w.gradient);
         for (s, &l) in w.second.iter_mut().zip(&w.lap) {
             *s += c.n1 * d * d * l;
@@ -414,6 +426,9 @@ impl CuveDispersiveP01 {
         for (s, &eta) in self.eta_suivante.iter_mut().zip(&self.eta) {
             *s = eta + dt * *s;
         }
+        if let Some(e) = &entree {
+            e.appliquer(g, flux, &mut self.eta_suivante);
+        }
         let mut bilan = g.mesurer(
             &self.eta_suivante,
             &self.debit_suivant,
@@ -423,10 +438,16 @@ impl CuveDispersiveP01 {
         bilan.temps_s = t;
         bilan.iterations = iterations;
         bilan.residu_relatif = residu;
+        // Le bilan d'échange doit être valide avant de publier le nouvel état.
+        let canal = if let Some(e) = entree {
+            Some(e.mesurer_echanges(self, flux, bilan)?)
+        } else {
+            None
+        };
         std::mem::swap(&mut self.eta, &mut self.eta_suivante);
         std::mem::swap(&mut self.debit, &mut self.debit_suivant);
         self.bilan = bilan;
-        Ok(bilan)
+        Ok((bilan, canal))
     }
 }
 

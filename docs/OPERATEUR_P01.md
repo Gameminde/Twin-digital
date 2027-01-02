@@ -155,7 +155,15 @@ et la séparation sur 17 raies normales. Cas fermé uniquement.
 peut utiliser Padé [2/2] en (kd)². Le cas à 5 s montre pourquoi raffiner
 la maille seule ne corrige pas le biais de MS92. La nouvelle formulation
 est plus coûteuse ; son bilan a été contrôlé en cuve, pas en domaine ouvert.
-Étape suivante : travail de la source et flux aux frontières.
+
+### Lot 2a · Travail, sortie et réflexion normale
+
+[Bilan discret et accord à 6 s](ECHANGES_P01.md) : ports de débit
+uniforme aux deux extrémités, source volumique, charge passive avec
+stockage et commande. À vide, le témoin sans mémoire renvoie environ
+64 % malgré le bilan fermé. La charge accordée passe les contrôles à 6 s
+sur les deux longueurs et conserve le retour du miroir. Ne pas conclure
+pour une autre bande ou une incidence oblique.
 
 ## Choix physiques et références
 
