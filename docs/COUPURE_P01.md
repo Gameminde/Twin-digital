@@ -102,8 +102,5 @@ guidés à la surface de l'eau](https://journals.aps.org/prl/abstract/10.1103/Ph
 et [University of Delaware, propagation en canal rectangulaire](https://bpb-us-w2.wpmucdn.com/sites.udel.edu/dist/0/7241/files/2018/03/CACR-94-11-1xanivh.pdf#page=85).
 Ces travaux motivent le choix modal, pas les seuils ni les résultats LEM.
 
-**Suite 2f :** établir d'abord le travail d'un port sur un seul cosinus
-non uniforme. Exiger l'adjonction dépôt/lecture avec la bonne norme
-(B pour m = 0, B/2 sinon), l'absence de fuite intermodale et un témoin
-de débit sans charge. Dériver ensuite l'impédance et sa passivité avant
-tout essai d'absorption oblique. Ne pas réutiliser le gain normal.
+**Suite 2f :** [travail d'un port sur un seul cosinus non uniforme](PORT_MODAL_P01.md).
+Débit imposé sans charge ; ne pas réutiliser le gain normal.

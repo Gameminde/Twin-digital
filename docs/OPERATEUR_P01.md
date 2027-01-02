@@ -201,6 +201,13 @@ Le test temporel montre qu'une oscillation numérique de moyenne nulle
 sur la largeur est invisible aux deux ports actuels, même ouverts.
 La fonction de diagnostic ne modifie pas les frontières.
 
+### Lot 2f · Débit modal imposé
+
+[Projection adjointe et contrôle des champs](PORT_MODAL_P01.md).
+Le port modal ponctuel de Rust échange du travail sans transférer de
+volume net. Six contrôles temporels par décomposition en cosinus, avec
+deux commandes indépendantes. Aucune charge absorbante sur ce nouveau port.
+
 ## Choix physiques et références
 
 - [MIT, ondes de gravité](https://ocw.mit.edu/courses/12-802-wave-motion-in-the-ocean-and-the-atmosphere-spring-2008/fca533a5edb5f5d3e975ec4c2e63019f_MIT12_802S08_lec03.pdf#page=8) : ω² = gk tanh(kd), référence linéaire sans courant.

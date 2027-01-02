@@ -29,6 +29,152 @@ fn verifier(p: PasCanalP01) {
 }
 
 #[test]
+fn port_modal_equivaut_aux_sources_locales_des_deux_bords() {
+    let eta: Vec<_> = (0..NX * NZ).map(|j| 0.002 * (j as f64).cos()).collect();
+    for loi in LOIS {
+        for m in [1, 2, NX - 1] {
+            let mut canal = CanalModalP01::nouveau(cuve(loi, &eta), m).unwrap();
+            let mut temoin = CanalP01::nouveau(cuve(loi, &eta)).unwrap();
+            for (qa, qb) in [(-0.017, 0.), (0., 0.009), (0.012, -0.018)] {
+                let mut source = [0.; NX * NZ];
+                for i in 0..NX {
+                    let x = PAS.dx_m * (i as f64 + 0.5);
+                    let forme = (PI * m as f64 * x / LARGEUR).cos();
+                    source[i] = -qa * forme / PAS.dz_m;
+                    source[(NZ - 1) * NX + i] = -qb * forme / PAS.dz_m;
+                }
+                let p = canal.avancer(qa, qb).unwrap();
+                let reference = temoin.avancer(MUR, MUR, Some(&source)).unwrap();
+                verifier(p);
+                assert!(
+                    (reference.travail_source_j
+                        + p.amont.energie_sortante_j
+                        + p.aval.energie_sortante_j)
+                        .abs()
+                        < 1e-10
+                );
+                assert!(reference.volume_source_m3.abs() < 1e-15);
+                assert_eq!(p.travail_source_j, 0.);
+                for (a, b) in canal.cuve().eta_m().iter().zip(temoin.cuve().eta_m()) {
+                    assert!((a - b).abs() < 1e-12);
+                }
+                for (a, b) in canal
+                    .cuve()
+                    .debits_m2_s()
+                    .iter()
+                    .zip(temoin.cuve().debits_m2_s())
+                {
+                    assert!((a[0] - b[0]).abs().max((a[1] - b[1]).abs()) < 1e-11);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn port_modal_refus_sans_publication() {
+    for loi in LOIS {
+        let creer = |m| CanalModalP01::nouveau(cuve(loi, &[0.; NX * NZ]), m);
+        for m in [0, NX, usize::MAX] {
+            assert_eq!(creer(m).err().unwrap().modele, loi.identifiant());
+        }
+        let mut canal = creer(2).unwrap();
+        let mut temoin = creer(2).unwrap();
+        for (qa, qb) in [(f64::INFINITY, 0.), (0., f64::NAN), (0., 1000.)] {
+            let erreur = canal.avancer(qa, qb).unwrap_err();
+            assert_eq!(erreur.modele, loi.identifiant());
+            assert_eq!(canal.cuve().bilan().temps_s, 0.);
+            assert_eq!(canal.cuve().eta_m(), &[0.; NX * NZ]);
+            assert_eq!(canal.cuve().debits_m2_s(), &[[0.; 2]; NX * NZ]);
+        }
+        verifier(canal.avancer(-0.02, 0.01).unwrap());
+        temoin.avancer(-0.02, 0.01).unwrap();
+        assert_eq!(canal.cuve().eta_m(), temoin.cuve().eta_m());
+    }
+}
+
+#[test]
+fn port_modal_contre_calcul_spectral_sans_fuite() {
+    // Référence indépendante : un oscillateur scalaire par cosinus en Z.
+    // Ne réutiliser ni le gradient, ni les poids, ni le solveur itératif.
+    let dt = PAS.dt_s;
+    let d = PAS.profondeur_m;
+    let face = |a: f64, h: f64| (2.25 * (a / 2.).sin() - (1.5 * a).sin() / 12.) / h;
+    for loi in LOIS {
+        for m in [1, 2, NX - 1] {
+            let mut canal = CanalModalP01::nouveau(cuve(loi, &[0.; NX * NZ]), m).unwrap();
+            let ax = PI * m as f64 / NX as f64;
+            let sx = face(ax, PAS.dx_m);
+            let mut cote = [0.; NZ];
+            let mut potentiel = [0.; NZ];
+            let mut travail = [0.; 2];
+            for pas in 0..64 {
+                let qa = if pas < 16 { -0.025 } else { 0. };
+                let qb = if (8..24).contains(&pas) { 0.011 } else { 0. };
+                let mut e = [0.; 2];
+                let mut energie = 0.;
+                let mut champ = [[0.; 3]; NZ];
+                for j in 0..NZ {
+                    let az = PI * j as f64 / NZ as f64;
+                    let sz = face(az, PAS.dz_m);
+                    let norme = ((if j == 0 { 1. } else { 2. }) / NZ as f64).sqrt();
+                    let base = |z: usize| norme * (az * (z as f64 + 0.5)).cos();
+                    let l = sx * sx + sz * sz;
+                    let y = d * d * l;
+                    let (n, den) = match loi {
+                        LoiDispersion::Ms92 => (1. + y / 15., 1. + 0.4 * y),
+                        LoiDispersion::Pade22 => (
+                            (945. + 105. * y + y * y) / 945.,
+                            (63. + 28. * y + y * y) / 63.,
+                        ),
+                    };
+                    let r = G * d * n / den;
+                    let b = -(qa * base(0) + qb * base(NZ - 1)) / PAS.dz_m;
+                    let milieu =
+                        (cote[j] + dt / 2. * (l * potentiel[j] + b)) / (1. + dt * dt * l * r / 4.);
+                    cote[j] = 2. * milieu - cote[j];
+                    potentiel[j] -= dt * r * milieu;
+                    e[0] += base(0) * n * milieu;
+                    e[1] += base(NZ - 1) * n * milieu;
+                    energie += G * n * cote[j].powi(2) + den * l * potentiel[j].powi(2) / d;
+                    for (z, a) in champ.iter_mut().enumerate() {
+                        a[0] += base(z) * cote[j];
+                        a[1] -= base(z) * sx * potentiel[j];
+                        a[2] -= norme * (az * (z + 1) as f64).sin() * sz * potentiel[j];
+                    }
+                }
+                let p = canal.avancer(qa, qb).unwrap();
+                verifier(p);
+                assert!(p.etat.anomalie_volume_m3.abs() < 1e-12);
+                let attendu = RHO * LARGEUR * PAS.dz_m * energie / 4.;
+                assert!((p.etat.energie_j - attendu).abs() < 1e-9);
+                for (i, (bord, q)) in [(p.amont, qa), (p.aval, qb)].into_iter().enumerate() {
+                    let w = RHO * G * dt * LARGEUR / 2. * q * e[i];
+                    assert_eq!(bord.volume_sortant_m3, 0.);
+                    assert_eq!(bord.debit_sortant_m2_s, q);
+                    assert!((bord.effort_m - e[i]).abs() < 1e-11);
+                    assert!((bord.energie_sortante_j - w).abs() < 1e-9);
+                    travail[i] += bord.energie_sortante_j;
+                }
+                // Cote et débit Z en cosinus aux centres, débit X en sinus aux faces.
+                for (i, &eta) in canal.cuve().eta_m().iter().enumerate() {
+                    let [h, u, v] = champ[i / NX];
+                    let x = (i % NX) as f64;
+                    let phi = (ax * (x + 0.5)).cos();
+                    let [qx, qz] = canal.cuve().debits_m2_s()[i];
+                    assert!((eta - h * phi).abs() < 1e-11);
+                    assert!((qx - u * (ax * (x + 1.)).sin()).abs() < 1e-10);
+                    assert!((qz - v * phi).abs() < 1e-10);
+                }
+            }
+            let energie = canal.cuve().bilan().energie_j;
+            assert!(energie > 1. && (energie + travail[0] + travail[1]).abs() < 1e-9);
+            println!("{loi:?} m={m} E={energie:.12} J, travaux={travail:?} J");
+        }
+    }
+}
+
+#[test]
 fn port_reparti_residu_gain_et_emprise_sans_troncature() {
     for (h, attendu) in [(2., 0.006441381), (1., 0.001700208), (0.5, 0.000431193)] {
         let nz = (376. / h) as usize;

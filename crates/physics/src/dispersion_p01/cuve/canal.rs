@@ -1,4 +1,4 @@
-//! Couplage de deux débits uniformes aux extrémités Z d'une cuve.
+//! Couplage de deux débits aux extrémités Z d'une cuve.
 //! L'intérieur reste celui de la cuve. Les débits des ports sont distincts
 //! des faces internes. Dérivation et limites : docs/ECHANGES_P01.md.
 use super::{BilanCuve, CuveDispersiveP01, ErreurDomaine, G, Grille, erreur};
@@ -6,10 +6,12 @@ use crate::dispersion_p01::symbole_face;
 use std::f64::consts::PI;
 
 mod accord;
+mod modal;
 mod reparti;
 #[cfg(test)]
 mod tests;
 pub use accord::AccordP01;
+pub use modal::CanalModalP01;
 pub use reparti::{CanalRepartiP01, CommandeRepartieP01};
 
 #[derive(Clone, Copy, Debug)]
@@ -66,9 +68,11 @@ impl BordP01 {
 
 #[derive(Clone, Copy, Debug)]
 pub struct EchangeBordP01 {
-    /// Moyenne sur la largeur de Nη au point milieu, pas une sonde de cote.
+    /// Coefficient de Nη au point milieu (moyenne pour le mode uniforme).
     pub effort_m: f64,
+    /// Coefficient du débit sortant, à multiplier par le profil transversal.
     pub debit_sortant_m2_s: f64,
+    /// Intégrale sur toute la largeur, nulle pour un cosinus non uniforme.
     pub volume_sortant_m3: f64,
     /// Travail algébrique exporté pendant ce pas, dans la métrique du modèle.
     pub energie_sortante_j: f64,
@@ -156,11 +160,19 @@ impl CanalP01 {
     }
 }
 
-// H = ND/(D+rLN). Les deux ports sont symétriques en Z, uniformes en X.
+// Les deux ports sont symétriques en Z et partagent le même profil en X.
 struct Projection {
-    poids: Vec<f64>,    // p, de la première rangée vers l'intérieur
-    trace: Vec<f64>,    // H p
-    couplage: [f64; 2], // pᵀ H p et pᵀ H p_miroir
+    poids: Vec<f64>, // p, de la première rangée vers l'intérieur
+    profil: Profil,
+}
+
+enum Profil {
+    Uniforme {
+        trace: Vec<f64>,    // H p, H = ND/(D+rLN)
+        couplage: [f64; 2], // pᵀ H p et pᵀ H p_miroir
+    },
+    // Pas de réponse de charge précalculée pour les débits imposés.
+    Cosinus(Vec<f64>),
 }
 
 fn trace_amont(g: Grille, filtre: Option<&[f64]>) -> Result<Projection, ErreurDomaine> {
@@ -213,8 +225,10 @@ fn trace_amont(g: Grille, filtre: Option<&[f64]>) -> Result<Projection, ErreurDo
     }
     Ok(Projection {
         poids: depot,
-        trace,
-        couplage: [direct, croise],
+        profil: Profil::Uniforme {
+            trace,
+            couplage: [direct, croise],
+        },
     })
 }
 
@@ -264,8 +278,18 @@ impl Entree<'_> {
         for (j, &poids) in self.trace.poids.iter().enumerate() {
             for (z, flux) in [(j, q[0]), (g.nz - 1 - j, q[1])] {
                 let variation = dt * flux / g.pas.dz_m * poids;
-                for v in &mut eta[z * g.nx..(z + 1) * g.nx] {
-                    *v -= variation;
+                let ligne = &mut eta[z * g.nx..(z + 1) * g.nx];
+                match &self.trace.profil {
+                    Profil::Uniforme { .. } => {
+                        for v in ligne {
+                            *v -= variation;
+                        }
+                    }
+                    Profil::Cosinus(phi) => {
+                        for (v, &p) in ligne.iter_mut().zip(phi) {
+                            *v -= variation * p;
+                        }
+                    }
                 }
             }
         }
@@ -291,14 +315,21 @@ impl Entree<'_> {
         let q = if ya == 0. && yb == 0. {
             [qa, qb]
         } else {
+            let Profil::Uniforme { trace, couplage } = &self.trace.profil else {
+                return Err(erreur(
+                    "charge_modale",
+                    ya.max(yb),
+                    "débits imposés uniquement",
+                ));
+            };
             let mut ea = 0.;
             let mut eb = 0.;
             for (z, ligne) in libre.chunks_exact(g.nx).enumerate() {
                 let moyenne = ligne.iter().sum::<f64>() / g.nx as f64;
-                ea += self.trace.trace[z] * moyenne;
-                eb += self.trace.trace[g.nz - 1 - z] * moyenne;
+                ea += trace[z] * moyenne;
+                eb += trace[g.nz - 1 - z] * moyenne;
             }
-            let [u, v] = self.trace.couplage.map(|x| a / g.pas.dz_m * x);
+            let [u, v] = couplage.map(|x| a / g.pas.dz_m * x);
             // q = q_imposé + Y(e_libre - H_bord q). Normaliser chaque
             // ligne pour conserver les entrées imposées même à forte charge.
             let da = 1. + ya * u;
@@ -366,15 +397,29 @@ impl Entree<'_> {
                 .enumerate()
                 .map(|(j, poids)| {
                     let z = if index == 0 { j } else { g.nz - 1 - j };
-                    poids * (w.second[z * g.nx..(z + 1) * g.nx].iter().sum::<f64>() / g.nx as f64)
+                    let ligne = &w.second[z * g.nx..(z + 1) * g.nx];
+                    let coefficient = match &self.trace.profil {
+                        Profil::Uniforme { .. } => ligne.iter().sum::<f64>() / g.nx as f64,
+                        Profil::Cosinus(phi) => 2. * super::produit(ligne, phi) / g.nx as f64,
+                    };
+                    poids * coefficient
                 })
                 .sum();
             let q = flux[index];
             let effort_initial_m = self.memoire[index];
             let (impose, y) = self.bords[index].loi_milieu(dt, effort_initial_m)?;
             let defaut = q - (impose + y * effort_m);
-            let volume = dt * g.pas.dx_m * g.nx as f64 * q;
-            let energie = volume * rho_g * effort_m;
+            // Volume : intégrale de φ. Travail : intégrale de φ².
+            let largeur = g.pas.dx_m * g.nx as f64;
+            let (volume, norme) = match self.trace.profil {
+                Profil::Uniforme { .. } => (dt * g.pas.dx_m * g.nx as f64 * q, largeur),
+                Profil::Cosinus(_) => (0., largeur / 2.),
+            };
+            let facteur = norme * rho_g;
+            let energie = match self.trace.profil {
+                Profil::Uniforme { .. } => volume * rho_g * effort_m,
+                Profil::Cosinus(_) => dt * facteur * q * effort_m,
+            };
             if ![effort_m, defaut, volume, energie]
                 .iter()
                 .all(|v| v.is_finite())
@@ -385,8 +430,6 @@ impl Entree<'_> {
                     "bilan de bord non représentable",
                 ));
             }
-            let largeur = g.pas.dx_m * g.nx as f64;
-            let facteur = largeur * rho_g;
             let (effort_final_m, variation_stock_j, energie_absorbee_j, travail_commande_j) =
                 match self.bords[index] {
                     Fermeture::Relaxation { c0, tau, injection } => {

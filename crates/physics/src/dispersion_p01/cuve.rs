@@ -5,7 +5,8 @@ use super::{CORRECTION, Discretisation, ErreurDomaine, G, LoiDispersion, MODELE,
 
 mod canal;
 pub use canal::{
-    AccordP01, BordP01, CanalP01, CanalRepartiP01, CommandeRepartieP01, EchangeBordP01, PasCanalP01,
+    AccordP01, BordP01, CanalModalP01, CanalP01, CanalRepartiP01, CommandeRepartieP01,
+    EchangeBordP01, PasCanalP01,
 };
 
 #[derive(Clone, Copy)]

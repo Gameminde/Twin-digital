@@ -54,10 +54,10 @@ sur un cas discriminant, le comparer à une référence indépendante, corriger
 la cause puis conserver ce cas comme non-régression. Ne pas ajuster les
 seuils, la maille ou un gain pour compenser une erreur de modèle.
 
-**Reprise : P01.2, correction physique, après le lot 2e.** Lire d'abord le
+**Reprise : P01.2, correction physique, après le lot 2f.** Lire d'abord le
 [registre des défauts, les équations et les limites](OPERATEUR_P01.md).
 Un opérateur linéaire en cuve fermée et un calcul de phase par raie sont
-disponibles dans `lem_physics::dispersion_p01`. Vingt-cinq contrôles unitaires,
+disponibles dans `lem_physics::dispersion_p01`. Vingt-huit contrôles unitaires,
 un [paquet réfléchi en cuve fermée](CUVE_P01.md) avec retour temporel et
 contre-calcul des sondes. [Phase, vitesse de groupe et ordre supérieur](PROPAGATION_P01.md) :
 Padé réduit le biais des ondes courtes mais accroît le coût du système
@@ -76,6 +76,8 @@ sous le seuil à 24 m uniquement pour ces cas.
 [Coupure transversale](COUPURE_P01.md) : désaccords Airy/grille dans
 les deux sens et mode numérique invisible au port moyen confirmé en temps.
 Ne pas utiliser cette frontière pour l'oblique.
+[Port modal à débit imposé](PORT_MODAL_P01.md) : travail sans volume net,
+trois modes sur deux lois, sans charge ni fuite détectée dans les champs.
 Ni qualification générale du canal ni validation de site. Ne pas reprendre
 automatiquement les campagnes de raffinement de l'ancien opérateur.
 
@@ -247,11 +249,10 @@ pas simulé. Ni validation en mer ni recalage du moteur du site.
 prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
 numérique seulement. Ne pas appliquer ces coefficients au site.
 
-**Suite, lot 2f** : [travail d'un port sur un seul mode non uniforme](COUPURE_P01.md).
-Établir la projection et son adjoint, avec norme B/2 au lieu de B.
-Vérifier un débit imposé, le travail, la conservation et l'absence de
-fuite vers les autres modes. Conserver le témoin de port moyen aveugle.
-Pas d'absorption oblique avant dérivation de l'impédance et de sa passivité.
+**Suite, lot 2g** : dériver l'impédance du demi-guide à indice fixé et
+la passivité d'une fermeture avant tout essai d'absorption oblique.
+Contre-calcul en cuve finie, coupure explicite, témoin du gain normal.
+Conserver le témoin de port moyen aveugle.
 Surveiller le conditionnement avant changement d'échelle ; ne pas adopter
 Padé par défaut sans budget d'erreur.
 
