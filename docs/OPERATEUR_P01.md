@@ -165,6 +165,15 @@ stockage et commande. À vide, le témoin sans mémoire renvoie environ
 sur les deux longueurs et conserve le retour du miroir. Ne pas conclure
 pour une autre bande ou une incidence oblique.
 
+### Lot 2b · Réémission et sensibilité à la maille
+
+[Contre-calcul, contrôles temporels et proposition pour 2c](REEMISSION_P01.md).
+Le réglage ponctuel à 6 s est refusé pour une bande : environ 30 % de retour
+à 8 s, aussi bien à la sortie qu'au générateur. La réactance locale comporte
+un terme en 1/Δz. À 120 s, le premier retour au réseau amont peut encore
+être transitoire, même avec un mur parfait. Aucun coefficient dans ce cas.
+Le port réparti n'est pour l'instant qu'un candidat en régime harmonique.
+
 ## Choix physiques et références
 
 - [MIT, ondes de gravité](https://ocw.mit.edu/courses/12-802-wave-motion-in-the-ocean-and-the-atmosphere-spring-2008/fca533a5edb5f5d3e975ec4c2e63019f_MIT12_802S08_lec03.pdf#page=8) : ω² = gk tanh(kd), référence linéaire sans courant.

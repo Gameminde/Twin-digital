@@ -57,6 +57,44 @@ fn accord_normal_vs_reponse_harmonique_independante_et_stockage() {
 }
 
 #[test]
+fn retour_normal_au_mur_hors_accord_et_independant_de_la_commande() {
+    let grille = Discretisation {
+        profondeur_m: 10.,
+        dz_m: 2.,
+        dx_m: 64.,
+        ..PAS
+    };
+    let cuve = CuveDispersiveP01::sans_debit_initial(grille, 4, 192, &[0.; 768], RHO).unwrap();
+    let canal = CanalP01::nouveau(cuve).unwrap();
+    let charge = canal.accord_normal(6.).unwrap();
+    assert_eq!(
+        canal.retour_normal(6., charge.bord(0.)).unwrap().module(),
+        0.
+    );
+    let r = canal.retour_normal(8., charge.bord(0.)).unwrap();
+    // Deux entrées indépendantes de la cuve finie, voir check_echanges_p01.py.
+    assert!((r.re - 0.2879461533).abs() < 1e-9);
+    assert!((r.im + 0.0952822120).abs() < 1e-9);
+    assert_eq!(r, canal.retour_normal(8., charge.bord(-0.1)).unwrap());
+    for bord in [MUR, BordP01::DebitSortant { debit_m2_s: 0.1 }] {
+        let r = canal.retour_normal(8., bord).unwrap();
+        assert_eq!((r.re, r.im), (1., 0.));
+    }
+    assert!(canal.retour_normal(2., MUR).is_err());
+    assert!(canal.retour_normal(8., charge.bord(f64::NAN)).is_err());
+    assert!(
+        canal
+            .retour_normal(
+                8.,
+                BordP01::Charge {
+                    admittance_m_s: -1.
+                }
+            )
+            .is_err()
+    );
+}
+
+#[test]
 fn memoire_continue_et_pas_refuse_sans_modification_du_stock() {
     let mut canal = CanalP01::nouveau(cuve(LoiDispersion::Ms92, &[0.; NX * NZ])).unwrap();
     let accord = canal.accord_normal(6.).unwrap();

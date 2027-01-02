@@ -6,6 +6,11 @@ environ 64 % de l'amplitude tout en respectant le bilan d'énergie. Il ne
 faut donc pas choisir une frontière sur la seule décroissance de l'énergie.
 Les chiffres [C] sont des contrôles du modèle [NV], pas une validation de site.
 
+**Suite :** le [lot 2b](REEMISSION_P01.md) ajoute deux réseaux et mesure
+la réémission. Les résultats ci-dessous concernent le seul réseau historique.
+Le vérificateur distingue les archives à neuf sondes des nouveaux fichiers
+à 27 sondes. À 8 s le réglage ponctuel à 6 s est refusé.
+
 ## Expérience
 
 [Banc Rust](../crates/physics/examples/echanges_p01.rs), [contrôle NumPy](../scripts/analysis/check_echanges_p01.py).

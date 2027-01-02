@@ -1,6 +1,7 @@
 //! Réponse harmonique d'une demi-grille, à incidence normale. On soustrait
 //! analytiquement le pôle propagatif avant la quadrature de la partie locale.
 use super::{BordP01, CanalP01, ErreurDomaine, G, PI, erreur};
+use crate::bassin::Complexe;
 use crate::dispersion_p01::symbole_face;
 
 #[derive(Clone, Copy, Debug)]
@@ -54,6 +55,38 @@ fn divisee(p: &[f64], b0: f64) -> Vec<f64> {
 }
 
 impl CanalP01 {
+    /// Rapport complexe renvoyé/incident à la face, exp(+iωt), mode normal.
+    /// Réponse incrémentale à commande inchangée, hors allers-retours du canal.
+    pub fn retour_normal(&self, periode_s: f64, bord: BordP01) -> Result<Complexe, ErreurDomaine> {
+        let g = self.cuve.grille;
+        let dt = g.pas.dt_s;
+        bord.parametres(dt, 0.).map_err(|e| g.loi.attribuer(e))?;
+        let accord = self.accord_normal(periode_s)?;
+        let w = 2. * (PI * dt / periode_s).tan() / dt;
+        let y = Complexe::new(accord.admittance_m_s, w * accord.capacite_m);
+        let charge = match bord {
+            BordP01::Mur | BordP01::DebitSortant { .. } => return Ok(Complexe::new(1., 0.)),
+            BordP01::Charge { admittance_m_s } => Complexe::new(admittance_m_s, 0.),
+            BordP01::Memoire {
+                admittance_m_s,
+                capacite_m,
+                ..
+            } => Complexe::new(admittance_m_s, w * capacite_m),
+        };
+        // Z = 1/conj(y) ; r = (1 - charge*conj(Z)) / (1 + charge*Z).
+        let num = y.sub(charge).mul(y.conj());
+        let den = y.conj().add(charge).mul(y);
+        let r = num.mul(den.conj()).div_real(den.norme2());
+        if !r.module().is_finite() || r.module() > 1. + 1e-12 {
+            return Err(g.loi.attribuer(erreur(
+                "module_retour",
+                r.module(),
+                "réponse passive non résolue",
+            )));
+        }
+        Ok(r)
+    }
+
     /// Charge passive ajustée à UNE période, sans mesure du champ du canal.
     /// À utiliser à partir du repos. Ne pas sommer plusieurs charges par raie.
     pub fn accord_normal(&self, periode_s: f64) -> Result<AccordP01, ErreurDomaine> {
