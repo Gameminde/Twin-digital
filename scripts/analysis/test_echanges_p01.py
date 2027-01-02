@@ -6,9 +6,27 @@ import numpy as np
 
 import check_echanges_p01 as banc
 import check_compose_p01 as compose
+import check_impedance_p01 as impedance
 
 
 class DiagnosticCanal(unittest.TestCase):
+    def test_coupure_et_refus_du_gain_normal(self):
+        for indice, t in [(8, 8), (14, 5), (128, 6), (-1, 8), (1, 2*banc.DT)]:
+            with self.assertRaises(ValueError):
+                impedance.contre_calcul(384, indice, t)
+        for longueur in (376, 384):
+            normal, _, cible, _ = impedance.contre_calcul(longueur, 7, 8)
+            self.assertAlmostEqual(normal, .63507537, places=7)
+            self.assertLess(cible, 1e-8)
+
+    def test_memoire_modale_et_travail(self):
+        for indice in (0, 1, 7):
+            guide = impedance.Guide.creer(indice)
+            impedance.controle_passivite(guide)
+            # La longueur du calcul FFT ne doit pas modifier l'histoire passée.
+            np.testing.assert_allclose(guide.memoire(512), guide.memoire(10752)[:512],
+                                       atol=1e-11, rtol=0)
+
     def test_spectre_deux_raies_et_parasites(self):
         t = 288 + banc.DT*(np.arange(compose.BLOC)+.5)
         a = np.array([.008, .006*np.exp(1j*np.pi/3)])
