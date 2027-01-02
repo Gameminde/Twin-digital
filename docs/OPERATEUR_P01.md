@@ -216,6 +216,13 @@ relaxation uniforme peut renvoyer plus de 60 % en amplitude. Passivité
 de la mémoire depuis le repos établie par stockage. Aucun couplage
 temporel de cette charge à Rust dans ce lot.
 
+### Lot 2h · Rayonnement sur un mode
+
+[Couplage, mesures et rejeu](RAYONNEMENT_P01.md). La mémoire du
+demi-guide et le dépôt réparti sont couplés en Rust. Comparaison d'une
+sortie ouverte et d'un miroir sur un paquet du mode 1 à fond plat.
+Les autres modes ne disposent pas encore d'une sortie simultanée.
+
 ## Choix physiques et références
 
 - [MIT, ondes de gravité](https://ocw.mit.edu/courses/12-802-wave-motion-in-the-ocean-and-the-atmosphere-spring-2008/fca533a5edb5f5d3e975ec4c2e63019f_MIT12_802S08_lec03.pdf#page=8) : ω² = gk tanh(kd), référence linéaire sans courant.

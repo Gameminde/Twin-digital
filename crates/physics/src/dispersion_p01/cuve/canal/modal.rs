@@ -34,6 +34,7 @@ impl CanalModalP01 {
             projection: Projection {
                 poids: vec![1.],
                 profil: Profil::Cosinus(phi),
+                reponse: None,
             },
         })
     }

@@ -54,10 +54,10 @@ sur un cas discriminant, le comparer à une référence indépendante, corriger
 la cause puis conserver ce cas comme non-régression. Ne pas ajuster les
 seuils, la maille ou un gain pour compenser une erreur de modèle.
 
-**Reprise : P01.2, correction physique, après le lot 2g.** Lire d'abord le
+**Reprise : P01.2, correction physique, après le lot 2h.** Lire d'abord le
 [registre des défauts, les équations et les limites](OPERATEUR_P01.md).
 Un opérateur linéaire en cuve fermée et un calcul de phase par raie sont
-disponibles dans `lem_physics::dispersion_p01`. Vingt-huit contrôles unitaires,
+disponibles dans `lem_physics::dispersion_p01`. Trente-deux contrôles unitaires,
 un [paquet réfléchi en cuve fermée](CUVE_P01.md) avec retour temporel et
 contre-calcul des sondes. [Phase, vitesse de groupe et ordre supérieur](PROPAGATION_P01.md) :
 Padé réduit le biais des ondes courtes mais accroît le coût du système
@@ -79,8 +79,11 @@ Ne pas utiliser cette frontière pour l'oblique.
 [Port modal à débit imposé](PORT_MODAL_P01.md) : travail sans volume net,
 trois modes sur deux lois, sans charge ni fuite détectée dans les champs.
 [Impédance modale](IMPEDANCE_MODALE_P01.md) : contre-calcul harmonique
-sur 14 cas et identité de stockage de la mémoire de référence. Pas encore
-de couplage temporel de cette charge à la cuve Rust.
+sur 14 cas et identité de stockage de la mémoire de référence.
+[Rayonnement en temps dans Rust](RAYONNEMENT_P01.md) : un cosinus
+transversal dans le canal de 384 m ; neuf raies du paquet, Kr ouvert
+≤ 0,308 % et phase du miroir ≤ 3,72° avec Airy. Coût de mémoire cumulé
+quadratique, les autres indices restent fermés.
 Ni qualification générale du canal ni validation de site. Ne pas reprendre
 automatiquement les campagnes de raffinement de l'ancien opérateur.
 
@@ -252,10 +255,10 @@ pas simulé. Ni validation en mer ni recalage du moteur du site.
 prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
 numérique seulement. Ne pas appliquer ces coefficients au site.
 
-**Suite, lot 2h** : coupler en Rust [la mémoire modale](IMPEDANCE_MODALE_P01.md)
-au dépôt réparti en Z et à la trace du demi-pas, pour un indice à la fois.
-Vérifier d'abord coefficients, travail, absence de fuite, refus atomique et
-cas uniforme. Ensuite, paquet à propagation commune, arrivée et réflexion.
+**Suite, lot 2i** : dans la même cuve, superposer les modes 0 et 1
+avec une mémoire par indice et par extrémité. Prévoir les champs et le
+travail par les cas isolés, vérifier les termes croisés, le refus atomique
+et les bilans. Puis sensibilité aux coupures, à la maille et à la durée.
 Conserver le témoin de port moyen aveugle.
 Surveiller le conditionnement avant changement d'échelle ; ne pas adopter
 Padé par défaut sans budget d'erreur.

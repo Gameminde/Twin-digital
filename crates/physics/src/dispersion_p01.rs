@@ -11,8 +11,8 @@ mod propagation;
 mod tests;
 mod transversal;
 pub use cuve::{
-    AccordP01, BilanCuve, BordP01, CanalModalP01, CanalP01, CanalRepartiP01, CommandeRepartieP01,
-    CuveDispersiveP01, EchangeBordP01, PasCanalP01,
+    AccordP01, BilanCuve, BordP01, CanalModalP01, CanalP01, CanalRayonnantP01, CanalRepartiP01,
+    CommandeRepartieP01, CuveDispersiveP01, EchangeBordP01, PasCanalP01,
 };
 pub use propagation::{LoiDispersion, OndeP01, PropagationP01};
 pub use transversal::{BrancheP01, ModeTransversalP01, mode_transversal_p01};

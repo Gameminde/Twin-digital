@@ -153,9 +153,5 @@ Repères : [impédance des domaines discrétisés](https://www.sciencedirect.com
 La loi modale, la pondération et les contrôles LEM ci-dessus ne sont pas
 des résultats de ces publications.
 
-**Suite 2h :** réaliser en Rust le dépôt réparti à indice fixé, la trace
-du demi-pas et la mémoire de référence initialement vide. Vérifier
-d'abord commandes imposées, coefficients et stockage face aux oscillateurs,
-refus atomique et retour au mode zéro. Ensuite seulement, mesurer l'aller
-et le retour d'un paquet propagatif ; surveiller vitesse normale, zone
-de dépôt et conditionnement. Ne pas tronquer la mémoire sans nouveau bilan.
+**Suite réalisée :** [lot 2h, couplage de la mémoire en Rust et paquet
+du mode 1](RAYONNEMENT_P01.md). Ne pas tronquer la mémoire sans nouveau bilan.

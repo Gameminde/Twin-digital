@@ -7,9 +7,30 @@ import numpy as np
 import check_echanges_p01 as banc
 import check_compose_p01 as compose
 import check_impedance_p01 as impedance
+import check_paquet_modal_p01 as paquet
 
 
 class DiagnosticCanal(unittest.TestCase):
+    def test_paquet_modal_phase_et_debit_sur_face(self):
+        w = 2*np.pi/6
+        k = paquet.propagation(w, False)
+        a, r = .005-.002j, .4+.3j
+        phase = np.exp(-1j*k*(paquet.Z-paquet.L))
+        face = phase*np.exp(-1j*k*paquet.H/2)
+        eta = a*(phase+r*phase.conj())
+        f = paquet.symbole(k, paquet.H)
+        q = a*(face-r*face.conj())*paquet.nu(k)*f/(f**2+paquet.SX**2)
+        np.testing.assert_allclose(paquet.separer(eta, q, k, w, False), [a, r], atol=1e-13)
+        with self.assertRaisesRegex(ValueError, "débit longitudinal"):
+            paquet.separer(eta, -q, k, w, False)
+        with self.assertRaisesRegex(ValueError, "réserve"):
+            paquet.separer(eta*np.r_[np.ones(4), np.zeros(5)], q, k, w, False)
+        with self.assertRaisesRegex(ValueError, "non propagative"):
+            paquet.propagation(.1, True)
+        nul = np.zeros((len(paquet.TEMPS), len(paquet.Z)))
+        with self.assertRaisesRegex(ValueError, "non identifiable"):
+            paquet.trajet(nul, nul)
+
     def test_coupure_et_refus_du_gain_normal(self):
         for indice, t in [(8, 8), (14, 5), (128, 6), (-1, 8), (1, 2*banc.DT)]:
             with self.assertRaises(ValueError):
