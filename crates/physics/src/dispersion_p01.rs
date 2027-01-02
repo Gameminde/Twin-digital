@@ -9,11 +9,13 @@ mod cuve;
 mod propagation;
 #[cfg(test)]
 mod tests;
+mod transversal;
 pub use cuve::{
     AccordP01, BilanCuve, BordP01, CanalP01, CanalRepartiP01, CommandeRepartieP01,
     CuveDispersiveP01, EchangeBordP01, PasCanalP01,
 };
 pub use propagation::{LoiDispersion, OndeP01, PropagationP01};
+pub use transversal::{BrancheP01, ModeTransversalP01, mode_transversal_p01};
 
 pub const MODELE: &str = "lem.p01.ms92.lineaire.faces4.milieu.v1";
 pub const PROVENANCE: Provenance = Provenance::NonVerifie;

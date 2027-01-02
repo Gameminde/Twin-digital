@@ -54,10 +54,10 @@ sur un cas discriminant, le comparer à une référence indépendante, corriger
 la cause puis conserver ce cas comme non-régression. Ne pas ajuster les
 seuils, la maille ou un gain pour compenser une erreur de modèle.
 
-**Reprise : P01.2, correction physique, après le lot 2d.** Lire d'abord le
+**Reprise : P01.2, correction physique, après le lot 2e.** Lire d'abord le
 [registre des défauts, les équations et les limites](OPERATEUR_P01.md).
 Un opérateur linéaire en cuve fermée et un calcul de phase par raie sont
-disponibles dans `lem_physics::dispersion_p01`. Vingt et un contrôles unitaires,
+disponibles dans `lem_physics::dispersion_p01`. Vingt-cinq contrôles unitaires,
 un [paquet réfléchi en cuve fermée](CUVE_P01.md) avec retour temporel et
 contre-calcul des sondes. [Phase, vitesse de groupe et ordre supérieur](PROPAGATION_P01.md) :
 Padé réduit le biais des ondes courtes mais accroît le coût du système
@@ -73,6 +73,9 @@ de dépôt, deux fenêtres de miroir refusées sur les 48 fenêtres principales.
 calculs, 44 séparations sur 48, travail par raie et hors raies contrôlé.
 En sortie ouverte, débit brut refusé à 8 et 16 m, premier recul essayé
 sous le seuil à 24 m uniquement pour ces cas.
+[Coupure transversale](COUPURE_P01.md) : désaccords Airy/grille dans
+les deux sens et mode numérique invisible au port moyen confirmé en temps.
+Ne pas utiliser cette frontière pour l'oblique.
 Ni qualification générale du canal ni validation de site. Ne pas reprendre
 automatiquement les campagnes de raffinement de l'ancien opérateur.
 
@@ -244,11 +247,11 @@ pas simulé. Ni validation en mer ni recalage du moteur du site.
 prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
 numérique seulement. Ne pas appliquer ces coefficients au site.
 
-**Suite, lot 2e** : établir la coupure des modes transversaux avant de
-modifier les frontières. Comparer Airy et dispersion discrète (deux axes,
-pas de temps), distinguer mode propagatif, rasant, évanescent et mode
-non résolu. Prédire la vitesse de groupe normale et contrôler le retour
-au cas normal. Ne pas assimiler la moyenne en X à une absorption oblique.
+**Suite, lot 2f** : [travail d'un port sur un seul mode non uniforme](COUPURE_P01.md).
+Établir la projection et son adjoint, avec norme B/2 au lieu de B.
+Vérifier un débit imposé, le travail, la conservation et l'absence de
+fuite vers les autres modes. Conserver le témoin de port moyen aveugle.
+Pas d'absorption oblique avant dérivation de l'impédance et de sa passivité.
 Surveiller le conditionnement avant changement d'échelle ; ne pas adopter
 Padé par défaut sans budget d'erreur.
 

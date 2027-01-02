@@ -193,6 +193,14 @@ la variation d'énergie de la cuve explique la puissance nette résiduelle
 du générateur. Le premier recul testé sous 5 % pour le débit brut est
 24 m en sortie ouverte, uniquement sur ces deux raies et cette grille.
 
+### Lot 2e · Modes transversaux et coupure
+
+[Diagnostic à indice transversal fixé](COUPURE_P01.md). Deux grilles
+grossières admettent des modes propagatifs absents de la théorie d'Airy.
+Le test temporel montre qu'une oscillation numérique de moyenne nulle
+sur la largeur est invisible aux deux ports actuels, même ouverts.
+La fonction de diagnostic ne modifie pas les frontières.
+
 ## Choix physiques et références
 
 - [MIT, ondes de gravité](https://ocw.mit.edu/courses/12-802-wave-motion-in-the-ocean-and-the-atmosphere-spring-2008/fca533a5edb5f5d3e975ec4c2e63019f_MIT12_802S08_lec03.pdf#page=8) : ω² = gk tanh(kd), référence linéaire sans courant.

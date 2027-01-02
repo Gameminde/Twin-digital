@@ -55,6 +55,156 @@ fn frequence(l: f64) -> f64 {
 }
 
 #[test]
+fn guide_mode_zero_et_vitesse_normale_a_indice_fixe() {
+    for loi in [LoiDispersion::Ms92, LoiDispersion::Pade22] {
+        let normal = loi.propagation(PAS, 6., 0., 384.).unwrap();
+        let guide = mode_transversal_p01(loi, PAS, 128, 0, 6.).unwrap();
+        for (branche, onde) in [(guide.airy, normal.airy), (guide.grille, normal.complet)] {
+            let BrancheP01::Propagative {
+                kz_rad_m,
+                groupe_z_m_s,
+            } = branche
+            else {
+                panic!()
+            };
+            assert!((kz_rad_m - onde.k_rad_m).abs() < 1e-13);
+            assert!((groupe_z_m_s - onde.groupe_axial_m_s).abs() < 1e-12);
+        }
+        let guide = mode_transversal_p01(loi, PAS, 128, 10, 6.).unwrap();
+        assert!(guide.propagation_commune());
+        for (branche, physique) in [(guide.airy, true), (guide.grille, false)] {
+            let BrancheP01::Propagative {
+                kz_rad_m: z,
+                groupe_z_m_s: cg,
+            } = branche
+            else {
+                panic!()
+            };
+            let pulsation = |q: f64| {
+                let x = 10. * PI / 256.;
+                if physique {
+                    let k = x.hypot(q);
+                    return (G * k * (10. * k).tanh()).sqrt();
+                }
+                let l = derivee(x, 2.).powi(2) + derivee(q, 1.5).powi(2);
+                if loi == LoiDispersion::Ms92 {
+                    return frequence(l);
+                }
+                let y = l * 100.;
+                let r = (945. + 105. * y + y * y) / (945. + 420. * y + 15. * y * y);
+                64. * ((98.0665 * l * r).sqrt() / 64.).atan()
+            };
+            assert!((pulsation(z) - TAU / 6.).abs() < 1e-11);
+            let vitesse = (pulsation(z + 1e-6) - pulsation(z - 1e-6)) / 2e-6;
+            assert!((cg - vitesse).abs() < 1e-8);
+        }
+    }
+}
+
+#[test]
+fn guide_coupure_physique_et_numerique_sans_faux_flux() {
+    use BrancheP01::*;
+    let x = 10. * PI / 256.;
+    let t_air = TAU / (G * x * (10. * x).tanh()).sqrt();
+    let t_num = TAU / frequence(derivee(x, 2.).powi(2));
+    let mode = |t| mode_transversal_p01(LoiDispersion::Ms92, PAS, 128, 10, t).unwrap();
+    for (t, physique) in [(t_air, true), (t_num, false)] {
+        let branche = |p| {
+            if physique {
+                mode(p).airy
+            } else {
+                mode(p).grille
+            }
+        };
+        assert!(matches!(branche(t * (1. - 1e-7)), Propagative { .. }));
+        assert_eq!(branche(t), Rasante);
+        assert!(!mode(t).propagation_commune());
+        assert_eq!(branche(t * (1. + 1e-7)), Evanescente);
+    }
+    // Une bande étroite existe où MS92 coupe une onde physique.
+    let milieu = mode((t_air + t_num) / 2.);
+    assert!(matches!(milieu.airy, Propagative { .. }));
+    assert_eq!(milieu.grille, Evanescente);
+    assert!(!milieu.propagation_commune());
+}
+
+#[test]
+fn guide_refuse_modes_artificiels_et_sous_echantillonnage() {
+    use BrancheP01::*;
+    let guide = |nx, m, t| {
+        let g = Discretisation {
+            dx_m: 256. / nx as f64,
+            dz_m: 2.,
+            ..PAS
+        };
+        mode_transversal_p01(LoiDispersion::Ms92, g, nx, m, t).unwrap()
+    };
+    for (nx, m, t, cible) in [(32, 14, 5., 0.660125327), (16, 11, 6., 1.577298598)] {
+        let faux = guide(nx, m, t);
+        assert_eq!(faux.airy, Evanescente);
+        let Propagative { groupe_z_m_s, .. } = faux.grille else {
+            panic!()
+        };
+        assert!((groupe_z_m_s - cible).abs() < 1e-8);
+        assert!(!faux.propagation_commune());
+        assert_eq!(guide(128, m, t).grille, Evanescente);
+    }
+    let absent = guide(4, 4, 8.);
+    assert!(matches!(absent.airy, Propagative { .. }));
+    assert_eq!(absent.grille, NonResolue);
+    for dz_m in [20., 30.] {
+        let g = Discretisation { dz_m, ..PAS };
+        let r = mode_transversal_p01(LoiDispersion::Ms92, g, 128, 0, 6.).unwrap();
+        assert_eq!(r.grille, NonResolue);
+    }
+    for (nx, t) in [(3, 6.), (4, f64::NAN), (4, 2. * PAS.dt_s), (4, 2.)] {
+        assert!(mode_transversal_p01(LoiDispersion::Pade22, PAS, nx, 0, t).is_err());
+    }
+}
+
+#[test]
+fn guide_mode_artificiel_confirme_en_temps_et_invisible_au_port_moyen() {
+    let g = Discretisation {
+        dx_m: 8.,
+        dz_m: 2.,
+        ..PAS
+    };
+    let (nx, nz) = (32, 64);
+    let kx = 14. * PI / 256.;
+    let kz = PI / 128.;
+    let w = frequence(derivee(kx, 8.).powi(2) + derivee(kz, 2.).powi(2));
+    let mode = mode_transversal_p01(LoiDispersion::Ms92, g, nx, 14, TAU / w).unwrap();
+    assert_eq!(mode.airy, BrancheP01::Evanescente);
+    let BrancheP01::Propagative { kz_rad_m, .. } = mode.grille else {
+        panic!()
+    };
+    assert!((kz_rad_m - kz).abs() < 1e-12);
+    let eta: Vec<_> = (0..nx * nz)
+        .map(|i| {
+            let x = (i % nx) as f64 + 0.5;
+            let z = (i / nx) as f64 + 0.5;
+            0.01 * (kx * 8. * x).cos() * (kz * 2. * z).cos()
+        })
+        .collect();
+    let cuve = CuveDispersiveP01::sans_debit_initial(g, nx, nz, &eta, 1025.).unwrap();
+    let e0 = cuve.bilan().energie_j;
+    let mut canal = CanalRepartiP01::nouveau(cuve, false).unwrap();
+    // Les deux extrémités absorbent la moyenne, nulle pour ce mode.
+    for n in 1..=32 {
+        let pas = canal.avancer(0.).unwrap();
+        for bord in [pas.amont, pas.aval] {
+            assert!(bord.debit_sortant_m2_s.abs() < 1e-12);
+            assert!(bord.energie_absorbee_j.abs() < 1e-14);
+        }
+        let facteur = (n as f64 * g.dt_s * w).cos();
+        assert!((pas.etat.energie_j / e0 - 1.).abs() < 1e-9);
+        for (valeur, initiale) in canal.cuve().eta_m().iter().zip(&eta) {
+            assert!((valeur - facteur * initiale).abs() < 1e-11);
+        }
+    }
+}
+
+#[test]
 fn vitesse_du_paquet_par_difference_de_deux_frequences_voisines() {
     let (x, z) = 33_f64.to_radians().sin_cos();
     for loi in [LoiDispersion::Ms92, LoiDispersion::Pade22] {
