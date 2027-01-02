@@ -184,6 +184,15 @@ débit interne du réseau proche échoue en sortie ouverte ; la continuité
 de section et le calcul modal confirment l'effet du dépôt distribué.
 Ne pas interpréter ce débit comme un courant local de site.
 
+### Lot 2d · Houle composée en incidence normale
+
+[Prévision, puissance et domaine de mesure](HOULE_COMPOSEE_P01.md).
+Deux raies dans un seul pas de temps, sans changer l'opérateur. Quatre
+séparations précoces refusées sur 48. Le travail du miroir reste nul ;
+la variation d'énergie de la cuve explique la puissance nette résiduelle
+du générateur. Le premier recul testé sous 5 % pour le débit brut est
+24 m en sortie ouverte, uniquement sur ces deux raies et cette grille.
+
 ## Choix physiques et références
 
 - [MIT, ondes de gravité](https://ocw.mit.edu/courses/12-802-wave-motion-in-the-ocean-and-the-atmosphere-spring-2008/fca533a5edb5f5d3e975ec4c2e63019f_MIT12_802S08_lec03.pdf#page=8) : ω² = gk tanh(kd), référence linéaire sans courant.

@@ -54,7 +54,7 @@ sur un cas discriminant, le comparer à une référence indépendante, corriger
 la cause puis conserver ce cas comme non-régression. Ne pas ajuster les
 seuils, la maille ou un gain pour compenser une erreur de modèle.
 
-**Reprise : P01.2, correction physique, après le lot 2c.** Lire d'abord le
+**Reprise : P01.2, correction physique, après le lot 2d.** Lire d'abord le
 [registre des défauts, les équations et les limites](OPERATEUR_P01.md).
 Un opérateur linéaire en cuve fermée et un calcul de phase par raie sont
 disponibles dans `lem_physics::dispersion_p01`. Vingt et un contrôles unitaires,
@@ -69,6 +69,10 @@ fenêtres précoces refusées sur 48. [Frontière répartie dans Rust](PORT_REPA
 sur le réseau historique après 240 s, retour ouvert de 1,157 % à 6 s et
 0,644 % à 8 s avec le k du schéma. Débit brut non qualifié dans la zone
 de dépôt, deux fenêtres de miroir refusées sur les 48 fenêtres principales.
+[Houle composée](HOULE_COMPOSEE_P01.md) : 6 et 8 s simultanées, quatre
+calculs, 44 séparations sur 48, travail par raie et hors raies contrôlé.
+En sortie ouverte, débit brut refusé à 8 et 16 m, premier recul essayé
+sous le seuil à 24 m uniquement pour ces cas.
 Ni qualification générale du canal ni validation de site. Ne pas reprendre
 automatiquement les campagnes de raffinement de l'ancien opérateur.
 
@@ -240,15 +244,13 @@ pas simulé. Ni validation en mer ni recalage du moteur du site.
 prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
 numérique seulement. Ne pas appliquer ces coefficients au site.
 
-**Suite, lot 2d** : [houle composée sur le canal réparti](PORT_REPARTI_P01.md).
-Traiter 6 et 8 s ensemble, par blocs multiples de 24 s, une mémoire par
-extrémité. Prévoir les amplitudes complexes, la réémission et les flux par
-raie ; distinguer le test de linéarité déjà fait d'une mesure en régime
-établi. Contrôler les composantes parasites et l'emprise du dépôt, sans
-assimiler le flux comptable à une vitesse locale. Conserver les trois
-réseaux, les deux longueurs, les deux attentes et les seuils. Puis modes
-transversaux avec coupure explicite. Surveiller le conditionnement avant changement
-d'échelle ; ne pas adopter Padé par défaut sans budget d'erreur.
+**Suite, lot 2e** : établir la coupure des modes transversaux avant de
+modifier les frontières. Comparer Airy et dispersion discrète (deux axes,
+pas de temps), distinguer mode propagatif, rasant, évanescent et mode
+non résolu. Prédire la vitesse de groupe normale et contrôler le retour
+au cas normal. Ne pas assimiler la moyenne en X à une absorption oblique.
+Surveiller le conditionnement avant changement d'échelle ; ne pas adopter
+Padé par défaut sans budget d'erreur.
 
 **À la reprise de l'import terrain** : ouvrir localement des levés LEM en
 points irréguliers, sans ajouter les fichiers de terrain au dépôt. Accepter

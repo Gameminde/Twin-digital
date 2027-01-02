@@ -5,9 +5,39 @@ from unittest.mock import patch
 import numpy as np
 
 import check_echanges_p01 as banc
+import check_compose_p01 as compose
 
 
 class DiagnosticCanal(unittest.TestCase):
+    def test_spectre_deux_raies_et_parasites(self):
+        t = 288 + banc.DT*(np.arange(compose.BLOC)+.5)
+        a = np.array([.008, .006*np.exp(1j*np.pi/3)])
+        base = np.exp(2j*np.pi*t[:, None]/[6, 8])
+        parasites = .001 + .002*np.sin(2*np.pi*t/24)
+        mesure, residu = compose.spectre(t, (base @ a).real+parasites)
+        np.testing.assert_allclose(mesure, a, atol=1e-14, rtol=0)
+        np.testing.assert_allclose(residu, parasites, atol=1e-14, rtol=0)
+        with self.assertRaisesRegex(ValueError, "incomplet"):
+            compose.spectre(t[1:], parasites[1:])
+
+    def test_puissance_signee_et_quadrature(self):
+        t = 288 + banc.DT*(np.arange(compose.BLOC)+.5)
+        e = np.cos(2*np.pi*t/6)+np.sin(2*np.pi*t/8)
+        q = -2*np.cos(2*np.pi*t/6)+np.cos(2*np.pi*t/8)
+        p = compose.puissance(compose.spectre(t, e)[0], compose.spectre(t, q)[0])
+        np.testing.assert_allclose(p/compose.FACTEUR, [-1, 0], atol=1e-13)
+        self.assertAlmostEqual(p.sum()/compose.FACTEUR, np.mean(e*q))
+
+    def test_commande_composee_non_interchangeable(self):
+        six = dict(cas="reparti6+8", longueur_m="384", celerite_m_s="9.9", relaxation_s=".2",
+                   modele="lem.p01.ms92.lineaire.faces4.milieu.v1", statut="[NV]",
+                   periode_s="6", amplitude_m=".008", phase_deg="0")
+        huit = dict(six, periode_s="8", amplitude_m=".006", phase_deg="60")
+        self.assertEqual(compose.programme([six, huit]), (384, "reparti6+8"))
+        for autre in (six, dict(huit, phase_deg="-60"), dict(huit, longueur_m="376")):
+            with self.assertRaises(ValueError):
+                compose.programme([six, autre])
+
     def test_gain_reparti_et_refus_de_mauvaise_phase(self):
         meta = dict(cas="reparti8", longueur_m=384, periode_s=8, celerite_m_s=np.sqrt(banc.G*banc.D),
                     relaxation_s=1/4.92471020246, gain_re_m_s=16.87449591047, gain_im_m_s=-2.69129814635,

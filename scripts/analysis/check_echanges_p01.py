@@ -147,9 +147,9 @@ def prevision_harmonique(longueur, meta):
     return ra, rb, incident
 
 
-def bilans(dossier, cas):
+def bilans(dossier, cas, *, duree=None):
     b = lire(dossier, "bilans.csv")
-    fin = 240 + 12*PERIODES[cas]
+    fin = 240 + (12*PERIODES[cas] if duree is None else duree)
     np.testing.assert_array_equal(b["temps_s"], DT*np.arange(1, int(fin/DT)+1))
     exiger(np.all((b["residu_relatif"] >= 0) & (b["residu_relatif"] <= 1e-11)), "résolution")
     exiger(np.all(b["energie_j"] >= 0), "énergie")
@@ -215,7 +215,7 @@ def debit_attendu(z, longueur, cas, incident, retour):
     return sinus @ cuve.debit_modal @ injections
 
 
-def variation_prevue(z, longueur, periode, attente, prevision):
+def enveloppe(z, longueur, periode, t, prevision):
     """Enveloppe étroite transportée à la vitesse de groupe, sans recalage temporel."""
     ra, rb, _ = prevision
     cuve = reponse(longueur, periode)
@@ -225,7 +225,6 @@ def variation_prevue(z, longueur, periode, attente, prevision):
     y = (D*face)**2
     cg = cuve.omega/face * (1 + y/(15+y) - .4*y/(1+.4*y))
     cg *= np.cos(k)*(1 + u**2/2)/(1 + (cuve.omega*DT/2)**2)
-    t = np.arange(attente, attente+12*periode, DT)[:, None]
     champ = np.zeros((len(t), len(z)), dtype=complex)
     for j in range(1 + int(t[-1, 0]*cg/(2*longueur))):
         for chemin, facteur in [(z, 1.), (2*longueur-z, rb)]:
@@ -233,17 +232,25 @@ def variation_prevue(z, longueur, periode, attente, prevision):
             fraction = np.clip((t - distance/cg)/(6*periode), 0., 1.)
             rampe = .5*(1 - np.cos(np.pi*fraction))
             champ += (ra*rb)**j * facteur * np.exp(-1j*k*distance) * rampe
+    return champ
+
+
+def variation_prevue(z, longueur, periode, attente, prevision):
+    t = np.arange(attente, attente+12*periode, DT)[:, None]
+    champ = enveloppe(z, longueur, periode, t, prevision)
     avant, apres = champ.reshape(2, -1, len(z)).mean(axis=1)
     return np.linalg.norm(apres-avant)/np.linalg.norm(apres)
 
 
-def separation(z, longueur, eta, debit, t, cas, reference, prevision, flux=None):
+def separation(z, longueur, eta, debit, t, cas, reference, prevision, flux=None,
+               *, amplitude=.01, variation=None):
     periode = PERIODES[cas]
     k = nombre_onde(reference == "airy", periode)
     base = np.exp(1j * (z[:, None] - longueur) * np.array([-k, k]))
     det = np.linalg.det(base[:4].conj().T @ base[:4] / 4).real
     exiger(det >= .2, "géométrie de sondes")
-    n = int(6*periode/DT)
+    n = len(t)//2
+    exiger(2*n == len(t) and n*DT >= 6*periode and n*DT % periode == 0, "blocs incomplets")
     w = 2*np.pi/periode
     phase = 2 / n * np.exp(-1j * w * t)
     avant = phase[:n] @ eta[:n]
@@ -284,7 +291,8 @@ def separation(z, longueur, eta, debit, t, cas, reference, prevision, flux=None)
                 exiger(erreur(attendu, libre) > .05, "écart de débit brut non prévu")
             print(f"{etiquette} : écart au débit modal={100*ecart:.6f} %")
     if erreurs[2] > .05:
-        prevue = variation_prevue(z, longueur, periode, t[0], prevision)
+        prevue = (variation_prevue(z, longueur, periode, t[0], prevision)
+                  if variation is None else variation)
         print(f"{etiquette} : séparation refusée, variation={100*erreurs[2]:.4f} %"
               f" (enveloppe {100*prevue:.4f} %)")
         exiger(t[0] == 120 and prevue > .05 and abs(erreurs[2]-prevue) <= .05,
@@ -294,7 +302,7 @@ def separation(z, longueur, eta, debit, t, cas, reference, prevision, flux=None)
     angle = np.angle(b/a, deg=True)
     print(f"{etiquette} : A={1000*abs(a):.6f} mm Kr={100*kr:.6f} %"
           f" phase={angle:.4f}° réservé={100*erreurs[1]:.4f} % débit={100*eq:.4f} %")
-    amplitude_ok = abs(abs(a)/.01-1) <= .05
+    amplitude_ok = abs(abs(a)/amplitude-1) <= .05
     if cas != "desaccord":
         exiger(amplitude_ok, "amplitude")
     _, retour, incident = prevision
@@ -314,6 +322,25 @@ def separation(z, longueur, eta, debit, t, cas, reference, prevision, flux=None)
     return a, b
 
 
+def observations(dossier, longueur, meta, n, bilan):
+    cas = meta["cas"]
+    a = lire(dossier, "sondes.csv")
+    temps = np.concatenate([attente + DT*np.arange(n) for attente in (120, 240)])
+    reseaux = [Z, Z - 80, Z + longueur - 280]
+    if "periode_s" not in meta:
+        exiger(PERIODES[cas] == 6, "archive sans période")
+        reseaux = [Z]  # Archive 2a, avant instrumentation des deux autres réseaux.
+    positions = np.concatenate(reseaux)
+    np.testing.assert_array_equal(a["temps_s"], np.repeat(temps, len(positions)))
+    np.testing.assert_array_equal(a["z_m"], np.tile(positions, len(temps)))
+    eta = ((a["eta_gauche_m"] + a["eta_droite_m"])/2).reshape(-1, len(reseaux), len(Z))
+    q = a["q_m2_s"].reshape(eta.shape)
+    flux = None
+    if reparti(cas):
+        flux = sections(dossier, longueur, temps, positions, a, bilan).reshape(eta.shape)
+    return temps, reseaux, eta, q, flux
+
+
 def controler(dossier):
     with (dossier / "canal.csv").open(encoding="utf-8", newline="") as f:
         meta, = csv.DictReader(f, delimiter=";")
@@ -328,21 +355,8 @@ def controler(dossier):
     print(f"Prévision : amont {100*abs(ra):.5f} %, aval {100*abs(rb):.5f} %, "
           f"incident {1000*abs(incident):.5f} mm")
     bilan = bilans(dossier, cas)
-    a = lire(dossier, "sondes.csv")
     n = int(12*periode/DT)
-    temps = np.concatenate([attente + DT*np.arange(n) for attente in (120, 240)])
-    reseaux = [Z, Z - 80, Z + longueur - 280]
-    if "periode_s" not in meta:
-        exiger(periode == 6, "archive sans période")
-        reseaux = [Z]  # Archive 2a, avant instrumentation des deux autres réseaux.
-    positions = np.concatenate(reseaux)
-    np.testing.assert_array_equal(a["temps_s"], np.repeat(temps, len(positions)))
-    np.testing.assert_array_equal(a["z_m"], np.tile(positions, len(temps)))
-    eta = ((a["eta_gauche_m"] + a["eta_droite_m"])/2).reshape(-1, len(reseaux), len(Z))
-    q = a["q_m2_s"].reshape(eta.shape)
-    flux = None
-    if reparti(cas):
-        flux = sections(dossier, longueur, temps, positions, a, bilan).reshape(eta.shape)
+    temps, reseaux, eta, q, flux = observations(dossier, longueur, meta, n, bilan)
     mesures = {}
     for i in [0, n]:
         bloc = slice(i, i+n)

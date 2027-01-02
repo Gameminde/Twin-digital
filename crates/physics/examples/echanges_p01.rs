@@ -27,7 +27,24 @@ const RHO: f64 = 1025.;
 
 enum Banc {
     Ponctuel(CanalP01, AccordP01, BordP01),
-    Reparti(CanalRepartiP01, CommandeRepartieP01),
+    Reparti(CanalRepartiP01, Vec<Raie>),
+}
+
+struct Raie {
+    onde: CommandeRepartieP01,
+    amplitude_m: f64,
+    phase_deg: f64,
+}
+
+impl Raie {
+    fn injection(&self, t: f64) -> f64 {
+        let periode = self.onde.periode_s;
+        let rampe = 0.5 * (1. - (PI * (t / (6. * periode)).min(1.)).cos());
+        self.onde.commande_m2_s(
+            t + periode * self.phase_deg / 360.,
+            self.amplitude_m * rampe,
+        )
+    }
 }
 
 // Même commande pour les deux sorties : 10 mm directs avant tout retour.
@@ -54,7 +71,7 @@ fn generer(canal: &CanalP01, periode: f64) -> Result<AccordP01, Box<dyn Error>> 
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let usage = "echanges_p01 dossier_neuf 384|376 accord|longue|mur|aval8|desaccord|reparti{5,6,8,10}|miroir{5,6,8,10}";
+    let usage = "echanges_p01 dossier_neuf 384|376 accord|longue|mur|aval8|desaccord|reparti{5,6,8,10,6+8}|miroir{5,6,8,10,6+8}";
     let args: Vec<_> = std::env::args().skip(1).collect();
     let [dossier, longueur, cas] = args.as_slice() else {
         return Err(usage.into());
@@ -66,9 +83,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let reparti = cas
         .strip_prefix("reparti")
         .or_else(|| cas.strip_prefix("miroir"));
-    let periode = match (cas.as_str(), reparti) {
+    let compose = reparti == Some("6+8");
+    let periode_max = match (cas.as_str(), reparti) {
         ("accord" | "longue" | "mur", _) => 6,
-        ("aval8" | "desaccord", _) => 8,
+        ("aval8" | "desaccord", _) | (_, Some("6+8")) => 8,
         (_, Some(t @ ("5" | "6" | "8" | "10"))) => t.parse()?,
         _ => return Err(usage.into()),
     };
@@ -77,11 +95,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     let cuve = CuveDispersiveP01::selon_loi(loi, GRILLE, NX, nz, &vec![0.; NX * nz], None, RHO)?;
     let mut banc = if reparti.is_some() {
         let canal = CanalRepartiP01::nouveau(cuve, cas.starts_with("miroir"))?;
-        let onde = canal.commande_normale(periode as f64)?;
-        Banc::Reparti(canal, onde)
+        let raie = |periode, amplitude_m, phase_deg| {
+            canal.commande_normale(periode).map(|onde| Raie {
+                onde,
+                amplitude_m,
+                phase_deg,
+            })
+        };
+        let raies = if compose {
+            vec![raie(6., 0.008, 0.)?, raie(8., 0.006, 60.)?]
+        } else {
+            vec![raie(periode_max as f64, 0.01, 0.)?]
+        };
+        Banc::Reparti(canal, raies)
     } else {
         let canal = CanalP01::nouveau(cuve)?;
-        let reglage = generer(&canal, periode as f64)?;
+        let reglage = generer(&canal, periode_max as f64)?;
         let sortie = match cas.as_str() {
             "mur" => BordP01::Mur,
             "longue" => BordP01::Charge {
@@ -98,54 +127,82 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut series = fichier("sondes.csv")?;
     let mut bilans = fichier("bilans.csv")?;
     let mut meta = fichier("canal.csv")?;
-    let (champs, y, parametre, re, im, ra, rb) = match &banc {
-        Banc::Ponctuel(c, reglage, sortie) => (
-            "admittance_m_s;capacite_m",
-            reglage.admittance_m_s,
-            reglage.capacite_m,
-            reglage.gain_re_m_s,
-            reglage.gain_im_m_s,
-            c.retour_normal(reglage.periode_s, reglage.bord(0.))?,
-            c.retour_normal(reglage.periode_s, *sortie)?,
-        ),
-        Banc::Reparti(c, onde) => {
+    let champs = if reparti.is_some() {
+        "celerite_m_s;relaxation_s"
+    } else {
+        "admittance_m_s;capacite_m"
+    };
+    let extra = if compose {
+        ";amplitude_m;phase_deg"
+    } else {
+        ""
+    };
+    writeln!(
+        meta,
+        "modele;statut;longueur_m;cas;{champs};gain_re_m_s;gain_im_m_s;periode_s;r_amont_re;r_amont_im;r_aval_re;r_aval_im{extra}"
+    )?;
+    match &banc {
+        Banc::Ponctuel(c, reglage, sortie) => {
+            let ra = c.retour_normal(reglage.periode_s, reglage.bord(0.))?;
+            let rb = c.retour_normal(reglage.periode_s, *sortie)?;
+            writeln!(
+                meta,
+                "{};{PROVENANCE};{l};{cas};{};{};{};{};{periode_max};{};{};{};{}",
+                loi.identifiant(),
+                reglage.admittance_m_s,
+                reglage.capacite_m,
+                reglage.gain_re_m_s,
+                reglage.gain_im_m_s,
+                ra.re,
+                ra.im,
+                rb.re,
+                rb.im
+            )?;
+            println!("{l} m, {cas}, prévision amont {ra:?}, aval {rb:?}");
+        }
+        Banc::Reparti(c, raies) => {
             let mut profil = fichier("poids.csv")?;
             writeln!(profil, "z_m;poids")?;
             for (i, p) in c.poids_amont().iter().enumerate() {
                 writeln!(profil, "{};{p}", (i as f64 + 0.5) * GRILLE.dz_m)?;
             }
             profil.flush()?;
-            let r = Complexe::new(onde.retour_amplitude, 0.);
-            (
-                "celerite_m_s;relaxation_s",
-                (G * GRILLE.profondeur_m).sqrt(),
-                c.relaxation_s(),
-                onde.gain_re_m_s,
-                onde.gain_im_m_s,
-                r,
-                if cas.starts_with("miroir") {
-                    Complexe::new(1., 0.)
-                } else {
-                    r
-                },
-            )
+            for raie in raies {
+                let onde = raie.onde;
+                let ra = onde.retour_amplitude;
+                let rb = if cas.starts_with("miroir") { 1. } else { ra };
+                write!(
+                    meta,
+                    "{};{PROVENANCE};{l};{cas};{};{};{};{};{};{ra};0;{rb};0",
+                    loi.identifiant(),
+                    (G * GRILLE.profondeur_m).sqrt(),
+                    c.relaxation_s(),
+                    onde.gain_re_m_s,
+                    onde.gain_im_m_s,
+                    onde.periode_s
+                )?;
+                if compose {
+                    write!(meta, ";{};{}", raie.amplitude_m, raie.phase_deg)?;
+                }
+                writeln!(meta)?;
+                println!(
+                    "{l} m, {cas}, T={} s, prévision amont {ra}, aval {rb}",
+                    onde.periode_s
+                );
+            }
         }
-    };
-    writeln!(
-        meta,
-        "modele;statut;longueur_m;cas;{champs};gain_re_m_s;gain_im_m_s;periode_s;r_amont_re;r_amont_im;r_aval_re;r_aval_im"
-    )?;
-    writeln!(
-        meta,
-        "{};{PROVENANCE};{l};{cas};{y};{parametre};{re};{im};{periode};{};{};{};{}",
-        loi.identifiant(),
-        ra.re,
-        ra.im,
-        rb.re,
-        rb.im
-    )?;
+    }
     meta.flush()?;
-    println!("{l} m, {cas}, prévision amont {ra:?}, aval {rb:?}");
+    let mut ports = if compose {
+        let mut f = fichier("ports.csv")?;
+        writeln!(
+            f,
+            "temps_milieu_s;commande_m2_s;effort_amont_m;effort_aval_m;q_amont_m2_s;q_aval_m2_s"
+        )?;
+        Some(f)
+    } else {
+        None
+    };
     let supplement = if reparti.is_some() {
         ";q_precedent_m2_s;q_suivant_m2_s;volume_amont_m3"
     } else {
@@ -159,16 +216,30 @@ fn main() -> Result<(), Box<dyn Error>> {
         bilans,
         "temps_s;volume_m3;energie_j;residu_relatif;iterations;amont_m3;aval_m3;amont_j;aval_j;commande_j;absorption_amont_j;absorption_aval_j;stock_amont_j;stock_aval_j;defaut_amont_m2_s;defaut_aval_m2_s"
     )?;
-    let duree = 12 * periode;
+    let duree = 12 * periode_max;
     for n in 1..=(240 + duree) * 32 {
         let t = (n as f64 - 0.5) * GRILLE.dt_s;
-        let rampe = 0.5 * (1. - (PI * (t / (6. * periode as f64)).min(1.)).cos());
         let (p, cuve) = match &mut banc {
             Banc::Ponctuel(c, onde, sortie) => {
+                let rampe = 0.5 * (1. - (PI * (t / (6. * onde.periode_s)).min(1.)).cos());
                 let commande = onde.commande_m2_s(t, 0.01 * rampe);
                 (c.avancer(onde.bord(commande), *sortie, None)?, c.cuve())
             }
-            Banc::Reparti(c, onde) => (c.avancer(onde.commande_m2_s(t, 0.01 * rampe))?, c.cuve()),
+            Banc::Reparti(c, raies) => {
+                let commande = raies.iter().map(|r| r.injection(t)).sum();
+                let p = c.avancer(commande)?;
+                if let Some(f) = &mut ports {
+                    writeln!(
+                        f,
+                        "{t};{commande};{};{};{};{}",
+                        p.amont.effort_m,
+                        p.aval.effort_m,
+                        p.amont.debit_sortant_m2_s,
+                        p.aval.debit_sortant_m2_s
+                    )?;
+                }
+                (p, c.cuve())
+            }
         };
         let (a, b) = (p.amont, p.aval);
         let e = p.etat;
@@ -219,6 +290,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
     series.flush()?;
+    if let Some(f) = &mut ports {
+        f.flush()?;
+    }
     bilans.flush()?;
     Ok(())
 }

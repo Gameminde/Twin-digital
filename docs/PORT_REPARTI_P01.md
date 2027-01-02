@@ -166,10 +166,7 @@ cargo run --locked --release -p lem-physics --example echanges_p01 -- long 384 r
 python -B scripts/analysis/check_echanges_p01.py court long
 ```
 
-**Suite :** lancer les deux raies ensemble en canal long, sur une durée
-commune de 24 s par cycle. Vérifier amplitudes complexes, flux, réémission
-et absence de composantes parasites, sans sommer les admittances. Définir
-une zone d'exclusion pour les mesures locales d'après l'erreur observée,
-sans déduire une distance universelle des 28 m. Avant de traiter l'oblique,
+**Suite réalisée :** [deux raies dans le même canal](HOULE_COMPOSEE_P01.md),
+flux par fréquence et emprise mesurée du dépôt. Avant de traiter l'oblique,
 dériver la coupure des modes transversaux : le présent couplage n'absorbe
 que la moyenne en X.
