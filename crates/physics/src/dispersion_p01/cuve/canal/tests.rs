@@ -29,6 +29,106 @@ fn verifier(p: PasCanalP01) {
 }
 
 #[test]
+fn port_reparti_residu_gain_et_emprise_sans_troncature() {
+    for (h, attendu) in [(2., 0.006441381), (1., 0.001700208), (0.5, 0.000431193)] {
+        let nz = (376. / h) as usize;
+        let grille = Discretisation {
+            profondeur_m: 10.,
+            dz_m: h,
+            dx_m: 64.,
+            ..PAS
+        };
+        let c =
+            CuveDispersiveP01::sans_debit_initial(grille, 4, nz, &vec![0.; 4 * nz], RHO).unwrap();
+        let canal = CanalRepartiP01::nouveau(c, false).unwrap();
+        let p = canal.poids_amont();
+        assert_eq!(p.len(), nz);
+        assert!((p.iter().sum::<f64>() - 1.).abs() < 1e-12);
+        let commande = canal.commande_normale(8.).unwrap();
+        assert!((commande.retour_amplitude - attendu).abs() < 1e-9);
+        if h == 2. {
+            assert!((p[4..].iter().sum::<f64>() - 0.20195373877556).abs() < 1e-12);
+            assert!((commande.gain_re_m_s - 16.87449591047).abs() < 1e-9);
+            assert!((commande.gain_im_m_s + 2.69129814635).abs() < 1e-9);
+        }
+        assert!(canal.commande_normale(2.).is_err());
+    }
+    let c = cuve(LoiDispersion::Pade22, &[0.; NX * NZ]);
+    assert!(CanalRepartiP01::nouveau(c, false).is_err());
+}
+
+#[test]
+fn port_reparti_superposition_deux_raies_une_memoire() {
+    let creer =
+        || CanalRepartiP01::nouveau(cuve(LoiDispersion::Ms92, &[0.; NX * NZ]), false).unwrap();
+    let (mut a, mut b, mut somme) = (creer(), creer(), creer());
+    let six = somme.commande_normale(6.).unwrap();
+    let huit = somme.commande_normale(8.).unwrap();
+    for i in 0..768 {
+        let t = (i as f64 + 0.5) * PAS.dt_s;
+        let f = six.commande_m2_s(t, 0.002);
+        let g = huit.commande_m2_s(t + 0.4, 0.003);
+        let pa = a.avancer(f).unwrap();
+        let pb = b.avancer(g).unwrap();
+        let p = somme.avancer(f + g).unwrap();
+        verifier(p);
+        for (total, x, y) in [(p.amont, pa.amont, pb.amont), (p.aval, pa.aval, pb.aval)] {
+            assert!(
+                (total.debit_sortant_m2_s - x.debit_sortant_m2_s - y.debit_sortant_m2_s).abs()
+                    < 1e-10
+            );
+            assert!((total.effort_final_m - x.effort_final_m - y.effort_final_m).abs() < 1e-11);
+        }
+        for ((total, x), y) in somme
+            .cuve()
+            .eta_m()
+            .iter()
+            .zip(a.cuve().eta_m())
+            .zip(b.cuve().eta_m())
+        {
+            assert!((total - x - y).abs() < 1e-11);
+        }
+    }
+}
+
+#[test]
+fn port_reparti_travail_stockage_et_refus_atomique() {
+    let eta: Vec<_> = (0..NX * NZ).map(|i| 0.001 * (i as f64).sin()).collect();
+    for mur in [false, true] {
+        let creer = || CanalRepartiP01::nouveau(cuve(LoiDispersion::Ms92, &eta), mur).unwrap();
+        let mut canal = creer();
+        let mut temoin = creer();
+        let mut stock = [0.; 2];
+        for i in 0..32 {
+            let f = if i < 6 { 0.008 } else { 0. };
+            if i == 7 {
+                assert!(canal.avancer(f64::NAN).is_err());
+                assert_eq!(canal.cuve().bilan().temps_s, 7. * PAS.dt_s);
+            }
+            let pas = canal.avancer(f).unwrap();
+            temoin.avancer(f).unwrap();
+            assert_eq!(canal.cuve().eta_m(), temoin.cuve().eta_m());
+            verifier(pas);
+            if mur {
+                assert_eq!(pas.aval.debit_sortant_m2_s, 0.);
+            }
+            for (j, bord) in [pas.amont, pas.aval].iter().enumerate() {
+                stock[j] += bord.variation_stock_j;
+                let energie = 0.5
+                    * RHO
+                    * G
+                    * LARGEUR
+                    * (G * PAS.profondeur_m).sqrt()
+                    * canal.relaxation_s()
+                    * bord.effort_final_m.powi(2);
+                assert!((stock[j] - energie).abs() < 1e-12);
+                assert!(bord.energie_absorbee_j >= 0.);
+            }
+        }
+    }
+}
+
+#[test]
 fn accord_normal_vs_reponse_harmonique_independante_et_stockage() {
     let grille = Discretisation {
         profondeur_m: 10.,

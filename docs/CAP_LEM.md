@@ -54,10 +54,10 @@ sur un cas discriminant, le comparer à une référence indépendante, corriger
 la cause puis conserver ce cas comme non-régression. Ne pas ajuster les
 seuils, la maille ou un gain pour compenser une erreur de modèle.
 
-**Reprise : P01.2, correction physique, après le lot 2b.** Lire d'abord le
+**Reprise : P01.2, correction physique, après le lot 2c.** Lire d'abord le
 [registre des défauts, les équations et les limites](OPERATEUR_P01.md).
 Un opérateur linéaire en cuve fermée et un calcul de phase par raie sont
-disponibles dans `lem_physics::dispersion_p01`. Dix-huit contrôles unitaires,
+disponibles dans `lem_physics::dispersion_p01`. Vingt et un contrôles unitaires,
 un [paquet réfléchi en cuve fermée](CUVE_P01.md) avec retour temporel et
 contre-calcul des sondes. [Phase, vitesse de groupe et ordre supérieur](PROPAGATION_P01.md) :
 Padé réduit le biais des ondes courtes mais accroît le coût du système
@@ -65,8 +65,11 @@ implicite. [Canal normal et travail des frontières](ECHANGES_P01.md) :
 à 6 s, contrôles sur 384 et 376 m avec deux attentes et un témoin
 désaccordé. [Réémission et défaut de la charge ponctuelle](REEMISSION_P01.md) :
 à 8 s, le réglage à 6 s renvoie environ 30 % aux deux extrémités. Huit
-fenêtres précoces refusées sur 48. Ni qualification générale du canal
-ni validation de site. Ne pas reprendre
+fenêtres précoces refusées sur 48. [Frontière répartie dans Rust](PORT_REPARTI_P01.md) :
+sur le réseau historique après 240 s, retour ouvert de 1,157 % à 6 s et
+0,644 % à 8 s avec le k du schéma. Débit brut non qualifié dans la zone
+de dépôt, deux fenêtres de miroir refusées sur les 48 fenêtres principales.
+Ni qualification générale du canal ni validation de site. Ne pas reprendre
 automatiquement les campagnes de raffinement de l'ancien opérateur.
 
 **Historique P01.2i** : après le [bilan dynamique 2DH](BILAN_CELERIS.md), le
@@ -237,12 +240,14 @@ pas simulé. Ni validation en mer ni recalage du moteur du site.
 prédit les cotes à 0,82 et 0,88 % d'erreur relative. Diagnostic du champ
 numérique seulement. Ne pas appliquer ces coefficients au site.
 
-**Suite, lot 2c** : confronter le [port réparti proposé](REEMISSION_P01.md)
-au calcul temporel Rust, sans remplacer le témoin ponctuel. Dériver le gain
-direct et le stockage au milieu, vérifier masse, énergie, étendue des poids,
-champ proche et réémission. Conserver les trois réseaux, les deux longueurs,
-les deux attentes et les seuils. Puis houle composée et modes transversaux
-avec coupure explicite. Surveiller le conditionnement avant changement
+**Suite, lot 2d** : [houle composée sur le canal réparti](PORT_REPARTI_P01.md).
+Traiter 6 et 8 s ensemble, par blocs multiples de 24 s, une mémoire par
+extrémité. Prévoir les amplitudes complexes, la réémission et les flux par
+raie ; distinguer le test de linéarité déjà fait d'une mesure en régime
+établi. Contrôler les composantes parasites et l'emprise du dépôt, sans
+assimiler le flux comptable à une vitesse locale. Conserver les trois
+réseaux, les deux longueurs, les deux attentes et les seuils. Puis modes
+transversaux avec coupure explicite. Surveiller le conditionnement avant changement
 d'échelle ; ne pas adopter Padé par défaut sans budget d'erreur.
 
 **À la reprise de l'import terrain** : ouvrir localement des levés LEM en

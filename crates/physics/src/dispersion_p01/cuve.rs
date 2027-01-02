@@ -4,7 +4,9 @@
 use super::{CORRECTION, Discretisation, ErreurDomaine, G, LoiDispersion, MODELE, positif};
 
 mod canal;
-pub use canal::{AccordP01, BordP01, CanalP01, EchangeBordP01, PasCanalP01};
+pub use canal::{
+    AccordP01, BordP01, CanalP01, CanalRepartiP01, CommandeRepartieP01, EchangeBordP01, PasCanalP01,
+};
 
 #[derive(Clone, Copy)]
 struct Grille {

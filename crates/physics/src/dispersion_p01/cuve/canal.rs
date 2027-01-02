@@ -6,9 +6,11 @@ use crate::dispersion_p01::symbole_face;
 use std::f64::consts::PI;
 
 mod accord;
+mod reparti;
 #[cfg(test)]
 mod tests;
 pub use accord::AccordP01;
+pub use reparti::{CanalRepartiP01, CommandeRepartieP01};
 
 #[derive(Clone, Copy, Debug)]
 pub enum BordP01 {
@@ -73,6 +75,7 @@ pub struct EchangeBordP01 {
     /// Débit appliqué moins celui recalculé sur les champs après résolution.
     pub defaut_loi_m2_s: f64,
     /// État de stockage après le pas, pour audit de la charge à mémoire.
+    /// Pour un port réparti, c'est l'état filtré u et non l'effort instantané.
     pub effort_final_m: f64,
     pub variation_stock_j: f64,
     pub energie_absorbee_j: f64,
@@ -96,7 +99,7 @@ pub struct PasCanalP01 {
 /// pour cette grille et cette loi ; aucun recalage sur les mesures.
 pub struct CanalP01 {
     cuve: CuveDispersiveP01,
-    trace: Vec<f64>,
+    trace: Projection,
     capacites: Option<[f64; 2]>,
     memoire: [f64; 2],
 }
@@ -104,7 +107,7 @@ pub struct CanalP01 {
 impl CanalP01 {
     pub fn nouveau(cuve: CuveDispersiveP01) -> Result<Self, ErreurDomaine> {
         let grille = cuve.grille;
-        let trace = trace_amont(grille).map_err(|e| grille.loi.attribuer(e))?;
+        let trace = trace_amont(grille, None).map_err(|e| grille.loi.attribuer(e))?;
         Ok(Self {
             cuve,
             trace,
@@ -139,7 +142,7 @@ impl CanalP01 {
         let entree = Entree {
             memoire: self.memoire,
             trace: &self.trace,
-            bords: [amont, aval],
+            bords: [amont, aval].map(Fermeture::Ponctuelle),
             source: source_m_s,
         };
         let (_, bilan) = self
@@ -153,14 +156,24 @@ impl CanalP01 {
     }
 }
 
-// Ligne amont de H = ND/(D+rLN). La moyenne en X élimine tous les modes
-// transverses non constants. La ligne aval est le miroir de la ligne amont.
-fn trace_amont(g: Grille) -> Result<Vec<f64>, ErreurDomaine> {
+// H = ND/(D+rLN). Les deux ports sont symétriques en Z, uniformes en X.
+struct Projection {
+    poids: Vec<f64>,    // p, de la première rangée vers l'intérieur
+    trace: Vec<f64>,    // H p
+    couplage: [f64; 2], // pᵀ H p et pᵀ H p_miroir
+}
+
+fn trace_amont(g: Grille, filtre: Option<&[f64]>) -> Result<Projection, ErreurDomaine> {
     let c = g.loi.coefficients();
     let d = g.pas.profondeur_m;
     let r = (0.5 * g.pas.dt_s).powi(2) * G * d;
     let h = g.pas.dz_m;
     let mut trace = vec![1. / g.nz as f64; g.nz];
+    let mut depot = if filtre.is_some() {
+        trace.clone()
+    } else {
+        vec![1.]
+    };
     for m in 1..g.nz {
         let angle = PI * m as f64 / g.nz as f64;
         let l = symbole_face(angle / h, h).powi(2);
@@ -169,25 +182,72 @@ fn trace_amont(g: Grille) -> Result<Vec<f64>, ErreurDomaine> {
         let den = 1. + y * (c.d1 + c.d2 * y);
         let valeur = n / (1. + r * l * n / den);
         super::positif("reponse_modale", valeur)?;
-        let poids = 2. * valeur * (angle / 2.).cos() / g.nz as f64;
+        let facteur = filtre.map_or(1., |f| f[m]);
+        let poids = 2. * valeur * (angle / 2.).cos() / g.nz as f64 * facteur;
+        let depot_modal = 2. * (angle / 2.).cos() * facteur / g.nz as f64;
         for (z, v) in trace.iter_mut().enumerate() {
-            *v += poids * (angle * (z as f64 + 0.5)).cos();
+            let mode = (angle * (z as f64 + 0.5)).cos();
+            *v += poids * mode;
+            if filtre.is_some() {
+                depot[z] += depot_modal * mode;
+            }
         }
     }
-    if !trace.iter().all(|v| v.is_finite()) || trace[0] <= trace[g.nz - 1].abs() {
+    let direct: f64 = depot.iter().zip(&trace).map(|(a, b)| a * b).sum();
+    let croise: f64 = depot
+        .iter()
+        .zip(trace.iter().rev())
+        .map(|(a, b)| a * b)
+        .sum();
+    if !trace.iter().chain(&depot).all(|v| v.is_finite())
+        || (depot.iter().sum::<f64>() - 1.).abs() > 1e-10
+        || !direct.is_finite()
+        || !croise.is_finite()
+        || direct <= croise.abs()
+    {
         return Err(erreur(
             "trace_bord",
             trace[0],
             "réponse de bord non représentable ou non positive",
         ));
     }
-    Ok(trace)
+    Ok(Projection {
+        poids: depot,
+        trace,
+        couplage: [direct, croise],
+    })
+}
+
+#[derive(Clone, Copy)]
+enum Fermeture {
+    Ponctuelle(BordP01),
+    Relaxation { c0: f64, tau: f64, injection: f64 },
+}
+
+impl Fermeture {
+    fn loi_milieu(self, dt: f64, initial: f64) -> Result<(f64, f64), ErreurDomaine> {
+        match self {
+            Self::Ponctuelle(bord) => bord.parametres(dt, initial),
+            Self::Relaxation { c0, tau, injection } => {
+                let part = dt / (dt + 2. * tau);
+                let impose = c0 * (1. - part) * initial - injection;
+                if !impose.is_finite() {
+                    return Err(erreur(
+                        "commande_m2_s",
+                        injection,
+                        "commande non représentable",
+                    ));
+                }
+                Ok((impose, c0 * part))
+            }
+        }
+    }
 }
 
 pub(super) struct Entree<'a> {
     memoire: [f64; 2],
-    trace: &'a [f64],
-    bords: [BordP01; 2],
+    trace: &'a Projection,
+    bords: [Fermeture; 2],
     source: Option<&'a [f64]>,
 }
 
@@ -200,17 +260,20 @@ impl Entree<'_> {
         }
     }
 
-    fn flux_dans(g: Grille, q: [f64; 2], eta: &mut [f64], dt: f64) {
-        for (z, flux) in [(0, q[0]), (g.nz - 1, q[1])] {
-            for v in &mut eta[z * g.nx..(z + 1) * g.nx] {
-                *v -= dt * flux / g.pas.dz_m;
+    fn flux_dans(&self, g: Grille, q: [f64; 2], eta: &mut [f64], dt: f64) {
+        for (j, &poids) in self.trace.poids.iter().enumerate() {
+            for (z, flux) in [(j, q[0]), (g.nz - 1 - j, q[1])] {
+                let variation = dt * flux / g.pas.dz_m * poids;
+                for v in &mut eta[z * g.nx..(z + 1) * g.nx] {
+                    *v -= variation;
+                }
             }
         }
     }
 
     pub(super) fn demi_pas(&self, g: Grille, libre: &mut [f64]) -> Result<[f64; 2], ErreurDomaine> {
-        let (qa, ya) = self.bords[0].parametres(g.pas.dt_s, self.memoire[0])?;
-        let (qb, yb) = self.bords[1].parametres(g.pas.dt_s, self.memoire[1])?;
+        let (qa, ya) = self.bords[0].loi_milieu(g.pas.dt_s, self.memoire[0])?;
+        let (qb, yb) = self.bords[1].loi_milieu(g.pas.dt_s, self.memoire[1])?;
         if let Some(s) = self.source {
             if s.len() != libre.len() {
                 return Err(erreur(
@@ -232,11 +295,10 @@ impl Entree<'_> {
             let mut eb = 0.;
             for (z, ligne) in libre.chunks_exact(g.nx).enumerate() {
                 let moyenne = ligne.iter().sum::<f64>() / g.nx as f64;
-                ea += self.trace[z] * moyenne;
-                eb += self.trace[g.nz - 1 - z] * moyenne;
+                ea += self.trace.trace[z] * moyenne;
+                eb += self.trace.trace[g.nz - 1 - z] * moyenne;
             }
-            let u = a / g.pas.dz_m * self.trace[0];
-            let v = a / g.pas.dz_m * self.trace[g.nz - 1];
+            let [u, v] = self.trace.couplage.map(|x| a / g.pas.dz_m * x);
             // q = q_imposé + Y(e_libre - H_bord q). Normaliser chaque
             // ligne pour conserver les entrées imposées même à forte charge.
             let da = 1. + ya * u;
@@ -260,13 +322,13 @@ impl Entree<'_> {
                 ));
             }
         }
-        Self::flux_dans(g, q, libre, a);
+        self.flux_dans(g, q, libre, a);
         Ok(q)
     }
 
     pub(super) fn appliquer(&self, g: Grille, q: [f64; 2], eta: &mut [f64]) {
         self.source_dans(eta, g.pas.dt_s);
-        Self::flux_dans(g, q, eta, g.pas.dt_s);
+        self.flux_dans(g, q, eta, g.pas.dt_s);
     }
 
     pub(super) fn mesurer_echanges(
@@ -296,11 +358,20 @@ impl Entree<'_> {
                 *v += c.n2 * d.powi(4) * w.image[i];
             }
         }
-        let bord = |index: usize, z: usize| -> Result<EchangeBordP01, ErreurDomaine> {
-            let effort_m = w.second[z * g.nx..(z + 1) * g.nx].iter().sum::<f64>() / g.nx as f64;
+        let bord = |index: usize| -> Result<EchangeBordP01, ErreurDomaine> {
+            let effort_m: f64 = self
+                .trace
+                .poids
+                .iter()
+                .enumerate()
+                .map(|(j, poids)| {
+                    let z = if index == 0 { j } else { g.nz - 1 - j };
+                    poids * (w.second[z * g.nx..(z + 1) * g.nx].iter().sum::<f64>() / g.nx as f64)
+                })
+                .sum();
             let q = flux[index];
             let effort_initial_m = self.memoire[index];
-            let (impose, y) = self.bords[index].parametres(dt, effort_initial_m)?;
+            let (impose, y) = self.bords[index].loi_milieu(dt, effort_initial_m)?;
             let defaut = q - (impose + y * effort_m);
             let volume = dt * g.pas.dx_m * g.nx as f64 * q;
             let energie = volume * rho_g * effort_m;
@@ -318,11 +389,24 @@ impl Entree<'_> {
             let facteur = largeur * rho_g;
             let (effort_final_m, variation_stock_j, energie_absorbee_j, travail_commande_j) =
                 match self.bords[index] {
-                    BordP01::Memoire {
+                    Fermeture::Relaxation { c0, tau, injection } => {
+                        let milieu =
+                            effort_initial_m + dt / (dt + 2. * tau) * (effort_m - effort_initial_m);
+                        let fin = 2. * milieu - effort_initial_m;
+                        let stock =
+                            0.5 * facteur * c0 * tau * (fin.powi(2) - effort_initial_m.powi(2));
+                        (
+                            fin,
+                            stock,
+                            dt * facteur * c0 * milieu.powi(2),
+                            dt * facteur * injection * effort_m,
+                        )
+                    }
+                    Fermeture::Ponctuelle(BordP01::Memoire {
                         admittance_m_s,
                         capacite_m,
                         injection_m2_s,
-                    } => {
+                    }) => {
                         let fin = 2. * effort_m - effort_initial_m;
                         let stock =
                             0.5 * facteur * capacite_m * (fin.powi(2) - effort_initial_m.powi(2));
@@ -333,8 +417,12 @@ impl Entree<'_> {
                             dt * facteur * injection_m2_s * effort_m,
                         )
                     }
-                    BordP01::Charge { .. } => (0., 0., dt * facteur * y * effort_m.powi(2), 0.),
-                    BordP01::DebitSortant { .. } | BordP01::Mur => (0., 0., 0., -energie),
+                    Fermeture::Ponctuelle(BordP01::Charge { .. }) => {
+                        (0., 0., dt * facteur * y * effort_m.powi(2), 0.)
+                    }
+                    Fermeture::Ponctuelle(BordP01::DebitSortant { .. } | BordP01::Mur) => {
+                        (0., 0., 0., -energie)
+                    }
                 };
             if ![
                 effort_final_m,
@@ -391,8 +479,8 @@ impl Entree<'_> {
                 travail_commande_j,
             })
         };
-        let amont = bord(0, 0)?;
-        let aval = bord(1, g.nz - 1)?;
+        let amont = bord(0)?;
+        let aval = bord(1)?;
         let (volume_source_m3, travail_source_j) = if let Some(s) = self.source {
             let facteur = dt * g.pas.dx_m * g.pas.dz_m;
             (

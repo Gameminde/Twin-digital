@@ -129,9 +129,10 @@ dégrade ailleurs. Doubler la cadence ne le résout pas.
 
 ## Candidat pour le lot 2c
 
-**Calcul harmonique uniquement**, sans remplacement de la frontière Rust.
+**Calcul harmonique uniquement dans ce lot**. Voir le [contrôle temporel
+du lot 2c](PORT_REPARTI_P01.md) pour la suite, sans remplacement du témoin.
 Principe : [prendre en compte l'impédance discrète](https://www.sciencedirect.com/science/article/abs/pii/S0045782511001629).
-La construction suivante est une proposition LEM à vérifier en temps.
+La construction suivante est une proposition LEM.
 Répartir le débit sur plusieurs rangées et mesurer Nη avec **les mêmes**
 poids. Le mode constant conserve le volume et l'adjonction conserve le
 travail. On évite de sommer des charges calculées raie par raie.

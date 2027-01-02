@@ -10,6 +10,15 @@ import numpy as np
 G, D, DT = 9.80665, 10., 1 / 32
 Z = np.array([208, 224, 240, 264, 212, 232, 248, 256, 272])
 PERIODES = {"accord": 6, "mur": 6, "longue": 6, "aval8": 8, "desaccord": 8}
+PERIODES.update({f"{type_bord}{t}": t for type_bord in ("reparti", "miroir") for t in (5, 6, 8, 10)})
+
+
+def reparti(cas):
+    return cas.startswith(("reparti", "miroir"))
+
+
+def miroir(cas):
+    return cas == "mur" or cas.startswith("miroir")
 
 
 def exiger(ok, message):
@@ -49,6 +58,7 @@ class Cuve:
     ab: np.ndarray
     effort: np.ndarray
     injections: np.ndarray
+    debit_modal: np.ndarray
 
     def retour(self, charge):
         a, b = self.ab @ np.linalg.solve(np.eye(2) + charge*self.effort, [1, 0])
@@ -101,21 +111,30 @@ def reponse(longueur, periode, h=2., dt=DT, reparti=False):
     # Commande fictive : amplitude unité, retour nul, sans lire les sondes.
     injections = np.linalg.solve(ab, [1, 0])
     y = -injections[1] / (effort @ injections)[1]
-    return Cuve(omega, k, y, ab, effort, injections)
+    debit_modal = (G*D*np.sqrt(lam)*num/(1j*omega*den))[:, None] * modal
+    return Cuve(omega, k, y, ab, effort, injections, debit_modal)
 
 
 def prevision_harmonique(longueur, meta):
     cas = meta["cas"]
     periode = PERIODES[cas]
-    six = reponse(longueur, 6)
-    cuve = reponse(longueur, periode)
-    y, c = six.admittance.real, six.admittance.imag/six.omega
-    charge = complex(y, c*cuve.omega)
-    sortie = {"mur": 0., "longue": np.sqrt(G*D), "aval8": cuve.admittance}.get(cas, charge)
+    cuve = reponse(longueur, periode, reparti=reparti(cas))
+    if reparti(cas):
+        champs = ("celerite_m_s", "relaxation_s")
+        y, c = np.sqrt(G*D), 1/repartition(np.array([0.]), 2.)[1]
+        charge = y/(1 + 1j*c*cuve.omega)
+        exiger("periode_s" in meta, "période du port réparti absente")
+    else:
+        champs = ("admittance_m_s", "capacite_m")
+        six = reponse(longueur, 6)
+        y, c = six.admittance.real, six.admittance.imag/six.omega
+        charge = complex(y, c*cuve.omega)
+    sortie = {"longue": np.sqrt(G*D), "aval8": cuve.admittance}.get(cas, charge)
+    if miroir(cas):
+        sortie = 0.
     gain = (cuve.injections[0] + charge*(cuve.effort @ cuve.injections)[0])
     gain *= np.exp(-1j*cuve.k*longueur)*np.cos(np.pi*DT/periode)
-    np.testing.assert_allclose([float(meta["admittance_m_s"]), float(meta["capacite_m"])],
-                               [y, c], rtol=1e-7, atol=0)
+    np.testing.assert_allclose([float(meta[champ]) for champ in champs], [y, c], rtol=1e-7, atol=0)
     np.testing.assert_allclose(complex(float(meta["gain_re_m_s"]), float(meta["gain_im_m_s"])),
                                gain, rtol=1e-7)
     ra, rb = cuve.retour(charge), cuve.retour(sortie)
@@ -146,9 +165,54 @@ def bilans(dossier, cas):
         exiger(np.min(np.cumsum(stock)) >= -1e-7 and np.min(pertes) >= 0, "passivité")
         exiger(np.max(np.abs(b[f"defaut_{cote}_m2_s"])) < 1e-10, "loi du port")
         exiger(np.max(np.abs(b[f"{cote}_j"] + apport - pertes - stock)) < 1e-7, "travail")
-    if cas == "mur":
+    if miroir(cas):
         exiger(np.all(b["aval_m3"] == 0) and np.all(b["aval_j"] == 0), "fuite au miroir")
     print(f"Max cumulés : {max(abs(np.cumsum(dv))):.3e} m³ ; {max(abs(np.cumsum(de))):.3e} J")
+    return b
+
+
+def sections(dossier, longueur, temps, positions, sondes, bilan):
+    """Flux intégré sur la largeur, positif vers +Z, ramené à un mètre de largeur."""
+    profil = lire(dossier, "poids.csv")
+    n = longueur//2
+    np.testing.assert_array_equal(profil["z_m"], 2*np.arange(n)+1)
+    angles = np.pi*np.arange(n)/n
+    modes = np.sqrt(2/n)*np.cos(np.outer(np.arange(n)+.5, angles))
+    modes[:, 0] /= np.sqrt(2)
+    poids = modes @ (modes[0]*repartition(angles, 2.)[0])
+    np.testing.assert_allclose(profil["poids"], poids, atol=1e-12, rtol=0)
+    print(f"Poids au-delà de 8 m : {100*poids[4:].sum():.4f} % ; "
+          f"99 % du poids absolu en {2*(np.searchsorted(np.cumsum(abs(poids)), .99*sum(abs(poids)))+1)} m")
+    a = sondes.reshape(len(temps), -1)
+    q = a["q_m2_s"]
+    # La divergence du cœur est DᵀR, pas Dᵀ. Un débit de bord est distribué
+    # sur plusieurs cellules : ajouter ce qui traverse la section par ce dépôt.
+    rq = q + (2*q-a["q_precedent_m2_s"]-a["q_suivant_m2_s"])/24
+    j = positions//2
+    cumul = np.cumsum(poids)
+    i = np.rint(temps/DT).astype(int)-1
+    qa = bilan["amont_m3"][i, None]/(256*DT)
+    qb = bilan["aval_m3"][i, None]/(256*DT)
+    flux = .5*(rq[1:]+rq[:-1]) - qa[1:]*(1-cumul[j-1]) + qb[1:]*(1-cumul[n-j-1])
+    volume = -qa[1:] - np.diff(a["volume_amont_m3"], axis=0)/(256*DT)
+    consecutifs = np.diff(i) == 1
+    ecart = np.max(abs(flux[consecutifs]-volume[consecutifs]))
+    exiger(ecart < 1e-10, f"bilan de section : {ecart}")
+    print(f"Écart maximal de continuité par section : {ecart:.3e} m²/s")
+    # L'indice est celui de la fin du pas. Le premier bloc fournit le pas
+    # précédent du second ; aucun calcul à travers le trou entre fenêtres.
+    resultat = np.full(q.shape, np.nan)
+    resultat[np.flatnonzero(consecutifs)+1] = flux[consecutifs]
+    return resultat
+
+
+def debit_attendu(z, longueur, cas, incident, retour):
+    """Débit interne en régime établi, y compris la zone de dépôt."""
+    cuve = reponse(longueur, PERIODES[cas], reparti=True)
+    n = longueur//2
+    sinus = np.sqrt(2/n)*np.sin(np.outer(z/2, np.pi*np.arange(n)/n))
+    injections = np.linalg.solve(cuve.ab, incident*np.array([1., retour]))
+    return sinus @ cuve.debit_modal @ injections
 
 
 def variation_prevue(z, longueur, periode, attente, prevision):
@@ -173,7 +237,7 @@ def variation_prevue(z, longueur, periode, attente, prevision):
     return np.linalg.norm(apres-avant)/np.linalg.norm(apres)
 
 
-def separation(z, longueur, eta, debit, t, cas, reference, prevision):
+def separation(z, longueur, eta, debit, t, cas, reference, prevision, flux=None):
     periode = PERIODES[cas]
     k = nombre_onde(reference == "airy", periode)
     base = np.exp(1j * (z[:, None] - longueur) * np.array([-k, k]))
@@ -200,7 +264,25 @@ def separation(z, longueur, eta, debit, t, cas, reference, prevision):
     etiquette = f"{int(t[0])}s z={z[0]} {reference}"
     exiger(max(erreurs[:2]) <= .05, f"{etiquette} résidu ou réserve : {erreurs}")
     eq = erreur(q, w/k * (base @ [a, -b]))
-    exiger(eq <= .05, "débit")
+    if flux is None:
+        exiger(eq <= .05, "débit")
+    else:
+        # Moyenne au milieu du pas : déphasage de -ωδ/2 et facteur cos(ωδ/2).
+        facteur = np.exp(-1j*w*DT/2)*np.cos(w*DT/2)
+        es = erreur(phase[n:] @ flux[n:], facteur*w/k * (base @ [a, -b]))
+        exiger(es <= .05, f"{etiquette} débit de section : {es}")
+        print(f"{etiquette} : section={100*es:.5f} % ; débit brut "
+              f"{'refusé' if eq > .05 else 'conforme'} ({100*eq:.4f} %)")
+        if eq > .05 or (reference == "grille" and t[0] == 240):
+            attendu = debit_attendu(z, longueur, cas, prevision[2], prevision[1])
+            ecart = erreur(q, attendu)
+            exiger(ecart <= .05, "champ proche hors prévision modale")
+            if eq > .05:
+                # Aucun passe-droit par numéro de sonde : l'écart doit être
+                # prédit avant lecture des mesures, avec les amplitudes prescrites.
+                libre = w/k * (base @ [prevision[2], -prevision[2]*prevision[1]])
+                exiger(erreur(attendu, libre) > .05, "écart de débit brut non prévu")
+            print(f"{etiquette} : écart au débit modal={100*ecart:.6f} %")
     if erreurs[2] > .05:
         prevue = variation_prevue(z, longueur, periode, t[0], prevision)
         print(f"{etiquette} : séparation refusée, variation={100*erreurs[2]:.4f} %"
@@ -216,7 +298,7 @@ def separation(z, longueur, eta, debit, t, cas, reference, prevision):
     if cas != "desaccord":
         exiger(amplitude_ok, "amplitude")
     _, retour, incident = prevision
-    if cas == "mur":
+    if miroir(cas):
         exiger(abs(kr-1) <= .05 and abs(angle) <= 5, "miroir")
     elif cas == "longue":
         exiger(kr > .5, "retour parasite du témoin non détecté")
@@ -245,7 +327,7 @@ def controler(dossier):
     ra, rb, incident = prevision
     print(f"Prévision : amont {100*abs(ra):.5f} %, aval {100*abs(rb):.5f} %, "
           f"incident {1000*abs(incident):.5f} mm")
-    bilans(dossier, cas)
+    bilan = bilans(dossier, cas)
     a = lire(dossier, "sondes.csv")
     n = int(12*periode/DT)
     temps = np.concatenate([attente + DT*np.arange(n) for attente in (120, 240)])
@@ -258,13 +340,17 @@ def controler(dossier):
     np.testing.assert_array_equal(a["z_m"], np.tile(positions, len(temps)))
     eta = ((a["eta_gauche_m"] + a["eta_droite_m"])/2).reshape(-1, len(reseaux), len(Z))
     q = a["q_m2_s"].reshape(eta.shape)
+    flux = None
+    if reparti(cas):
+        flux = sections(dossier, longueur, temps, positions, a, bilan).reshape(eta.shape)
     mesures = {}
     for i in [0, n]:
         bloc = slice(i, i+n)
         for j, z in enumerate(reseaux):
             for nom in ["airy", "grille"]:
                 mesures[int(temps[i]), z[0], nom] = separation(
-                    z, longueur, eta[bloc, j], q[bloc, j], temps[bloc], cas, nom, prevision)
+                    z, longueur, eta[bloc, j], q[bloc, j], temps[bloc], cas, nom, prevision,
+                    None if flux is None else flux[bloc, j])
     return meta, mesures, ra
 
 
@@ -279,8 +365,13 @@ def verifier_paire(ouvert, essai):
     meta, mesures, ra = essai
     longueur, cas = int(meta["longueur_m"]), meta["cas"]
     periode = PERIODES[cas]
-    exiger((ref["cas"], cas) in (("accord", "mur"), ("aval8", "desaccord")), "paire")
-    for champ in ("longueur_m", "admittance_m_s", "capacite_m", "gain_re_m_s", "gain_im_m_s"):
+    if reparti(cas):
+        exiger((ref["cas"], cas) == (f"reparti{periode}", f"miroir{periode}"), "paire")
+        champs = ("celerite_m_s", "relaxation_s")
+    else:
+        exiger((ref["cas"], cas) in (("accord", "mur"), ("aval8", "desaccord")), "paire")
+        champs = ("admittance_m_s", "capacite_m")
+    for champ in ("longueur_m", *champs, "gain_re_m_s", "gain_im_m_s"):
         exiger(ref[champ] == meta[champ], f"paire incompatible : {champ}")
     exiger(mesures.keys() == mesures_ref.keys(), "réseaux incompatibles")
     for cle, ab in mesures.items():
@@ -292,8 +383,8 @@ def verifier_paire(ouvert, essai):
         r = reemission(mesures_ref[cle], ab, k, longueur)
         print(f"{longueur}m T={periode}s {attente}s z={z} {nom} : réémission={100*abs(r):.4f} %"
               f" phase={np.angle(r, deg=True):.4f}°")
-        if periode == 6:
-            exiger(abs(r) <= .05, "réémission à 6 s")
+        if periode == 6 or reparti(cas):
+            exiger(abs(r) <= .05, "réémission hors seuil")
         else:
             exiger(abs(r) > .05, "désaccord amont non détecté")
         if nom == "grille":
@@ -334,7 +425,9 @@ def sensibilite():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sensibilite", action="store_true", help="contre-calcul harmonique")
-    parser.add_argument("--lot2b", action="store_true", help="exiger les quatre paires complètes")
+    lots = parser.add_mutually_exclusive_group()
+    lots.add_argument("--lot2b", action="store_true", help="paires du canal ponctuel")
+    lots.add_argument("--lot2c", action="store_true", help="paires réparties à 6 et 8 s")
     parser.add_argument("dossiers", nargs="*", type=Path)
     args = parser.parse_args()
     if not args.dossiers and not args.sensibilite:
@@ -345,14 +438,20 @@ if __name__ == "__main__":
     for dossier in args.dossiers:
         resultat = controler(dossier)
         meta, mesures, _ = resultat
-        if args.lot2b:
+        if args.lot2b or args.lot2c:
             cle = (int(meta["longueur_m"]), meta["cas"])
             exiger(cle not in resultats and len(mesures) == 12, "doublon ou réseau manquant")
             resultats[cle] = resultat
-    if args.lot2b:
+    if args.lot2b or args.lot2c:
+        paires = ([("reparti6", "miroir6"), ("reparti8", "miroir8")] if args.lot2c
+                  else [("accord", "mur"), ("aval8", "desaccord")])
+        exiger(len(resultats) == 8, "huit cas requis, sans essai supplémentaire")
         for longueur in (384, 376):
-            for ouvert, essai in [("accord", "mur"), ("aval8", "desaccord")]:
+            for ouvert, essai in paires:
                 exiger((longueur, ouvert) in resultats and (longueur, essai) in resultats,
                        f"paire incomplète : {longueur} {ouvert}/{essai}")
                 verifier_paire(resultats[longueur, ouvert], resultats[longueur, essai])
-        print("Contre-calcul terminé ; témoins désaccordés refusés pour une étude.")
+        if args.lot2c:
+            print("Contrôles répartis terminés ; débit brut non qualifié dans la zone de dépôt.")
+        else:
+            print("Contre-calcul terminé ; témoins désaccordés refusés pour une étude.")

@@ -10,7 +10,8 @@ mod propagation;
 #[cfg(test)]
 mod tests;
 pub use cuve::{
-    AccordP01, BilanCuve, BordP01, CanalP01, CuveDispersiveP01, EchangeBordP01, PasCanalP01,
+    AccordP01, BilanCuve, BordP01, CanalP01, CanalRepartiP01, CommandeRepartieP01,
+    CuveDispersiveP01, EchangeBordP01, PasCanalP01,
 };
 pub use propagation::{LoiDispersion, OndeP01, PropagationP01};
 

@@ -172,7 +172,17 @@ Le réglage ponctuel à 6 s est refusé pour une bande : environ 30 % de retour
 à 8 s, aussi bien à la sortie qu'au générateur. La réactance locale comporte
 un terme en 1/Δz. À 120 s, le premier retour au réseau amont peut encore
 être transitoire, même avec un mur parfait. Aucun coefficient dans ce cas.
-Le port réparti n'est pour l'instant qu'un candidat en régime harmonique.
+Le lot 2b ne donne qu'une prévision harmonique du port réparti.
+
+### Lot 2c · Port réparti en temps
+
+[Dérivation, mesures et limites](PORT_REPARTI_P01.md). Le canal MS92
+à relaxation unique réutilise le même cœur que le canal ponctuel.
+À 8 s et après 240 s, retour du générateur entre 0,63 et 0,67 % sur les
+deux longueurs avec le k discret. Le miroir reste réfléchissant. Le
+débit interne du réseau proche échoue en sortie ouverte ; la continuité
+de section et le calcul modal confirment l'effet du dépôt distribué.
+Ne pas interpréter ce débit comme un courant local de site.
 
 ## Choix physiques et références
 
